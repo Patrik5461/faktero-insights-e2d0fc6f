@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/useT";
+import { VianocnaCiapka, jeVianocneObdobie } from "./VianocnaCiapka";
 
 const logoFull = "/faktero-logo-full.png";
 /*
@@ -15,6 +16,7 @@ const logoFullSvetle480 = "/faktero-logo-full-svetle-480.png";
 /** Logo, ktoré si vyberie verziu podľa motívu. Prepína CSS, nie JavaScript —
  *  pri prepnutí motívu tak nepreblikne a na serveri sa vykreslí rovnako. */
 function LogoObrazok({ className }: { className?: string }) {
+  const ciapka = jeVianocneObdobie();
   /*
     Logo je najviac 40 px vysoké (~170 px široké) — prehliadač si vezme 480 px
     verziu (9 kB) a pôvodnú 1600 px (45–85 kB) len pri hustote obrazovky nad 2,8.
@@ -22,7 +24,8 @@ function LogoObrazok({ className }: { className?: string }) {
     prehliadač vôbec nestiahne.
   */
   return (
-    <>
+    <span className="relative inline-flex shrink-0">
+      {ciapka && <VianocnaCiapka velkost="logo" />}
       <img
         src={logoFull}
         srcSet={`${logoFull480} 480w, ${logoFull} 1600w`}
@@ -41,7 +44,7 @@ function LogoObrazok({ className }: { className?: string }) {
         decoding="async"
         className={cn("hidden object-contain dark:block", className)}
       />
-    </>
+    </span>
   );
 }
 
@@ -54,12 +57,11 @@ export function Logo({ variant = "header", className }: LogoProps) {
   const { t } = useT();
   if (variant === "icon") {
     return (
-      <img
-        src={logoIcon}
-        alt="Faktero"
-        className={cn("h-8 w-8 object-contain", className)}
-        loading="lazy"
-      />
+      // Triedy (veľkosť, md:hidden …) idú na obal, aby skrytie skrylo aj čiapku.
+      <span className={cn("relative inline-flex h-8 w-8 shrink-0", className)}>
+        {jeVianocneObdobie() && <VianocnaCiapka velkost="ikona" />}
+        <img src={logoIcon} alt="Faktero" className="h-full w-full object-contain" loading="lazy" />
+      </span>
     );
   }
 
