@@ -9,6 +9,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
+import { jeVlastnyDodavatel, TEXT_VLASTNY_DOKLAD } from "@/lib/faktero/vlastny-doklad";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import { toast } from "sonner";
 import { potvrd } from "@/lib/potvrdenie";
@@ -689,6 +690,25 @@ export function PrijataFakturaForm({
       }))
     )
       return;
+    /*
+      Dodávateľ = vlastná firma — vydaný doklad omylom medzi prijatými
+      (BÝVAJLEPŠIE DDP20260003, FAK-673). Uloží sa len vedome.
+    */
+    {
+      const { data: firma } = await supabase.from("companies").select("ico, dic, ic_dph").eq("id", cid).maybeSingle();
+      if (
+        jeVlastnyDodavatel(
+          { ico: form.supplier_ico, dic: form.supplier_dic, ic_dph: form.supplier_ic_dph },
+          firma,
+        ) &&
+        !(await potvrd(t(TEXT_VLASTNY_DOKLAD) + "\n" + t("Naozaj ho uložiť medzi prijaté faktúry?"), {
+          potvrdit: t("Aj tak uložiť ako prijatý"),
+          zrusit: t("Späť"),
+          nebezpecne: true,
+        }))
+      )
+        return;
+    }
 
     setBusy(true);
     try {

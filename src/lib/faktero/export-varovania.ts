@@ -13,6 +13,7 @@
     z nastavenia používateľa, pod ktorým beží import.
 */
 import { jeZnamaSadzba, krajinaDane } from "./vat-rates";
+import { dodavatelPrijatej, jeVlastnyDodavatel } from "./vlastny-doklad";
 
 type Riadok = Record<string, any>;
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -57,6 +58,12 @@ export function varovaniaPrijatejPredExportom(
   const krajina = krajinaDane(company?.country);
   const zaklad = Number(p.amount_without_vat ?? 0);
   const dph = Number(p.vat_amount ?? 0);
+
+  // 0) Dodávateľ = vlastná firma — vydaný doklad omylom medzi prijatými (FAK-673).
+  if (jeVlastnyDodavatel(dodavatelPrijatej(p), company))
+    out.push(
+      `${cislo} — dodávateľom je vaša vlastná firma (${kod(p.supplier_name) || kod(company?.name)}) — vyzerá to na vami vydaný doklad nahratý medzi prijaté; v Pohode by bol bez odberateľa. Vydaný doklad prenášajte z Vydaných faktúr`,
+    );
 
   // 1) DPH, ktorá nezodpovedá žiadnej sadzbe.
   if (Math.abs(zaklad) > 0.009 && Math.abs(dph) > 0.009 && !rozpisSediSHlavickou(p)) {

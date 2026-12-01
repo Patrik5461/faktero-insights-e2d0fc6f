@@ -413,8 +413,24 @@ function Detail() {
       }))
     )
       return;
-    // Pri opakovaní kvôli duplicite už človek vlastnú faktúru potvrdil.
-    if (vlastnyUcet && !ajDuplicitu) {
+    /*
+      Vyzerá ako vlastný vydaný doklad (dodávateľ je firma, jej IBAN, súbor
+      sedí na vystavenú faktúru), ale zakladá sa medzi prijaté — BÝVAJLEPŠIE
+      DDP20260003 (FAK-673) takto odišiel do Pohody bez odberateľa. Len
+      vedome; pri opakovaní kvôli duplicite či cudzej firme už prebehlo.
+    */
+    if (navrhVydanej && jeDruhPrijatej(druh) && !ajDuplicitu && !ajCudziu) {
+      const ano = await potvrd(
+        [
+          t("Toto vyzerá na váš vlastný vydaný doklad, nie na prijatý:"),
+          ...navrhVydanej.dovody.map((x) => "• " + t(x.text, x.params)),
+          t("Vydané doklady patria do Vydaných faktúr — zvoľte druh „Vydaná faktúra“. Medzi prijatými by bol nákladom a v Pohode bez odberateľa."),
+        ].join("\n"),
+        { potvrdit: t("Aj tak založiť ako prijatý"), zrusit: t("Späť"), nebezpecne: true },
+      );
+      if (!ano) return;
+    } else if (vlastnyUcet && !ajDuplicitu) {
+      // Pri opakovaní kvôli duplicite už človek vlastnú faktúru potvrdil.
       const ano = await potvrd(
         t(
           "IBAN {iban} na doklade je váš — je to vaša vystavená faktúra, nie prijatá. Naozaj ju založiť medzi prijaté faktúry?",
