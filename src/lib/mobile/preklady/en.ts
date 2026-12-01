@@ -1181,6 +1181,8 @@ export const en: Partial<Record<Kluc, string>> = {
   "datum.zmenitAOdoslat": "Change the issue date to today and send",
   "datum.nedaSa": "The issue date cannot be changed — the period is locked or the invoice is already in the accounts.",
   "datum.odoslatSDatumom": "Send dated {datum}",
+  "datum.ponechat": "Keep the original date",
+  "datum.odoslatSPovodnym": "Send the invoice with its original issue date {datum}? For example an invoice for last month.",
   "datum.zmeneny": "The issue date has been changed to today.",
   "datum.chybaZmeny": "The issue date could not be changed.",
   // Banka (označenie bez dokladu), prijaté faktúry a úhrady, komentár/stav/štítky, šablóna mailu — 2026-10-28.

@@ -218,10 +218,9 @@ describe("server pri odoslaní", () => {
     expect(jeChybaStarehoDatumu(e)).toBe(true);
   });
 
-  it("príznak starého dátumu nepomôže, keď sa dátum zmeniť dá", async () => {
-    await expect(overDatumPredOdoslanim("i1", "c1", true)).rejects.toBeInstanceOf(
-      StaryDatumVystavenia,
-    );
+  it("starý dátum bez rozhodnutia odmietne, s potvrdením pustí (od 1. 12. 2026 aj zmeniteľný)", async () => {
+    await expect(overDatumPredOdoslanim("i1", "c1")).rejects.toBeInstanceOf(StaryDatumVystavenia);
+    await expect(overDatumPredOdoslanim("i1", "c1", true)).resolves.toBeUndefined();
   });
 
   it("uzamknutú faktúru pustí len s výslovným potvrdením", async () => {

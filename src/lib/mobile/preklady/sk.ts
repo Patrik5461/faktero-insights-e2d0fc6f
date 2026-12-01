@@ -1187,6 +1187,8 @@ export const sk = {
   "datum.zmenitAOdoslat": "Zmeniť dátum vystavenia na dnes a odoslať",
   "datum.nedaSa": "Dátum vystavenia sa zmeniť nedá — obdobie je uzamknuté alebo je faktúra už v účtovníctve.",
   "datum.odoslatSDatumom": "Odoslať s dátumom {datum}",
+  "datum.ponechat": "Ponechať pôvodný dátum",
+  "datum.odoslatSPovodnym": "Odoslať faktúru s pôvodným dátumom vystavenia {datum}? Napríklad faktúru za minulý mesiac.",
   "datum.zmeneny": "Dátum vystavenia je zmenený na dnes.",
   "datum.chybaZmeny": "Dátum vystavenia sa nepodarilo zmeniť.",
   // Banka (označenie bez dokladu), prijaté faktúry a úhrady, komentár/stav/štítky, šablóna mailu — 2026-10-28.

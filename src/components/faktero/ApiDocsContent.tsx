@@ -1411,7 +1411,7 @@ const { url, expires_in } = await res.json();
             />
             <p className="mt-3 text-sm text-muted-foreground">
               {t(
-                'Pri prvom odoslaní musí byť dátum vystavenia dnešný. Faktúru so starším dátumom API odmietne odpoveďou 409 s kódom issue_date_in_past (v details je issue_date, today, new_due_date a can_update). Pošlite požiadavku znova s "update_issue_date": true — dátum vystavenia sa zmení na dnes, splatnosť sa posunie o rovnaký počet dní a dátum dodania ostáva. Keď sa dátum zmeniť nedá (can_update: false — uzamknuté obdobie alebo export do účtovníctva), faktúru odošle s pôvodným dátumom až "keep_issue_date": true. Upomienky a opätovné odoslanie sa nekontrolujú.',
+                'Pri prvom odoslaní musí byť dátum vystavenia dnešný. Faktúru so starším dátumom API odmietne odpoveďou 409 s kódom issue_date_in_past (v details je issue_date, today, new_due_date a can_update). Pošlite požiadavku znova s "update_issue_date": true — dátum vystavenia sa zmení na dnes, splatnosť sa posunie o rovnaký počet dní a dátum dodania ostáva. Faktúru s pôvodným dátumom (napr. za minulý mesiac) odošle "keep_issue_date": true — pri can_update: false (uzamknuté obdobie alebo export do účtovníctva) je to jediná možnosť. Upomienky a opätovné odoslanie sa nekontrolujú.',
               )}
             </p>
             <p className="mt-3 text-sm text-muted-foreground">

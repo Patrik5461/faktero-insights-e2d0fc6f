@@ -1178,6 +1178,8 @@ export const hu: Partial<Record<Kluc, string>> = {
   "datum.zmenitAOdoslat": "Kiállítás dátumának módosítása mára és küldés",
   "datum.nedaSa": "A kiállítás dátuma nem módosítható — az időszak le van zárva, vagy a számla már a könyvelésben van.",
   "datum.odoslatSDatumom": "Küldés {datum} dátummal",
+  "datum.ponechat": "Eredeti dátum megtartása",
+  "datum.odoslatSPovodnym": "Elküldi a számlát az eredeti kiállítási dátummal ({datum})? Például az előző havi számlát.",
   "datum.zmeneny": "A kiállítás dátuma mára módosult.",
   "datum.chybaZmeny": "A kiállítás dátumát nem sikerült módosítani.",
   // Banka (označenie bez dokladu), prijaté faktúry a úhrady, komentár/stav/štítky, šablóna mailu — 2026-10-28.

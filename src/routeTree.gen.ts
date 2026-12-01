@@ -362,6 +362,7 @@ import { Route as ApiPublicHooksStockAlertsRouteImport } from './routes/api/publ
 import { Route as ApiPublicHooksTranseuSyncRouteImport } from './routes/api/public/hooks/transeu-sync'
 import { Route as ApiPublicHooksTrialLifecycleRouteImport } from './routes/api/public/hooks/trial-lifecycle'
 import { Route as ApiPublicHooksUcetZrusenieRouteImport } from './routes/api/public/hooks/ucet-zrusenie'
+import { Route as ApiPublicHooksUvitacieMailyRouteImport } from './routes/api/public/hooks/uvitacie-maily'
 import { Route as ApiPublicHooksVozovyParkPripomienkyRouteImport } from './routes/api/public/hooks/vozovy-park-pripomienky'
 import { Route as ApiPublicHooksWebhookOutboxRouteImport } from './routes/api/public/hooks/webhook-outbox'
 import { Route as ApiPublicHooksZamestnanciPripomienkyRouteImport } from './routes/api/public/hooks/zamestnanci-pripomienky'
@@ -2339,6 +2340,12 @@ const ApiPublicHooksUcetZrusenieRoute =
     path: '/api/public/hooks/ucet-zrusenie',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksUvitacieMailyRoute =
+  ApiPublicHooksUvitacieMailyRouteImport.update({
+    id: '/api/public/hooks/uvitacie-maily',
+    path: '/api/public/hooks/uvitacie-maily',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksVozovyParkPripomienkyRoute =
   ApiPublicHooksVozovyParkPripomienkyRouteImport.update({
     id: '/api/public/hooks/vozovy-park-pripomienky',
@@ -2946,6 +2953,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/transeu-sync': typeof ApiPublicHooksTranseuSyncRoute
   '/api/public/hooks/trial-lifecycle': typeof ApiPublicHooksTrialLifecycleRoute
   '/api/public/hooks/ucet-zrusenie': typeof ApiPublicHooksUcetZrusenieRoute
+  '/api/public/hooks/uvitacie-maily': typeof ApiPublicHooksUvitacieMailyRoute
   '/api/public/hooks/vozovy-park-pripomienky': typeof ApiPublicHooksVozovyParkPripomienkyRoute
   '/api/public/hooks/webhook-outbox': typeof ApiPublicHooksWebhookOutboxRoute
   '/api/public/hooks/zamestnanci-pripomienky': typeof ApiPublicHooksZamestnanciPripomienkyRoute
@@ -3339,6 +3347,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/transeu-sync': typeof ApiPublicHooksTranseuSyncRoute
   '/api/public/hooks/trial-lifecycle': typeof ApiPublicHooksTrialLifecycleRoute
   '/api/public/hooks/ucet-zrusenie': typeof ApiPublicHooksUcetZrusenieRoute
+  '/api/public/hooks/uvitacie-maily': typeof ApiPublicHooksUvitacieMailyRoute
   '/api/public/hooks/vozovy-park-pripomienky': typeof ApiPublicHooksVozovyParkPripomienkyRoute
   '/api/public/hooks/webhook-outbox': typeof ApiPublicHooksWebhookOutboxRoute
   '/api/public/hooks/zamestnanci-pripomienky': typeof ApiPublicHooksZamestnanciPripomienkyRoute
@@ -3743,6 +3752,7 @@ export interface FileRoutesById {
   '/api/public/hooks/transeu-sync': typeof ApiPublicHooksTranseuSyncRoute
   '/api/public/hooks/trial-lifecycle': typeof ApiPublicHooksTrialLifecycleRoute
   '/api/public/hooks/ucet-zrusenie': typeof ApiPublicHooksUcetZrusenieRoute
+  '/api/public/hooks/uvitacie-maily': typeof ApiPublicHooksUvitacieMailyRoute
   '/api/public/hooks/vozovy-park-pripomienky': typeof ApiPublicHooksVozovyParkPripomienkyRoute
   '/api/public/hooks/webhook-outbox': typeof ApiPublicHooksWebhookOutboxRoute
   '/api/public/hooks/zamestnanci-pripomienky': typeof ApiPublicHooksZamestnanciPripomienkyRoute
@@ -4147,6 +4157,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/transeu-sync'
     | '/api/public/hooks/trial-lifecycle'
     | '/api/public/hooks/ucet-zrusenie'
+    | '/api/public/hooks/uvitacie-maily'
     | '/api/public/hooks/vozovy-park-pripomienky'
     | '/api/public/hooks/webhook-outbox'
     | '/api/public/hooks/zamestnanci-pripomienky'
@@ -4540,6 +4551,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/transeu-sync'
     | '/api/public/hooks/trial-lifecycle'
     | '/api/public/hooks/ucet-zrusenie'
+    | '/api/public/hooks/uvitacie-maily'
     | '/api/public/hooks/vozovy-park-pripomienky'
     | '/api/public/hooks/webhook-outbox'
     | '/api/public/hooks/zamestnanci-pripomienky'
@@ -4943,6 +4955,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/transeu-sync'
     | '/api/public/hooks/trial-lifecycle'
     | '/api/public/hooks/ucet-zrusenie'
+    | '/api/public/hooks/uvitacie-maily'
     | '/api/public/hooks/vozovy-park-pripomienky'
     | '/api/public/hooks/webhook-outbox'
     | '/api/public/hooks/zamestnanci-pripomienky'
@@ -5159,6 +5172,7 @@ export interface RootRouteChildren {
   ApiPublicHooksTranseuSyncRoute: typeof ApiPublicHooksTranseuSyncRoute
   ApiPublicHooksTrialLifecycleRoute: typeof ApiPublicHooksTrialLifecycleRoute
   ApiPublicHooksUcetZrusenieRoute: typeof ApiPublicHooksUcetZrusenieRoute
+  ApiPublicHooksUvitacieMailyRoute: typeof ApiPublicHooksUvitacieMailyRoute
   ApiPublicHooksVozovyParkPripomienkyRoute: typeof ApiPublicHooksVozovyParkPripomienkyRoute
   ApiPublicHooksWebhookOutboxRoute: typeof ApiPublicHooksWebhookOutboxRoute
   ApiPublicHooksZamestnanciPripomienkyRoute: typeof ApiPublicHooksZamestnanciPripomienkyRoute
@@ -7655,6 +7669,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksUcetZrusenieRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/uvitacie-maily': {
+      id: '/api/public/hooks/uvitacie-maily'
+      path: '/api/public/hooks/uvitacie-maily'
+      fullPath: '/api/public/hooks/uvitacie-maily'
+      preLoaderRoute: typeof ApiPublicHooksUvitacieMailyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/vozovy-park-pripomienky': {
       id: '/api/public/hooks/vozovy-park-pripomienky'
       path: '/api/public/hooks/vozovy-park-pripomienky'
@@ -8957,6 +8978,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksTranseuSyncRoute: ApiPublicHooksTranseuSyncRoute,
   ApiPublicHooksTrialLifecycleRoute: ApiPublicHooksTrialLifecycleRoute,
   ApiPublicHooksUcetZrusenieRoute: ApiPublicHooksUcetZrusenieRoute,
+  ApiPublicHooksUvitacieMailyRoute: ApiPublicHooksUvitacieMailyRoute,
   ApiPublicHooksVozovyParkPripomienkyRoute:
     ApiPublicHooksVozovyParkPripomienkyRoute,
   ApiPublicHooksWebhookOutboxRoute: ApiPublicHooksWebhookOutboxRoute,

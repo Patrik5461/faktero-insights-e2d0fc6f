@@ -1,5 +1,5 @@
 {
- "vytvorene": "2026-11-26",
+ "vytvorene": "2026-12-01",
  "clanky": [
   {
    "cesta": "/pomoc/ai-asistent",
@@ -483,7 +483,7 @@
     },
     {
      "nadpis": "Ako odoslať faktúru e-mailom",
-     "text": "<>\n-\nNa detaile faktúry kliknite na Odoslať e-mailom .\n- Upravte predmet a sprievodnú správu (môžete použiť šablónu z nastavení firmy).\n- Faktero priloží PDF a odošle správu cez Resend.\n-\nKeď má doklad prílohy , pribudne voľba\nOdoslať aj prílohy dokladu — pôjdu v tom istom maile ako faktúra.\nV PDF je aj QR kód na platbu , takže zákazník nemusí prepisovať IBAN ani\nvariabilný symbol — naskenuje ho v mobilnom bankovníctve.\nPri prvom odoslaní (e-mailom aj eFaktúrou) musí byť dátum vystavenia\ndnešný. Keď ste faktúru vystavili skôr a posielate ju až dnes, Faktero to oznámi a ponúkne\nZmeniť dátum vystavenia na dnes a odoslať — splatnosť sa posunie o\nrovnaký počet dní, dátum dodania aj číslo faktúry ostávajú. Faktúru z uzamknutého obdobia\nalebo už vyvezenú do účtovníctva zmeniť nemožno; tá sa odošle s pôvodným dátumom až po\nvýslovnom potvrdení."
+     "text": "<>\n-\nNa detaile faktúry kliknite na Odoslať e-mailom .\n- Upravte predmet a sprievodnú správu (môžete použiť šablónu z nastavení firmy).\n- Faktero priloží PDF a odošle správu cez Resend.\n-\nKeď má doklad prílohy , pribudne voľba\nOdoslať aj prílohy dokladu — pôjdu v tom istom maile ako faktúra.\nV PDF je aj QR kód na platbu , takže zákazník nemusí prepisovať IBAN ani\nvariabilný symbol — naskenuje ho v mobilnom bankovníctve.\nPri prvom odoslaní faktúry so starším dátumom vystavenia (e-mailom aj\neFaktúrou) Faktero upozorní a ponúkne\nZmeniť dátum vystavenia na dnes a odoslať — splatnosť sa posunie o\nrovnaký počet dní, dátum dodania aj číslo faktúry ostávajú. Keď faktúru vystavujete\nzámerne so starším dátumom (napríklad za minulý mesiac), zvoľte\nOdoslať s dátumom a odíde s pôvodným dátumom. Faktúra z uzamknutého\nobdobia alebo už vyvezená do účtovníctva sa dá odoslať len s pôvodným dátumom."
     },
     {
      "nadpis": "Prílohy k faktúre",

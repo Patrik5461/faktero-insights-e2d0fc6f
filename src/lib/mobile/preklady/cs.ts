@@ -1169,6 +1169,8 @@ export const cs: Partial<Record<Kluc, string>> = {
   "datum.zmenitAOdoslat": "Změnit datum vystavení na dnes a odeslat",
   "datum.nedaSa": "Datum vystavení nelze změnit — období je uzamčené nebo je faktura už v účetnictví.",
   "datum.odoslatSDatumom": "Odeslat s datem {datum}",
+  "datum.ponechat": "Ponechat původní datum",
+  "datum.odoslatSPovodnym": "Odeslat fakturu s původním datem vystavení {datum}? Například fakturu za minulý měsíc.",
   "datum.zmeneny": "Datum vystavení je změněno na dnešek.",
   "datum.chybaZmeny": "Datum vystavení se nepodařilo změnit.",
   // Banka (označenie bez dokladu), prijaté faktúry a úhrady, komentár/stav/štítky, šablóna mailu — 2026-10-28.

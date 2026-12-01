@@ -7,8 +7,9 @@ import { datum } from "./PrijateDoklady";
 
 /**
  * Dátum vystavenia pred prvým odoslaním faktúry z appky — to isté pravidlo
- * ako okno na webe (server ho kontroluje znova a bez zmeny dátumu mail
- * neodošle). Vráti `null`, keď človek odoslanie zrušil.
+ * ako okno na webe: ponúkne zmenu na dnes, a keď ju človek odmietne, opýta sa
+ * na odoslanie s pôvodným dátumom (faktúry za minulý mesiac). Vráti `null`,
+ * keď človek odoslanie zrušil.
  */
 export function useDatumPredOdoslanim() {
   const { t, locale: loc } = usePreklad();
@@ -48,9 +49,16 @@ export function useDatumPredOdoslanim() {
     ].filter(Boolean);
     const ano = await potvrd(riadky.join("\n"), {
       potvrdit: t("datum.zmenitAOdoslat"),
+      zrusit: t("datum.ponechat"),
       nebezpecne: false,
     });
-    if (!ano) return null;
+    if (!ano) {
+      const povodnym = await potvrd(t("datum.odoslatSPovodnym", { datum: povodny }), {
+        potvrdit: t("datum.odoslatSDatumom", { datum: povodny }),
+        nebezpecne: false,
+      });
+      return povodnym ? { potvrdenyStaryDatum: true, zmenene: false } : null;
+    }
     try {
       await zmenFn({ data: { invoiceId } });
     } catch (e: any) {

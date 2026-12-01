@@ -23,6 +23,7 @@ import { sFirmouAktivnej } from "@/lib/faktero/nazov-suboru-aktivnej-firmy";
 import { TlacidloXmlPohody } from "@/components/faktero/TlacidloXmlPohody";
 import { vratVystavenuZPohodyFn } from "@/lib/faktero/zauctovanie.functions";
 import { potvrd } from "@/lib/potvrdenie";
+import { rozhodniOStarychDatumoch } from "@/lib/faktero/stary-datum-volba";
 import { useServerFn } from "@tanstack/react-start";
 import { exportInvoicesFn } from "@/lib/faktero/export.functions";
 import { useExportDoProgramu } from "@/hooks/useExportDoProgramu";
@@ -411,33 +412,15 @@ function ProformaListPage() {
     } catch {
       /* rozhodne server pri odoslaní */
     }
-    const naZmenu = targets.filter((r: any) => kontroly[r.id]?.treba && kontroly[r.id]?.mozno);
-    const nemenitelne = targets.filter((r: any) => kontroly[r.id]?.treba && !kontroly[r.id]?.mozno);
-    if (naZmenu.length || nemenitelne.length) {
-      const riadky = [
-        t("Faktúry so starším dátumom vystavenia: {n}. Faktúra sa odosiela dnes — dátum vystavenia by mal byť aktuálny.", {
-          n: naZmenu.length + nemenitelne.length,
-        }),
-        naZmenu.length
-          ? t("Dátum vystavenia sa zmení na dnes pri {n} z nich, splatnosť sa posunie o rovnaký počet dní a dátum dodania ostáva.", { n: naZmenu.length })
-          : "",
-        nemenitelne.length
-          ? t("Faktúry, ktorým sa dátum zmeniť nedá (uzamknuté obdobie alebo export do účtovníctva): {n}. Hromadne sa neodošlú — pošlite ich jednotlivo z detailu faktúry.", { n: nemenitelne.length })
-          : "",
-      ].filter(Boolean);
-      const ano = await potvrd(riadky.join("\n"), {
-        potvrdit: naZmenu.length ? t("Zmeniť dátum vystavenia na dnes a odoslať") : t("Odoslať ostatné"),
-        nebezpecne: false,
-      });
-      if (!ano) return;
-    }
-    const preskocit = new Set(nemenitelne.map((r: any) => r.id));
-    const menit = new Set<string>(naZmenu.map((r: any) => r.id));
-    const naOdoslanie = targets.filter((r: any) => !preskocit.has(r.id));
-    if (!naOdoslanie.length) {
-      toast.error(prazdne);
-      return;
-    }
+    // Starší dátum neblokuje — zmena na dnes alebo odoslanie s pôvodným dátumom.
+    const volba = await rozhodniOStarychDatumoch(
+      kontroly,
+      targets.map((r: any) => r.id),
+      t as any,
+    );
+    if (!volba) return;
+    const { menit, ponechat } = volba;
+    const naOdoslanie = targets;
     setOdosielam(true);
     setPriebeh({ current: 0, total: naOdoslanie.length });
     let ok = 0,
@@ -446,7 +429,13 @@ function ProformaListPage() {
       const inv = naOdoslanie[i];
       try {
         if (menit.has(inv.id)) await zmenDatumFn({ data: { invoiceId: inv.id } });
-        await emailFn({ data: { invoiceId: inv.id, recipient_email: inv.customer_email } });
+        await emailFn({
+          data: {
+            invoiceId: inv.id,
+            recipient_email: inv.customer_email,
+            potvrdeny_stary_datum: ponechat.has(inv.id) || undefined,
+          },
+        });
         ok++;
       } catch (e) {
         console.error("bulk email failed", inv.id, e);

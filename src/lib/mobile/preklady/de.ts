@@ -1193,6 +1193,8 @@ export const de: Partial<Record<Kluc, string>> = {
   "datum.zmenitAOdoslat": "Rechnungsdatum auf heute ändern und senden",
   "datum.nedaSa": "Das Rechnungsdatum kann nicht geändert werden — der Zeitraum ist gesperrt oder die Rechnung ist bereits in der Buchhaltung.",
   "datum.odoslatSDatumom": "Mit Datum {datum} senden",
+  "datum.ponechat": "Ursprüngliches Datum behalten",
+  "datum.odoslatSPovodnym": "Rechnung mit dem ursprünglichen Rechnungsdatum {datum} senden? Zum Beispiel eine Rechnung für den Vormonat.",
   "datum.zmeneny": "Das Rechnungsdatum wurde auf heute geändert.",
   "datum.chybaZmeny": "Das Rechnungsdatum konnte nicht geändert werden.",
   // Banka (označenie bez dokladu), prijaté faktúry a úhrady, komentár/stav/štítky, šablóna mailu — 2026-10-28.

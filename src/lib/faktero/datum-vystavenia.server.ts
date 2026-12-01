@@ -34,7 +34,7 @@ export class StaryDatumVystavenia extends Error {
   constructor(k: KontrolaDatumu) {
     super(
       k.mozno
-        ? `Dátum vystavenia ${datumSk(k.datum)} nie je dnešný. Pred prvým odoslaním ho zmeňte na dnes (${datumSk(k.dnes)}).`
+        ? `Dátum vystavenia ${datumSk(k.datum)} nie je dnešný. Zmeňte ho na dnes (${datumSk(k.dnes)}) alebo potvrďte odoslanie s pôvodným dátumom.`
         : `Dátum vystavenia ${datumSk(k.datum)} nie je dnešný a zmeniť sa nedá. Odoslanie s pôvodným dátumom treba výslovne potvrdiť.`,
     );
     this.name = "StaryDatumVystavenia";
@@ -87,10 +87,10 @@ export async function kontrolaPredOdoslanim(
 }
 
 /**
- * Pustí prvé odoslanie len s dnešným dátumom vystavenia.
- *
- * `potvrdenyStaryDatum` platí iba pre doklad, ktorý sa zmeniť nedá — keď sa
- * dá, príznak nepomôže a dátum treba najprv zmeniť.
+ * Pred prvým odoslaním so starším dátumom vystavenia chce výslovné rozhodnutie:
+ * buď zmeniť dátum na dnes, alebo potvrdiť pôvodný (`potvrdenyStaryDatum`).
+ * Od 1. 12. 2026 sa pôvodný dátum dá potvrdiť vždy — faktúry za minulý mesiac
+ * sa vystavujú so starším dátumom zámerne (Patrik), okno len upozorní.
  */
 export async function overDatumPredOdoslanim(
   invoiceId: string,
@@ -99,7 +99,7 @@ export async function overDatumPredOdoslanim(
 ): Promise<void> {
   const k = await kontrolaPredOdoslanim(invoiceId, companyId);
   if (!k.treba) return;
-  if (!k.mozno && potvrdenyStaryDatum) return;
+  if (potvrdenyStaryDatum) return;
   throw new StaryDatumVystavenia(k);
 }
 

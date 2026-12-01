@@ -176,12 +176,13 @@ const sections: HelpSection[] = [
           variabilný symbol — naskenuje ho v mobilnom bankovníctve.
         </p>
         <p>
-          Pri <strong>prvom odoslaní</strong> (e-mailom aj eFaktúrou) musí byť dátum vystavenia
-          dnešný. Keď ste faktúru vystavili skôr a posielate ju až dnes, Faktero to oznámi a ponúkne{" "}
+          Pri <strong>prvom odoslaní</strong> faktúry so starším dátumom vystavenia (e-mailom aj
+          eFaktúrou) Faktero upozorní a ponúkne{" "}
           <strong>Zmeniť dátum vystavenia na dnes a odoslať</strong> — splatnosť sa posunie o
-          rovnaký počet dní, dátum dodania aj číslo faktúry ostávajú. Faktúru z uzamknutého obdobia
-          alebo už vyvezenú do účtovníctva zmeniť nemožno; tá sa odošle s pôvodným dátumom až po
-          výslovnom potvrdení.
+          rovnaký počet dní, dátum dodania aj číslo faktúry ostávajú. Keď faktúru vystavujete
+          zámerne so starším dátumom (napríklad za minulý mesiac), zvoľte{" "}
+          <strong>Odoslať s dátumom</strong> a odíde s pôvodným dátumom. Faktúra z uzamknutého
+          obdobia alebo už vyvezená do účtovníctva sa dá odoslať len s pôvodným dátumom.
         </p>
       </>
     ),

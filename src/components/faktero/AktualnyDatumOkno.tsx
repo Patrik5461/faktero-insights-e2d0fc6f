@@ -15,12 +15,12 @@ import {
 export type VysledokDatumu = { zmenene: boolean; potvrdenyStaryDatum: boolean } | null;
 
 /**
- * Pred prvým odoslaním faktúry: dátum vystavenia musí byť dnešný.
+ * Pred prvým odoslaním faktúry so starším dátumom vystavenia.
  *
  * `over(id)` sa opýta servera; keď je dátum starší, ukáže okno a počká na
- * rozhodnutie. Bez zmeny dátumu odoslanie nepokračuje — pôvodný dátum sa dá
- * potvrdiť len pri doklade, ktorý sa zmeniť nedá (uzamknuté obdobie, export).
- * Server rovnaké pravidlo kontroluje znova.
+ * rozhodnutie: zmeniť dátum na dnes, alebo odoslať s pôvodným dátumom
+ * (od 1. 12. 2026 vždy — faktúry za minulý mesiac). Doklad, ktorý sa zmeniť
+ * nedá (uzamknuté obdobie, export), má len druhú možnosť.
  */
 export function useAktualnyDatum(): {
   over: (invoiceId: string) => Promise<VysledokDatumu>;
@@ -144,6 +144,11 @@ export function AktualnyDatumOkno({
               </li>
             )}
           </ul>
+        ) : null}
+        {k.mozno ? (
+          <p className="text-sm text-muted-foreground">
+            {t("Ak faktúru vystavujete zámerne so starším dátumom (napríklad za minulý mesiac), odošlite ju s dátumom {datum}.", { datum })}
+          </p>
         ) : (
           <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200">
             {t(k.dovod ?? "Dátum vystavenia sa zmeniť nedá.", {
@@ -166,13 +171,16 @@ export function AktualnyDatumOkno({
           <Button variant="outline" onClick={zrus} disabled={pracujem}>
             {t("Zrušiť")}
           </Button>
-          {k.mozno ? (
+          <Button
+            variant={k.mozno ? "outline" : "default"}
+            onClick={() => onHotovo({ zmenene: false, potvrdenyStaryDatum: true })}
+            disabled={pracujem}
+          >
+            {t("Odoslať s dátumom {datum}", { datum })}
+          </Button>
+          {k.mozno && (
             <Button onClick={zmen} disabled={pracujem}>
               {pracujem ? t("Mením dátum…") : t("Zmeniť dátum vystavenia na dnes a odoslať")}
-            </Button>
-          ) : (
-            <Button onClick={() => onHotovo({ zmenene: false, potvrdenyStaryDatum: true })}>
-              {t("Odoslať s dátumom {datum}", { datum })}
             </Button>
           )}
         </div>

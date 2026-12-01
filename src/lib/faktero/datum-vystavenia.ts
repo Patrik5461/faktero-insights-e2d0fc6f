@@ -2,12 +2,13 @@
   Dátum vystavenia pri prvom odoslaní.
 
   Faktúra vystavená včera a odoslaná až dnes nesie dátum, ktorý nesedí s tým,
-  kedy ju odberateľ dostal. Pri prvom odoslaní (e-mailom aj eFaktúrou) sa preto
-  dátum vystavenia musí prepísať na dnešok — bez toho odoslanie neprejde.
+  kedy ju odberateľ dostal. Pri prvom odoslaní (e-mailom aj eFaktúrou) preto
+  okno upozorní a ponúkne zmenu na dnešok.
 
-  Výnimkou je doklad, ktorý sa zmeniť nedá (uzamknuté obdobie, už vyvezený do
-  účtovníctva): vtedy sa smie odoslať s pôvodným dátumom, ale len po výslovnom
-  potvrdení. Inak by sa taká faktúra nedala poslať nikdy.
+  Od 1. 12. 2026 sa dá vždy odoslať aj s pôvodným dátumom, po výslovnom
+  potvrdení — faktúry za minulý mesiac sa vystavujú so starším dátumom
+  zámerne. Doklad, ktorý sa zmeniť nedá (uzamknuté obdobie, export do
+  účtovníctva), má len túto druhú možnosť.
 
   Tu je len čistá logika — rovnaké pravidlo používa okno na webe, appka aj
   server, ktorý odoslanie bez zmeny dátumu odmietne.

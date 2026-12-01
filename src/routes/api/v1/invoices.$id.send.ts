@@ -9,7 +9,7 @@ const Body = z.object({
     Prvé odoslanie so starším dátumom vystavenia sa odmietne (409
     issue_date_in_past). `update_issue_date` ho pred odoslaním zmení na dnes
     (splatnosť sa posunie o rovnaký počet dní), `keep_issue_date` pošle doklad
-    s pôvodným dátumom — len keď sa zmeniť nedá (uzamknuté obdobie, export).
+    s pôvodným dátumom (napr. faktúry za minulý mesiac; pri zámku či exporte jediná možnosť).
   */
   update_issue_date: z.boolean().optional(),
   keep_issue_date: z.boolean().optional(),
@@ -62,11 +62,11 @@ export const Route = createFileRoute("/api/v1/invoices/$id/send")({
                   409,
                 );
               }
-            } else if (!(!kontrola.mozno && parsed.data.keep_issue_date)) {
+            } else if (!parsed.data.keep_issue_date) {
               return err(
                 "issue_date_in_past",
                 kontrola.mozno
-                  ? 'Dátum vystavenia nie je dnešný. Pošlite požiadavku znova s "update_issue_date": true — dátum sa zmení na dnes a splatnosť sa posunie o rovnaký počet dní.'
+                  ? 'Dátum vystavenia nie je dnešný. Pošlite požiadavku znova s "update_issue_date": true — dátum sa zmení na dnes a splatnosť sa posunie o rovnaký počet dní — alebo s "keep_issue_date": true, ak má faktúra ísť s pôvodným dátumom.'
                   : `Dátum vystavenia nie je dnešný a zmeniť sa nedá (${kontrola.dovod?.replace("{datum}", kontrola.zamknuteDo ?? "")}). Odoslať s pôvodným dátumom sa dá s \"keep_issue_date\": true.`,
                 409,
                 {
