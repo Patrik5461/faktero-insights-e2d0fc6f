@@ -360,8 +360,8 @@ export default {
   "Áno. Faktúry, odberateľov aj prijaté doklady prenesiete zo SuperFaktúry, iDokladu, Pohody, Money S3, Omegy, KROSu aj Doklada — bez straty histórie.":
     "Ano. Faktury, odběratele i přijaté doklady přenesete ze SuperFaktúry, iDokladu, Pohody, Money S3, Omegy, KROSu i Doklada — bez ztráty historie.",
   "Máte API?": "Máte API?",
-  "Áno. REST API s test / live režimom, Bearer autentifikáciou, idempotenciou cez external_id a real-time webhookmi. Dostupné v pláne Business a Enterprise.":
-    "Ano. REST API s test / live režimem, Bearer autentizací, idempotencí přes external_id a real-time webhooky. Dostupné v plánu Business a Enterprise.",
+  "Áno. REST API s test / live režimom, Bearer autentifikáciou, idempotenciou cez external_id a real-time webhookmi. Dostupné v pláne Premium a Enterprise.":
+    "Ano. REST API s test / live režimem, Bearer autentizací, idempotencí přes external_id a real-time webhooky. Dostupné v plánu Premium a Enterprise.",
   "Koľko stojí odoslanie eFaktúry?": "Kolik stojí odeslání e-faktury?",
   "Nič extra — eFaktúra cez Peppol je zahrnutá v cene každého plánu Faktero. Žiadne skryté poplatky za odoslanú faktúru.":
     "Nic navíc — e-faktura přes Peppol je zahrnuta v ceně každého plánu Faktero. Žádné skryté poplatky za odeslanou fakturu.",
