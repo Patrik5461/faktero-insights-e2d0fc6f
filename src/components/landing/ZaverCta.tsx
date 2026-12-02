@@ -8,7 +8,7 @@ export function ZaverCta() {
   const { t } = useT();
   return (
     <Section padding="none" className="pb-20 md:pb-[100px]" aria-labelledby="zaver-cta-nadpis">
-      <div className="relative overflow-hidden rounded-[28px] border border-[rgba(67,224,140,0.25)] bg-[#0b140f] px-5 py-16 text-center sm:px-8 md:rounded-[32px] md:py-[88px]">
+      <div className="relative overflow-hidden rounded-[28px] border border-lm-mint/[0.25] bg-lm-surface-mint px-5 py-16 text-center sm:px-8 md:rounded-[32px] md:py-[88px]">
         <Glow
           color="rgba(67, 224, 140, 0.45)"
           width={700}

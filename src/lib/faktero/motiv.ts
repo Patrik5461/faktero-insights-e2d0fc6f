@@ -56,6 +56,16 @@ export function vyslednyMotiv(volba: Motiv, systemTmavy: boolean): "svetly" | "t
 }
 
 /**
+ * Úvodná stránka (/) je navrhnutá ako tmavá (FAK-675). Kto si režim nevybral
+ * („Podľa systému“), vidí ju tmavú; svetlú dostane len po výslovnej voľbe
+ * „Svetlý“ (Patrik 2. 12. 2026). Ostatné stránky sa riadia systémom ako doteraz.
+ */
+export function motivStranky(volba: Motiv, systemTmavy: boolean, cesta: string): "svetly" | "tmavy" {
+  if (volba === "system" && cesta === "/") return "tmavy";
+  return vyslednyMotiv(volba, systemTmavy);
+}
+
+/**
  * Nasadí motív na stránku.
  *
  * Trieda ide na `<html>`, nie na `<body>`: variant je definovaný ako
@@ -67,7 +77,8 @@ export function vyslednyMotiv(volba: Motiv, systemTmavy: boolean): "svetly" | "t
  */
 export function nasadMotiv(volba: Motiv): void {
   try {
-    const tmavy = vyslednyMotiv(volba, systemChceTmavy()) === "tmavy";
+    const cesta = typeof location !== "undefined" ? location.pathname : "";
+    const tmavy = motivStranky(volba, systemChceTmavy(), cesta) === "tmavy";
     const koren = document.documentElement;
     koren.classList.toggle("dark", tmavy);
     koren.style.colorScheme = tmavy ? "dark" : "light";
@@ -147,7 +158,7 @@ export function sledujSystem(dajVolbu: () => Motiv): () => void {
  */
 export const SKRIPT_DO_HLAVICKY = `(function(){try{
 var v=localStorage.getItem(${JSON.stringify(KLUC_MOTIVU)})||${JSON.stringify(VYCHODZI)};
-var t=v==="tmavy"||(v==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);
+var t=v==="tmavy"||(v==="system"&&(location.pathname==="/"||matchMedia("(prefers-color-scheme: dark)").matches));
 var k=document.documentElement;
 k.classList.toggle("dark",t);k.style.colorScheme=t?"dark":"light";
 }catch(e){}})();`;

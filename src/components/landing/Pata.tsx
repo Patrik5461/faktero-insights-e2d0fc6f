@@ -26,7 +26,7 @@ export function Pata() {
 
         <div className="grid grid-cols-2 gap-8 border-t border-lm-border pt-12 md:grid-cols-[1.6fr_repeat(4,minmax(0,1fr))]">
           <div className="col-span-2 flex max-w-xs flex-col gap-2.5 md:col-span-1">
-            <div className="text-xl font-bold tracking-[-0.02em] text-white">{t(PATA.nazov)}</div>
+            <div className="text-xl font-bold tracking-[-0.02em] text-lm-strong">{t(PATA.nazov)}</div>
             <p>{t(PATA.popis)}</p>
           </div>
           {PATA_STLPCE.map((stlpec) => (
@@ -78,7 +78,7 @@ export function Pata() {
         >
           <span className="lm-mono text-[11px] text-lm-muted-2">{t(PATA.platby.label)}</span>
           {/* Logá majú tmavé farby — svetlý podklad, aby boli čitateľné na tmavom pozadí. */}
-          <span className="inline-flex items-center gap-3 rounded-full bg-white/90 px-3 py-1.5">
+          <span className="inline-flex items-center gap-3 rounded-full bg-white/90 px-3 py-1.5 ring-1 ring-[var(--lm-pill-ring)]">
             {PATA.platby.loga.map((l) => (
               <img
                 key={l.src}

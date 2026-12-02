@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { nacitajMotiv, nasadMotiv } from "@/lib/faktero/motiv";
 import { PublicSupportWidget } from "@/components/faktero/PublicSupportWidget";
 import { zoznamPartnerovPublic } from "@/lib/partneri.functions";
 import { preloz } from "@/lib/i18n/jazyk";
@@ -88,6 +90,17 @@ export const Route = createFileRoute("/")({
 function Landing() {
   // Partneri idú z loadera (vykreslené už na serveri, pás neposkakuje).
   const { partneri } = Route.useLoaderData();
+  /*
+    Úvod je bez výslovnej voľby tmavý (motivStranky). Pri príchode z inej
+    stránky bez reloadu treba motív nasadiť znova, a pri odchode vrátiť ten,
+    ktorý platí pre ďalšiu stránku (adresa sa mení pred odpojením — preto timeout).
+  */
+  useEffect(() => {
+    nasadMotiv(nacitajMotiv());
+    return () => {
+      setTimeout(() => nasadMotiv(nacitajMotiv()), 0);
+    };
+  }, []);
   return (
     <>
       <div className="lm min-h-screen overflow-x-clip">

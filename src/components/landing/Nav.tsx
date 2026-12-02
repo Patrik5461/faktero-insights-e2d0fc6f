@@ -71,7 +71,7 @@ const ODKAZY: Polozka[] = [
   { label: "Kontakt", href: "/kontakt" },
 ];
 
-/** Svetlá verzia loga (landing je vždy tmavý, aj keď má web svetlý motív). */
+/** Logo podľa režimu: svetlá verzia na tmavom landingu, tmavá na svetlom. */
 function LogoLanding() {
   const ciapka = jeVianocneObdobie();
   return (
@@ -85,7 +85,17 @@ function LogoLanding() {
         width={480}
         height={114}
         decoding="async"
-        className="h-6 w-auto object-contain sm:h-7"
+        className="hidden h-6 w-auto object-contain sm:h-7 dark:block"
+      />
+      <img
+        src="/faktero-logo-full.png"
+        srcSet="/faktero-logo-full-480.png 480w, /faktero-logo-full.png 1600w"
+        sizes="120px"
+        alt="Faktero"
+        width={480}
+        height={114}
+        decoding="async"
+        className="h-6 w-auto object-contain sm:h-7 dark:hidden"
       />
     </span>
   );
@@ -111,7 +121,7 @@ export function LandingNav() {
 
   return (
     <header className="sticky top-[14px] z-40 px-3 sm:px-4 print:hidden">
-      <div className="mx-auto flex max-w-[1100px] items-center gap-3 rounded-full border border-white/[0.09] bg-[rgba(13,20,17,0.72)] py-1.5 pr-1.5 pl-4 backdrop-blur-[14px] sm:gap-6 sm:py-2 sm:pr-2 sm:pl-5">
+      <div className="mx-auto flex max-w-[1100px] items-center gap-3 rounded-full border border-lm-ink/[0.09] bg-lm-nav py-1.5 pr-1.5 pl-4 backdrop-blur-[14px] sm:gap-6 sm:py-2 sm:pr-2 sm:pl-5">
         <Link to="/" className="flex shrink-0 items-center rounded-full" aria-label="Faktero">
           <LogoLanding />
         </Link>
@@ -125,7 +135,7 @@ export function LandingNav() {
             <div key={s.label} className="group relative">
               <Link
                 to={s.href}
-                className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-2 text-lm-link transition-colors hover:bg-white/5 hover:text-lm-text"
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-2 text-lm-link transition-colors hover:bg-lm-ink/5 hover:text-lm-text"
               >
                 {t(s.label)}
                 <ChevronDown
@@ -135,10 +145,10 @@ export function LandingNav() {
               </Link>
               {/* Podmenu: myšou aj klávesnicou (focus-within). */}
               <div className="invisible absolute top-full left-0 z-50 translate-y-1 pt-2 opacity-0 transition-all group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
-                <div className="min-w-[240px] rounded-2xl border border-lm-border bg-lm-surface p-2 shadow-[0_20px_60px_rgba(0,0,0,0.5)]">
+                <div className="min-w-[240px] rounded-2xl border border-lm-border bg-lm-surface p-2 shadow-[0_20px_60px_var(--lm-shadow-50)]">
                   <Link
                     to={s.href}
-                    className="block rounded-xl px-3 py-2 text-sm font-semibold text-lm-accent hover:bg-white/5"
+                    className="block rounded-xl px-3 py-2 text-sm font-semibold text-lm-accent hover:bg-lm-ink/5"
                   >
                     {t("Prehľad — {nazov}", { nazov: t(s.label) })}
                   </Link>
@@ -147,7 +157,7 @@ export function LandingNav() {
                     <Link
                       key={it.href + it.label}
                       to={it.href}
-                      className="block rounded-xl px-3 py-2 text-sm text-lm-link hover:bg-white/5 hover:text-lm-text"
+                      className="block rounded-xl px-3 py-2 text-sm text-lm-link hover:bg-lm-ink/5 hover:text-lm-text"
                     >
                       {t(it.label)}
                     </Link>
@@ -160,7 +170,7 @@ export function LandingNav() {
             <Link
               key={o.href}
               to={o.href}
-              className="whitespace-nowrap rounded-full px-3 py-2 text-lm-link transition-colors hover:bg-white/5 hover:text-lm-text"
+              className="whitespace-nowrap rounded-full px-3 py-2 text-lm-link transition-colors hover:bg-lm-ink/5 hover:text-lm-text"
             >
               {t(o.label)}
             </Link>
@@ -171,12 +181,12 @@ export function LandingNav() {
           {/* Jazyk a motív — v pilulke od 1200 px, užšie sú v rozbaľovacom menu. */}
           <div className="hidden items-center gap-1.5 min-[1200px]:flex">
             <PrepinacJazyka className="h-9! rounded-full! border-lm-border-strong! font-lm-mono text-lm-muted! hover:text-lm-text!" />
-            <TlacidloMotivu className="rounded-full! border-lm-border-strong! text-lm-muted! hover:bg-white/5! hover:text-lm-text!" />
+            <TlacidloMotivu className="rounded-full! border-lm-border-strong! text-lm-muted! hover:bg-lm-ink/5! hover:text-lm-text!" />
           </div>
           {/* Prihlásenie je viditeľné vždy, aj na telefóne. */}
           <Link
             to="/prihlasenie"
-            className="inline-flex min-h-[40px] items-center whitespace-nowrap rounded-full px-3 text-lm-text transition-colors hover:bg-white/5 sm:min-h-[44px] sm:px-3.5"
+            className="inline-flex min-h-[40px] items-center whitespace-nowrap rounded-full px-3 text-lm-text transition-colors hover:bg-lm-ink/5 sm:min-h-[44px] sm:px-3.5"
           >
             <span className="sm:hidden">{t("Prihlásiť sa")}</span>
             <span className="hidden sm:inline">{t("Prihlásenie")}</span>
@@ -195,7 +205,7 @@ export function LandingNav() {
             aria-expanded={otvorene}
             aria-controls={panelId}
             aria-label={t("Otvoriť menu")}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-lm-border-strong text-lm-text transition-colors hover:bg-white/5 min-[1200px]:hidden"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-lm-border-strong text-lm-text transition-colors hover:bg-lm-ink/5 min-[1200px]:hidden"
           >
             {otvorene ? (
               <X aria-hidden="true" className="h-4 w-4" />
@@ -210,11 +220,11 @@ export function LandingNav() {
       <div
         id={panelId}
         hidden={!otvorene}
-        className="mx-auto mt-2 max-h-[calc(100dvh-90px)] max-w-[1100px] overflow-y-auto rounded-3xl border border-lm-border bg-lm-surface/95 p-3 shadow-[0_30px_80px_rgba(0,0,0,0.6)] backdrop-blur-[14px] min-[1200px]:hidden"
+        className="mx-auto mt-2 max-h-[calc(100dvh-90px)] max-w-[1100px] overflow-y-auto rounded-3xl border border-lm-border bg-lm-surface/95 p-3 shadow-[0_30px_80px_var(--lm-shadow-60)] backdrop-blur-[14px] min-[1200px]:hidden"
       >
         <div className="mb-2 flex items-center justify-end gap-2">
           <PrepinacJazyka className="h-9! rounded-full! border-lm-border-strong! font-lm-mono text-lm-muted! hover:text-lm-text!" />
-          <TlacidloMotivu className="rounded-full! border-lm-border-strong! text-lm-muted! hover:bg-white/5! hover:text-lm-text!" />
+          <TlacidloMotivu className="rounded-full! border-lm-border-strong! text-lm-muted! hover:bg-lm-ink/5! hover:text-lm-text!" />
         </div>
         <Link to="/registracia" onClick={zavri} className="lm-btn-primary mb-2 w-full shadow-none!">
           {t("Vyskúšať zdarma")}
@@ -239,7 +249,7 @@ export function LandingNav() {
                     aria-expanded={otvorena}
                     aria-controls={podId}
                     aria-label={`${t("Rozbaliť")}: ${t(s.label)}`}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-full text-lm-muted hover:bg-white/5"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-full text-lm-muted hover:bg-lm-ink/5"
                   >
                     <ChevronDown
                       aria-hidden="true"
@@ -253,7 +263,7 @@ export function LandingNav() {
                       key={it.href + it.label}
                       to={it.href}
                       onClick={zavri}
-                      className="block rounded-lg px-3 py-2 text-sm text-lm-muted hover:bg-white/5 hover:text-lm-text"
+                      className="block rounded-lg px-3 py-2 text-sm text-lm-muted hover:bg-lm-ink/5 hover:text-lm-text"
                     >
                       {t(it.label)}
                     </Link>

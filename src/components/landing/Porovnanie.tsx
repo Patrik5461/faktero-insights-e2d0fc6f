@@ -39,7 +39,7 @@ function Bunka({ v, t, faktero }: { v: BunkaPorovnania; t: T; faktero?: boolean 
   if (v === false) {
     return (
       <>
-        <X aria-hidden="true" className="mx-auto h-[18px] w-[18px] text-[#4a5550]" />
+        <X aria-hidden="true" className="mx-auto h-[18px] w-[18px] text-lm-off" />
         <span className="sr-only">{t("Nie")}</span>
       </>
     );
@@ -59,7 +59,7 @@ export function Porovnanie() {
   const th = "px-[22px] py-[18px] font-medium";
   // Prvý stĺpec: na mobile užší a prilepený vľavo s nepriehľadným pozadím.
   const prvy =
-    "sticky left-0 z-[1] w-[150px] min-w-[150px] max-w-[150px] bg-lm-surface-2 md:w-auto md:max-w-none !px-4 shadow-[1px_0_0_rgba(255,255,255,0.08)] sm:!px-[22px] md:static md:shadow-none";
+    "sticky left-0 z-[1] w-[150px] min-w-[150px] max-w-[150px] bg-lm-surface-2 md:w-auto md:max-w-none !px-4 shadow-[1px_0_0_var(--lm-border)] sm:!px-[22px] md:static md:shadow-none";
 
   return (
     <Section id="porovnanie" className="pt-0 md:pt-0">
@@ -83,7 +83,7 @@ export function Porovnanie() {
                   scope="col"
                   className={cn(
                     th,
-                    "w-[18%] bg-lm-accent/[0.07] text-center font-semibold text-lm-accent",
+                    "w-[18%] bg-lm-mint/[0.07] text-center font-semibold text-lm-accent",
                   )}
                 >
                   {t(stlpecFaktero)}
@@ -98,14 +98,14 @@ export function Porovnanie() {
             </thead>
             <tbody>
               {POROVNANIE.map((r) => (
-                <tr key={r.label} className="border-t border-white/[0.06]">
+                <tr key={r.label} className="border-t border-lm-ink/[0.06]">
                   <th
                     scope="row"
-                    className={cn("py-3.5 text-left font-normal text-[#d6ded8]", prvy)}
+                    className={cn("py-3.5 text-left font-normal text-lm-soft", prvy)}
                   >
                     {t(r.label)}
                   </th>
-                  <td className="bg-lm-accent/[0.07] px-2 py-3.5 md:px-[22px] text-center text-sm font-semibold text-lm-accent">
+                  <td className="bg-lm-mint/[0.07] px-2 py-3.5 md:px-[22px] text-center text-sm font-semibold text-lm-accent">
                     <Bunka v={r.faktero} t={t} faktero />
                   </td>
                   <td className="px-2 py-3.5 text-center text-sm text-lm-muted-2 md:px-[22px]">

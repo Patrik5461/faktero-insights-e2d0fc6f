@@ -20,7 +20,7 @@ function KartaPlanu({ p }: { p: Plan }) {
       aria-labelledby={nazovId}
       className={cn(
         "flex h-full flex-col gap-[22px] rounded-[23px] p-8",
-        p.featured ? "bg-[#0b140f]" : "lm-card rounded-3xl",
+        p.featured ? "bg-lm-surface-mint" : "lm-card rounded-3xl",
       )}
     >
       <div>
@@ -29,7 +29,7 @@ function KartaPlanu({ p }: { p: Plan }) {
             {t(p.name)}
           </h3>
           {p.featured && (
-            <Mono className="rounded-full bg-lm-accent/[0.14] px-2.5 py-[5px] text-[11px] uppercase tracking-[0.06em] text-lm-accent">
+            <Mono className="rounded-full bg-lm-mint/[0.14] px-2.5 py-[5px] text-[11px] uppercase tracking-[0.06em] text-lm-accent">
               {t(CENNIK_STITOK)}
             </Mono>
           )}
@@ -48,7 +48,7 @@ function KartaPlanu({ p }: { p: Plan }) {
         )}
         {p.period && <span className="text-lm-muted-2">{t(p.period)}</span>}
       </div>
-      <ul className="flex flex-grow flex-col gap-[11px] text-[15px] text-[#d6ded8]">
+      <ul className="flex flex-grow flex-col gap-[11px] text-[15px] text-lm-soft">
         {p.features.map((f) => (
           <li key={f} className="flex items-start gap-2">
             <Check aria-hidden="true" className="mt-[3px] h-4 w-4 shrink-0 text-lm-accent" />
@@ -84,7 +84,7 @@ export function Cennik() {
             <div
               key={p.name}
               className="relative rounded-3xl p-px shadow-[0_20px_80px_rgba(67,224,140,0.18)]"
-              style={{ background: "linear-gradient(180deg, #43e08c, rgba(67, 224, 140, 0.1))" }}
+              style={{ background: "linear-gradient(180deg, var(--lm-mint), color-mix(in srgb, var(--lm-mint) 10%, transparent))" }}
             >
               <KartaPlanu p={p} />
             </div>

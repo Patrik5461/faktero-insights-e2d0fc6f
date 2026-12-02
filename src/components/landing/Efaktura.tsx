@@ -19,7 +19,7 @@ export function EfakturaSekcia() {
         className="left-1/2 top-0 -translate-x-1/2"
       />
       <div className="relative flex flex-col items-center gap-5 text-center">
-        <span className="lm-mono rounded-full border border-[rgba(245,177,76,0.3)] px-3.5 py-1.5 text-xs uppercase tracking-[0.12em] text-lm-warn">
+        <span className="lm-mono rounded-full border border-lm-amber/[0.3] px-3.5 py-1.5 text-xs uppercase tracking-[0.12em] text-lm-warn">
           {t(EFAKTURA.eyebrow)}
         </span>
         <h2 className="max-w-[900px] text-balance">
@@ -41,7 +41,7 @@ export function EfakturaSekcia() {
             {EFAKTURA.stitky.map((s) => (
               <li
                 key={s}
-                className="rounded-full border border-white/10 px-2.5 py-1 text-xs text-lm-link"
+                className="rounded-full border border-lm-ink/10 px-2.5 py-1 text-xs text-lm-link"
               >
                 {s}
               </li>
@@ -67,7 +67,7 @@ export function EfakturaSekcia() {
           </ButtonAnchor>
           <Link
             to={EFAKTURA.ctaKontrola.to}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-3 text-[15px] font-semibold text-lm-accent hover:text-[#7aeeb0]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-3 text-[15px] font-semibold text-lm-accent hover:text-lm-accent-hover"
           >
             {t(EFAKTURA.ctaKontrola.label)} <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
@@ -118,7 +118,7 @@ export function Odpocet() {
     jednotka,
     hodnota: hodnoty ? String(hodnoty[i]).padStart(2, "0") : "—",
     // Sekundy v teplej farbe ako v návrhu.
-    farba: i === 3 ? "text-lm-warn" : "text-white",
+    farba: i === 3 ? "text-lm-warn" : "text-lm-strong",
   }));
 
   return (

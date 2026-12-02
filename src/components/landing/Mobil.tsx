@@ -94,21 +94,21 @@ function Telefon({ t }: { t: T }) {
         className="left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
       />
       <div
-        className="relative w-[300px] max-w-full rounded-[46px] p-2.5 shadow-[0_40px_90px_rgba(0,0,0,0.6)]"
-        style={{ background: "linear-gradient(160deg, #2a332d, #0b120e)" }}
+        className="lm-tmave relative w-[300px] max-w-full rounded-[46px] p-2.5 shadow-[0_40px_90px_var(--lm-device-shadow)]"
+        style={{ background: "linear-gradient(160deg, var(--lm-dot), var(--lm-surface-2))" }}
       >
         <div className="flex min-h-[540px] flex-col gap-2.5 rounded-[37px] bg-lm-surface-2 px-3.5 pb-5 pt-[30px]">
           {/* Výrez displeja */}
           <div
             aria-hidden="true"
-            className="mx-auto -mt-4 mb-2 h-1.5 w-16 rounded-full bg-white/15"
+            className="mx-auto -mt-4 mb-2 h-1.5 w-16 rounded-full bg-lm-ink/15"
           />
           <Mono className="px-1.5 text-[11px] uppercase tracking-[0.08em] text-lm-faint">
             {t(MOBIL_TELEFON.dnes)}
           </Mono>
           <div
             className="rounded-[18px] p-4 text-lm-on-accent"
-            style={{ background: "linear-gradient(135deg, #43e08c, #1fae66)" }}
+            style={{ background: "linear-gradient(135deg, var(--lm-mint), #1fae66)" }}
           >
             {suma ? (
               <>
@@ -158,7 +158,7 @@ export function Mobil() {
             <li key={nazov} className="flex gap-3">
               <span
                 aria-hidden="true"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-lm-accent/10 text-lm-accent"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-lm-mint/10 text-lm-accent"
               >
                 <Ikona className="h-4 w-4" />
               </span>

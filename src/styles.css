@@ -970,11 +970,29 @@ main:has([data-plna-sirka]) :is([data-w-hlavicka-stranky], [data-obsah-stranky])
   --color-lm-accent: var(--lm-accent);
   --color-lm-on-accent: var(--lm-on-accent);
   --color-lm-warn: var(--lm-warn);
+  /* Pomocné farby pre svetlý aj tmavý režim (pozri nižšie). */
+  --color-lm-mint: var(--lm-mint);
+  --color-lm-amber: var(--lm-amber);
+  --color-lm-ink: var(--lm-ink);
+  --color-lm-sink: var(--lm-sink);
+  --color-lm-strong: var(--lm-strong);
+  --color-lm-soft: var(--lm-soft);
+  --color-lm-accent-hover: var(--lm-accent-hover);
+  --color-lm-tile: var(--lm-tile);
+  --color-lm-surface-mint: var(--lm-surface-mint);
+  --color-lm-dot: var(--lm-dot);
+  --color-lm-off: var(--lm-off);
+  --color-lm-nav: var(--lm-nav-bg);
   --font-lm-sans: var(--lm-font-sans);
   --font-lm-mono: var(--lm-font-mono);
 }
 
-.lm {
+/* Režim určuje trieda `dark` na <html>: tmavé hodnoty sú základ (platia pri
+   html.dark), svetlé ich prepíšu pri <html> bez `dark`. `.lm-tmave` vráti
+   tmavú sadu vnútri svetlej stránky — pre „zariadenia“ (kód, telefón). */
+.lm,
+.lm-tmave {
+  --lm-scheme: dark;
   --lm-bg: #070b09;
   --lm-surface: #0d1411;
   --lm-surface-2: #0b120e;
@@ -986,13 +1004,99 @@ main:has([data-plna-sirka]) :is([data-w-hlavicka-stranky], [data-obsah-stranky])
   --lm-faint: #6f7d74;
   /* Svetlejší text odkazov v pätičke a navigácii (z návrhu). */
   --lm-link: #b7c1ba;
+  /* Mint na text a ikony; `--lm-mint` je vždy svetlý mint na výplne a tónovanie. */
   --lm-accent: #43e08c;
   --lm-accent-hover: #7aeeb0;
+  --lm-mint: #43e08c;
+  --lm-mint-hover: #7aeeb0;
   --lm-on-accent: #04140b;
+  /* Oranžová eFaktúry: `--lm-warn` na text, `--lm-amber` na výplne. */
   --lm-warn: #f5b14c;
+  --lm-amber: #f5b14c;
+  /* Farba popredia na jemné tónovanie (bg-lm-ink/5 = biela 5 %) a „jamka“ (bg-lm-sink/35). */
+  --lm-ink: #ffffff;
+  --lm-sink: #000000;
+  /* text-white a #d6ded8 z návrhu. */
+  --lm-strong: #ffffff;
+  --lm-soft: #d6ded8;
+  --lm-tile: #121b16;
+  --lm-surface-mint: #0b140f;
+  --lm-dot: #2a332d;
+  --lm-off: #4a5550;
+  --lm-nav-bg: rgba(13, 20, 17, 0.72);
   --lm-card-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
+  --lm-card-shadow: none;
+  --lm-frame-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03));
+  --lm-shadow-50: rgba(0, 0, 0, 0.5);
+  --lm-shadow-60: rgba(0, 0, 0, 0.6);
   --lm-title-gradient: linear-gradient(180deg, #ffffff 30%, #8b978f);
   --lm-glow-accent: 0 0 0 6px rgba(67, 224, 140, 0.12), 0 10px 40px rgba(67, 224, 140, 0.35);
+  --lm-glow-opacity: 1;
+  --lm-btn2-bg: rgba(255, 255, 255, 0.03);
+  --lm-btn2-bg-hover: rgba(255, 255, 255, 0.07);
+  --lm-btn2-border-hover: rgba(255, 255, 255, 0.24);
+  --lm-btn2-text-hover: #ffffff;
+  --lm-selection-bg: rgba(67, 224, 140, 0.3);
+  --lm-selection-text: #ffffff;
+  --lm-pill-ring: transparent;
+  /* Zvýraznenie kódu (karta s kódom je tmavá v oboch režimoch). */
+  --lm-code-bg: #050806;
+  --lm-code-key: #9fd1ff;
+  --lm-code-str: #f5b14c;
+  --lm-code-val: #43e08c;
+}
+
+/* Svetlý režim: rovnaké názvy premenných, mint akcent ostáva. */
+html:not(.dark) .lm {
+  --lm-scheme: light;
+  --lm-bg: #f6f8f6;
+  --lm-surface: #ffffff;
+  --lm-surface-2: #f0f3f1;
+  --lm-border: rgba(10, 20, 15, 0.09);
+  --lm-border-strong: rgba(10, 20, 15, 0.16);
+  --lm-text: #0b1410;
+  --lm-muted: #4d5a53;
+  --lm-muted-2: #5f6b64;
+  --lm-faint: #7d8882;
+  --lm-link: #3a4640;
+  /* Tmavší mint na text: 5,4 : 1 na bielej. */
+  --lm-accent: #0b7a43;
+  --lm-accent-hover: #075f33;
+  --lm-mint: #43e08c;
+  --lm-mint-hover: #5ce89c;
+  --lm-on-accent: #04140b;
+  --lm-warn: #9a5c00;
+  --lm-amber: #f5b14c;
+  --lm-ink: #0a140f;
+  --lm-sink: #c5d0c9;
+  --lm-strong: #0b1410;
+  --lm-soft: #2f3a34;
+  --lm-tile: #eef3f0;
+  --lm-surface-mint: #f1faf5;
+  --lm-dot: #d5dcd8;
+  --lm-off: #a3aea8;
+  --lm-nav-bg: rgba(255, 255, 255, 0.78);
+  --lm-card-bg: #ffffff;
+  --lm-card-shadow: 0 1px 2px rgba(10, 20, 15, 0.04), 0 10px 30px -16px rgba(10, 20, 15, 0.12);
+  --lm-frame-bg: linear-gradient(180deg, rgba(10, 20, 15, 0.1), rgba(10, 20, 15, 0.03));
+  --lm-shadow-50: rgba(10, 20, 15, 0.14);
+  --lm-shadow-60: rgba(10, 20, 15, 0.16);
+  --lm-title-gradient: linear-gradient(180deg, #0b1410 30%, #5f6b64);
+  --lm-glow-accent: 0 0 0 5px rgba(67, 224, 140, 0.16), 0 8px 24px rgba(31, 174, 102, 0.25);
+  --lm-glow-opacity: 0.35;
+  --lm-btn2-bg: #ffffff;
+  --lm-btn2-bg-hover: #f0f3f1;
+  --lm-btn2-border-hover: rgba(10, 20, 15, 0.26);
+  --lm-btn2-text-hover: #0b1410;
+  --lm-selection-bg: rgba(67, 224, 140, 0.35);
+  --lm-selection-text: #0b1410;
+  --lm-pill-ring: rgba(10, 20, 15, 0.1);
+  --lm-device-shadow: rgba(10, 20, 15, 0.28);
+}
+
+.lm {
+  /* Tieň „zariadenia“ (telefón) — mimo spoločnej sady, nech ho .lm-tmave neprepíše. */
+  --lm-device-shadow: rgba(0, 0, 0, 0.6);
   --lm-font-sans: "Geist", "Geist Fallback", system-ui, sans-serif;
   --lm-font-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, SFMono-Regular, Menlo, monospace;
   /* Veľkosti nadpisov; pod 820px sa zmenšia (nižšie). */
@@ -1018,7 +1122,7 @@ main:has([data-plna-sirka]) :is([data-w-hlavicka-stranky], [data-obsah-stranky])
     font-family: var(--lm-font-sans);
     font-size: 16px;
     line-height: 1.55;
-    color-scheme: dark;
+    color-scheme: var(--lm-scheme);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -1028,8 +1132,8 @@ main:has([data-plna-sirka]) :is([data-w-hlavicka-stranky], [data-obsah-stranky])
     border-color: var(--lm-border);
   }
   .lm ::selection {
-    background: rgba(67, 224, 140, 0.3);
-    color: #ffffff;
+    background: var(--lm-selection-bg);
+    color: var(--lm-selection-text);
   }
   .lm :is(h1, h2, h3, h4) {
     font-weight: 600;
@@ -1092,6 +1196,12 @@ main:has([data-plna-sirka]) :is([data-w-hlavicka-stranky], [data-obsah-stranky])
     background: var(--lm-card-bg);
     border: 1px solid var(--lm-border);
     border-radius: 20px;
+    box-shadow: var(--lm-card-shadow);
+  }
+  /* Tmavé „zariadenie“ aj na svetlej stránke (premenné vracia blok vyššie). */
+  .lm-tmave {
+    color: var(--lm-text);
+    color-scheme: dark;
   }
   .lm-mono {
     font-family: var(--lm-font-mono);
@@ -1128,24 +1238,24 @@ main:has([data-plna-sirka]) :is([data-w-hlavicka-stranky], [data-obsah-stranky])
       border-color 0.15s ease;
   }
   .lm-btn-primary {
-    background: var(--lm-accent);
+    background: var(--lm-mint);
     color: var(--lm-on-accent);
     box-shadow: var(--lm-glow-accent);
   }
   .lm-btn-primary:hover {
-    background: var(--lm-accent-hover);
+    background: var(--lm-mint-hover);
     color: var(--lm-on-accent);
     transform: translateY(-1px);
   }
   .lm-btn-secondary {
     border: 1px solid var(--lm-border-strong);
-    background: rgba(255, 255, 255, 0.03);
+    background: var(--lm-btn2-bg);
     color: var(--lm-text);
   }
   .lm-btn-secondary:hover {
-    background: rgba(255, 255, 255, 0.07);
-    border-color: rgba(255, 255, 255, 0.24);
-    color: #ffffff;
+    background: var(--lm-btn2-bg-hover);
+    border-color: var(--lm-btn2-border-hover);
+    color: var(--lm-btn2-text-hover);
   }
   .lm-btn-primary:focus-visible,
   .lm-btn-secondary:focus-visible {
@@ -1158,6 +1268,8 @@ main:has([data-plna-sirka]) :is([data-w-hlavicka-stranky], [data-obsah-stranky])
     pointer-events: none;
     border-radius: 50%;
     filter: blur(90px);
+    /* Vo svetlom režime oveľa jemnejšia. */
+    opacity: var(--lm-glow-opacity);
   }
 }
 

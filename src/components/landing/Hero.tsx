@@ -21,9 +21,9 @@ export function Hero() {
         {/* Odznak — vedie na stránku o eFaktúre (pás nad pôvodnou navigáciou). */}
         <Link
           to="/efaktura"
-          className="inline-flex max-w-full items-center gap-2.5 rounded-full border border-white/[0.12] bg-white/[0.04] py-1.5 pr-3.5 pl-1.5 text-[13px] text-[#d6ded8] transition-colors hover:border-white/20 hover:text-lm-text"
+          className="inline-flex max-w-full items-center gap-2.5 rounded-full border border-lm-ink/[0.12] bg-lm-ink/[0.04] py-1.5 pr-3.5 pl-1.5 text-[13px] text-lm-soft transition-colors hover:border-lm-ink/20 hover:text-lm-text"
         >
-          <span className="shrink-0 rounded-full bg-[rgba(67,224,140,0.16)] px-2.5 py-[3px] font-semibold text-lm-accent">
+          <span className="shrink-0 rounded-full bg-lm-mint/[0.16] px-2.5 py-[3px] font-semibold text-lm-accent">
             {t(HERO.badgeNove)}
           </span>
           <span className="min-w-0 truncate">{t(HERO.badge)}</span>
@@ -69,7 +69,7 @@ export function Hero() {
           <Link
             to={HERO.jednaFaktura.to}
             onClick={() => track("faktura_zadarmo_click", { source: "hero" })}
-            className="font-medium text-lm-accent hover:text-[#7aeeb0] hover:underline"
+            className="font-medium text-lm-accent hover:text-lm-accent-hover hover:underline"
           >
             {t(HERO.jednaFaktura.label)} →
           </Link>
@@ -121,7 +121,7 @@ function useDniDoEfaktury() {
 function KpiKarta({
   label,
   hodnota,
-  farba = "text-white",
+  farba = "text-lm-strong",
   pod,
 }: {
   label: string;
@@ -170,7 +170,7 @@ function GrafCashflow() {
           x2={W}
           y1={H * p}
           y2={H * p}
-          stroke="rgba(255,255,255,0.05)"
+          style={{ stroke: "color-mix(in srgb, var(--lm-ink) 5%, transparent)" }}
           strokeWidth="2"
           vectorEffect="non-scaling-stroke"
         />
@@ -199,22 +199,22 @@ export function AppWindow() {
   const { t } = useT();
   const dni = useDniDoEfaktury();
   return (
-    <div className="relative rounded-[22px] bg-[linear-gradient(180deg,rgba(255,255,255,0.14),rgba(255,255,255,0.03))] p-2 shadow-[0_40px_120px_rgba(0,0,0,0.6)]">
+    <div className="relative rounded-[22px] bg-[image:var(--lm-frame-bg)] p-2 shadow-[0_40px_120px_var(--lm-shadow-60)]">
       <div className="overflow-hidden rounded-2xl bg-lm-surface-2 text-left">
         {/* Lišta okna */}
-        <div className="flex items-center gap-2 border-b border-white/[0.07] px-4 py-3">
+        <div className="flex items-center gap-2 border-b border-lm-ink/[0.07] px-4 py-3">
           <span aria-hidden="true" className="flex shrink-0 gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#2a332d]" />
-            <span className="h-2.5 w-2.5 rounded-full bg-[#2a332d]" />
-            <span className="h-2.5 w-2.5 rounded-full bg-[#2a332d]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-lm-dot" />
+            <span className="h-2.5 w-2.5 rounded-full bg-lm-dot" />
+            <span className="h-2.5 w-2.5 rounded-full bg-lm-dot" />
           </span>
-          <Mono className="mx-auto min-w-0 truncate rounded-md bg-white/[0.04] px-3.5 py-1 text-xs text-lm-muted-2">
+          <Mono className="mx-auto min-w-0 truncate rounded-md bg-lm-ink/[0.04] px-3.5 py-1 text-xs text-lm-muted-2">
             {t("app.faktero.sk / prehlad")}
           </Mono>
           <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-lm-accent">
             <span
               aria-hidden="true"
-              className="h-[7px] w-[7px] rounded-full bg-lm-accent shadow-[0_0_10px_#43e08c]"
+              className="h-[7px] w-[7px] rounded-full bg-lm-mint shadow-[0_0_10px_var(--lm-mint)]"
             />
             {t("Live")}
           </span>
@@ -251,8 +251,8 @@ export function AppWindow() {
             }
             pod={
               <>
-                <span aria-hidden="true" className="mb-1.5 block h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
-                  <span className="block h-full w-[62%] rounded-full bg-lm-warn" />
+                <span aria-hidden="true" className="mb-1.5 block h-1 w-full overflow-hidden rounded-full bg-lm-ink/[0.06]">
+                  <span className="block h-full w-[62%] rounded-full bg-lm-amber" />
                 </span>
                 {t("Pripravenosť integrácie")}
               </>
@@ -289,7 +289,7 @@ export function AppWindow() {
               +1 698,60 €
             </Mono>
             <div className="text-xs text-lm-muted-2">{t("pred 4 min · bankový prevod")}</div>
-            <div className="mt-auto flex items-center justify-between gap-2 rounded-[10px] bg-[rgba(67,224,140,0.08)] px-3 py-2.5 text-[13px]">
+            <div className="mt-auto flex items-center justify-between gap-2 rounded-[10px] bg-lm-mint/[0.08] px-3 py-2.5 text-[13px]">
               <Mono className="min-w-0 truncate">{t("FA2026-0042")}</Mono>
               <span className="shrink-0 font-semibold text-lm-accent">{t("Uhradená")}</span>
             </div>

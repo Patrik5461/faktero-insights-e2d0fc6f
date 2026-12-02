@@ -21,7 +21,7 @@ export function Integracie() {
             {/* Dvojpísmenová značka je len dekorácia, názov nesie text vedľa. */}
             <span
               aria-hidden="true"
-              className="lm-mono flex h-12 w-12 flex-none items-center justify-center rounded-[14px] border border-white/10 bg-[#121b16] text-[15px] font-bold text-lm-accent"
+              className="lm-mono flex h-12 w-12 flex-none items-center justify-center rounded-[14px] border border-lm-ink/10 bg-lm-tile text-[15px] font-bold text-lm-accent"
             >
               {i.skratka}
             </span>

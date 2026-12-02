@@ -39,7 +39,7 @@ function MiniBarChart() {
               style={{
                 height: `${Math.round((v / max) * 100)}%`,
                 background: posledny
-                  ? "linear-gradient(180deg,#43e08c,#1fae66)"
+                  ? "linear-gradient(180deg,var(--lm-mint),#1fae66)"
                   : `rgba(67,224,140,${0.12 + i * 0.03})`,
               }}
             />
@@ -74,7 +74,7 @@ function ShotDashboard() {
               className={cn(
                 "min-w-0 rounded-xl p-2.5 sm:p-3.5",
                 i === kpi.length - 1 && "col-span-2 sm:col-span-1",
-                varovanie ? "border border-[rgba(245,177,76,0.25)] bg-[rgba(245,177,76,0.08)]" : "lm-card",
+                varovanie ? "border border-lm-amber/[0.25] bg-lm-amber/[0.08]" : "lm-card",
               )}
             >
               <div className={cn(MINI_STITOK, "break-words", varovanie && "text-lm-warn")}>
@@ -97,14 +97,14 @@ function ShotDashboard() {
         <MiniBarChart />
       </div>
       <div className={cn(MINI_KARTA, "text-xs sm:text-sm")}>
-        <div className="border-b border-white/[0.06] px-4 py-3 font-semibold">
+        <div className="border-b border-lm-ink/[0.06] px-4 py-3 font-semibold">
           {t("Najnovšie aktivity")}
         </div>
         <ul className="m-0 list-none p-0">
           {aktivity.map((a) => (
             <li
               key={a}
-              className="border-b border-white/5 px-4 py-3 text-lm-muted last:border-b-0"
+              className="border-b border-lm-ink/5 px-4 py-3 text-lm-muted last:border-b-0"
             >
               {bezBodky(t(a))}
             </li>
@@ -118,10 +118,10 @@ function ShotDashboard() {
 type FarbaStavu = "uhradena" | "odoslana" | "po-splatnosti" | "koncept";
 
 const FARBA_STAVU: Record<FarbaStavu, string> = {
-  uhradena: "bg-[rgba(67,224,140,0.14)] text-lm-accent",
-  odoslana: "bg-white/[0.08] text-lm-text",
-  "po-splatnosti": "bg-[rgba(245,177,76,0.14)] text-lm-warn",
-  koncept: "bg-white/[0.04] text-lm-muted",
+  uhradena: "bg-lm-mint/[0.14] text-lm-accent",
+  odoslana: "bg-lm-ink/[0.08] text-lm-text",
+  "po-splatnosti": "bg-lm-amber/[0.14] text-lm-warn",
+  koncept: "bg-lm-ink/[0.04] text-lm-muted",
 };
 
 function Stav({ text, farba }: { text: string; farba: FarbaStavu }) {
@@ -155,7 +155,7 @@ function ShotInvoiceList() {
   const mriezka = "grid grid-cols-[1.2fr_1.6fr_1fr_1fr] gap-2 px-3 sm:gap-3 sm:px-4";
   return (
     <div className={cn(MINI_KARTA, "overflow-hidden")}>
-      <div className={cn(mriezka, MINI_STITOK, "border-b border-white/[0.06] bg-black/30 py-2.5")}>
+      <div className={cn(mriezka, MINI_STITOK, "border-b border-lm-ink/[0.06] bg-lm-sink/30 py-2.5")}>
         <span className="truncate">{t("Číslo")}</span>
         <span className="truncate">{t("Odberateľ")}</span>
         <span className="truncate">{t("Stav")}</span>
@@ -164,7 +164,7 @@ function ShotInvoiceList() {
       {rows.map((r) => (
         <div
           key={r.n}
-          className={cn(mriezka, "items-center border-b border-white/5 py-3 text-xs last:border-b-0")}
+          className={cn(mriezka, "items-center border-b border-lm-ink/5 py-3 text-xs last:border-b-0")}
         >
           <span className="lm-mono truncate">{r.n}</span>
           <span className="truncate text-lm-muted">{r.c}</span>
@@ -206,7 +206,7 @@ function ShotInvoiceDetail() {
             </div>
           ))}
         </dl>
-        <div className="mt-3 border-t border-white/[0.06] pt-2 text-[11px]">
+        <div className="mt-3 border-t border-lm-ink/[0.06] pt-2 text-[11px]">
           <div className="flex justify-between gap-2 py-1">
             <span className="text-lm-muted">{t("Web design")}</span>
             <span className="lm-mono">1 200,00 €</span>
@@ -215,7 +215,7 @@ function ShotInvoiceDetail() {
             <span className="text-lm-muted">{t("Hosting 12 m")}</span>
             <span className="lm-mono">180,00 €</span>
           </div>
-          <div className="flex justify-between gap-2 border-t border-white/[0.06] pt-1.5 font-semibold">
+          <div className="flex justify-between gap-2 border-t border-lm-ink/[0.06] pt-1.5 font-semibold">
             <span>{t("Spolu s DPH")}</span>
             <span className="lm-mono text-lm-accent">1 698,60 €</span>
           </div>
@@ -230,7 +230,7 @@ function ShotInvoiceDetail() {
             className="mx-auto mt-2 grid h-20 w-20 grid-cols-8 grid-rows-8 gap-px rounded bg-white p-1"
           >
             {Array.from({ length: 64 }).map((_, i) => (
-              <div key={i} className={(i * 7) % 3 === 0 ? "bg-lm-bg" : "bg-transparent"} />
+              <div key={i} className={(i * 7) % 3 === 0 ? "bg-[#070b09]" : "bg-transparent"} />
             ))}
           </div>
         </div>
@@ -257,13 +257,13 @@ function ShotEfaktura() {
   ];
   return (
     <div className="flex flex-col gap-3">
-      <div className="rounded-xl border border-[rgba(67,224,140,0.3)] bg-[rgba(67,224,140,0.06)] p-4">
+      <div className="rounded-xl border border-lm-mint/[0.3] bg-lm-mint/[0.06] p-4">
         <div className="flex items-center gap-2 text-sm font-semibold text-lm-accent">
           <ShieldCheck aria-hidden="true" className="h-4 w-4 shrink-0" />
           {t("Vaša firma je pripravená na eFaktúru")}
         </div>
-        <div aria-hidden="true" className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[rgba(67,224,140,0.15)]">
-          <div className="h-full w-[88%] rounded-full bg-lm-accent" />
+        <div aria-hidden="true" className="mt-3 h-2 w-full overflow-hidden rounded-full bg-lm-mint/[0.15]">
+          <div className="h-full w-[88%] rounded-full bg-lm-mint" />
         </div>
         <div className="lm-mono mt-1.5 text-[11px] text-lm-muted">{t("Pripravenosť 88 %")}</div>
       </div>
@@ -341,7 +341,7 @@ export function Produkt() {
             role="tablist"
             aria-label={t(PRODUKT_NADPIS.eyebrow)}
             onKeyDown={onKeyDown}
-            className="flex max-w-full snap-x snap-mandatory flex-nowrap gap-1 overflow-x-auto rounded-[22px] border border-white/[0.07] bg-black/40 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex max-w-full snap-x snap-mandatory flex-nowrap gap-1 overflow-x-auto rounded-[22px] border border-lm-ink/[0.07] bg-lm-sink/40 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {PRODUKT_TABY.map((tb, i) => {
               const vybrany = i === aktivny;
@@ -387,11 +387,11 @@ export function Produkt() {
                 aria-hidden={vybrany ? undefined : true}
                 inert={!vybrany}
                 className={cn(
-                  "grid min-w-0 overflow-hidden rounded-[20px] border border-white/[0.06] bg-lm-surface-2 [grid-area:1/1] lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]",
+                  "grid min-w-0 overflow-hidden rounded-[20px] border border-lm-ink/[0.06] bg-lm-surface-2 [grid-area:1/1] lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]",
                   !vybrany && "invisible",
                 )}
               >
-                <div className="flex min-w-0 flex-col gap-3.5 border-b border-white/[0.06] p-6 sm:p-9 lg:border-b-0 lg:border-r">
+                <div className="flex min-w-0 flex-col gap-3.5 border-b border-lm-ink/[0.06] p-6 sm:p-9 lg:border-b-0 lg:border-r">
                   <h3 className="text-[26px]">{t(tb.title)}</h3>
                   <p className="text-lm-muted">{t(tb.desc)}</p>
                   <ButtonLink

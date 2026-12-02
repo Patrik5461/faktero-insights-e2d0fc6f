@@ -19,7 +19,7 @@ const NAJMENEJ_POLOZIEK = 8;
 function Polozka({ partner, kopia = false }: { partner: Partner; kopia?: boolean }) {
   // Logá bývajú tmavé na priehľadnom pozadí — svetlá podložka ich zviditeľní na tmavom webe.
   const obsah = partner.logo_url ? (
-    <span className="flex h-11 items-center rounded-xl bg-white/90 px-3.5 py-1.5 opacity-90 transition group-hover:opacity-100">
+    <span className="flex h-11 items-center rounded-xl bg-white/90 px-3.5 ring-1 ring-[var(--lm-pill-ring)] py-1.5 opacity-90 transition group-hover:opacity-100">
       <img
         src={partner.logo_url}
         alt={partner.name}

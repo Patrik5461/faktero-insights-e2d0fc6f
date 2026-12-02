@@ -128,3 +128,13 @@ describe("motív", () => {
     expect(koren.classList.contains("dark")).toBe(true);
   });
 });
+
+describe("úvodná stránka je predvolene tmavá (FAK-675)", () => {
+  it("bez voľby je úvod tmavý, inde podľa systému; výslovná voľba platí všade", async () => {
+    const { motivStranky } = await import("./motiv");
+    expect(motivStranky("system", false, "/")).toBe("tmavy");
+    expect(motivStranky("system", false, "/cennik")).toBe("svetly");
+    expect(motivStranky("svetly", true, "/")).toBe("svetly");
+    expect(motivStranky("tmavy", false, "/cennik")).toBe("tmavy");
+  });
+});

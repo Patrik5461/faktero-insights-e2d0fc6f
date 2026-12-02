@@ -34,7 +34,7 @@ export function Uctovnici() {
               <Link
                 to={UCTOVNICI.partnerskyProgram.to}
                 params={{ slug: UCTOVNICI.partnerskyProgram.params.slug }}
-                className="inline-flex items-center gap-2 rounded-full border border-[rgba(245,177,76,0.25)] bg-[rgba(245,177,76,0.08)] px-3.5 py-2 text-[13px] font-semibold text-lm-warn transition-colors hover:bg-[rgba(245,177,76,0.14)] hover:text-lm-warn"
+                className="inline-flex items-center gap-2 rounded-full border border-lm-amber/[0.25] bg-lm-amber/[0.08] px-3.5 py-2 text-[13px] font-semibold text-lm-warn transition-colors hover:bg-lm-amber/[0.14] hover:text-lm-warn"
               >
                 <Handshake className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {t(UCTOVNICI.partnerskyProgram.label)}
@@ -43,13 +43,13 @@ export function Uctovnici() {
           </div>
         </div>
 
-        <ul className="mt-10 grid grid-cols-[repeat(auto-fill,minmax(min(100%,250px),1fr))] border-t border-white/[0.07]">
+        <ul className="mt-10 grid grid-cols-[repeat(auto-fill,minmax(min(100%,250px),1fr))] border-t border-lm-ink/[0.07]">
           {UCTOVNICI_POLOZKY.map((p) => (
             <li
               key={p.nazov}
-              className="flex flex-col gap-1.5 border-b border-white/[0.07] py-[22px] pr-5"
+              className="flex flex-col gap-1.5 border-b border-lm-ink/[0.07] py-[22px] pr-5"
             >
-              <h3 className="flex items-center gap-2 text-[15px] tracking-[-0.01em] text-white">
+              <h3 className="flex items-center gap-2 text-[15px] tracking-[-0.01em] text-lm-strong">
                 <p.ikona className="h-4 w-4 shrink-0 text-lm-accent" aria-hidden="true" />
                 {t(p.nazov)}
               </h3>

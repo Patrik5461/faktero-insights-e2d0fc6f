@@ -15,7 +15,7 @@ function Ukazka({ text }: { text: string }) {
   const zaciatok = i >= 0 ? text.slice(0, i + 1) : "";
   const vysledok = i >= 0 ? text.slice(i + 1) : text;
   return (
-    <div className="lm-mono mt-1.5 break-words rounded-[10px] border border-white/[0.06] bg-black/35 p-3 text-[13px] text-lm-muted-2">
+    <div className="lm-mono mt-1.5 break-words rounded-[10px] border border-lm-ink/[0.06] bg-lm-sink/35 p-3 text-[13px] text-lm-muted-2">
       {zaciatok}
       <span className="text-lm-accent">{vysledok}</span>
     </div>
@@ -36,7 +36,7 @@ export function HowItWorks() {
           <Card as="li" key={k.n} className="flex min-w-0 flex-col gap-3.5 p-7">
             <span
               aria-hidden="true"
-              className="lm-mono flex h-10 w-10 items-center justify-center rounded-xl bg-[rgba(67,224,140,0.12)] text-sm text-lm-accent"
+              className="lm-mono flex h-10 w-10 items-center justify-center rounded-xl bg-lm-mint/[0.12] text-sm text-lm-accent"
             >
               {k.n}
             </span>

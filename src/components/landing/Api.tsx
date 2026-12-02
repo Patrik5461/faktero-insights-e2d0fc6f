@@ -70,8 +70,8 @@ function KodKarta() {
     };
   }, []);
   return (
-    <div className="relative w-full min-w-0 max-w-full overflow-hidden rounded-2xl border border-lm-border bg-[#050806]">
-      <div className="lm-mono flex items-center justify-between gap-3 border-b border-white/[0.07] px-[18px] py-3 text-xs">
+    <div className="relative w-full min-w-0 max-w-full lm-tmave overflow-hidden rounded-2xl border border-lm-border bg-[var(--lm-code-bg)]">
+      <div className="lm-mono flex items-center justify-between gap-3 border-b border-lm-ink/[0.07] px-[18px] py-3 text-xs">
         <span id={nazovId} className="truncate text-lm-link">
           {t(API_SEKCIA.kodNazov)}
         </span>
@@ -91,7 +91,7 @@ function KodKarta() {
         </pre>
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-[#050806] to-transparent transition-opacity duration-200 ${tien ? "opacity-100" : "opacity-0"}`}
+          className={`pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-[var(--lm-code-bg)] to-transparent transition-opacity duration-200 ${tien ? "opacity-100" : "opacity-0"}`}
         />
       </div>
     </div>
@@ -99,9 +99,9 @@ function KodKarta() {
 }
 
 /* Farby zvýraznenia podľa návrhu. */
-const FARBA_KLUC = "text-[#9fd1ff]";
-const FARBA_RETAZEC = "text-[#f5b14c]";
-const FARBA_HODNOTA = "text-[#43e08c]";
+const FARBA_KLUC = "text-[var(--lm-code-key)]";
+const FARBA_RETAZEC = "text-[var(--lm-code-str)]";
+const FARBA_HODNOTA = "text-[var(--lm-code-val)]";
 const FARBA_HLAVICKA = "text-lm-muted-2";
 
 /** Reťazec, číslo alebo true/false/null v JSON riadku. */
