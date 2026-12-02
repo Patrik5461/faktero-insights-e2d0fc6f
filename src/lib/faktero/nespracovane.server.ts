@@ -7,6 +7,7 @@ import {
   blocekZUdajov,
   nacitajUdaje,
   navrhDruhu,
+  druhZNazvuSuboru,
   ostatnyZUdajov,
   prijataZUdajov,
   polozkyZauctovane,
@@ -269,7 +270,7 @@ export async function zalozNespracovany(
     !args.druh && vytazene && args.ai
       ? await (await import("./nespracovane-vydana.server")).firmaPreVydanu(supabase, args.companyId).catch(() => null)
       : null;
-  const druh = args.druh ?? (vytazene ? navrhDruhu(args.ai, args.nazov, firmaNavrhu) : null);
+  const druh = args.druh ?? (vytazene ? navrhDruhu(args.ai, args.nazov, firmaNavrhu) : druhZNazvuSuboru(args.nazov));
   // Čo človek pri tomto dodávateľovi volil naposledy — len do prázdnych polí.
   if (udaje && args.ai) {
     const { doplnUcenim } = await import("./ucenie-z-oprav.server");

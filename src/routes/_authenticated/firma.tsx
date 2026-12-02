@@ -22,7 +22,7 @@ import { zabudniKrajinuDane, zabudniRezimDph } from "@/lib/faktero/krajina-firmy
 import { BankoveUctyFirmy } from "@/components/faktero/banka/BankoveUctyFirmy";
 import { EditorOpravneni, VysvetlenieRoli } from "@/components/faktero/pristupy/Opravnenia";
 import { TechnickaPodpora, UdajeClena } from "@/components/faktero/pristupy/ClenFirmy";
-import { Kopirovatelne } from "@/components/faktero/Kopirovat";
+import { Kopirovatelne, PoleSKopirovanim } from "@/components/faktero/Kopirovat";
 import { suhrnOpravneni, type Opravnenia } from "@/lib/faktero/opravnenia";
 import { potvrd } from "@/lib/potvrdenie";
 import { domacaMena } from "@/lib/faktero/kurzy";
@@ -154,10 +154,16 @@ function CompanyPage() {
         >
           <label className="block sm:col-span-2">
             <span className="text-sm font-semibold">{t("Názov *")}</span>
-            <div className="mt-1">
+            {/* Ikona sedí na strede políčka (38 px), nie celého bloku — pod ním býva hláška z registra. */}
+            <PoleSKopirovanim
+              hodnota={c.name}
+              popis={t("Názov firmy")}
+              className="mt-1 [&>button]:top-[19px]"
+            >
               <CompanyNameAutocomplete
                 value={c.name ?? ""}
                 onChange={f("name")}
+                className="w-full rounded-md border border-input bg-background py-2 pl-3 pr-9 text-sm focus:border-primary focus:outline-none"
                 onPick={(d, { auto }) =>
                   setC((prev: any) =>
                     mergeCompanyAutofill(prev ?? {}, d, {
@@ -166,17 +172,24 @@ function CompanyPage() {
                   )
                 }
               />
-            </div>
+            </PoleSKopirovanim>
           </label>
           <label className="block min-w-0">
             <span className="text-sm font-semibold">{t(popisky.ico)}</span>
             {/* Políčko sa zmenší (min-w-0), tlačidlo nie — česky je jeho text dlhší. */}
             <div className="mt-1 flex min-w-0 -space-x-px items-start">
-              <input
-                value={c.ico ?? ""}
-                onChange={(e) => f("ico")(e.target.value)}
-                className={`h-10 w-full min-w-0 flex-1 border border-input bg-background px-3 py-2 text-sm focus:z-10 ${jeDe ? "rounded-md" : "rounded-l-md"}`}
-              />
+              {/* Ikona kopírovania je vnútri políčka, tlačidlo ARES ostáva vedľa neho. */}
+              <PoleSKopirovanim
+                hodnota={c.ico}
+                popis={t(popisky.ico)}
+                className="min-w-0 flex-1 focus-within:z-10"
+              >
+                <input
+                  value={c.ico ?? ""}
+                  onChange={(e) => f("ico")(e.target.value)}
+                  className={`h-10 w-full min-w-0 border border-input bg-background py-2 pl-3 pr-9 text-sm ${jeDe ? "rounded-md" : "rounded-l-md"}`}
+                />
+              </PoleSKopirovanim>
               {!jeDe && (
                 <IcoLookupButton
                   ico={c.ico ?? ""}
@@ -453,12 +466,18 @@ function CompanyPage() {
           </div>
           <label className="sm:col-span-2 block">
             <span className="text-sm font-semibold">{t("Pätička faktúry")}</span>
-            <textarea
-              rows={3}
-              value={c.invoice_footer ?? ""}
-              onChange={(e) => setC({ ...c, invoice_footer: e.target.value })}
-              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            />
+            <PoleSKopirovanim
+              hodnota={c.invoice_footer}
+              popis={t("Pätička faktúry")}
+              className="mt-1 [&>button]:top-1.5 [&>button]:translate-y-0"
+            >
+              <textarea
+                rows={3}
+                value={c.invoice_footer ?? ""}
+                onChange={(e) => setC({ ...c, invoice_footer: e.target.value })}
+                className="block w-full rounded-md border border-input bg-background py-2 pl-3 pr-9 text-sm"
+              />
+            </PoleSKopirovanim>
           </label>
           <div className="sm:col-span-2 mt-2 border-t border-border pt-4">
             <h2 className="mb-3 text-base font-semibold text-foreground">
@@ -483,12 +502,18 @@ function CompanyPage() {
           />
           <label className="sm:col-span-2 block">
             <span className="text-sm font-semibold">{t("Predvolená správa e-mailu")}</span>
-            <textarea
-              rows={5}
-              value={c.email_default_message ?? ""}
-              onChange={(e) => setC({ ...c, email_default_message: e.target.value })}
-              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            />
+            <PoleSKopirovanim
+              hodnota={c.email_default_message}
+              popis={t("Predvolená správa e-mailu")}
+              className="mt-1 [&>button]:top-1.5 [&>button]:translate-y-0"
+            >
+              <textarea
+                rows={5}
+                value={c.email_default_message ?? ""}
+                onChange={(e) => setC({ ...c, email_default_message: e.target.value })}
+                className="block w-full rounded-md border border-input bg-background py-2 pl-3 pr-9 text-sm"
+              />
+            </PoleSKopirovanim>
             <span className="mt-1 block text-xs text-muted-foreground">
               {t("Premenné:")} {"{invoice_number}"}, {"{due_date}"}, {"{total}"}, {"{company_name}"}
             </span>
@@ -598,21 +623,29 @@ function CompanyPage() {
               <div className="text-sm font-semibold text-foreground">
                 {t("{n}. upomienka — e-mail", { n })}
               </div>
-              <input
-                placeholder={t("Predmet (napr. Upomienka: Faktúra {invoice_number})")}
-                value={c[`reminder_subject_${n}`] ?? ""}
-                onChange={(e) => setC({ ...c, [`reminder_subject_${n}`]: e.target.value })}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              />
-              <textarea
-                rows={4}
-                placeholder={t(
-                  "Text upomienky (premenné: {invoice_number}, {due_date}, {total}, {company_name}, {iban}, {variable_symbol})",
-                )}
-                value={c[`reminder_message_${n}`] ?? ""}
-                onChange={(e) => setC({ ...c, [`reminder_message_${n}`]: e.target.value })}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              />
+              <PoleSKopirovanim hodnota={c[`reminder_subject_${n}`]} popis={t("Predmet upomienky")}>
+                <input
+                  placeholder={t("Predmet (napr. Upomienka: Faktúra {invoice_number})")}
+                  value={c[`reminder_subject_${n}`] ?? ""}
+                  onChange={(e) => setC({ ...c, [`reminder_subject_${n}`]: e.target.value })}
+                  className="w-full rounded-md border border-input bg-background py-2 pl-3 pr-9 text-sm"
+                />
+              </PoleSKopirovanim>
+              <PoleSKopirovanim
+                hodnota={c[`reminder_message_${n}`]}
+                popis={t("Text upomienky")}
+                className="[&>button]:top-1.5 [&>button]:translate-y-0"
+              >
+                <textarea
+                  rows={4}
+                  placeholder={t(
+                    "Text upomienky (premenné: {invoice_number}, {due_date}, {total}, {company_name}, {iban}, {variable_symbol})",
+                  )}
+                  value={c[`reminder_message_${n}`] ?? ""}
+                  onChange={(e) => setC({ ...c, [`reminder_message_${n}`]: e.target.value })}
+                  className="block w-full rounded-md border border-input bg-background py-2 pl-3 pr-9 text-sm"
+                />
+              </PoleSKopirovanim>
             </div>
           ))}
 
@@ -1044,23 +1077,35 @@ function In({
   onChange,
   full,
   placeholder,
+  kopirovat = true,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   full?: boolean;
   placeholder?: string;
+  /** Ikona kopírovania vnútri poľa (FAK-677); všetky textové polia firmy ju majú. */
+  kopirovat?: boolean;
 }) {
   const { t } = useT();
+  const pole = (
+    <input
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className={`w-full rounded-md border border-input bg-background py-2 pl-3 text-sm ${kopirovat ? "pr-9" : "mt-1 pr-3"}`}
+    />
+  );
   return (
     <label className={`block ${full ? "sm:col-span-2" : ""}`}>
       <span className="text-sm font-semibold">{t(label)}</span>
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-      />
+      {kopirovat ? (
+        <PoleSKopirovanim hodnota={value} popis={t(label)} className="mt-1">
+          {pole}
+        </PoleSKopirovanim>
+      ) : (
+        pole
+      )}
     </label>
   );
 }

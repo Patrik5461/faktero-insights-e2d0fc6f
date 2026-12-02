@@ -7,6 +7,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import { TRIEDA_KLIK_RIADKU, useKlikNaRiadok } from "@/hooks/useKlikNaRiadok";
 import { cn } from "@/lib/utils";
+import { PoleSKopirovanim } from "@/components/faktero/Kopirovat";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { Plus, Star, Trash2, Loader2, Download, Upload } from "lucide-react";
 import {
@@ -431,13 +432,15 @@ function FormularRadu({
               <option value="vlastna">{t("Vlastná šablóna…")}</option>
             </select>
             {vlastna && (
-              <input
-                autoFocus
-                value={rad.format ?? ""}
-                onChange={(e) => onZmena({ ...rad, format: e.target.value })}
-                placeholder="{YYYY}{NNNN}"
-                className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-sm"
-              />
+              <PoleSKopirovanim hodnota={rad.format} popis={t("Šablóna čísla")} className="mt-2">
+                <input
+                  autoFocus
+                  value={rad.format ?? ""}
+                  onChange={(e) => onZmena({ ...rad, format: e.target.value })}
+                  placeholder="{YYYY}{NNNN}"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 pr-9 font-mono text-sm"
+                />
+              </PoleSKopirovanim>
             )}
             {vlastna && (
               <span className="mt-1 block text-xs text-muted-foreground">

@@ -12,8 +12,8 @@ import { useT } from "@/lib/i18n/useT";
   má byť malá ikona, ktorá hodnotu skopíruje.
 
   - `<Kopirovatelne hodnota="…">obsah</Kopirovatelne>` — obalí zobrazený údaj
-    a pridá za neho ikonu. Na počítači sa ikona ukáže pri prejdení myšou alebo
-    pri fokuse klávesnicou, na dotykových zariadeniach je vidieť stále.
+    a pridá za neho ikonu. Ikona je vidieť stále (jemne) a pri prejdení myšou
+    nad údajom sa zvýrazní.
   - `<TlacidloKopirovat hodnota="…" />` — samotná ikona, keď obal nesedí
     do rozloženia (tabuľky, flex riadky).
   Prázdna hodnota (null, "", "—") ikonu nezobrazí.
@@ -95,8 +95,11 @@ export function TlacidloKopirovat({
       className={cn(
         "ml-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md align-middle text-muted-foreground transition",
         "hover:bg-secondary hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        // Myš: ikona až pri prejdení nad údajom. Dotyk (bez hover): vždy.
-        !vzdyViditelne && "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/kop:opacity-100 [@media(hover:hover)]:group-focus-within/kop:opacity-100",
+        /*
+          Ikona je vidieť stále (jemne), pri prejdení myšou nad údajom sa
+          zvýrazní. Len pri prejdení myšou ju Patrik neobjavil (2. 12. 2026).
+        */
+        !vzdyViditelne && "opacity-60 group-hover/kop:opacity-100 group-focus-within/kop:opacity-100 hover:opacity-100",
         hotovo && "text-emerald-700 opacity-100 dark:text-emerald-400",
         className,
       )}
@@ -126,5 +129,34 @@ export function Kopirovatelne({
       <span className="min-w-0 break-words">{children ?? hodnota}</span>
       <TlacidloKopirovat hodnota={hodnota} popis={popis} />
     </span>
+  );
+}
+
+/**
+ * Upravovateľné pole s ikonou kopírovania vpravo vnútri poľa (nastavenia,
+ * formuláre). Obalí `<input>` / `<textarea>`; dieťa musí mať pravý padding
+ * aspoň `pr-9`, aby text nešiel pod ikonu. `hodnota` = aktuálna hodnota poľa.
+ */
+export function PoleSKopirovanim({
+  hodnota,
+  popis,
+  children,
+  className,
+}: {
+  hodnota: string | number | null | undefined;
+  popis?: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    // Pri viacriadkovom poli (textarea) je ikona hore vpravo, nie v strede.
+    <div className={cn("group/kop relative [&:has(textarea)>button]:top-2 [&:has(textarea)>button]:translate-y-0", className)}>
+      {children}
+      <TlacidloKopirovat
+        hodnota={hodnota}
+        popis={popis}
+        className="absolute right-1.5 top-1/2 ml-0 -translate-y-1/2 bg-background/80"
+      />
+    </div>
   );
 }

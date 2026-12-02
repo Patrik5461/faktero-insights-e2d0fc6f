@@ -9,6 +9,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Loader2, Search } from "lucide-react";
 import { useT } from "@/lib/i18n/useT";
+import { PoleSKopirovanim } from "@/components/faktero/Kopirovat";
 import { nacitajZapisVRegistriFn } from "@/lib/faktero/zapis-v-registri.functions";
 import { chybaZapisVRegistri, type FirmaZapis } from "@/lib/faktero/zapis-v-registri";
 
@@ -97,20 +98,27 @@ export function PoleZapisVRegistri({
         {t("Zápis v obchodnom registri")}
       </label>
       <div className="mt-1 flex min-w-0 -space-x-px items-start">
-        <input
-          id="zapis-v-registri"
-          value={String(firma.registracia_text ?? "")}
-          onChange={(e) => onZmena({ registracia_text: e.target.value })}
-          // Ukážka zápisu v registri krajiny firmy — nie v jazyku rozhrania.
-          placeholder={
-            cz
-              ? "Spisová značka C 12345 vedená u Městského soudu v Praze"
-              : de
-                ? "Amtsgericht München, HRB 123456"
-                : "Obchodný register Mestského súdu Bratislava III, oddiel: Sro, vložka č. 123456/B"
-          }
-          className="h-10 w-full min-w-0 flex-1 rounded-l-md border border-input bg-background px-3 py-2 text-sm focus:z-10"
-        />
+        {/* Ikona kopírovania vnútri políčka (FAK-677), tlačidlo registra ostáva vedľa. */}
+        <PoleSKopirovanim
+          hodnota={String(firma.registracia_text ?? "")}
+          popis={t("Zápis v obchodnom registri")}
+          className="min-w-0 flex-1 focus-within:z-10"
+        >
+          <input
+            id="zapis-v-registri"
+            value={String(firma.registracia_text ?? "")}
+            onChange={(e) => onZmena({ registracia_text: e.target.value })}
+            // Ukážka zápisu v registri krajiny firmy — nie v jazyku rozhrania.
+            placeholder={
+              cz
+                ? "Spisová značka C 12345 vedená u Městského soudu v Praze"
+                : de
+                  ? "Amtsgericht München, HRB 123456"
+                  : "Obchodný register Mestského súdu Bratislava III, oddiel: Sro, vložka č. 123456/B"
+            }
+            className="h-10 w-full min-w-0 rounded-l-md border border-input bg-background py-2 pl-3 pr-9 text-sm"
+          />
+        </PoleSKopirovanim>
         <button
           type="button"
           onClick={zRegistra}

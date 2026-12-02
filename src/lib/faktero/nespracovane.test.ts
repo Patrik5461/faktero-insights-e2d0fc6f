@@ -195,3 +195,15 @@ describe("hromadnaZmenaUdajov", () => {
     expect(v.jobId).toBe("j-1");
   });
 });
+
+describe("druh z názvu súboru bez čítania AI", () => {
+  it("Invoice = prijatá faktúra, vlastné vystavené z Doklada sa neurčujú", async () => {
+    const { druhZNazvuSuboru } = await import("./nespracovane");
+    expect(druhZNazvuSuboru("8397714041_invoice")).toBe("faktura");
+    expect(druhZNazvuSuboru("62844313faf74c6d1905fee5f272fe7b_Affiliate Invoice")).toBe("faktura");
+    expect(druhZNazvuSuboru("Invoice_20250287.pdf")).toBe("faktura");
+    expect(druhZNazvuSuboru("fa_Firma_invoice_2026001.pdf")).toBeNull();
+    expect(druhZNazvuSuboru("blocek.jpg")).toBeNull();
+    expect(druhZNazvuSuboru(null)).toBeNull();
+  });
+});

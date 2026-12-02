@@ -6,6 +6,7 @@ import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import { TRIEDA_KLIK_RIADKU, useKlikNaRiadok } from "@/hooks/useKlikNaRiadok";
 import { cn } from "@/lib/utils";
+import { PoleSKopirovanim } from "@/components/faktero/Kopirovat";
 import { StavOdznak } from "@/components/faktero/web/Stav";
 import { NacitavanieStav } from "@/components/faktero/web/StavyObsahu";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
@@ -367,11 +368,13 @@ function Stranka() {
                 </label>
                 <label className="block">
                   <span className="text-xs font-semibold text-muted-foreground">{t("IČO dodávateľa / odberateľa")}</span>
-                  <input
-                    value={form.podmienky.ico ?? ""}
-                    onChange={(e) => setForm({ ...form, podmienky: { ...form.podmienky, ico: e.target.value } })}
-                    className={vstup}
-                  />
+                  <PoleSKopirovanim hodnota={form.podmienky.ico} popis={t("IČO dodávateľa / odberateľa")}>
+                    <input
+                      value={form.podmienky.ico ?? ""}
+                      onChange={(e) => setForm({ ...form, podmienky: { ...form.podmienky, ico: e.target.value } })}
+                      className={`${vstup} pr-9`}
+                    />
+                  </PoleSKopirovanim>
                 </label>
                 <label className="block">
                   <span className="text-xs font-semibold text-muted-foreground">{t("Suma od ({mena})", { mena: mena.symbol })}</span>
@@ -392,11 +395,13 @@ function Stranka() {
                 </label>
                 <label className="block">
                   <span className="text-xs font-semibold text-muted-foreground">{t("Predkontácia")}</span>
-                  <input
-                    value={form.podmienky.predkontacia ?? ""}
-                    onChange={(e) => setForm({ ...form, podmienky: { ...form.podmienky, predkontacia: e.target.value } })}
-                    className={vstup}
-                  />
+                  <PoleSKopirovanim hodnota={form.podmienky.predkontacia} popis={t("Predkontácia")}>
+                    <input
+                      value={form.podmienky.predkontacia ?? ""}
+                      onChange={(e) => setForm({ ...form, podmienky: { ...form.podmienky, predkontacia: e.target.value } })}
+                      className={`${vstup} pr-9`}
+                    />
+                  </PoleSKopirovanim>
                 </label>
               </div>
               <label className="flex items-center gap-2 text-sm">

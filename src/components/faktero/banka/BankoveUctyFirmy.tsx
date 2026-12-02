@@ -7,6 +7,7 @@ import { MENY } from "@/lib/faktero/mena";
 import { useUctyFirmy } from "./VyberUctu";
 import { potvrd } from "@/lib/potvrdenie";
 import { useT } from "@/lib/i18n/useT";
+import { Kopirovatelne } from "@/components/faktero/Kopirovat";
 
 /**
  * Bankové účty firmy, na ktoré môžu prísť peniaze za faktúry. Predvolený sa
@@ -171,8 +172,15 @@ export function BankoveUctyFirmy({ companyId }: { companyId: string }) {
                   )}
                 </div>
                 <div className="font-mono text-xs text-muted-foreground">
-                  {formatujIban(u.iban)}
-                  {u.swift ? ` · ${u.swift}` : ""}
+                  <Kopirovatelne hodnota={u.iban.replace(/\s+/g, "")} popis="IBAN">
+                    {formatujIban(u.iban)}
+                  </Kopirovatelne>
+                  {u.swift && (
+                    <>
+                      {" · "}
+                      <Kopirovatelne hodnota={u.swift} popis="SWIFT/BIC" />
+                    </>
+                  )}
                 </div>
               </div>
               <label className="flex items-center gap-1.5 text-xs text-muted-foreground">

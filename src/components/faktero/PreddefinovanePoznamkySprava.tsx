@@ -16,6 +16,7 @@ import { useZatvorNaEscape } from "@/hooks/useZatvorNaEscape";
 import { useT } from "@/lib/i18n/useT";
 import { useKlikNaRiadok } from "@/hooks/useKlikNaRiadok";
 import { cn } from "@/lib/utils";
+import { PoleSKopirovanim, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 
 /** Načíta celý číselník firmy (je malý — strop 1 000 riadkov tu nehrozí). */
 export async function nacitajPoznamky(companyId: string): Promise<PreddefinovanaPoznamka[]> {
@@ -145,7 +146,7 @@ export function PreddefinovanePoznamkySprava({
           {zobrazene.map((p) => {
             const r = klik(null, { naKlik: () => upravit(p) });
             return (
-            <li key={p.id} {...r} className={cn("flex min-w-0 flex-wrap items-start gap-2 p-3", r.className)}>
+            <li key={p.id} {...r} className={cn("group/kop flex min-w-0 flex-wrap items-start gap-2 p-3", r.className)}>
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-semibold">{p.nazov || t("(bez názvu)")}</div>
                 <div className="whitespace-pre-wrap break-words text-xs text-muted-foreground">
@@ -159,6 +160,7 @@ export function PreddefinovanePoznamkySprava({
                     : t("Všetky agendy")}
                 </div>
               </div>
+              <TlacidloKopirovat hodnota={p.text} popis={t("Text poznámky")} className="ml-0 mt-1" />
               <button
                 type="button"
                 aria-label={t("Upraviť")}
@@ -191,15 +193,17 @@ export function PreddefinovanePoznamkySprava({
             maxLength={120}
             className="input w-full"
           />
-          <textarea
-            value={uprava.text}
-            onChange={(e) => setUprava({ ...uprava, text: e.target.value })}
-            placeholder={t("Text poznámky")}
-            aria-label={t("Text poznámky")}
-            rows={3}
-            maxLength={2000}
-            className="input w-full"
-          />
+          <PoleSKopirovanim hodnota={uprava.text} popis={t("Text poznámky")}>
+            <textarea
+              value={uprava.text}
+              onChange={(e) => setUprava({ ...uprava, text: e.target.value })}
+              placeholder={t("Text poznámky")}
+              aria-label={t("Text poznámky")}
+              rows={3}
+              maxLength={2000}
+              className="input w-full pr-9!"
+            />
+          </PoleSKopirovanim>
           <fieldset className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             <legend className="mb-1 text-xs font-semibold text-muted-foreground">
               {t("Kde sa ponúka (nič nezaškrtnuté = všade)")}

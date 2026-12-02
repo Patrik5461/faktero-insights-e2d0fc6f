@@ -7,6 +7,7 @@ import { Loader2, Package, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import { KlikatelnyRiadok } from "@/components/faktero/KlikatelnyRiadok";
+import { Kopirovatelne, PoleSKopirovanim } from "@/components/faktero/Kopirovat";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { potvrd } from "@/lib/potvrdenie";
 import { useT } from "@/lib/i18n/useT";
@@ -199,7 +200,7 @@ function ShoptetPanel({
                 <StavOdznak ton="uspech">{t("pripojené")}</StavOdznak>
                 <strong>{stav.eshop_nazov ?? t("e-shop")}</strong>
                 {stav.eshop_url ? (
-                  <span className="text-muted-foreground">{stav.eshop_url}</span>
+                  <Kopirovatelne hodnota={stav.eshop_url} popis={t("Web")} className="text-muted-foreground" />
                 ) : null}
                 <button
                   onClick={async () => {
@@ -415,12 +416,17 @@ function ZasielkovnaPanel({
                 <span className="text-xs font-semibold text-muted-foreground">
                   {t("Označenie odosielateľa (e-shop v klientskej sekcii)")}
                 </span>
-                <input
-                  value={odosielatel}
-                  onChange={(e) => setOdosielatel(e.target.value)}
-                  placeholder={t("napr. mojobchod.sk")}
-                  className={vstup}
-                />
+                <PoleSKopirovanim
+                  hodnota={odosielatel}
+                  popis={t("Označenie odosielateľa (e-shop v klientskej sekcii)")}
+                >
+                  <input
+                    value={odosielatel}
+                    onChange={(e) => setOdosielatel(e.target.value)}
+                    placeholder={t("napr. mojobchod.sk")}
+                    className={`${vstup} pr-9`}
+                  />
+                </PoleSKopirovanim>
               </label>
               <div>
                 <button

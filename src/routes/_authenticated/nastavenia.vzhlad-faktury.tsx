@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
+import { PoleSKopirovanim } from "@/components/faktero/Kopirovat";
 import { toast } from "sonner";
 import { ImageUp, Loader2, Save, Trash2 } from "lucide-react";
 import { krajinaDane, zakladnaSadzba } from "@/lib/faktero/vat-rates";
@@ -334,11 +335,13 @@ function InvoiceAppearancePage() {
                   className="h-9 w-14 cursor-pointer rounded-md border border-input bg-background p-1"
                   aria-label={t("Farba akcentu")}
                 />
-                <input aria-label={t("Farba akcentu (HEX)")}
-                  value={accent}
-                  onChange={(e) => setC({ ...c, invoice_accent_color: e.target.value })}
-                  className="h-9 w-32 rounded-md border border-input bg-background px-3 font-mono text-sm"
-                />
+                <PoleSKopirovanim hodnota={accent} popis={t("Farba akcentu (HEX)")}>
+                  <input aria-label={t("Farba akcentu (HEX)")}
+                    value={accent}
+                    onChange={(e) => setC({ ...c, invoice_accent_color: e.target.value })}
+                    className="h-9 w-32 rounded-md border border-input bg-background px-3 pr-9 font-mono text-sm"
+                  />
+                </PoleSKopirovanim>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 {PRESETS.map((p) => (
@@ -364,14 +367,20 @@ function InvoiceAppearancePage() {
               <p className="mt-1 text-sm text-muted-foreground">
                 {t("Predvyplní sa do každej novej faktúry, napr. „Fakturujeme vám:“. Prázdne = „Fakturujeme Vám“ v jazyku faktúry.")}
               </p>
-              <input
-                value={c.invoice_intro_default ?? ""}
-                onChange={(e) => setC({ ...c, invoice_intro_default: e.target.value })}
-                maxLength={500}
-                placeholder={t("Fakturujeme Vám")}
-                aria-label={t("Predvolený text nad položkami")}
-                className="mt-3 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              />
+              <PoleSKopirovanim
+                hodnota={c.invoice_intro_default}
+                popis={t("Predvolený text nad položkami")}
+                className="mt-3"
+              >
+                <input
+                  value={c.invoice_intro_default ?? ""}
+                  onChange={(e) => setC({ ...c, invoice_intro_default: e.target.value })}
+                  maxLength={500}
+                  placeholder={t("Fakturujeme Vám")}
+                  aria-label={t("Predvolený text nad položkami")}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 pr-9 text-sm"
+                />
+              </PoleSKopirovanim>
             </section>
 
             {/* Pätička */}
@@ -382,12 +391,14 @@ function InvoiceAppearancePage() {
                   "Krátky text pod pätičkou, napr. ďakovná veta. Zápis v obchodnom registri sa vypĺňa v údajoch firmy a tlačí sa v rámiku dodávateľa.",
                 )}
               </p>
-              <textarea aria-label={t("Pätička dokladu")}
-                value={c.invoice_footer ?? ""}
-                onChange={(e) => setC({ ...c, invoice_footer: e.target.value })}
-                rows={3}
-                className="mt-3 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              />
+              <PoleSKopirovanim hodnota={c.invoice_footer} popis={t("Pätička dokladu")} className="mt-3">
+                <textarea aria-label={t("Pätička dokladu")}
+                  value={c.invoice_footer ?? ""}
+                  onChange={(e) => setC({ ...c, invoice_footer: e.target.value })}
+                  rows={3}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 pr-9 text-sm"
+                />
+              </PoleSKopirovanim>
             </section>
 
             <div>

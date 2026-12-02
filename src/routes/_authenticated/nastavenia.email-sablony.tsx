@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { PoleSKopirovanim } from "@/components/faktero/Kopirovat";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
@@ -185,22 +186,26 @@ function EmailTemplatesPage() {
 
               <label className="block">
                 <span className="text-sm font-semibold">{t("Predmet")}</span>
-                <input
-                  title={r.subject}
-                  value={r.subject}
-                  onChange={(e) => update(r.template_type, { subject: e.target.value })}
-                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                />
+                <PoleSKopirovanim hodnota={r.subject} popis={t("Predmet")} className="mt-1">
+                  <input
+                    title={r.subject}
+                    value={r.subject}
+                    onChange={(e) => update(r.template_type, { subject: e.target.value })}
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 pr-9 text-sm"
+                  />
+                </PoleSKopirovanim>
               </label>
 
               <label className="mt-3 block">
                 <span className="text-sm font-semibold">{t("Telo e-mailu")}</span>
-                <textarea
-                  rows={8}
-                  value={r.body}
-                  onChange={(e) => update(r.template_type, { body: e.target.value })}
-                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-sm"
-                />
+                <PoleSKopirovanim hodnota={r.body} popis={t("Telo e-mailu")} className="mt-1">
+                  <textarea
+                    rows={8}
+                    value={r.body}
+                    onChange={(e) => update(r.template_type, { body: e.target.value })}
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 pr-9 font-mono text-sm"
+                  />
+                </PoleSKopirovanim>
               </label>
 
               <div className="mt-3 flex flex-wrap gap-2">

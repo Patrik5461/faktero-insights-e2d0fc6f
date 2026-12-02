@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -566,13 +567,18 @@ function RiadokMailu({ m }: { m: OdoslanyMail }) {
           <span className="font-medium">{t(nazovDruhu(m.druh))}</span>
           <OdkazDokladu m={m} />
           {m.odberatel && (
-            <span className="min-w-0 truncate text-muted-foreground">{m.odberatel}</span>
+            <span className="group/kop inline-flex min-w-0 items-center text-muted-foreground">
+              <span className="min-w-0 truncate">{m.odberatel}</span>
+              <TlacidloKopirovat hodnota={m.odberatel} popis={t("Odberateľ")} />
+            </span>
           )}
         </div>
         <div className="mt-0.5 break-all text-xs text-muted-foreground">
-          {m.adresati.length
-            ? m.adresati.join(", ")
-            : t("{n} adresátov (adresy sa pri zastavení neukladajú)", { n: m.pocet })}
+          {m.adresati.length ? (
+            <Kopirovatelne hodnota={m.adresati.join(", ")} popis={t("Adresáti")} />
+          ) : (
+            t("{n} adresátov (adresy sa pri zastavení neukladajú)", { n: m.pocet })
+          )}
         </div>
         {m.chyba && !jeOdoslany(m) && (
           <div className="mt-1 break-words text-xs fk-text-chyba">{m.chyba}</div>

@@ -14,6 +14,7 @@ import { ZrusenieUctu } from "@/components/faktero/ZrusenieUctu";
 import { StiahnutieDat } from "@/components/faktero/StiahnutieDat";
 import { StavOdznak } from "@/components/faktero/web/Stav";
 import { NacitavanieStav } from "@/components/faktero/web/StavyObsahu";
+import { PoleSKopirovanim } from "@/components/faktero/Kopirovat";
 
 export const Route = createFileRoute("/_authenticated/nastavenia/")({
   head: ({ match }) => ({
@@ -97,19 +98,23 @@ function SettingsPage() {
         >
           <label className="block">
             <span className="text-sm font-semibold">{t("Email")}</span>
-            <input
-              value={profile.email ?? ""}
-              disabled
-              className="mt-1.5 w-full rounded-md border border-input bg-muted px-3 py-2 text-sm text-muted-foreground"
-            />
+            <PoleSKopirovanim hodnota={profile.email} popis={t("Email")} className="mt-1.5">
+              <input
+                value={profile.email ?? ""}
+                disabled
+                className="w-full rounded-md border border-input bg-muted px-3 py-2 pr-9 text-sm text-muted-foreground"
+              />
+            </PoleSKopirovanim>
           </label>
           <label className="block">
             <span className="text-sm font-semibold">{t("Meno a priezvisko")}</span>
-            <input
-              value={profile.full_name ?? ""}
-              onChange={(e) => setProfile({ ...profile, full_name: e.target.value })}
-              className="mt-1.5 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            />
+            <PoleSKopirovanim hodnota={profile.full_name} popis={t("Meno a priezvisko")} className="mt-1.5">
+              <input
+                value={profile.full_name ?? ""}
+                onChange={(e) => setProfile({ ...profile, full_name: e.target.value })}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 pr-9 text-sm"
+              />
+            </PoleSKopirovanim>
           </label>
           <button
             type="submit"

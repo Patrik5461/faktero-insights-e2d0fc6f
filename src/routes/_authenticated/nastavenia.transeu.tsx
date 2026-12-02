@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import { useKlikNaRiadok } from "@/hooks/useKlikNaRiadok";
 import { cn } from "@/lib/utils";
+import { Kopirovatelne, PoleSKopirovanim } from "@/components/faktero/Kopirovat";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { potvrd } from "@/lib/potvrdenie";
 import { useT } from "@/lib/i18n/useT";
@@ -180,7 +181,7 @@ function Pripojenie({
                   {n.firma_nazov ?? t("firma v Trans.eu")}
                 </strong>
                 {n.firma_vat_id ? (
-                  <span className="text-muted-foreground">{n.firma_vat_id}</span>
+                  <Kopirovatelne hodnota={n.firma_vat_id} popis={t("IČ DPH")} className="text-muted-foreground" />
                 ) : null}
                 <span className="text-xs text-muted-foreground">
                   {n.vlastnaAplikacia
@@ -310,12 +311,14 @@ function Pripojenie({
                 <div className="grid gap-2 sm:grid-cols-3">
                   <label className="block min-w-0">
                     <span className="text-xs font-semibold text-muted-foreground">Client ID</span>
-                    <input
-                      value={clientId}
-                      onChange={(e) => setClientId(e.target.value.trim())}
-                      autoComplete="off"
-                      className={vstup}
-                    />
+                    <PoleSKopirovanim hodnota={clientId} popis="Client ID">
+                      <input
+                        value={clientId}
+                        onChange={(e) => setClientId(e.target.value.trim())}
+                        autoComplete="off"
+                        className={`${vstup} pr-9`}
+                      />
+                    </PoleSKopirovanim>
                   </label>
                   <label className="block min-w-0">
                     <span className="text-xs font-semibold text-muted-foreground">Client Secret</span>
@@ -339,7 +342,9 @@ function Pripojenie({
                   </label>
                   <p className="text-xs text-muted-foreground sm:col-span-3">
                     {t("V nastavení aplikácie v Trans.eu zadajte ako Redirect URI:")}{" "}
-                    <code className="break-all">{stav.navratovaAdresa}</code>
+                    <Kopirovatelne hodnota={stav.navratovaAdresa} popis="Redirect URI">
+                      <code className="break-all">{stav.navratovaAdresa}</code>
+                    </Kopirovatelne>
                   </p>
                 </div>
               ) : null}

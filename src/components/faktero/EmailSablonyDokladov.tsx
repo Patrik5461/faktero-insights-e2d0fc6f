@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { PoleSKopirovanim } from "@/components/faktero/Kopirovat";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import {
   JAZYKY_SABLON,
@@ -198,21 +199,25 @@ export function EmailSablonyDokladov() {
           </div>
           <label className="block text-sm">
             <span className="font-semibold">{t("Predmet")}</span>
-            <input
-              value={uprava.predmet}
-              onChange={(e) => setUprava({ ...uprava, predmet: e.target.value })}
-              maxLength={500}
-              className={vstup}
-            />
+            <PoleSKopirovanim hodnota={uprava.predmet} popis={t("Predmet")}>
+              <input
+                value={uprava.predmet}
+                onChange={(e) => setUprava({ ...uprava, predmet: e.target.value })}
+                maxLength={500}
+                className={`${vstup} pr-9`}
+              />
+            </PoleSKopirovanim>
           </label>
           <label className="block text-sm">
             <span className="font-semibold">{t("Správa")}</span>
-            <textarea
-              rows={8}
-              value={uprava.text}
-              onChange={(e) => setUprava({ ...uprava, text: e.target.value })}
-              className={`${vstup} font-mono`}
-            />
+            <PoleSKopirovanim hodnota={uprava.text} popis={t("Správa")}>
+              <textarea
+                rows={8}
+                value={uprava.text}
+                onChange={(e) => setUprava({ ...uprava, text: e.target.value })}
+                className={`${vstup} pr-9 font-mono`}
+              />
+            </PoleSKopirovanim>
           </label>
           <div className="flex flex-wrap gap-1.5">
             {PREMENNE_SABLON.map((p) => (

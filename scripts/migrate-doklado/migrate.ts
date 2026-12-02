@@ -48,6 +48,7 @@ import {
   druhPodlaTypuFaktury,
 } from "../../src/lib/faktero/ciselne-rady";
 import { rozpoznajRadyPoImporte } from "../../src/lib/faktero/ciselne-rady-import.server";
+import { druhZNazvuSuboru } from "../../src/lib/faktero/nespracovane";
 import {
   naPorovnanie,
   popisPrijatej,
@@ -1259,7 +1260,8 @@ async function zapisNespracovane(a: {
         doklado_id: id,
         zdroj: "import",
         stav: "vytazene",
-        druh: null,
+        // Bez čítania AI — druh len z názvu súboru („…invoice…“ = prijatá faktúra).
+        druh: druhZNazvuSuboru(hlavny?.meno),
         file_path: hlavny?.cesta ?? null,
         file_name: hlavny?.meno ?? null,
         file_mime: hlavny?.mime ?? null,
