@@ -164,6 +164,8 @@ export class DokladoKlient {
     od: Date;
     do: Date;
     exportovane?: boolean;
+    /** Podľa čoho sa filtruje obdobie: vystavenie (predvolené) alebo nahratie do Doklada. */
+    podla?: "issue" | "create";
   }): Promise<DokladAleboFaktura[]> {
     try {
       return await this.dokladyNaraz(o);
@@ -183,7 +185,7 @@ export class DokladoKlient {
     Stránkuje sa cez `searchAfter` (continuationToken je podľa Doklada
     zastaraný): celé pole z odpovede ide bez úprav do ďalšej požiadavky.
   */
-  private async dokladyNaraz(o: { ico: string; od: Date; do: Date; exportovane?: boolean }) {
+  private async dokladyNaraz(o: { ico: string; od: Date; do: Date; exportovane?: boolean; podla?: "issue" | "create" }) {
     const vsetky: DokladAleboFaktura[] = [];
     let dalej: unknown[] | undefined;
     let predosle = "";
@@ -194,8 +196,8 @@ export class DokladoKlient {
           organizationId: o.ico,
           dateFrom: o.od.toISOString(),
           dateTo: o.do.toISOString(),
-          dateType: "issue",
-          orderBy: "issue_date",
+          dateType: o.podla ?? "issue",
+          orderBy: o.podla === "create" ? "creation_date" : "issue_date",
           resourceTypes: ["receipt", "invoice"],
           ...(o.exportovane === undefined ? {} : { isExported: o.exportovane }),
           ...(dalej ? { searchAfter: dalej } : {}),

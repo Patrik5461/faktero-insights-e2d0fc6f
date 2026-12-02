@@ -48,7 +48,7 @@ import {
   druhPodlaTypuFaktury,
 } from "../../src/lib/faktero/ciselne-rady";
 import { rozpoznajRadyPoImporte } from "../../src/lib/faktero/ciselne-rady-import.server";
-import { druhZNazvuSuboru } from "../../src/lib/faktero/nespracovane";
+import { druhZNazvuSuboru } from "../../src/lib/faktero/druh-z-nazvu";
 import {
   naPorovnanie,
   popisPrijatej,
@@ -85,6 +85,10 @@ function volby(argv: string[]) {
     zaSekundu: Number(o["za-sekundu"]) || 4,
     nespracovane: Boolean(o.vsetko || o.nespracovane),
     historia: Boolean(o.vsetko || o.historia),
+    /** Denný beh: len doklady nahraté do Doklada za posledných N dní (šetrí jednotky API). */
+    nahrateDni: Number(o["nahrate-dni"]) || 0,
+    /** Číselné rady nechať tak (denný beh ich nesmie meniť). */
+    bezRadov: Boolean(o["bez-radov"]),
   };
 }
 
@@ -442,7 +446,12 @@ async function main() {
 
   const suhrny: Suhrn[] = [];
   const nevyriesene: string[] = [];
-  const od = o.since ? new Date(`${o.since}T00:00:00Z`) : new Date("2000-01-01T00:00:00Z");
+  const od = o.nahrateDni
+    ? new Date(Date.now() - o.nahrateDni * 86_400_000)
+    : o.since
+      ? new Date(`${o.since}T00:00:00Z`)
+      : new Date("2000-01-01T00:00:00Z");
+  const podla = o.nahrateDni ? ("create" as const) : ("issue" as const);
   const doDna = new Date();
   const teraz = new Date().toISOString();
   const dnes = iso(new Date());
@@ -491,8 +500,8 @@ async function main() {
     let exportovane: Set<string>;
     try {
       // Dva výbery podľa stavu exportu = každý doklad sa prečíta (a zaplatí) raz.
-      const uz = await doklado.doklady({ ico, od, do: doDna, exportovane: true });
-      const este = await doklado.doklady({ ico, od, do: doDna, exportovane: false });
+      const uz = await doklado.doklady({ ico, od, do: doDna, exportovane: true, podla });
+      const este = await doklado.doklady({ ico, od, do: doDna, exportovane: false, podla });
       exportovane = new Set(uz.map((d) => String(d.documentId)));
       const videne = new Set<string>();
       doklady = [...uz, ...este].filter((d) => {
@@ -556,7 +565,7 @@ async function main() {
     await zapisFirmy({ db, doklado, ico, firma, podlaDruhu, exportovane, ex, s, teraz, dnes });
     if (o.nespracovane) await zapisNespracovane({ db, doklado, ico, cid: firma.id, od, doDna, s });
     if (o.historia) await zapisHistoriu({ db, doklado, cid: firma.id, doklady, s });
-    try {
+    if (!o.bezRadov) try {
       const rady = await rozpoznajRadyPoImporte(db, firma.id);
       for (const r of rady)
         log(
