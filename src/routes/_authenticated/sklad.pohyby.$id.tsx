@@ -11,7 +11,8 @@ import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { getMovementDetail } from "@/lib/faktero/stock.functions";
 import { useMenaFirmy } from "@/lib/faktero/krajina-firmy";
-import { formatujJednotkovuCenu, formatujMenu } from "@/lib/faktero/mena";
+import { formatujCislo, formatujJednotkovuCenu, formatujMenu } from "@/lib/faktero/mena";
+import { TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { useT } from "@/lib/i18n/useT";
 import { NacitavanieStav } from "@/components/faktero/web/StavyObsahu";
 import { EmptyState } from "@/components/faktero/ListControls";
@@ -123,6 +124,7 @@ function MovementDetail() {
               <Pair
                 label="Množstvo"
                 value={pohybText(m.type, m.quantity)}
+                kopirovat={pohybText(m.type, m.quantity)}
                 accent={
                   pohybDelta(m.type, m.quantity) >= 0
                     ? "suma text-[var(--stav-uspech-text)]"
@@ -134,11 +136,13 @@ function MovementDetail() {
               <Pair
                 label="Jednotková cena"
                 value={formatujJednotkovuCenu(nakladovaCenaPohybu(m), mena.kod)}
+                kopirovat={formatujJednotkovuCenu(nakladovaCenaPohybu(m))}
                 accent="suma"
               />
               <Pair
                 label="Celková hodnota"
                 value={formatujMenu(hodnotaPohybu(m), mena.kod)}
+                kopirovat={formatujCislo(hodnotaPohybu(m), 2)}
                 accent="suma"
               />
               {(m.type === "vydaj" || m.type === "faktura") &&
@@ -148,10 +152,11 @@ function MovementDetail() {
                   <Pair
                     label="Predajná cena"
                     value={formatujJednotkovuCenu(m.unit_price, mena.kod)}
+                    kopirovat={formatujJednotkovuCenu(m.unit_price)}
                     accent="suma"
                   />
                 )}
-              <Pair label="Sklad" value={data.warehouse?.name ?? "—"} />
+              <Pair label="Sklad" value={data.warehouse?.name ?? "—"} kopirovat={data.warehouse?.name} />
               <Pair
                 label="Skladová karta"
                 value={
@@ -167,16 +172,23 @@ function MovementDetail() {
                     (data.stockItem?.sku ?? "—")
                   )
                 }
+                kopirovat={data.product ? data.product.name : data.stockItem?.sku}
               />
             </dl>
           </div>
           <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
             <dl className="grid gap-4 text-sm">
-              <Pair label="Vytvoril" value={data.createdByEmail ?? "—"} accent="break-words" />
+              <Pair
+                label="Vytvoril"
+                value={data.createdByEmail ?? "—"}
+                accent="break-words"
+                kopirovat={data.createdByEmail}
+              />
               <Pair
                 label="Dátum vytvorenia"
                 value={new Date(m.created_at).toLocaleString("sk-SK")}
                 accent="whitespace-nowrap tabular-nums"
+                kopirovat={new Date(m.created_at).toLocaleString("sk-SK")}
               />
               <Pair
                 label="Referencia"
@@ -193,11 +205,13 @@ function MovementDetail() {
                     (m.reference_type ?? "—")
                   )
                 }
+                kopirovat={data.invoice ? data.invoice.invoice_number : null}
               />
               <Pair
                 label="Poznámka"
                 value={m.note ?? "—"}
                 accent="whitespace-pre-line break-words"
+                kopirovat={m.note}
               />
             </dl>
           </div>
@@ -211,16 +225,22 @@ function Pair({
   label,
   value,
   accent,
+  kopirovat,
 }: {
   label: string;
   value: React.ReactNode;
   accent?: string;
+  /** Text do schránky; ikona sa ukáže vedľa hodnoty (pri odkaze mimo neho). */
+  kopirovat?: string | null;
 }) {
   const { t } = useT();
   return (
-    <div>
+    <div className="group/kop">
       <dt className="text-xs font-semibold text-muted-foreground">{t(label)}</dt>
-      <dd className={`mt-1 min-w-0 text-foreground ${accent ?? ""}`}>{value}</dd>
+      <dd className={`mt-1 min-w-0 text-foreground ${kopirovat !== undefined ? "flex items-start" : ""}`}>
+        <span className={`min-w-0 ${accent ?? ""}`}>{value}</span>
+        {kopirovat !== undefined && <TlacidloKopirovat hodnota={kopirovat} popis={t(label)} className="-mt-0.5" />}
+      </dd>
     </div>
   );
 }

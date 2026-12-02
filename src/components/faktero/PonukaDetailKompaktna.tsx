@@ -4,6 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
 import { formatujCislo } from "@/lib/faktero/mena";
 import { useT } from "@/lib/i18n/useT";
+import { Kopirovatelne, TlacidloKopirovat, maHodnotu } from "./Kopirovat";
 import {
   Hodnota,
   NahladKompaktny,
@@ -42,6 +43,13 @@ export function PonukaDetailKompaktna({
   prilohy: ReactNode;
 }) {
   const { t } = useT();
+  /* Údaj s ikonou kopírovania; prázdny ostane null, aby Hodnota ukázala „—“. */
+  const kop = (hodnota: unknown, popis: string, zobrazenie?: ReactNode) =>
+    maHodnotu(hodnota) ? (
+      <Kopirovatelne hodnota={String(hodnota)} popis={t(popis)}>
+        {zobrazenie}
+      </Kopirovatelne>
+    ) : null;
   const mena = q.currency ?? "EUR";
   const zlava = Number(q.discount_total ?? 0);
   const pata = q.converted_invoice_id ? (
@@ -65,12 +73,14 @@ export function PonukaDetailKompaktna({
         <Sekcia nadpis="Základné údaje" akcia={stav}>
           <Hodnota popis="Typ dokladu">{t("Cenová ponuka")}</Hodnota>
           <Hodnota popis="Číslo ponuky">
-            {q.quote_number ? <span className="cislo-dokladu">{q.quote_number}</span> : null}
+            {kop(q.quote_number, "Číslo ponuky", <span className="cislo-dokladu">{q.quote_number}</span>)}
           </Hodnota>
           <div className="grid grid-cols-2 gap-3">
-            <Hodnota popis="Dátum vystavenia">{datumNaDoklade(q.issue_date)}</Hodnota>
+            <Hodnota popis="Dátum vystavenia">
+              {q.issue_date ? kop(datumNaDoklade(q.issue_date), "Dátum vystavenia") : null}
+            </Hodnota>
             <Hodnota popis="Platnosť do">
-              {q.valid_until ? datumNaDoklade(q.valid_until) : null}
+              {q.valid_until ? kop(datumNaDoklade(q.valid_until), "Platnosť do") : null}
             </Hodnota>
           </div>
         </Sekcia>
@@ -78,16 +88,16 @@ export function PonukaDetailKompaktna({
         <Sekcia nadpis="Čiastka a DPH">
           <div className="grid grid-cols-2 gap-3">
             <Hodnota popis="Celková suma">
-              <span className="suma">{formatujCislo(Number(q.total ?? 0), 2)}</span>
+              {kop(formatujCislo(Number(q.total ?? 0), 2), "Celková suma", <span className="suma">{formatujCislo(Number(q.total ?? 0), 2)}</span>)}
             </Hodnota>
             <Hodnota popis="Mena">{mena}</Hodnota>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Hodnota popis="Bez DPH">
-              <span className="suma">{formatujCislo(Number(q.subtotal ?? 0), 2)}</span>
+              {kop(formatujCislo(Number(q.subtotal ?? 0), 2), "Bez DPH", <span className="suma">{formatujCislo(Number(q.subtotal ?? 0), 2)}</span>)}
             </Hodnota>
             <Hodnota popis="DPH">
-              <span className="suma">{formatujCislo(Number(q.vat_total ?? 0), 2)}</span>
+              {kop(formatujCislo(Number(q.vat_total ?? 0), 2), "DPH", <span className="suma">{formatujCislo(Number(q.vat_total ?? 0), 2)}</span>)}
             </Hodnota>
           </div>
           {zlava > 0 ? (
@@ -98,29 +108,30 @@ export function PonukaDetailKompaktna({
         </Sekcia>
 
         <Sekcia nadpis="Odberateľ">
-          <Hodnota popis="Názov">{q.customer_name}</Hodnota>
+          <Hodnota popis="Názov">{kop(q.customer_name, "Odberateľ")}</Hodnota>
           <div className="grid grid-cols-2 gap-3">
-            <Hodnota popis="IČO">{q.customer_ico}</Hodnota>
-            <Hodnota popis="DIČ">{q.customer_dic}</Hodnota>
+            <Hodnota popis="IČO">{kop(q.customer_ico, "IČO")}</Hodnota>
+            <Hodnota popis="DIČ">{kop(q.customer_dic, "DIČ")}</Hodnota>
           </div>
           <Rozsirene>
-            <Hodnota popis="Ulica a číslo">{q.customer_street}</Hodnota>
+            <Hodnota popis="Ulica a číslo">{kop(q.customer_street, "Ulica a číslo")}</Hodnota>
             <div className="grid grid-cols-[2fr_1fr] gap-3">
-              <Hodnota popis="Mesto">{q.customer_city}</Hodnota>
-              <Hodnota popis="PSČ">{q.customer_zip}</Hodnota>
+              <Hodnota popis="Mesto">{kop(q.customer_city, "Mesto")}</Hodnota>
+              <Hodnota popis="PSČ">{kop(q.customer_zip, "PSČ")}</Hodnota>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Hodnota popis="Krajina">{q.customer_country}</Hodnota>
-              <Hodnota popis="E-mail">{q.customer_email}</Hodnota>
+              <Hodnota popis="E-mail">{kop(q.customer_email, "E-mail")}</Hodnota>
             </div>
           </Rozsirene>
         </Sekcia>
 
         {q.notes ? (
           <Sekcia nadpis="Poznámka">
-            <p className="whitespace-pre-wrap rounded-lg border border-border px-3 py-2 text-sm">
-              {q.notes}
-            </p>
+            <div className="group/kop flex items-start gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+              <p className="min-w-0 flex-1 whitespace-pre-wrap">{q.notes}</p>
+              <TlacidloKopirovat hodnota={q.notes} popis={t("Poznámka")} />
+            </div>
           </Sekcia>
         ) : null}
 

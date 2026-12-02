@@ -31,6 +31,7 @@ import { NacitavanieStav } from "@/components/faktero/web/StavyObsahu";
 import { KlikatelnyRiadok } from "@/components/faktero/KlikatelnyRiadok";
 import { useKlikNaRiadok } from "@/hooks/useKlikNaRiadok";
 import { cn } from "@/lib/utils";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 
 /** Fyzická osoba nemá IČO ani daňové čísla — formulár sa jej prispôsobí. */
 function jeFyzicka(c: { typ?: string | null }): boolean {
@@ -419,7 +420,7 @@ export function KontaktyStranka({
                     Meno je to, na čo človek ťukne — v zozname faktúr to tak je
                     tiež.
                   */}
-                    <td className="max-w-[28rem] p-3 font-semibold">
+                    <td className="group/kop max-w-[28rem] p-3 font-semibold">
                       <button
                         onClick={() => setEditing(c)}
                         className="break-words text-left hover:text-primary hover:underline"
@@ -427,15 +428,29 @@ export function KontaktyStranka({
                       >
                         {c.name}
                       </button>
+                      {/* Kopírovanie vedľa odkazu, nie v ňom (FAK-677). */}
+                      <TlacidloKopirovat hodnota={c.name} popis={t("Názov")} className="-my-1" />
                       {jeFyzicka(c) && (
                         <span className="ml-2 inline-block whitespace-nowrap rounded-sm bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
                           {t("fyzická osoba")}
                         </span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap p-3 tabular-nums">{c.ico ?? "—"}</td>
-                    <td className="whitespace-nowrap p-3 tabular-nums">{c.dic ?? "—"}</td>
-                    <td className="max-w-[18rem] break-all p-3 text-muted-foreground">{c.email ?? "—"}</td>
+                    <td className="whitespace-nowrap p-3 tabular-nums">
+                      <Kopirovatelne hodnota={c.ico} popis={t("IČO")} className="-my-1">
+                        {c.ico ?? "—"}
+                      </Kopirovatelne>
+                    </td>
+                    <td className="whitespace-nowrap p-3 tabular-nums">
+                      <Kopirovatelne hodnota={c.dic} popis={t("DIČ")} className="-my-1">
+                        {c.dic ?? "—"}
+                      </Kopirovatelne>
+                    </td>
+                    <td className="max-w-[18rem] break-all p-3 text-muted-foreground">
+                      <Kopirovatelne hodnota={c.email} popis={t("E-mail")} className="-my-1">
+                        {c.email ?? "—"}
+                      </Kopirovatelne>
+                    </td>
                     <td className="whitespace-nowrap p-3 text-right">{akcie(c)}</td>
                   </KlikatelnyRiadok>
                 ))}
@@ -461,7 +476,7 @@ export function KontaktyStranka({
                 vypnute: list.showDeleted,
               });
               return (
-              <li key={c.id} {...p} className={cn(p.className, "flex items-start gap-3 p-3")}>
+              <li key={c.id} {...p} className={cn(p.className, "group/kop flex items-start gap-3 p-3")}>
                 <input
                   type="checkbox"
                   className="mt-1"
@@ -493,15 +508,28 @@ export function KontaktyStranka({
                       {c.name}
                     </span>
                   )}
+                  <TlacidloKopirovat hodnota={c.name} popis={t("Názov")} className="-my-1" />
                   {jeFyzicka(c) && (
                     <span className="ml-2 inline-block whitespace-nowrap rounded-sm bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
                       {t("fyzická osoba")}
                     </span>
                   )}
                   <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground tabular-nums">
-                    {c.ico && <span>{t("IČO")} {c.ico}</span>}
-                    {c.dic && <span>{t("DIČ")} {c.dic}</span>}
-                    {c.email && <span className="min-w-0 break-all">{c.email}</span>}
+                    {c.ico && (
+                      <Kopirovatelne hodnota={c.ico} popis={t("IČO")}>
+                        {t("IČO")} {c.ico}
+                      </Kopirovatelne>
+                    )}
+                    {c.dic && (
+                      <Kopirovatelne hodnota={c.dic} popis={t("DIČ")}>
+                        {t("DIČ")} {c.dic}
+                      </Kopirovatelne>
+                    )}
+                    {c.email && (
+                      <Kopirovatelne hodnota={c.email} popis={t("E-mail")} className="break-all">
+                        {c.email}
+                      </Kopirovatelne>
+                    )}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center">{akcie(c)}</div>

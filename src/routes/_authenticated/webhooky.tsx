@@ -13,6 +13,7 @@ import { useZatvorNaEscape } from "@/hooks/useZatvorNaEscape";
 import { Plus, Trash2, Copy, RefreshCw } from "lucide-react";
 import { potvrd } from "@/lib/potvrdenie";
 import { useT } from "@/lib/i18n/useT";
+import { Kopirovatelne } from "@/components/faktero/Kopirovat";
 import { preloz } from "@/lib/i18n/jazyk";
 
 export const Route = createFileRoute("/_authenticated/webhooky")({
@@ -153,7 +154,9 @@ function WebhooksPage() {
                 )}
                 {hooks.map((w) => (
                   <KlikatelnyRiadok key={w.id} naKlik={() => setEditing(w)}>
-                    <td className="max-w-[360px] break-all p-3 font-mono text-xs">{w.url}</td>
+                    <td className="max-w-[360px] break-all p-3 font-mono text-xs">
+                      <Kopirovatelne hodnota={w.url} popis="URL" />
+                    </td>
                     <td className="p-3 text-xs">{(w.events ?? []).join(", ")}</td>
                     <td className="p-3">
                       <StavOdznak ton={w.active ? "uspech" : "neutralny"} maly>
@@ -219,7 +222,9 @@ function WebhooksPage() {
                       <td className="whitespace-nowrap p-3 text-xs tabular-nums">
                         {new Date(l.created_at).toLocaleString("sk-SK")}
                       </td>
-                      <td className="p-3 font-mono text-xs">{l.event_type}</td>
+                      <td className="p-3 font-mono text-xs">
+                        <Kopirovatelne hodnota={l.event_type} popis={t("Udalosť")} />
+                      </td>
                       <td className="p-3">
                         <StavDoruceniaWebhooku status={l.status} />
                         {l.error_message && l.status !== "success" && (
@@ -338,7 +343,11 @@ function WebhooksPage() {
                   </button>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {t("Hlavička")} <code>X-Faktero-Signature</code> = HMAC-SHA256(secret, body).
+                  {t("Hlavička")}{" "}
+                  <Kopirovatelne hodnota="X-Faktero-Signature" popis={t("Hlavička")} className="align-middle">
+                    <code>X-Faktero-Signature</code>
+                  </Kopirovatelne>{" "}
+                  = HMAC-SHA256(secret, body).
                 </p>
               </div>
               <div className="flex justify-end gap-2 pt-2">

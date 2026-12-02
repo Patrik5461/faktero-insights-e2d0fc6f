@@ -42,6 +42,8 @@ import { datumNaDoklade, predvolenyJazykFirmy } from "@/lib/faktero/faktura-jazy
 import { hodnotyPremennych } from "@/lib/faktero/email-sablony";
 import { VyberEmailSablony } from "@/components/faktero/VyberEmailSablony";
 import { formatujCislo, formatujJednotkovuCenu, formatujMnozstvo } from "@/lib/faktero/mena";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
+import { adresaRiadky } from "@/lib/faktero/adresa";
 
 export const Route = createFileRoute("/_authenticated/ponuky/$id")({
   head: ({ match }) => ({ meta: [{ title: preloz(match.context.jazyk, "Detail ponuky — Faktero") }] }),
@@ -393,8 +395,9 @@ function QuoteDetail() {
                         {q.status === "accepted" ? t("Odberateľ ponuku prijal {kedy}", { kedy: new Date(q.responded_at).toLocaleString(lokalJazyka(jazyk), { timeZone: "Europe/Bratislava" }) }) : t("Odberateľ ponuku zamietol {kedy}", { kedy: new Date(q.responded_at).toLocaleString(lokalJazyka(jazyk), { timeZone: "Europe/Bratislava" }) })}
                       </div>
                       {q.response_note && (
-                        <div className="mt-2 whitespace-pre-wrap">
+                        <div className="group/kop mt-2 whitespace-pre-wrap">
                           {t("Dôvod:")} {q.response_note}
+                          <TlacidloKopirovat hodnota={q.response_note} popis={t("Dôvod")} />
                         </div>
                       )}
                     </div>
@@ -436,28 +439,44 @@ function QuoteDetail() {
                     <div className="text-sm font-semibold text-muted-foreground">
                       {t("Dodávateľ")}
                     </div>
-                    <div className="mt-1 font-medium">{company?.name}</div>
+                    <div className="mt-1 font-medium">
+                      <Kopirovatelne hodnota={company?.name} popis={t("Dodávateľ")} />
+                    </div>
                     <div className="text-sm text-muted-foreground">
-                      {company?.street}
-                      <br />
-                      {company?.zip} {company?.city}, {company?.country}
+                      <Kopirovatelne
+                        hodnota={adresaRiadky(company?.street, company?.zip, company?.city, company?.country).join(", ")}
+                        popis={t("Adresa")}
+                      >
+                        {company?.street}
+                        <br />
+                        {company?.zip} {company?.city}, {company?.country}
+                      </Kopirovatelne>
                     </div>
                     <div className="mt-2 text-sm">
-                      {t("IČO")}: {company?.ico ?? "—"} · {t("DIČ")}: {company?.dic ?? "—"}
+                      {t("IČO")}: <Kopirovatelne hodnota={company?.ico ?? "—"} popis={t("IČO")} /> · {t("DIČ")}:{" "}
+                      <Kopirovatelne hodnota={company?.dic ?? "—"} popis={t("DIČ")} />
                     </div>
                   </div>
                   <div>
                     <div className="text-sm font-semibold text-muted-foreground">
                       {t("Odberateľ")}
                     </div>
-                    <div className="mt-1 font-medium">{q.customer_name}</div>
+                    <div className="mt-1 font-medium">
+                      <Kopirovatelne hodnota={q.customer_name} popis={t("Odberateľ")} />
+                    </div>
                     <div className="text-sm text-muted-foreground">
-                      {q.customer_street}
-                      <br />
-                      {q.customer_zip} {q.customer_city}, {q.customer_country}
+                      <Kopirovatelne
+                        hodnota={adresaRiadky(q.customer_street, q.customer_zip, q.customer_city, q.customer_country).join(", ")}
+                        popis={t("Adresa")}
+                      >
+                        {q.customer_street}
+                        <br />
+                        {q.customer_zip} {q.customer_city}, {q.customer_country}
+                      </Kopirovatelne>
                     </div>
                     <div className="mt-2 text-sm">
-                      {t("IČO")}: {q.customer_ico ?? "—"} · {t("DIČ")}: {q.customer_dic ?? "—"}
+                      {t("IČO")}: <Kopirovatelne hodnota={q.customer_ico ?? "—"} popis={t("IČO")} /> · {t("DIČ")}:{" "}
+                      <Kopirovatelne hodnota={q.customer_dic ?? "—"} popis={t("DIČ")} />
                     </div>
                   </div>
                 </div>
@@ -540,8 +559,9 @@ function QuoteDetail() {
                 </div>
 
                 {q.notes && (
-                  <div className="rounded-xl border border-border bg-card p-5 text-sm whitespace-pre-wrap">
-                    {q.notes}
+                  <div className="group/kop flex items-start gap-2 rounded-xl border border-border bg-card p-5 text-sm">
+                    <div className="min-w-0 flex-1 whitespace-pre-wrap">{q.notes}</div>
+                    <TlacidloKopirovat hodnota={q.notes} popis={t("Poznámka")} />
                   </div>
                 )}
 
@@ -557,8 +577,9 @@ function QuoteDetail() {
                       {q.status === "accepted" ? t("Odberateľ ponuku prijal {kedy}", { kedy: new Date(q.responded_at).toLocaleString(lokalJazyka(jazyk), { timeZone: "Europe/Bratislava" }) }) : t("Odberateľ ponuku zamietol {kedy}", { kedy: new Date(q.responded_at).toLocaleString(lokalJazyka(jazyk), { timeZone: "Europe/Bratislava" }) })}
                     </div>
                     {q.response_note && (
-                      <div className="mt-2 whitespace-pre-wrap">
+                      <div className="group/kop mt-2 whitespace-pre-wrap">
                         {t("Dôvod:")} {q.response_note}
+                        <TlacidloKopirovat hodnota={q.response_note} popis={t("Dôvod")} />
                       </div>
                     )}
                   </div>
@@ -592,30 +613,45 @@ function QuoteDetail() {
                         </div>
                       </>
                     )}
-                    <div className="flex justify-between">
+                    <div className="group/kop flex items-center justify-between">
                       <span className="text-muted-foreground">{t("Bez DPH")}</span>
-                      <span className="suma whitespace-nowrap">
-                        {formatujCislo(Number(q.subtotal), 2)} <span className="suma-mena">{q.currency}</span>
+                      <span className="flex items-center">
+                        <TlacidloKopirovat hodnota={formatujCislo(Number(q.subtotal), 2)} popis={t("Bez DPH")} className="mr-1" />
+                        <span className="suma whitespace-nowrap">
+                          {formatujCislo(Number(q.subtotal), 2)} <span className="suma-mena">{q.currency}</span>
+                        </span>
                       </span>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="group/kop flex items-center justify-between">
                       <span className="text-muted-foreground">{t("DPH")}</span>
-                      <span className="suma whitespace-nowrap">
-                        {formatujCislo(Number(q.vat_total), 2)} <span className="suma-mena">{q.currency}</span>
+                      <span className="flex items-center">
+                        <TlacidloKopirovat hodnota={formatujCislo(Number(q.vat_total), 2)} popis={t("DPH")} className="mr-1" />
+                        <span className="suma whitespace-nowrap">
+                          {formatujCislo(Number(q.vat_total), 2)} <span className="suma-mena">{q.currency}</span>
+                        </span>
                       </span>
                     </div>
                   </div>
-                  <div className="suma mt-3 border-t border-border pt-3 text-lg font-semibold">
-                    {formatujCislo(Number(q.total), 2)} <span className="suma-mena">{q.currency}</span>
+                  <div className="group/kop mt-3 flex items-center border-t border-border pt-3">
+                    <span className="suma text-lg font-semibold">
+                      {formatujCislo(Number(q.total), 2)} <span className="suma-mena">{q.currency}</span>
+                    </span>
+                    <TlacidloKopirovat hodnota={formatujCislo(Number(q.total), 2)} popis={t("Celkom")} />
                   </div>
                 </div>
                 <div className="rounded-xl border border-border bg-card p-5 text-sm">
                   <div className="text-sm font-semibold text-foreground">{t("Údaje")}</div>
                   <div className="mt-2">
-                    {t("Číslo:")} <span className="cislo-dokladu">{q.quote_number}</span>
+                    {t("Číslo:")}{" "}
+                    <Kopirovatelne hodnota={q.quote_number} popis={t("Číslo ponuky")}>
+                      <span className="cislo-dokladu">{q.quote_number}</span>
+                    </Kopirovatelne>
                   </div>
                   <div>{t("Mena:")} {q.currency}</div>
-                  <div>{t("Platnosť do:")} {datumNaDoklade(q.valid_until)}</div>
+                  <div>
+                    {t("Platnosť do:")}{" "}
+                    <Kopirovatelne hodnota={datumNaDoklade(q.valid_until)} popis={t("Platnosť do")} />
+                  </div>
                 </div>
               </aside>
             </div>

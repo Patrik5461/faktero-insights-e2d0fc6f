@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { formatujJednotkovuCenu, formatujMenu, formatujMnozstvo } from "@/lib/faktero/mena";
+import { formatujCislo, formatujJednotkovuCenu, formatujMenu, formatujMnozstvo } from "@/lib/faktero/mena";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getTransferDetail, completeTransfer, cancelTransfer } from "@/lib/faktero/stock.functions";
@@ -7,6 +7,7 @@ import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import { toast } from "sonner";
 import { ArrowRightLeft, CheckCircle2, XCircle } from "lucide-react";
 import { potvrd } from "@/lib/potvrdenie";
+import { TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { useMenaFirmy } from "@/lib/faktero/krajina-firmy";
 import { useT } from "@/lib/i18n/useT";
 import { preloz, lokalJazyka } from "@/lib/i18n/jazyk";
@@ -209,8 +210,9 @@ function TransferDetailPage() {
               </div>
             </div>
             {transfer.note && (
-              <div className="mt-3 break-words border-t border-border pt-3 text-sm text-muted-foreground">
-                {transfer.note}
+              <div className="group/kop mt-3 flex items-start gap-2 border-t border-border pt-3 text-sm text-muted-foreground">
+                <div className="min-w-0 flex-1 break-words">{transfer.note}</div>
+                <TlacidloKopirovat hodnota={transfer.note} popis={t("Poznámka")} />
               </div>
             )}
           </div>
@@ -283,10 +285,11 @@ function TransferDetailPage() {
                   </div>
                 );
               })}
-              <div className="flex items-baseline justify-between gap-3 border-t border-border py-2 font-semibold">
+              <div className="group/kop flex items-center justify-between gap-3 border-t border-border py-2 font-semibold">
                 <span>{t("Spolu")}</span>
-                <span className="suma [overflow-wrap:anywhere]">
-                  {formatujMenu(total, mena.kod)}
+                <span className="flex min-w-0 items-center">
+                  <TlacidloKopirovat hodnota={formatujCislo(total, 2)} popis={t("Spolu")} className="mr-1" />
+                  <span className="suma [overflow-wrap:anywhere]">{formatujMenu(total, mena.kod)}</span>
                 </span>
               </div>
             </PolozkyKontajner>

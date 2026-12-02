@@ -2,6 +2,7 @@ import { preloz } from "@/lib/i18n/jazyk";
 import { useT } from "@/lib/i18n/useT";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
+import { Kopirovatelne } from "@/components/faktero/Kopirovat";
 import { KlikatelnyRiadok } from "@/components/faktero/KlikatelnyRiadok";
 import { useKlikNaRiadok, type CielDetailu } from "@/hooks/useKlikNaRiadok";
 import { useEffect, useState } from "react";
@@ -306,14 +307,18 @@ function SentPage() {
               )}
               {strankovanie.viditelne.map((row: any) => (
                 <KlikatelnyRiadok key={row.id} ciel={cielFaktury(row)} className="align-top">
-                  <td className="cislo-dokladu whitespace-nowrap p-3">{cislo(row)}</td>
+                  <td className="cislo-dokladu whitespace-nowrap p-3">
+                    <Kopirovatelne hodnota={cislo(row)} popis={t("Faktúra")} />
+                  </td>
                   <td className="p-3">
-                    <span
-                      className="block max-w-[220px] truncate"
-                      title={row.invoices?.customer_name ?? undefined}
-                    >
-                      {row.invoices?.customer_name ?? "—"}
-                    </span>
+                    <Kopirovatelne hodnota={row.invoices?.customer_name} popis={t("Odberateľ")}>
+                      <span
+                        className="block max-w-[220px] truncate"
+                        title={row.invoices?.customer_name ?? undefined}
+                      >
+                        {row.invoices?.customer_name ?? "—"}
+                      </span>
+                    </Kopirovatelne>
                   </td>
                   <td className="whitespace-nowrap p-3 text-xs text-muted-foreground">
                     {t(typDokladuEfaktury(row.invoices?.type))}

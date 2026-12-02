@@ -9,7 +9,8 @@ import { Wallet, Plus, Trash2, ArrowDownCircle, ArrowUpCircle, Settings2, Undo2 
 import { vratZPohodyFn } from "@/lib/faktero/vratenie.functions";
 import { VyberPokladne } from "@/components/faktero/Pokladne";
 import { pokladnaDoFormulara, type Pokladna } from "@/lib/faktero/pokladne";
-import { MENY } from "@/lib/faktero/mena";
+import { MENY, formatujCislo } from "@/lib/faktero/mena";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { useFormatMenyFirmy } from "@/components/faktero/SuctyPoMenach";
 import { EmptyState } from "@/components/faktero/ListControls";
 import { NacitavanieStav } from "@/components/faktero/web/StavyObsahu";
@@ -49,6 +50,11 @@ function PokladnaPage() {
   const formatMeny = useFormatMenyFirmy();
   const suma = (n: number, m?: string | null) => formatMeny.suma(n || 0, m || undefined);
   /** Príjem s „+“, výdaj záporný — rovnaké znamienko ako pri zostatku (formatujMenu). */
+  /** Suma na kopírovanie — číslo so znamienkom ako v tabuľke, bez meny. */
+  const sumaNaKopiu = (r: { typ: string; suma: number }) => {
+    const n = Math.abs(Number(r.suma) || 0);
+    return formatujCislo(r.typ === "prijem" ? n : -n);
+  };
   const sumaSoZnamienkom = (r: { typ: string; suma: number; mena?: string }) => {
     const n = Math.abs(Number(r.suma) || 0);
     return r.typ === "prijem" ? `+${suma(n, r.mena)}` : suma(-n, r.mena);
@@ -267,7 +273,9 @@ function PokladnaPage() {
               </div>
               {sucty.map((s) => (
                 <div key={s.mena} className={`suma mt-1 text-2xl ${s.zaporny ? "text-destructive" : ""}`}>
-                  {suma(s.zostatok, s.mena)}
+                  <Kopirovatelne hodnota={formatujCislo(s.zostatok)} popis={t("Stav pokladní")}>
+                    {suma(s.zostatok, s.mena)}
+                  </Kopirovatelne>
                 </div>
               ))}
               <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
@@ -287,7 +295,9 @@ function PokladnaPage() {
               <div className="text-sm text-muted-foreground">{t("Príjmy spolu")}</div>
               {sucty.map((s) => (
                 <div key={s.mena} className={`suma mt-1 text-xl ${TEXT_PRIJMU}`}>
-                  {suma(s.prijmy, s.mena)}
+                  <Kopirovatelne hodnota={formatujCislo(s.prijmy)} popis={t("Príjmy spolu")}>
+                    {suma(s.prijmy, s.mena)}
+                  </Kopirovatelne>
                 </div>
               ))}
             </div>
@@ -295,7 +305,9 @@ function PokladnaPage() {
               <div className="text-sm text-muted-foreground">{t("Výdavky spolu")}</div>
               {sucty.map((s) => (
                 <div key={s.mena} className="suma mt-1 text-xl">
-                  {suma(s.vydavky, s.mena)}
+                  <Kopirovatelne hodnota={formatujCislo(s.vydavky)} popis={t("Výdavky spolu")}>
+                    {suma(s.vydavky, s.mena)}
+                  </Kopirovatelne>
                 </div>
               ))}
             </div>
@@ -311,7 +323,9 @@ function PokladnaPage() {
                 stav?.zaporny ? "text-destructive" : ""
               }`}
             >
-              {suma(stav?.zostatok ?? 0, menaKnihy)}
+              <Kopirovatelne hodnota={formatujCislo(stav?.zostatok ?? 0)} popis={t("Stav pokladne")}>
+                {suma(stav?.zostatok ?? 0, menaKnihy)}
+              </Kopirovatelne>
             </div>
             {stav?.zaporny && (
               <div className="mt-1 text-xs text-destructive">
@@ -324,7 +338,9 @@ function PokladnaPage() {
               {t("Príjmy spolu")}
             </div>
             <div className={`suma mt-1 text-xl ${TEXT_PRIJMU}`}>
-              {suma(stav?.prijmy ?? 0, menaKnihy)}
+              <Kopirovatelne hodnota={formatujCislo(stav?.prijmy ?? 0)} popis={t("Príjmy spolu")}>
+                {suma(stav?.prijmy ?? 0, menaKnihy)}
+              </Kopirovatelne>
             </div>
           </div>
           <div className="rounded-xl border border-border bg-card p-4">
@@ -332,7 +348,9 @@ function PokladnaPage() {
               {t("Výdavky spolu")}
             </div>
             <div className="suma mt-1 text-xl">
-              {suma(stav?.vydavky ?? 0, menaKnihy)}
+              <Kopirovatelne hodnota={formatujCislo(stav?.vydavky ?? 0)} popis={t("Výdavky spolu")}>
+                {suma(stav?.vydavky ?? 0, menaKnihy)}
+              </Kopirovatelne>
             </div>
           </div>
         </div>
@@ -481,9 +499,15 @@ function PokladnaPage() {
                     const pr = klik(cielRiadku(r));
                     return (
                     <tr key={`${r.zdroj}-${r.id}-${r.pokladna_id}`} {...pr} className={cn(pr.className, "hover:bg-muted/30")}>
-                      <td className="whitespace-nowrap p-3 text-muted-foreground">{formatujDatum(r.datum)}</td>
+                      <td className="whitespace-nowrap p-3 text-muted-foreground">
+                        <Kopirovatelne hodnota={formatujDatum(r.datum)} popis={t("Dátum")} />
+                      </td>
                       <td className="whitespace-nowrap p-3">
-                        {r.cislo ? <span className="cislo-dokladu">{r.cislo}</span> : "—"}
+                        {r.cislo ? (
+                          <Kopirovatelne hodnota={r.cislo} popis={t("Číslo")} className="cislo-dokladu" />
+                        ) : (
+                          "—"
+                        )}
                         {odznakPohody(r)}
                       </td>
                       <td className="p-3">
@@ -493,7 +517,7 @@ function PokladnaPage() {
                           ) : (
                             <ArrowUpCircle className="h-4 w-4 shrink-0 text-muted-foreground" />
                           )}
-                          {r.popis}
+                          <Kopirovatelne hodnota={r.popis} popis={t("Popis")} />
                         </span>
                       </td>
                       <td className="whitespace-nowrap p-3 text-xs text-muted-foreground">
@@ -511,10 +535,21 @@ function PokladnaPage() {
                           r.typ === "prijem" ? TEXT_PRIJMU : ""
                         }`}
                       >
-                        {sumaSoZnamienkom(r)}
+                        {/* Ikona vľavo od sumy, aby sumy ostali zarovnané vpravo. */}
+                        <span className="group/kop inline-flex items-center">
+                          <TlacidloKopirovat hodnota={sumaNaKopiu(r)} popis={t("Suma")} className="ml-0 mr-1" />
+                          {sumaSoZnamienkom(r)}
+                        </span>
                       </td>
                       <td className="suma p-3 text-right">
-                        {suma(r.zostatok, r.mena)}
+                        <span className="group/kop inline-flex items-center">
+                          <TlacidloKopirovat
+                            hodnota={formatujCislo(r.zostatok)}
+                            popis={t("Zostatok")}
+                            className="ml-0 mr-1"
+                          />
+                          {suma(r.zostatok, r.mena)}
+                        </span>
                       </td>
                       <td className="p-3 text-right">
                         {r.zdroj === "pokladnicny" && r.odovzdane

@@ -23,6 +23,7 @@ import { STAV_POPIS, type StavObjednavky } from "@/lib/faktero/objednavky-dodava
 import { PackageCheck, Pencil, Send, Trash2, Truck, X } from "lucide-react";
 import { formatovacMeny, formatujCislo } from "@/lib/faktero/mena";
 import { potvrd } from "@/lib/potvrdenie";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
 import { useT } from "@/lib/i18n/useT";
 import { preloz } from "@/lib/i18n/jazyk";
@@ -160,7 +161,11 @@ function PurchaseOrderDetail() {
         meta={
           <MetaRiadok
             polozky={[
-              o.supplier_name ?? t("Bez dodávateľa"),
+              o.supplier_name ? (
+                <Kopirovatelne hodnota={o.supplier_name} popis={t("Dodávateľ")} />
+              ) : (
+                t("Bez dodávateľa")
+              ),
               t("Vystavená {datum}", { datum: datumNaDoklade(o.order_date) }),
               o.expected_date ? (
                 <PoTermine aktivne={meskaDodanie}>
@@ -247,13 +252,20 @@ function PurchaseOrderDetail() {
           <div className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-card p-4 text-sm sm:grid-cols-4 sm:p-5">
             <div>
               <div className="text-xs font-semibold text-muted-foreground">{t("Vystavená")}</div>
-              <div className="mt-0.5 whitespace-nowrap">{datumNaDoklade(o.order_date)}</div>
+              <div className="mt-0.5 whitespace-nowrap">
+                <Kopirovatelne hodnota={datumNaDoklade(o.order_date)} popis={t("Vystavená")} />
+              </div>
             </div>
             <div>
               <div className="text-xs font-semibold text-muted-foreground">
                 {t("Očakávané dodanie")}
               </div>
-              <div className="mt-0.5 whitespace-nowrap">{o.expected_date ?? "—"}</div>
+              <div className="mt-0.5 whitespace-nowrap">
+                <Kopirovatelne
+                  hodnota={o.expected_date ? datumNaDoklade(o.expected_date) : "—"}
+                  popis={t("Očakávané dodanie")}
+                />
+              </div>
             </div>
             <div>
               <div className="text-xs font-semibold text-muted-foreground">{t("Sklad")}</div>
@@ -261,24 +273,33 @@ function PurchaseOrderDetail() {
             </div>
             <div>
               <div className="text-xs font-semibold text-muted-foreground">{t("Spolu")}</div>
-              <div className="suma mt-0.5 text-base">{suma(data.total, o.currency)}</div>
+              <div className="mt-0.5 text-base">
+                <Kopirovatelne hodnota={formatujCislo(Number(data.total) || 0, 2)} popis={t("Spolu")}>
+                  <span className="suma">{suma(data.total, o.currency)}</span>
+                </Kopirovatelne>
+              </div>
             </div>
             {data.job && (
               <div className="col-span-2 sm:col-span-4">
                 <div className="text-xs font-semibold text-muted-foreground">{t("Zákazka")}</div>
-                <Link
-                  to="/zakazky/$id"
-                  params={{ id: data.job.id }}
-                  className="text-primary hover:underline"
-                >
-                  {data.job.job_number} — {data.job.name}
-                </Link>
+                <span className="group/kop inline-flex max-w-full items-center">
+                  <Link
+                    to="/zakazky/$id"
+                    params={{ id: data.job.id }}
+                    className="min-w-0 text-primary hover:underline"
+                  >
+                    {data.job.job_number} — {data.job.name}
+                  </Link>
+                  <TlacidloKopirovat hodnota={data.job.job_number} popis={t("Číslo zákazky")} />
+                </span>
               </div>
             )}
             {o.note && (
               <div className="col-span-2 sm:col-span-4">
                 <div className="text-xs font-semibold text-muted-foreground">{t("Poznámka")}</div>
-                <div className="mt-0.5 break-words">{o.note}</div>
+                <div className="mt-0.5 break-words">
+                  <Kopirovatelne hodnota={o.note} popis={t("Poznámka")} />
+                </div>
               </div>
             )}
           </div>

@@ -23,10 +23,14 @@ import { toast } from "sonner";
 
 import { useRezimDph } from "@/lib/faktero/krajina-firmy";
 import { zakladnaSadzbaRezimu } from "@/lib/faktero/dph-rezim";
-import { MENY, KROK_CENY, formatujMenu } from "@/lib/faktero/mena";
+import { MENY, KROK_CENY, formatujCislo, formatujMenu } from "@/lib/faktero/mena";
+import { TlacidloKopirovat } from "@/components/faktero/Kopirovat";
+
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { platnePolozkySablony } from "@/lib/faktero/polozky-sablony";
+/** Suma do schránky ako na doklade, bez meny (FAK-677). */
+const sumaKopia = (n: unknown) => formatujCislo(n, 2).replace(/[\u00a0\u202f]/g, " ");
 export const Route = createFileRoute("/_authenticated/opakovane/$id")({
   head: ({ match }) => ({ meta: [{ title: preloz(match.context.jazyk, "Opakovaná faktúra — Faktero") }] }),
   component: RecurringDetail,
@@ -382,17 +386,22 @@ function RecurringDetail() {
                 </div>
               ))}
             </div>
+            {/* Súčty zarovnané vpravo — ikona kopírovania je vľavo od popisu, nech sumy ostanú pod sebou (FAK-677). */}
             <div className="mt-4 space-y-1 text-right text-sm">
-              <div>
-                {t("Bez DPH:")}{" "}
+              <div className="group/kop flex items-center justify-end">
+                <TlacidloKopirovat hodnota={sumaKopia(totals.subtotal)} popis={t("Bez DPH")} className="ml-0 mr-1" />
+                {t("Bez DPH:")}{"\u00a0"}
                 <span className="suma">{formatujMenu(totals.subtotal, rec.currency)}</span>
               </div>
-              <div>
-                {t("DPH:")}{" "}
+              <div className="group/kop flex items-center justify-end">
+                <TlacidloKopirovat hodnota={sumaKopia(totals.vat_total)} popis={t("DPH")} className="ml-0 mr-1" />
+                {t("DPH:")}{"\u00a0"}
                 <span className="suma">{formatujMenu(totals.vat_total, rec.currency)}</span>
               </div>
-              <div className="text-lg font-semibold">
-                {t("Spolu:")} <span className="suma">{formatujMenu(totals.total, rec.currency)}</span>
+              <div className="group/kop flex items-center justify-end text-lg font-semibold">
+                <TlacidloKopirovat hodnota={sumaKopia(totals.total)} popis={t("Spolu")} className="ml-0 mr-1" />
+                {t("Spolu:")}{"\u00a0"}
+                <span className="suma">{formatujMenu(totals.total, rec.currency)}</span>
               </div>
             </div>
           </div>

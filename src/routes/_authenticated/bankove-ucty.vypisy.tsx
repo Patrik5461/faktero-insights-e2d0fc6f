@@ -14,6 +14,7 @@ import { skratkaUctuPohodyFn, vypisPreXmlImportPohodyFn } from "@/lib/faktero/vy
 import { zadaj } from "@/lib/potvrdenie";
 import { toast } from "sonner";
 import { useT } from "@/lib/i18n/useT";
+import { Kopirovatelne } from "@/components/faktero/Kopirovat";
 import { preloz } from "@/lib/i18n/jazyk";
 import { triedaStavu } from "@/components/faktero/web/Stav";
 import { NacitavanieStav } from "@/components/faktero/web/StavyObsahu";
@@ -422,7 +423,13 @@ function BankStatementsPage() {
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="min-w-0 break-words font-semibold">{ucet?.account_name ?? t("Účet")}</span>
+                          <Kopirovatelne
+                            hodnota={ucet?.account_name}
+                            popis={t("Účet")}
+                            className="font-semibold"
+                          >
+                            {ucet?.account_name ?? t("Účet")}
+                          </Kopirovatelne>
                           {vlastny && (
                             <span
                               className={triedaStavu("informacia")}
@@ -433,7 +440,9 @@ function BankStatementsPage() {
                           )}
                         </div>
                         <div className="break-all font-mono text-xs text-muted-foreground">
-                          {ucet?.iban ?? "—"}
+                          <Kopirovatelne hodnota={ucet?.iban} popis="IBAN">
+                            {ucet?.iban ?? "—"}
+                          </Kopirovatelne>
                         </div>
                       </div>
                       {(["PDF", "XML"] as const).map((typ) => {
@@ -525,7 +534,9 @@ function BankStatementsPage() {
                 <ul className="mt-2 space-y-0.5 text-xs">
                   {nepodporovane.map((a) => (
                     <li key={a.id} className="break-words">
-                      <span className="font-mono">{a.iban ?? a.account_name}</span>
+                      <Kopirovatelne hodnota={a.iban ?? a.account_name} popis="IBAN" className="font-mono">
+                        {a.iban ?? a.account_name}
+                      </Kopirovatelne>
                       {dovodPreLudi(a.dovod) && (
                         <span className="ml-2">— {t(dovodPreLudi(a.dovod)!)}</span>
                       )}

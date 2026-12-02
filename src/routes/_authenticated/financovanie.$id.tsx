@@ -17,6 +17,8 @@ import {
   zrusSparovanieSplatkyFn,
 } from "@/lib/faktero/financovanie.functions";
 import { formatujSumu } from "@/lib/faktero/zostatky";
+import { formatujCislo } from "@/lib/faktero/mena";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { Car, Check, FileText, Link2, Pencil, RefreshCw, Trash2, Undo2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { FormularZmluvy } from "@/components/faktero/FormularZmluvy";
@@ -60,6 +62,16 @@ type Splatka = {
   paid_amount: number | null;
   bank_transaction_id: string | null;
 };
+
+/** Suma zarovnaná vpravo s ikonou kopírovania vľavo — čísla v stĺpci ostanú zarovnané. */
+function SumaSKopiou({ suma, mena, popis }: { suma: number; mena: string; popis: string }) {
+  return (
+    <span className="group/kop inline-flex items-center">
+      <TlacidloKopirovat hodnota={formatujCislo(suma)} popis={popis} className="ml-0 mr-1" />
+      {formatujSumu(suma, mena)}
+    </span>
+  );
+}
 
 function datum(d: string, jazyk: string = "sk"): string {
   return new Date(`${d}T00:00:00`).toLocaleDateString(lokalJazyka(jazyk));
@@ -292,21 +304,24 @@ function Stranka() {
         ) : (
           <>
             <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                ["Financovaná suma", formatujSumu(Number(z.principal), z.currency)],
-                ["Zaplatíte spolu", formatujSumu(s.zaplatiSpolu, z.currency)],
-                ["Z toho úrok", formatujSumu(s.urokSpolu, z.currency)],
+              {(
                 [
-                  "Zostáva splatiť",
-                  formatujSumu(
+                  ["Financovaná suma", Number(z.principal)],
+                  ["Zaplatíte spolu", s.zaplatiSpolu],
+                  ["Z toho úrok", s.urokSpolu],
+                  [
+                    "Zostáva splatiť",
                     splatky.filter((r) => !r.paid_at).reduce((a, r) => a + r.amount, 0),
-                    z.currency,
-                  ),
-                ],
-              ].map(([popis, hodnota]) => (
+                  ],
+                ] as [string, number][]
+              ).map(([popis, suma]) => (
                 <div key={popis} className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
                   <div className="text-sm text-muted-foreground">{t(popis)}</div>
-                  <div className="suma mt-1 text-xl">{hodnota}</div>
+                  <div className="suma mt-1 text-xl">
+                    <Kopirovatelne hodnota={formatujCislo(suma)} popis={t(popis)}>
+                      {formatujSumu(suma, z.currency)}
+                    </Kopirovatelne>
+                  </div>
                 </div>
               ))}
             </div>
@@ -435,35 +450,39 @@ function Stranka() {
                         <td className="p-3 tabular-nums text-muted-foreground">{r.number}</td>
                         {sCislami && (
                           <td className="whitespace-nowrap p-3 font-mono text-xs tabular-nums">
-                            {r.cislo_dokladu || <span className="text-muted-foreground">—</span>}
+                            {r.cislo_dokladu ? (
+                              <Kopirovatelne hodnota={r.cislo_dokladu} popis={t("Číslo dokladu")} />
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
                           </td>
                         )}
                         <td
                           className={`whitespace-nowrap p-3 ${poSplatnosti ? "font-semibold text-destructive" : ""}`}
                         >
-                          {datum(r.due_date, jazyk)}
+                          <Kopirovatelne hodnota={datum(r.due_date, jazyk)} popis={t("Splatnosť")} />
                         </td>
                         <td className="suma p-3 text-right">
-                          {formatujSumu(r.amount, z.currency)}
+                          <SumaSKopiou suma={r.amount} mena={z.currency} popis={t("Splátka")} />
                         </td>
                         <td className="suma p-3 text-right font-normal">
-                          {formatujSumu(r.principal_part, z.currency)}
+                          <SumaSKopiou suma={r.principal_part} mena={z.currency} popis={t("Istina")} />
                         </td>
                         <td className="suma p-3 text-right font-normal text-muted-foreground">
-                          {formatujSumu(r.interest_part, z.currency)}
+                          <SumaSKopiou suma={r.interest_part} mena={z.currency} popis={t("Úrok")} />
                         </td>
                         {sPoistenim && (
                           <td className="suma p-3 text-right font-normal text-muted-foreground">
-                            {formatujSumu(Number(r.insurance_part ?? 0), z.currency)}
+                            <SumaSKopiou suma={Number(r.insurance_part ?? 0)} mena={z.currency} popis={t("Poistenie")} />
                           </td>
                         )}
                         {(Number(z.vat_rate) > 0 || splatky.some((x) => x.vat_amount > 0)) && (
                           <td className="suma p-3 text-right font-normal text-muted-foreground">
-                            {formatujSumu(r.vat_amount, z.currency)}
+                            <SumaSKopiou suma={r.vat_amount} mena={z.currency} popis={t("DPH")} />
                           </td>
                         )}
                         <td className="suma p-3 text-right font-normal text-muted-foreground">
-                          {formatujSumu(r.remaining_principal, z.currency)}
+                          <SumaSKopiou suma={r.remaining_principal} mena={z.currency} popis={t("Zostatok istiny")} />
                         </td>
                         <td className="p-3 text-xs">
                           <div className="flex flex-wrap items-center gap-1">

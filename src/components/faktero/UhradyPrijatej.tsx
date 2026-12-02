@@ -3,7 +3,8 @@ import { CheckCircle2, Landmark, Loader2, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useZatvorNaEscape } from "@/hooks/useZatvorNaEscape";
-import { formatujMenu } from "@/lib/faktero/mena";
+import { formatujCislo, formatujMenu } from "@/lib/faktero/mena";
+import { Kopirovatelne } from "@/components/faktero/Kopirovat";
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
 import {
   dniPoSplatnosti,
@@ -351,7 +352,9 @@ export function KartaUhrady({
           <div>
             <div className="text-xs text-muted-foreground">{t("Zostáva k úhrade")}</div>
             <div className="text-xl font-semibold tabular-nums">
-              {formatujMenu(stav.zostava, mena)}
+              <Kopirovatelne hodnota={formatujCislo(stav.zostava)} popis={t("Zostáva k úhrade")}>
+                {formatujMenu(stav.zostava, mena)}
+              </Kopirovatelne>
             </div>
             {stav.stav === "ciastocne" ? (
               <div className="text-xs text-muted-foreground">

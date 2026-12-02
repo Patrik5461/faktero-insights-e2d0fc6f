@@ -31,6 +31,7 @@ import { useMozeUpravovat } from "@/lib/faktero/use-opravnenia";
 import { textChybyZapisu, zapisOverene } from "@/lib/faktero/over-zapis";
 import { neulozeneSuboryVozidla } from "@/lib/faktero/vozidla-vyber";
 import { useMenaFirmy } from "@/lib/faktero/krajina-firmy";
+import { TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 /** Štítok termínu — prepadnutý červený, blížiaci sa oranžový, ostatné sivé. */
 export function StitokTerminu({ t: termin }: { t: Termin }) {
   const { t } = useT();
@@ -144,15 +145,21 @@ function Pole({
   label,
   children,
   siroke,
+  kopirovat,
 }: {
   label: string;
   children: ReactNode;
   siroke?: boolean;
+  /** FAK-677: uložená hodnota poľa — pri nadpise sa ukáže ikona kopírovania. */
+  kopirovat?: string | null;
 }) {
   const { t } = useT();
   return (
-    <label className={`block min-w-0 ${siroke ? "sm:col-span-2" : ""}`}>
-      <span className="text-sm font-semibold">{t(label)}</span>
+    <label className={`group/kop block min-w-0 ${siroke ? "sm:col-span-2" : ""}`}>
+      <span className="flex min-h-6 items-center text-sm font-semibold">
+        {t(label)}
+        {kopirovat !== undefined && <TlacidloKopirovat hodnota={kopirovat} popis={t(label)} />}
+      </span>
       {children}
     </label>
   );
@@ -495,8 +502,8 @@ export function VozidloKarta({
           <Pole label="Názov vozidla">
             {input("name", "text", { placeholder: t("napr. Škoda Octavia — obchod") })}
           </Pole>
-          <Pole label="ŠPZ (A)">{input("license_plate")}</Pole>
-          <Pole label="VIN (E)">{input("vin", "text", { maxLength: 17 })}</Pole>
+          <Pole label="ŠPZ (A)" kopirovat={txt("license_plate")}>{input("license_plate")}</Pole>
+          <Pole label="VIN (E)" kopirovat={txt("vin")}>{input("vin", "text", { maxLength: 17 })}</Pole>
           <Pole label="Značka (D.1)">{input("znacka")}</Pole>
           <Pole label="Model (D.3)">{input("model")}</Pole>
           <Pole label="Kategória (J)">
@@ -558,11 +565,11 @@ export function VozidloKarta({
               ))}
             </select>
           </Pole>
-          <Pole label="Vlastník (C.2 / C.4)">{input("vlastnik_nazov")}</Pole>
-          <Pole label="IČO vlastníka">
+          <Pole label="Vlastník (C.2 / C.4)" kopirovat={txt("vlastnik_nazov")}>{input("vlastnik_nazov")}</Pole>
+          <Pole label="IČO vlastníka" kopirovat={txt("vlastnik_ico")}>
             {input("vlastnik_ico", "text", { inputMode: "numeric", maxLength: 8 })}
           </Pole>
-          <Pole label="Držiteľ (C.1)">{input("drzitel_nazov")}</Pole>
+          <Pole label="Držiteľ (C.1)" kopirovat={txt("drzitel_nazov")}>{input("drzitel_nazov")}</Pole>
           <Pole label="Vodič / kto vozidlo používa">{input("vodic")}</Pole>
           {sFinancovanim && (
             <Pole label="Zmluva o financovaní" siroke>
@@ -669,11 +676,11 @@ export function VozidloKarta({
           <Pole label="STK platná do">{input("stk_do", "date")}</Pole>
           <Pole label="Emisná kontrola platná do">{input("ek_do", "date")}</Pole>
           <Pole label="PZP — poisťovňa">{input("pzp_poistovna")}</Pole>
-          <Pole label="PZP — číslo zmluvy">{input("pzp_cislo")}</Pole>
+          <Pole label="PZP — číslo zmluvy" kopirovat={txt("pzp_cislo")}>{input("pzp_cislo")}</Pole>
           <Pole label="PZP platné do">{input("pzp_do", "date")}</Pole>
           <div className="hidden sm:block" />
           <Pole label="Havarijné — poisťovňa">{input("havarijne_poistovna")}</Pole>
-          <Pole label="Havarijné — číslo zmluvy">{input("havarijne_cislo")}</Pole>
+          <Pole label="Havarijné — číslo zmluvy" kopirovat={txt("havarijne_cislo")}>{input("havarijne_cislo")}</Pole>
           <Pole label="Havarijné platné do">{input("havarijne_do", "date")}</Pole>
           <Pole label="Diaľničná známka platná do">{input("dialnicna_znamka_do", "date")}</Pole>
           <Pole label="Najbližší servis — dátum">{input("servis_datum", "date")}</Pole>
@@ -1003,13 +1010,19 @@ function NakladyVozidla({ id }: { id: string }) {
       ) : (
         <>
           <dl className="mt-3 space-y-1 text-sm">
-            <div className="flex justify-between gap-2">
+            <div className="group/kop flex justify-between gap-2">
               <dt className="text-muted-foreground">{t("Tento rok ({rok})", { rok })}</dt>
-              <dd className="suma">{sucet(tentoRok)}</dd>
+              <dd className="suma inline-flex items-center">
+                <TlacidloKopirovat hodnota={sucet(tentoRok)} popis={t("Tento rok ({rok})", { rok })} className="ml-0 mr-1" />
+                {sucet(tentoRok)}
+              </dd>
             </div>
-            <div className="flex justify-between gap-2">
+            <div className="group/kop flex justify-between gap-2">
               <dt className="text-muted-foreground">{t("Spolu")}</dt>
-              <dd className="suma font-medium">{sucet(naklady)}</dd>
+              <dd className="suma font-medium inline-flex items-center">
+                <TlacidloKopirovat hodnota={sucet(naklady)} popis={t("Spolu")} className="ml-0 mr-1" />
+                {sucet(naklady)}
+              </dd>
             </div>
           </dl>
           <ul className="mt-3 divide-y divide-border text-sm">
@@ -1026,7 +1039,7 @@ function NakladyVozidla({ id }: { id: string }) {
                 <li
                   key={`${n.druh}-${n.id}`}
                   {...kp}
-                  className={cn(kp.className, "flex items-start justify-between gap-2 py-1.5")}
+                  className={cn(kp.className, "group/kop flex items-start justify-between gap-2 py-1.5")}
                 >
                   <Link {...(ciel as any)} className="min-w-0 hover:underline">
                     <span className="block truncate">{n.dodavatel ?? (n.cislo || "—")}</span>
@@ -1039,7 +1052,10 @@ function NakladyVozidla({ id }: { id: string }) {
                           : t("prijatá faktúra")}
                     </span>
                   </Link>
-                  <span className="suma shrink-0 whitespace-nowrap font-medium">{formatujMenu(n.bezDph, n.mena)}</span>
+                  <span className="suma inline-flex shrink-0 items-center whitespace-nowrap font-medium">
+                    <TlacidloKopirovat hodnota={formatujMenu(n.bezDph, n.mena)} popis={t("Suma")} className="ml-0 mr-1" />
+                    {formatujMenu(n.bezDph, n.mena)}
+                  </span>
                 </li>
               );
             })}

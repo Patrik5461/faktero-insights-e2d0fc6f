@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { Fragment } from "react";
 import { UdajeFirmyPanel } from "@/components/faktero/UdajeFirmyPanel";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { zmazFirmuFn } from "@/lib/faktero/firma-zmazanie.functions";
@@ -343,8 +344,10 @@ function CompanyManagementPage() {
     );
   };
 
+  /* Ikona kopírovania stojí vedľa odkazu s názvom, nie v ňom (FAK-677). */
   const nazovFirmy = (r: Row) => (
     <>
+      <span className="group/kop inline-flex min-w-0 items-center">
       {r.id === activeId ? (
         <span className="min-w-0 break-words font-semibold">{r.name}</span>
       ) : (
@@ -356,6 +359,8 @@ function CompanyManagementPage() {
           {r.name}
         </button>
       )}
+      <TlacidloKopirovat hodnota={r.name} popis={t("Názov firmy")} />
+      </span>
       {r.testovacia_pre && <StitokTestovacej kratky />}
     </>
   );
@@ -530,7 +535,14 @@ function CompanyManagementPage() {
                 )}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-1 text-xs text-muted-foreground">
-                {r.ico && <span>{t("IČO {ico}", { ico: r.ico })} ·</span>}
+                {r.ico && (
+                  <span className="inline-flex items-center">
+                    <Kopirovatelne hodnota={r.ico} popis={t("IČO")}>
+                      {t("IČO {ico}", { ico: r.ico })}
+                    </Kopirovatelne>
+                    &nbsp;·
+                  </span>
+                )}
                 <span>
                   {t(popisRoly(r.role))} · {t("vytvorené")} {datum(r.created_at)}
                 </span>
@@ -614,7 +626,16 @@ function CompanyManagementPage() {
                     </div>
                     {/* IČO a dátum založenia pod názvom — stĺpce uvoľnili miesto stavu firmy. */}
                     <div className="mt-0.5 pl-16 text-xs tabular-nums text-muted-foreground">
-                      {r.ico ? `${t("IČO {ico}", { ico: r.ico })} · ` : ""}
+                      {r.ico ? (
+                        <>
+                          <Kopirovatelne hodnota={r.ico} popis={t("IČO")} className="-my-1">
+                            {t("IČO {ico}", { ico: r.ico })}
+                          </Kopirovatelne>
+                          {" · "}
+                        </>
+                      ) : (
+                        ""
+                      )}
                       {t("vytvorené")} {datum(r.created_at)}
                     </div>
                   </td>

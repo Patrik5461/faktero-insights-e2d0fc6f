@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Copy, Loader2, Save } from "lucide-react";
+import { Loader2, Save } from "lucide-react";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { udajeFirmyFn, ulozKonatelaFn, type UdajeFirmy } from "@/lib/faktero/firma-udaje.functions";
 import { useT } from "@/lib/i18n/useT";
 
@@ -92,7 +93,13 @@ export function UdajeFirmyPanel({ companyId }: { companyId: string }) {
               key={i}
               nazov={[t("IBAN"), u.nazov, u.mena].filter(Boolean).join(" · ")}
               hodnota={u.iban}
-              doplnok={u.swift ? `SWIFT ${u.swift}` : undefined}
+              doplnok={
+                u.swift ? (
+                  <Kopirovatelne hodnota={u.swift} popis="SWIFT">
+                    SWIFT {u.swift}
+                  </Kopirovatelne>
+                ) : undefined
+              }
             />
           ))
         ) : (
@@ -149,8 +156,10 @@ export function UdajeFirmyPanel({ companyId }: { companyId: string }) {
           <div className="pt-2">
             <div className="text-xs text-muted-foreground">{t("Majiteľ účtu vo Fakteri")}</div>
             {d.majitelia.map((m, i) => (
-              <div key={i} className="min-w-0 truncate">
-                {[m.meno, m.email].filter(Boolean).join(" · ")}
+              <div key={i} className="flex min-w-0 flex-wrap items-center gap-x-1">
+                {m.meno ? <Kopirovatelne hodnota={m.meno} popis={t("Meno")} /> : null}
+                {m.meno && m.email ? <span className="text-muted-foreground">·</span> : null}
+                {m.email ? <Kopirovatelne hodnota={m.email} popis={t("E-mail")} /> : null}
               </div>
             ))}
           </div>
@@ -169,8 +178,7 @@ function Sekcia({ nazov, children }: { nazov: string; children: ReactNode }) {
   );
 }
 
-function Udaj({ nazov, hodnota, doplnok }: { nazov: string; hodnota: string | null; doplnok?: string }) {
-  const { t } = useT();
+function Udaj({ nazov, hodnota, doplnok }: { nazov: string; hodnota: string | null; doplnok?: ReactNode }) {
   return (
     <div className="flex min-w-0 items-start gap-2">
       <div className="min-w-0 flex-1">
@@ -178,23 +186,8 @@ function Udaj({ nazov, hodnota, doplnok }: { nazov: string; hodnota: string | nu
         <div className="break-words">{hodnota || "—"}</div>
         {doplnok ? <div className="text-xs text-muted-foreground">{doplnok}</div> : null}
       </div>
-      {hodnota ? (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            void navigator.clipboard
-              .writeText(hodnota)
-              .then(() => toast.success(t("Skopírované")))
-              .catch(() => toast.error(t("Kopírovanie zlyhalo.")));
-          }}
-          aria-label={t("Kopírovať {co}", { co: nazov })}
-          title={t("Kopírovať")}
-          className="mt-3 shrink-0 rounded p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
-        >
-          <Copy className="h-3.5 w-3.5" />
-        </button>
-      ) : null}
+      {/* Spoločné tlačidlo kopírovania (FAK-677); tu stále viditeľné ako doteraz. */}
+      <TlacidloKopirovat hodnota={hodnota} popis={nazov} vzdyViditelne className="mt-3" />
     </div>
   );
 }

@@ -33,7 +33,8 @@ import {
 } from "@/lib/faktero/objednavky-odberatel";
 import { FileText, Pencil, Trash2, Ban, Check } from "lucide-react";
 import { toast } from "sonner";
-import { formatujMnozstvo } from "@/lib/faktero/mena";
+import { formatujCislo, formatujMnozstvo } from "@/lib/faktero/mena";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { useFormatMenyFirmy } from "@/components/faktero/SuctyPoMenach";
 import { potvrd } from "@/lib/potvrdenie";
 
@@ -144,10 +145,18 @@ function OrderDetail() {
         meta={
           <MetaRiadok
             polozky={[
-              o.customers?.name ?? o.customer_name ?? t("bez odberateľa"),
-              o.customer_order_number
-                ? t("Objednávka odberateľa č. {cislo}", { cislo: o.customer_order_number })
-                : t("Prijatá objednávka od odberateľa"),
+              o.customers?.name ?? o.customer_name ? (
+                <Kopirovatelne hodnota={o.customers?.name ?? o.customer_name} popis={t("Odberateľ")} />
+              ) : (
+                t("bez odberateľa")
+              ),
+              o.customer_order_number ? (
+                <Kopirovatelne hodnota={o.customer_order_number} popis={t("Číslo objednávky")}>
+                  {t("Objednávka odberateľa č. {cislo}", { cislo: o.customer_order_number })}
+                </Kopirovatelne>
+              ) : (
+                t("Prijatá objednávka od odberateľa")
+              ),
               o.order_date ? t("Objednané {datum}", { datum: datum(o.order_date) }) : null,
               o.requested_date ? (
                 <PoTermine aktivne={meska}>{t("termín {datum}", { datum: datum(o.requested_date) })}</PoTermine>
@@ -223,12 +232,19 @@ function OrderDetail() {
               <StavOdznak ton={tonStavu(TON_OBJEDNAVKY, stav)}>{t(STAV_POPIS[stav])}</StavOdznak>
             </Karta>
             <Karta popis={t("Hodnota objednávky")}>
-              <span className="suma">{suma(o.total)}</span>
+              <Kopirovatelne hodnota={formatujCislo(Number(o.total) || 0, 2)} popis={t("Hodnota objednávky")}>
+                <span className="suma">{suma(o.total)}</span>
+              </Kopirovatelne>
             </Karta>
             <Karta popis={t("Zostáva vyfakturovať (s DPH)")}>
-              <span className={o.zostava > 0 ? "suma" : "suma fk-text-uspech"}>
-                {suma(o.zostava_s_dph ?? o.zostava)}
-              </span>
+              <Kopirovatelne
+                hodnota={formatujCislo(Number(o.zostava_s_dph ?? o.zostava) || 0, 2)}
+                popis={t("Zostáva vyfakturovať (s DPH)")}
+              >
+                <span className={o.zostava > 0 ? "suma" : "suma fk-text-uspech"}>
+                  {suma(o.zostava_s_dph ?? o.zostava)}
+                </span>
+              </Kopirovatelne>
             </Karta>
             <Karta popis={t("Vybavené")}>
               <div className="flex items-center gap-2">
@@ -252,17 +268,24 @@ function OrderDetail() {
           {/* Údaje */}
           <div className="rounded-xl border border-border bg-card p-4 text-sm">
             <dl className="grid gap-3 sm:grid-cols-3">
-              <Udaj popis={t("Objednané")}>{datum(o.order_date)}</Udaj>
-              <Udaj popis={t("Požadovaný termín")}>{datum(o.requested_date)}</Udaj>
+              <Udaj popis={t("Objednané")}>
+                <Kopirovatelne hodnota={datum(o.order_date)} popis={t("Objednané")} />
+              </Udaj>
+              <Udaj popis={t("Požadovaný termín")}>
+                <Kopirovatelne hodnota={datum(o.requested_date)} popis={t("Požadovaný termín")} />
+              </Udaj>
               <Udaj popis={t("Zákazka")}>
                 {o.jobs ? (
-                  <Link
-                    to="/zakazky/$id"
-                    params={{ id: o.job_id }}
-                    className="text-primary hover:underline"
-                  >
-                    {o.jobs.job_number} — {o.jobs.name}
-                  </Link>
+                  <span className="group/kop inline-flex max-w-full items-center">
+                    <Link
+                      to="/zakazky/$id"
+                      params={{ id: o.job_id }}
+                      className="min-w-0 text-primary hover:underline"
+                    >
+                      {o.jobs.job_number} — {o.jobs.name}
+                    </Link>
+                    <TlacidloKopirovat hodnota={o.jobs.job_number} popis={t("Číslo zákazky")} />
+                  </span>
                 ) : (
                   "—"
                 )}
@@ -280,7 +303,12 @@ function OrderDetail() {
               )}
               {o.reserve_stock && <Udaj popis={t("Sklad")}>{t("tovar sa rezervuje")}</Udaj>}
             </dl>
-            {o.note && <p className="mt-3 whitespace-pre-wrap text-muted-foreground">{o.note}</p>}
+            {o.note && (
+              <div className="group/kop mt-3 flex items-start gap-2">
+                <p className="min-w-0 flex-1 whitespace-pre-wrap text-muted-foreground">{o.note}</p>
+                <TlacidloKopirovat hodnota={o.note} popis={t("Poznámka")} />
+              </div>
+            )}
           </div>
 
           {/* Položky — v úzkom kontajneri karty, od 560 px tabuľka (bez vodorovného posúvania). */}
@@ -380,14 +408,17 @@ function OrderDetail() {
                 {o.faktury.map((f: any) => {
                   const p = klik({ to: "/faktury/$id", params: { id: f.id } }, { klavesnica: false });
                   return (
-                  <li key={f.id} {...p} className={cn("flex items-center justify-between gap-3", p.className)}>
-                    <Link
-                      to="/faktury/$id"
-                      params={{ id: f.id }}
-                      className="cislo-dokladu text-primary hover:underline"
-                    >
-                      {f.invoice_number}
-                    </Link>
+                  <li key={f.id} {...p} className={cn("group/kop flex items-center justify-between gap-3", p.className)}>
+                    <span className="inline-flex min-w-0 items-center">
+                      <Link
+                        to="/faktury/$id"
+                        params={{ id: f.id }}
+                        className="cislo-dokladu text-primary hover:underline"
+                      >
+                        {f.invoice_number}
+                      </Link>
+                      <TlacidloKopirovat hodnota={f.invoice_number} popis={t("Číslo faktúry")} />
+                    </span>
                     <span className="whitespace-nowrap text-muted-foreground">
                       {datum(f.issue_date)} ·{" "}
                       <span className="suma text-foreground">{suma(f.total, f.currency ?? o.currency)}</span>

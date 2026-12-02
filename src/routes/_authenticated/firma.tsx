@@ -22,6 +22,7 @@ import { zabudniKrajinuDane, zabudniRezimDph } from "@/lib/faktero/krajina-firmy
 import { BankoveUctyFirmy } from "@/components/faktero/banka/BankoveUctyFirmy";
 import { EditorOpravneni, VysvetlenieRoli } from "@/components/faktero/pristupy/Opravnenia";
 import { TechnickaPodpora, UdajeClena } from "@/components/faktero/pristupy/ClenFirmy";
+import { Kopirovatelne } from "@/components/faktero/Kopirovat";
 import { suhrnOpravneni, type Opravnenia } from "@/lib/faktero/opravnenia";
 import { potvrd } from "@/lib/potvrdenie";
 import { domacaMena } from "@/lib/faktero/kurzy";
@@ -790,8 +791,19 @@ function TeamSection({ companyId, spravca }: { companyId: string; spravca: boole
               {clenovia.map((m) => (
                 <tr key={m.user_id}>
                   <td className="p-3">
-                    {m.full_name ? `${m.full_name} · ` : ""}
-                    {m.email ?? m.user_id.slice(0, 8)}
+                    {m.full_name ? (
+                      <>
+                        <Kopirovatelne hodnota={m.full_name} popis={t("Meno")} />
+                        {" · "}
+                      </>
+                    ) : (
+                      ""
+                    )}
+                    {m.email ? (
+                      <Kopirovatelne hodnota={m.email} popis={t("E-mail")} />
+                    ) : (
+                      m.user_id.slice(0, 8)
+                    )}
                     {m.je_to_ja && (
                       <span className="ml-2 text-xs text-muted-foreground">{t("(vy)")}</span>
                     )}
@@ -985,7 +997,9 @@ function TeamSection({ companyId, spravca }: { companyId: string; spravca: boole
                     : "Čaká sa";
                 return (
                   <tr key={r.id}>
-                    <td className="p-3">{r.email}</td>
+                    <td className="p-3">
+                      <Kopirovatelne hodnota={r.email} popis={t("E-mail")} />
+                    </td>
                     <td className="p-3">
                       {t(ROLA_POPIS[r.role] ?? r.role)}
                       {r.role === "custom" && (

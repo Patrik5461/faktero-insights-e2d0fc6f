@@ -26,6 +26,7 @@ import { StavOdznak, TON_DOKLADU } from "@/components/faktero/web/Stav";
 import { preloz } from "@/lib/i18n/jazyk";
 
 import { csvBunka } from "@/lib/faktero/export-helpers";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 export const Route = createFileRoute("/_authenticated/sklad/produkty/$id/")({
   head: ({ match }) => ({ meta: [{ title: preloz(match.context.jazyk, "Skladová karta — Faktero") }] }),
   component: ProductStockDetail,
@@ -166,33 +167,48 @@ function ProductStockDetail() {
       <PageBody>
         {/* Deväť kariet: 3 × 3 na desktope, po dvoch na mobile. */}
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-          <Stat label="Na sklade" value={`${formatujCislo(data.totalQuantity, 0, 2)} ${si?.unit ?? ""}`} />
+          <Stat
+            label="Na sklade"
+            value={`${formatujCislo(data.totalQuantity, 0, 2)} ${si?.unit ?? ""}`}
+            kopirovat={formatujCislo(data.totalQuantity, 0, 2)}
+          />
           <Stat
             label="Rezervované"
             value={`${formatujCislo(data.reservedQuantity ?? 0, 0, 2)} ${si?.unit ?? ""}`}
+            kopirovat={formatujCislo(data.reservedQuantity ?? 0, 0, 2)}
           />
           <Stat
             label="K dispozícii"
             value={`${formatujCislo(Number(data.totalQuantity) - Number(data.reservedQuantity ?? 0), 0, 2)} ${si?.unit ?? ""}`}
+            kopirovat={formatujCislo(Number(data.totalQuantity) - Number(data.reservedQuantity ?? 0), 0, 2)}
           />
-          <Stat label="Hodnota skladu" value={formatujMenu(stockValue, mena.kod)} suma />
+          <Stat
+            label="Hodnota skladu"
+            value={formatujMenu(stockValue, mena.kod)}
+            kopirovat={formatujCislo(stockValue, 2)}
+            suma
+          />
           <Stat
             label="Minimálny stav"
             value={si ? `${formatujCislo(si.min_stock, 0, 2)} ${si.unit}` : "—"}
+            kopirovat={si ? formatujCislo(si.min_stock, 0, 2) : null}
           />
           <Stat
             label="Nákupná cena"
             value={si ? formatujJednotkovuCenu(si.purchase_price, mena.kod) : "—"}
+            kopirovat={si ? formatujJednotkovuCenu(si.purchase_price) : null}
             suma
           />
           <Stat
             label="Predajná cena"
             value={si ? formatujJednotkovuCenu(si.sale_price, mena.kod) : "—"}
+            kopirovat={si ? formatujJednotkovuCenu(si.sale_price) : null}
             suma
           />
           <Stat
             label="Priemerná nákupná cena"
             value={si ? formatujJednotkovuCenu(si.avg_purchase_price ?? 0, mena.kod) : "—"}
+            kopirovat={si ? formatujJednotkovuCenu(si.avg_purchase_price ?? 0) : null}
             suma
           />
           <Stat
@@ -202,6 +218,7 @@ function ProductStockDetail() {
                 ? formatujJednotkovuCenu(si.last_purchase_price, mena.kod)
                 : "—"
             }
+            kopirovat={si?.last_purchase_price != null ? formatujJednotkovuCenu(si.last_purchase_price) : null}
             suma
           />
         </div>
@@ -250,16 +267,19 @@ function ProductStockDetail() {
               <Pair label="Kategória" value={data.category?.name ?? "—"} />
               <Pair label="Dodávateľ" value={data.supplier?.name ?? "—"} />
               <Pair label="Lokácia (regál/pozícia)" value={si?.location ?? "—"} />
-              <Pair label="Sledovať zásoby" value={si?.track_stock ? t("Áno") : t("Nie")} />
+              <Pair label="Sledovať zásoby" value={si?.track_stock ? t("Áno") : t("Nie")} bezKopirovania />
             </dl>
             {(si?.description || p.description) && (
               <div className="mt-3 border-t border-border pt-3 text-sm">
                 <div className="mb-1 text-xs font-medium text-muted-foreground">
                   {t("Popis")}
                 </div>
-                <p className="whitespace-pre-wrap break-words text-foreground">
-                  {si?.description ?? p.description}
-                </p>
+                <div className="group/kop flex items-start gap-2">
+                  <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-foreground">
+                    {si?.description ?? p.description}
+                  </p>
+                  <TlacidloKopirovat hodnota={si?.description ?? p.description} popis={t("Popis")} />
+                </div>
               </div>
             )}
           </div>
@@ -401,13 +421,16 @@ function ProductStockDetail() {
                     "flex flex-wrap items-center justify-between gap-2 py-2",
                   )}
                 >
-                  <Link
-                    to="/faktury/$id"
-                    params={{ id: inv.id }}
-                    className="cislo-dokladu font-medium text-primary hover:underline"
-                  >
-                    {inv.invoice_number}
-                  </Link>
+                  <span className="group/kop inline-flex min-w-0 items-center">
+                    <Link
+                      to="/faktury/$id"
+                      params={{ id: inv.id }}
+                      className="cislo-dokladu font-medium text-primary hover:underline"
+                    >
+                      {inv.invoice_number}
+                    </Link>
+                    <TlacidloKopirovat hodnota={inv.invoice_number} popis={t("Číslo faktúry")} />
+                  </span>
                   <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
                     <StavOdznak ton={TON_DOKLADU[inv.status] ?? "neutralny"} maly>
                       {t(STAV_FAKTURY[inv.status] ?? inv.status)}
@@ -427,7 +450,18 @@ function ProductStockDetail() {
   );
 }
 
-function Stat({ label, value, suma }: { label: string; value: string; suma?: boolean }) {
+function Stat({
+  label,
+  value,
+  suma,
+  kopirovat,
+}: {
+  label: string;
+  value: string;
+  suma?: boolean;
+  /** Čo sa skopíruje — číslo bez meny a jednotky. */
+  kopirovat?: string | null;
+}) {
   const { t } = useT();
   return (
     <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm">
@@ -435,7 +469,13 @@ function Stat({ label, value, suma }: { label: string; value: string; suma?: boo
       <div
         className={`mt-1 break-words text-lg font-semibold tabular-nums sm:text-xl ${suma ? "suma" : ""}`}
       >
-        {value}
+        {kopirovat !== undefined ? (
+          <Kopirovatelne hodnota={kopirovat} popis={t(label)}>
+            {value}
+          </Kopirovatelne>
+        ) : (
+          value
+        )}
       </div>
     </div>
   );
@@ -469,12 +509,14 @@ function SourceBadge({ type, id }: { type: string | null; id: string | null }) {
   }
   return <span className={cls}>{t(label[type] ?? type)}</span>;
 }
-function Pair({ label, value }: { label: string; value: string }) {
+function Pair({ label, value, bezKopirovania }: { label: string; value: string; bezKopirovania?: boolean }) {
   const { t } = useT();
   return (
     <div>
       <dt className="text-xs font-medium text-muted-foreground">{t(label)}</dt>
-      <dd className="mt-0.5 break-words">{value}</dd>
+      <dd className="mt-0.5 break-words">
+        {bezKopirovania ? value : <Kopirovatelne hodnota={value} popis={t(label)} />}
+      </dd>
     </div>
   );
 }

@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/useT";
 import { manualPre } from "./nav";
 import { useSpat } from "./AppShell";
+import { TlacidloKopirovat } from "./Kopirovat";
 
 /**
  * Hlavička detailu dokladu — jedna pre faktúry všetkých typov, ponuky,
@@ -145,14 +146,18 @@ export function DocumentDetailHeader({
               {/* Stav sa radšej presunie pod nadpis, než by sa nadpis zalomil. */}
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
                 {/* Keď sa nezmestí, skráti sa typ dokladu — číslo ostane vidieť celé. */}
-                <h1
-                  data-w-nadpis-stranky
-                  className="flex min-w-0 max-w-full items-baseline gap-x-[0.3em] whitespace-nowrap text-lg font-semibold tracking-tight @2xl:text-xl @5xl:text-2xl"
-                  title={celyNadpis}
-                >
-                  <span className="min-w-0 truncate">{title}</span>
-                  {number ? <span className="shrink-0 tabular-nums">{number}</span> : null}
-                </h1>
+                <div className="group/kop flex min-w-0 max-w-full items-center">
+                  <h1
+                    data-w-nadpis-stranky
+                    className="flex min-w-0 max-w-full items-baseline gap-x-[0.3em] whitespace-nowrap text-lg font-semibold tracking-tight @2xl:text-xl @5xl:text-2xl"
+                    title={celyNadpis}
+                  >
+                    <span className="min-w-0 truncate">{title}</span>
+                    {number ? <span className="shrink-0 tabular-nums">{number}</span> : null}
+                  </h1>
+                  {/* Číslo dokladu jedným klikom do schránky (FAK-677) — mimo nadpisu, nech ho čítačka nečíta. */}
+                  <TlacidloKopirovat hodnota={number} popis={t("Číslo dokladu")} />
+                </div>
                 {status ? <div className="flex shrink-0 items-center gap-1.5">{status}</div> : null}
               </div>
               {lenMenu ? ponuka : null}

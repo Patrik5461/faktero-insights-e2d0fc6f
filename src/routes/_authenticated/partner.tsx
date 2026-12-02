@@ -35,6 +35,7 @@ import { useListFilters, zoznamSearch } from "@/hooks/useListFilters";
 import { useStrankovanie } from "@/hooks/useStrankovanie";
 import { preloz, lokalJazyka } from "@/lib/i18n/jazyk";
 import { useT } from "@/lib/i18n/useT";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { supabase } from "@/integrations/supabase/client";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 
@@ -203,7 +204,11 @@ function CakaNaSchvalenie({ partner }: { partner: PartnerUctovnik }) {
               {riadky.map(([k, v]) => (
                 <div key={k} className="contents">
                   <dt className="text-muted-foreground">{t(k)}</dt>
-                  <dd className="min-w-0 break-words max-sm:mb-1">{v || "—"}</dd>
+                  <dd className="min-w-0 break-words max-sm:mb-1">
+                    <Kopirovatelne hodnota={v} popis={t(k)}>
+                      {v || "—"}
+                    </Kopirovatelne>
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -359,7 +364,9 @@ function Zoznamy({ firmy, provizie }: { firmy: FirmaPartnera[]; provizie: Proviz
                 <div className="space-y-2 md:hidden">
                   {strKlienti.viditelne.map((f) => (
                     <div key={f.company_id} className="rounded-lg border border-border p-3 text-sm">
-                      <div className="min-w-0 break-words font-semibold">{f.nazov}</div>
+                      <div className="min-w-0 break-words font-semibold">
+                        <Kopirovatelne hodnota={f.nazov} popis={t("Firma")} />
+                      </div>
                       <div className="mt-0.5 flex flex-wrap gap-x-1 text-xs text-muted-foreground">
                         {f.ico && <span>{t("IČO {ico}", { ico: f.ico })} ·</span>}
                         <span>{t(NAZOV_ZDROJA[f.zdroj])} · {datum(f.od)}</span>
@@ -386,8 +393,14 @@ function Zoznamy({ firmy, provizie }: { firmy: FirmaPartnera[]; provizie: Proviz
                     <tbody>
                       {strKlienti.viditelne.map((f) => (
                         <tr key={f.company_id} className="border-t border-border">
-                          <td className="min-w-[200px] px-3 py-2 font-semibold">{f.nazov}</td>
-                          <td className="whitespace-nowrap px-3 py-2 tabular-nums">{f.ico ?? "—"}</td>
+                          <td className="min-w-[200px] px-3 py-2 font-semibold">
+                            <Kopirovatelne hodnota={f.nazov} popis={t("Firma")} />
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                            <Kopirovatelne hodnota={f.ico} popis={t("IČO")}>
+                              {f.ico ?? "—"}
+                            </Kopirovatelne>
+                          </td>
                           <td className="px-3 py-2 text-muted-foreground">{t(NAZOV_ZDROJA[f.zdroj])}</td>
                           <td className="whitespace-nowrap px-3 py-2 tabular-nums">{datum(f.od)}</td>
                           <td className="px-3 py-2">{nazovPlanu(f.plan)}</td>
@@ -415,8 +428,16 @@ function Zoznamy({ firmy, provizie }: { firmy: FirmaPartnera[]; provizie: Proviz
                     return (
                       <div key={p.id} className="rounded-lg border border-border p-3 text-sm">
                         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                          <span className="min-w-0 break-words font-semibold">{p.firma ?? "—"}</span>
-                          <span className="font-semibold tabular-nums">{eur(p.provizia_cents, p.mena)}</span>
+                          <span className="min-w-0 break-words font-semibold">
+                            <Kopirovatelne hodnota={p.firma} popis={t("Firma")}>
+                              {p.firma ?? "—"}
+                            </Kopirovatelne>
+                          </span>
+                          <Kopirovatelne
+                            hodnota={eur(p.provizia_cents, p.mena)}
+                            popis={t("Provízia")}
+                            className="font-semibold tabular-nums"
+                          />
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                           <span>{datum(p.zaplatene_at)}</span>
@@ -447,9 +468,13 @@ function Zoznamy({ firmy, provizie }: { firmy: FirmaPartnera[]; provizie: Proviz
                       {strProvizie.viditelne.map((p) => {
                         const stav = stavProvizieDnes(p, dnes);
                         return (
-                          <tr key={p.id} className="border-t border-border">
+                          <tr key={p.id} className="group/kop border-t border-border">
                             <td className="whitespace-nowrap px-3 py-2 tabular-nums">{datum(p.zaplatene_at)}</td>
-                            <td className="min-w-[180px] px-3 py-2">{p.firma ?? "—"}</td>
+                            <td className="min-w-[180px] px-3 py-2">
+                              <Kopirovatelne hodnota={p.firma} popis={t("Firma")}>
+                                {p.firma ?? "—"}
+                              </Kopirovatelne>
+                            </td>
                             <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
                               {eur(p.zaklad_cents, p.mena)}
                             </td>
@@ -457,6 +482,11 @@ function Zoznamy({ firmy, provizie }: { firmy: FirmaPartnera[]; provizie: Proviz
                               {p.provizia_pct} %
                             </td>
                             <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums">
+                              <TlacidloKopirovat
+                                hodnota={eur(p.provizia_cents, p.mena)}
+                                popis={t("Provízia")}
+                                className="ml-0 mr-1"
+                              />
                               {eur(p.provizia_cents, p.mena)}
                             </td>
                             <td className="px-3 py-2">

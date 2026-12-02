@@ -14,6 +14,7 @@ import {
 } from "@/lib/faktero/podpora.functions";
 import { cisloPoziadavky, nazovKategorie } from "@/lib/faktero/podpora";
 import { PodporaStavWeb } from "@/components/faktero/PodporaStav";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { NacitavanieStav } from "@/components/faktero/web/StavyObsahu";
 import { PrilohyPoziadavky, type PrilohaPoziadavky } from "@/components/faktero/PrilohyPoziadavky";
 import { odkazNaPrilohuPodporyFn } from "@/lib/faktero/podpora-prilohy.functions";
@@ -126,6 +127,11 @@ function DetailPoziadavky() {
           <div className="mx-auto max-w-3xl space-y-4">
             <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
               <PodporaStavWeb stav={p.stav} />
+              <Kopirovatelne
+                hodnota={cisloPoziadavky(p.cislo)}
+                popis={t("Číslo požiadavky")}
+                className="font-semibold tabular-nums text-foreground"
+              />
               <span>{t(nazovKategorie(p.kategoria))}</span>
               <span className="tabular-nums">{t("Založená {datum}", { datum: new Date(p.created_at).toLocaleString("sk-SK") })}</span>
             </div>
@@ -134,7 +140,7 @@ function DetailPoziadavky() {
               {spravy.map((s) => (
                 <li
                   key={s.id}
-                  className={`rounded-xl border p-4 ${
+                  className={`group/kop rounded-xl border p-4 ${
                     s.od_podpory ? "border-primary/30 bg-primary/5" : "border-border bg-card shadow-sm"
                   }`}
                 >
@@ -143,7 +149,10 @@ function DetailPoziadavky() {
                       {s.od_podpory ? t("Podpora Faktera") : t("Vy")}
                       {s.cez_email && <span className="font-normal text-muted-foreground"> · {t("e‑mailom")}</span>}
                     </span>
-                    <span className="whitespace-nowrap tabular-nums">{new Date(s.created_at).toLocaleString("sk-SK")}</span>
+                    <span className="inline-flex items-center whitespace-nowrap tabular-nums">
+                      {new Date(s.created_at).toLocaleString("sk-SK")}
+                      <TlacidloKopirovat hodnota={s.text} popis={t("Text správy")} />
+                    </span>
                   </div>
                   <div className="whitespace-pre-wrap text-sm">{s.text}</div>
                   <PrilohyPoziadavky

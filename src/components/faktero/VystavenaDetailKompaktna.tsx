@@ -37,6 +37,32 @@ import {
 } from "./ZauctovanieVystavenejPanel";
 import { KomentarDokladu } from "./StavDokladu";
 import { KtoKedyDokladu } from "./KtoKedyDokladu";
+import { Kopirovatelne, TlacidloKopirovat, maHodnotu } from "./Kopirovat";
+
+/** Suma do schránky ako na doklade, bez meny (FAK-677). */
+const sumaKopia = (n: unknown) => formatujCislo(n, 2).replace(/[\u00a0\u202f]/g, " ");
+
+/**
+ * Obsah `Hodnota` s ikonou kopírovania (FAK-677). Prázdna hodnota vráti `null`,
+ * aby `Hodnota` ukázala pomlčku; dlhý text sa skráti ako doteraz.
+ */
+function Kop({
+  hodnota,
+  popis,
+  children,
+}: {
+  hodnota: string | number | null | undefined;
+  popis: string;
+  children?: ReactNode;
+}) {
+  const { t } = useT();
+  if (!maHodnotu(hodnota)) return null;
+  return (
+    <Kopirovatelne hodnota={hodnota} popis={t(popis)}>
+      <span className="block truncate">{children ?? hodnota}</span>
+    </Kopirovatelne>
+  );
+}
 
 type Platba = {
   id: string;
@@ -175,6 +201,14 @@ export function VystavenaDetailKompaktna({
     ? new Date(inv.created_at).toLocaleString(loc, { dateStyle: "short", timeStyle: "short" })
     : null;
   const iban = sUctomFaktury(company ?? {}, inv).iban ?? null;
+  const adresaOdberatela = [
+    inv.customer_street,
+    [inv.customer_zip, inv.customer_city].filter(Boolean).join(" "),
+    inv.customer_country,
+  ]
+    .map((x) => String(x ?? "").trim())
+    .filter(Boolean)
+    .join(", ");
   const ibanCisty = iban ? String(iban).replace(/\s+/g, "").toUpperCase() : null;
   const uhradene = platby.reduce((s, p) => s + Number(p.amount || 0), 0);
   const kUhrade = u.kUhrade ?? u.spolu;
@@ -255,24 +289,31 @@ export function VystavenaDetailKompaktna({
             onZmena={onZmena}
           />
           <Hodnota popis={inv.type === "proforma" ? "Číslo zálohovej faktúry" : "Číslo faktúry"}>
-            <span className="cislo-dokladu">{inv.invoice_number}</span>
+            <Kop
+              hodnota={inv.invoice_number}
+              popis={inv.type === "proforma" ? "Číslo zálohovej faktúry" : "Číslo faktúry"}
+            >
+              <span className="cislo-dokladu">{inv.invoice_number}</span>
+            </Kop>
           </Hodnota>
           <div className="grid grid-cols-2 gap-3">
             <Hodnota popis="Dátum vystavenia" title={lenCitanie}>
-              {datumNaDoklade(inv.issue_date)}
+              <Kop hodnota={datumNaDoklade(inv.issue_date)} popis="Dátum vystavenia" />
             </Hodnota>
             <Hodnota
               popis="Dátum splatnosti"
               title={lenCitanie}
               className={poSplatnosti ? "text-destructive" : ""}
             >
-              {u.splatnost}
+              <Kop hodnota={inv.due_date ? datumNaDoklade(inv.due_date) : null} popis="Dátum splatnosti">
+                {u.splatnost}
+              </Kop>
             </Hodnota>
           </div>
           {u.datumDph !== undefined ? (
             <div className="grid grid-cols-2 gap-3">
               <Hodnota popis="Dátum dodania (DUZP)" title={lenCitanie}>
-                {datumNaDoklade(inv.delivery_date ?? inv.issue_date)}
+                <Kop hodnota={datumNaDoklade(inv.delivery_date ?? inv.issue_date)} popis="Dátum dodania (DUZP)" />
               </Hodnota>
               {/* Uložený dátum daňovej povinnosti, inak podľa pravidla (DUZP, dobropis vystavenie). */}
               <Hodnota
@@ -280,12 +321,12 @@ export function VystavenaDetailKompaktna({
                 napoveda={<DatumDphOtaznik druh="vystavena" />}
                 title={lenCitanie}
               >
-                {u.datumDph ? datumNaDoklade(u.datumDph) : null}
+                <Kop hodnota={u.datumDph ? datumNaDoklade(u.datumDph) : null} popis={POPIS_DATUM_DPH} />
               </Hodnota>
             </div>
           ) : (
             <Hodnota popis="Dátum dodania (DUZP)" title={lenCitanie}>
-              {datumNaDoklade(inv.delivery_date ?? inv.issue_date)}
+              <Kop hodnota={datumNaDoklade(inv.delivery_date ?? inv.issue_date)} popis="Dátum dodania (DUZP)" />
             </Hodnota>
           )}
           {/* Kto doklad nahral, uložil a zaúčtoval — viditeľne, s dátumom a časom. */}
@@ -293,7 +334,9 @@ export function VystavenaDetailKompaktna({
             <KtoKedyDokladu companyId={inv.company_id} agenda="faktura" row={inv} bezRamu />
           </div>
           <Rozsirene>
-            <Hodnota popis="Interné číslo">{z.vPohode?.cislo ?? null}</Hodnota>
+            <Hodnota popis="Interné číslo">
+              <Kop hodnota={z.vPohode?.cislo} popis="Interné číslo" />
+            </Hodnota>
             <Hodnota popis="Vystavil">
               {vystavil ?? (inv.source === "api" ? t("cez API") : null)}
             </Hodnota>
@@ -305,7 +348,9 @@ export function VystavenaDetailKompaktna({
         <Sekcia nadpis="Čiastka a DPH" ok={sumaSedi}>
           <div className="grid grid-cols-2 gap-3">
             <Hodnota popis="Celková suma" title={lenCitanie}>
-              <span className="suma">{formatujCislo(naZobr(u.spolu), 2)}</span>
+              <Kop hodnota={sumaKopia(naZobr(u.spolu))} popis="Celková suma">
+                <span className="suma">{formatujCislo(naZobr(u.spolu), 2)}</span>
+              </Kop>
             </Hodnota>
             <Hodnota popis="Mena">{menaDokladu}</Hodnota>
           </div>
@@ -318,10 +363,14 @@ export function VystavenaDetailKompaktna({
                     : t("Základ dane {sadzba} %", { sadzba: r.sadzba })
                 }
               >
-                <span className="whitespace-nowrap tabular-nums">{formatujCislo(naZobr(r.zaklad), 2)}</span>
+                <Kop hodnota={sumaKopia(naZobr(r.zaklad))} popis="Základ dane">
+                  <span className="whitespace-nowrap tabular-nums">{formatujCislo(naZobr(r.zaklad), 2)}</span>
+                </Kop>
               </Hodnota>
               <Hodnota popis={t("Daň {sadzba} %", { sadzba: r.sadzba })}>
-                <span className="whitespace-nowrap tabular-nums">{formatujCislo(naZobr(r.dan), 2)}</span>
+                <Kop hodnota={sumaKopia(naZobr(r.dan))} popis="DPH">
+                  <span className="whitespace-nowrap tabular-nums">{formatujCislo(naZobr(r.dan), 2)}</span>
+                </Kop>
               </Hodnota>
             </div>
           ))}
@@ -329,14 +378,24 @@ export function VystavenaDetailKompaktna({
           {u.rozpis.length > 1 ? (
             <div className="grid grid-cols-2 gap-3 font-semibold">
               <Hodnota popis="Základ dane spolu">
-                <span className="whitespace-nowrap tabular-nums">
-                  {formatujCislo(naZobr(u.rozpis.reduce((a, r) => a + Number(r.zaklad || 0), 0)), 2)}
-                </span>
+                <Kop
+                  hodnota={sumaKopia(naZobr(u.rozpis.reduce((a, r) => a + Number(r.zaklad || 0), 0)))}
+                  popis="Základ dane spolu"
+                >
+                  <span className="whitespace-nowrap tabular-nums">
+                    {formatujCislo(naZobr(u.rozpis.reduce((a, r) => a + Number(r.zaklad || 0), 0)), 2)}
+                  </span>
+                </Kop>
               </Hodnota>
               <Hodnota popis="DPH spolu">
-                <span className="whitespace-nowrap tabular-nums">
-                  {formatujCislo(naZobr(u.rozpis.reduce((a, r) => a + Number(r.dan || 0), 0)), 2)}
-                </span>
+                <Kop
+                  hodnota={sumaKopia(naZobr(u.rozpis.reduce((a, r) => a + Number(r.dan || 0), 0)))}
+                  popis="DPH spolu"
+                >
+                  <span className="whitespace-nowrap tabular-nums">
+                    {formatujCislo(naZobr(u.rozpis.reduce((a, r) => a + Number(r.dan || 0), 0)), 2)}
+                  </span>
+                </Kop>
               </Hodnota>
             </div>
           ) : null}
@@ -359,11 +418,19 @@ export function VystavenaDetailKompaktna({
                 <span className="whitespace-nowrap tabular-nums">−{formatujMenu(u.zaloha, menaDokladu)}</span>
               </div>
             ) : null}
-            <div className="flex items-center justify-between gap-3">
+            <div className="group/kop flex items-center justify-between gap-3">
               <span className="font-medium">
                 {u.uhrada.uhradena ? t("Uhradené") : t("Suma na úhradu")}
               </span>
-              <span className="suma whitespace-nowrap text-lg font-semibold">{suma(kUhrade)}</span>
+              {/* Ikona vľavo od sumy — suma ostane zarovnaná vpravo. */}
+              <span className="inline-flex items-center justify-end">
+                <TlacidloKopirovat
+                  hodnota={sumaKopia(naZobr(kUhrade))}
+                  popis={u.uhrada.uhradena ? t("Uhradené") : t("Suma na úhradu")}
+                  className="ml-0 mr-1"
+                />
+                <span className="suma whitespace-nowrap text-lg font-semibold">{suma(kUhrade)}</span>
+              </span>
             </div>
           </div>
           {u.rezimy.length ? (
@@ -381,37 +448,62 @@ export function VystavenaDetailKompaktna({
         </Sekcia>
 
         <Sekcia nadpis="Odberateľ" akcia={zmenitOdberatela}>
-          <Hodnota popis="Názov">{inv.customer_name}</Hodnota>
+          <Hodnota popis="Názov">
+            <Kop hodnota={inv.customer_name} popis="Odberateľ" />
+          </Hodnota>
           <div className="grid grid-cols-2 gap-3">
-            <Hodnota popis="IČO">{inv.customer_ico}</Hodnota>
-            <Hodnota popis="IČ DPH">{inv.customer_ic_dph}</Hodnota>
+            <Hodnota popis="IČO">
+              <Kop hodnota={inv.customer_ico} popis="IČO" />
+            </Hodnota>
+            <Hodnota popis="IČ DPH">
+              <Kop hodnota={inv.customer_ic_dph} popis="IČ DPH" />
+            </Hodnota>
           </div>
           {/* Adresa, krajina, DIČ a e-mail sú menej dôležité — pod „Zobraziť viac“. */}
           <Rozsirene>
-            <Hodnota popis="Ulica a číslo">{inv.customer_street}</Hodnota>
+            {/* Ulica nesie celú adresu do schránky — tak, ako sa vkladá inam. */}
+            <Hodnota popis="Ulica a číslo">
+              <Kop hodnota={inv.customer_street ? adresaOdberatela : null} popis="Adresa">
+                {inv.customer_street}
+              </Kop>
+            </Hodnota>
             <div className="grid grid-cols-[2fr_1fr] gap-3">
-              <Hodnota popis="Mesto">{inv.customer_city}</Hodnota>
-              <Hodnota popis="PSČ">{inv.customer_zip}</Hodnota>
+              <Hodnota popis="Mesto">
+                <Kop hodnota={inv.customer_city} popis="Mesto" />
+              </Hodnota>
+              <Hodnota popis="PSČ">
+                <Kop hodnota={inv.customer_zip} popis="PSČ" />
+              </Hodnota>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Hodnota popis="Krajina">{inv.customer_country}</Hodnota>
-              <Hodnota popis="DIČ">{inv.customer_dic}</Hodnota>
+              <Hodnota popis="DIČ">
+                <Kop hodnota={inv.customer_dic} popis="DIČ" />
+              </Hodnota>
             </div>
-            <Hodnota popis="E-mail">{inv.customer_email}</Hodnota>
+            <Hodnota popis="E-mail">
+              <Kop hodnota={inv.customer_email} popis="E-mail" />
+            </Hodnota>
           </Rozsirene>
         </Sekcia>
 
         <Sekcia nadpis="Platobné údaje">
-          <Hodnota popis="Variabilný symbol">{vsVystavenej(inv) || null}</Hodnota>
+          <Hodnota popis="Variabilný symbol">
+            <Kop hodnota={vsVystavenej(inv) || null} popis="Variabilný symbol" />
+          </Hodnota>
           <Hodnota popis="IBAN" ok={Boolean(ibanCisty && upravIban(ibanCisty))}>
-            {ibanCisty ? (
-              <span className="font-mono text-xs">{formatujIban(ibanCisty)}</span>
-            ) : null}
+            <Kop hodnota={ibanCisty} popis="IBAN">
+              <span className="font-mono text-xs">{ibanCisty ? formatujIban(ibanCisty) : null}</span>
+            </Kop>
           </Hodnota>
           <Hodnota popis="Spôsob úhrady">{u.formaUhrady}</Hodnota>
           <Rozsirene>
-            <Hodnota popis="Konštantný symbol">{inv.constant_symbol}</Hodnota>
-            <Hodnota popis="Špecifický symbol">{inv.specific_symbol}</Hodnota>
+            <Hodnota popis="Konštantný symbol">
+              <Kop hodnota={inv.constant_symbol} popis="Konštantný symbol" />
+            </Hodnota>
+            <Hodnota popis="Špecifický symbol">
+              <Kop hodnota={inv.specific_symbol} popis="Špecifický symbol" />
+            </Hodnota>
           </Rozsirene>
           {platbaDoplnok ? <div className="space-y-2 text-sm">{platbaDoplnok}</div> : null}
         </Sekcia>
@@ -445,19 +537,35 @@ export function VystavenaDetailKompaktna({
                     <li key={p.id} className="space-y-1 px-3 py-2 text-sm">
                       <div className="flex items-start justify-between gap-3">
                         <span className="min-w-0 break-words">
-                          {p.counterparty || "—"}
+                          {p.counterparty ? (
+                            <Kopirovatelne hodnota={p.counterparty} popis={t("Protistrana")} />
+                          ) : (
+                            "—"
+                          )}
                           <span className="block text-xs text-muted-foreground tabular-nums">
                             {datumNaDoklade(p.booking_date)}
-                            {p.variable_symbol ? ` · ${t("VS")} ${p.variable_symbol}` : ""}
+                            {p.variable_symbol ? (
+                              <>
+                                {` · ${t("VS")} `}
+                                <Kopirovatelne hodnota={p.variable_symbol} popis={t("VS")} />
+                              </>
+                            ) : null}
                           </span>
                           {p.counterparty_iban ? (
-                            <span className="block font-mono text-xs text-muted-foreground">
+                            <Kopirovatelne
+                              className="flex font-mono text-xs text-muted-foreground"
+                              hodnota={String(p.counterparty_iban).replace(/\s+/g, "").toUpperCase()}
+                              popis={t("Protiúčet")}
+                            >
                               {formatujIban(p.counterparty_iban)}
-                            </span>
+                            </Kopirovatelne>
                           ) : null}
                         </span>
-                        <span className="suma shrink-0 whitespace-nowrap font-medium">
-                          {formatujMenu(Number(p.amount), p.currency || menaDokladu)}
+                        <span className="group/kop inline-flex shrink-0 items-center">
+                          <TlacidloKopirovat hodnota={sumaKopia(p.amount)} popis={t("Suma")} className="ml-0 mr-1" />
+                          <span className="suma whitespace-nowrap font-medium">
+                            {formatujMenu(Number(p.amount), p.currency || menaDokladu)}
+                          </span>
                         </span>
                       </div>
                       <button
@@ -483,8 +591,11 @@ export function VystavenaDetailKompaktna({
           <UctovnaPoznamkaVystavenej inv={inv} z={z} />
           <KomentarDokladu tabulka="invoices" id={inv.id} komentar={inv.komentar} />
           {inv.notes ? (
-            <div>
-              <div className="mb-1 text-xs text-muted-foreground">{t("Poznámka na faktúre")}</div>
+            <div className="group/kop">
+              <div className="mb-1 flex items-center text-xs text-muted-foreground">
+                {t("Poznámka na faktúre")}
+                <TlacidloKopirovat hodnota={inv.notes} popis={t("Poznámka na faktúre")} />
+              </div>
               <p className="whitespace-pre-wrap rounded-lg border border-border px-3 py-2 text-sm">
                 {inv.notes}
               </p>
@@ -494,7 +605,14 @@ export function VystavenaDetailKompaktna({
 
         <Sekcia nadpis="Položky">
           {inv.intro_note ? (
-            <p className="whitespace-pre-wrap text-sm text-muted-foreground">{inv.intro_note}</p>
+            <p className="group/kop relative whitespace-pre-wrap pr-8 text-sm text-muted-foreground">
+              {inv.intro_note}
+              <TlacidloKopirovat
+                hodnota={inv.intro_note}
+                popis={t("Text nad položkami")}
+                className="absolute right-0 top-0"
+              />
+            </p>
           ) : null}
           <ZoznamPoloziek
             polozky={polozky}
@@ -581,7 +699,13 @@ function StavUhrady({
           <div className="text-xs text-muted-foreground">
             {poSplatnosti ? t("Po splatnosti — zostáva uhradiť") : t("Zostáva k úhrade")}
           </div>
-          <div className="suma text-xl font-semibold">{formatujMenu(zostava, mena)}</div>
+          <div className="group/kop flex items-center">
+            <span className="suma text-xl font-semibold">{formatujMenu(zostava, mena)}</span>
+            <TlacidloKopirovat
+              hodnota={sumaKopia(zostava)}
+              popis={poSplatnosti ? t("Po splatnosti — zostáva uhradiť") : t("Zostáva k úhrade")}
+            />
+          </div>
           {uhradene > 0.004 ? (
             <div className="text-xs text-muted-foreground">
               {t("Čiastočne uhradená — {suma}", { suma: formatujMenu(uhradene, mena) })}

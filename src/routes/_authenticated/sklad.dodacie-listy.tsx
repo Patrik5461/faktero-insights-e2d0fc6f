@@ -20,6 +20,7 @@ import { KlikatelnyRiadok } from "@/components/faktero/KlikatelnyRiadok";
 import { useKlikNaRiadok } from "@/hooks/useKlikNaRiadok";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/faktero/ListControls";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 
 export const Route = createFileRoute("/_authenticated/sklad/dodacie-listy")({
   head: ({ match }) => ({
@@ -144,14 +145,16 @@ function DeliveryNoteHistoryPage() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="break-words font-semibold">{m.supplier ?? "—"}</div>
+                        <div className="break-words font-semibold">
+                          <Kopirovatelne hodnota={m.supplier ?? "—"} popis={t("Dodávateľ")} />
+                        </div>
                         <div className="text-xs tabular-nums text-muted-foreground">
                           {new Date(r.created_at).toLocaleString("sk-SK")}
                         </div>
                       </div>
-                      <span className="cislo-dokladu whitespace-nowrap text-xs">
-                        {m.delivery_number ?? "—"}
-                      </span>
+                      <Kopirovatelne hodnota={m.delivery_number ?? "—"} popis={t("Číslo DL")} className="shrink-0">
+                        <span className="cislo-dokladu whitespace-nowrap text-xs">{m.delivery_number ?? "—"}</span>
+                      </Kopirovatelne>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                       <span>
@@ -197,8 +200,14 @@ function DeliveryNoteHistoryPage() {
                         <td className="whitespace-nowrap p-3 tabular-nums text-muted-foreground">
                           {new Date(r.created_at).toLocaleString("sk-SK")}
                         </td>
-                        <td className="max-w-[18rem] break-words p-3 font-medium">{m.supplier ?? "—"}</td>
-                        <td className="cislo-dokladu whitespace-nowrap p-3">{m.delivery_number ?? "—"}</td>
+                        <td className="max-w-[18rem] break-words p-3 font-medium">
+                          <Kopirovatelne hodnota={m.supplier ?? "—"} popis={t("Dodávateľ")} />
+                        </td>
+                        <td className="whitespace-nowrap p-3">
+                          <Kopirovatelne hodnota={m.delivery_number ?? "—"} popis={t("Číslo DL")}>
+                            <span className="cislo-dokladu">{m.delivery_number ?? "—"}</span>
+                          </Kopirovatelne>
+                        </td>
                         <td className="p-3 text-right tabular-nums">{items}</td>
                         <td className="p-3 text-right tabular-nums">{c.movements ?? "—"}</td>
                         <td className="max-w-[16rem] p-3">

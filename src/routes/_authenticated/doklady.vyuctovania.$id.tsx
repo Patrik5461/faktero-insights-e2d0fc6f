@@ -28,7 +28,8 @@ import { KV_PRIJATE } from "@/lib/faktero/kv-clenenie";
 import { navrhyKodovFn } from "@/lib/faktero/zauctovanie.functions";
 import type { Navrhy } from "@/components/faktero/ZauctovaniePanel";
 import { menaClenovFirmy } from "@/lib/faktero/invitations.functions";
-import { formatujMenu } from "@/lib/faktero/mena";
+import { formatujCislo, formatujMenu } from "@/lib/faktero/mena";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
 import { useZatvorNaEscape } from "@/hooks/useZatvorNaEscape";
 import { potvrd } from "@/lib/potvrdenie";
@@ -344,8 +345,14 @@ function Detail() {
         }
       />
       <PageBody>
-        <fieldset disabled={uzavrete} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        {/*
+          Zamknuté sú len polia formulára (fieldset okolo sekcií s poľami) —
+          v zozname dokladov a výsledku musia ísť kopírovacie ikony (FAK-677)
+          aj po uzavretí; ich tlačidlá na zmenu majú `disabled={uzavrete}` samy.
+        */}
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="min-w-0 space-y-6">
+            <fieldset disabled={uzavrete} className="min-w-0">
             <section className="rounded-xl border border-border bg-card p-5">
               <h2 className="text-sm font-semibold">{t("Vyúčtovanie")}</h2>
               <div className="mt-3 grid gap-2">
@@ -446,6 +453,7 @@ function Detail() {
                 </label>
               </div>
             </section>
+            </fieldset>
 
             <section className="rounded-xl border border-border bg-card p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -454,6 +462,7 @@ function Detail() {
                 </h2>
                 <button
                   type="button"
+                  disabled={uzavrete}
                   onClick={() => setVyber(true)}
                   className="inline-flex items-center gap-1.5 rounded-md border border-input bg-card px-3 py-1.5 text-sm font-semibold hover:bg-accent"
                 >
@@ -493,11 +502,15 @@ function Detail() {
                           </BunkaPolozky>
                           <BunkaPolozky popis={t("Dodávateľ")} uzky={8} poradie={1} skrytyPopis>
                             <span className="min-w-0 font-medium [overflow-wrap:anywhere] @min-[560px]:font-normal">
-                              {p.dodavatel ?? "—"}
+                              {p.dodavatel ? (
+                                <Kopirovatelne hodnota={p.dodavatel} popis={t("Dodávateľ")} />
+                              ) : (
+                                "—"
+                              )}
                             </span>
                           </BunkaPolozky>
                           <BunkaPolozky popis={t("Doklad")} uzky={6} poradie={4}>
-                            <span className="min-w-0 [overflow-wrap:anywhere]">
+                            <span className="group/kop min-w-0 [overflow-wrap:anywhere]">
                               {p.druh === "prijata" ? (
                                 <Link
                                   to="/prijate-faktury/$id"
@@ -515,19 +528,30 @@ function Detail() {
                                   {p.cislo ?? t("bloček")}
                                 </Link>
                               )}
+                              {/* Ikona mimo odkazu — klik na ňu nesmie otvoriť doklad. */}
+                              <TlacidloKopirovat hodnota={p.cislo} popis={t("Číslo dokladu")} className="-my-1" />
                               <span className="ml-1 text-xs text-muted-foreground">
                                 {p.druh === "prijata" ? t("faktúra") : t("bloček")}
                               </span>
                             </span>
                           </BunkaPolozky>
                           <BunkaPolozky popis={t("Spolu")} uzky={4} poradie={2} vpravo skrytyPopis>
-                            <span className="suma font-semibold [overflow-wrap:anywhere] @min-[560px]:font-normal">
-                              {formatujMenu(p.spolu, p.mena)}
+                            {/* Ikona vľavo od sumy, aby sumy ostali zarovnané vpravo. */}
+                            <span className="group/kop inline-flex max-w-full items-center">
+                              <TlacidloKopirovat
+                                hodnota={formatujCislo(p.spolu)}
+                                popis={t("Spolu")}
+                                className="-my-1 ml-0 mr-1"
+                              />
+                              <span className="suma font-semibold [overflow-wrap:anywhere] @min-[560px]:font-normal">
+                                {formatujMenu(p.spolu, p.mena)}
+                              </span>
                             </span>
                           </BunkaPolozky>
                           <BunkaPolozky uzky={2} poradie={5} vpravo>
                             <button
                               type="button"
+                              disabled={uzavrete}
                               aria-label={t("Vybrať z vyúčtovania")}
                               onClick={() =>
                                 setPolozky((x) =>
@@ -546,6 +570,7 @@ function Detail() {
               )}
             </section>
 
+            <fieldset disabled={uzavrete} className="min-w-0">
             <section className="rounded-xl border border-border bg-card p-5">
               <h2 className="text-sm font-semibold">{t("Účtovné nastavenia")}</h2>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -612,19 +637,26 @@ function Detail() {
                 </label>
               </div>
             </section>
+            </fieldset>
           </div>
 
           <aside className="space-y-4">
             <div className="rounded-xl border border-border bg-card p-5 lg:sticky lg:top-[calc(var(--vyska-hlavicky)+1.5rem)]">
               <h2 className="text-sm font-semibold">{t("Výsledok")}</h2>
               <dl className="mt-3 space-y-1 text-sm">
-                <div className="flex justify-between">
+                <div className="group/kop flex justify-between">
                   <dt className="text-muted-foreground">{t("Doklady spolu")}</dt>
-                  <dd className="suma">{formatujMenu(s.spolu, f.mena)}</dd>
+                  <dd className="flex items-center">
+                    <TlacidloKopirovat hodnota={formatujCislo(s.spolu)} popis={t("Doklady spolu")} className="-my-1 ml-0 mr-1" />
+                    <span className="suma">{formatujMenu(s.spolu, f.mena)}</span>
+                  </dd>
                 </div>
-                <div className="flex justify-between">
+                <div className="group/kop flex justify-between">
                   <dt className="text-muted-foreground">{t("z toho DPH")}</dt>
-                  <dd className="suma">{formatujMenu(s.dph, f.mena)}</dd>
+                  <dd className="flex items-center">
+                    <TlacidloKopirovat hodnota={formatujCislo(s.dph)} popis={t("DPH")} className="-my-1 ml-0 mr-1" />
+                    <span className="suma">{formatujMenu(s.dph, f.mena)}</span>
+                  </dd>
                 </div>
                 {f.typ === "zaloha" && (
                   <div className="flex justify-between">
@@ -658,7 +690,7 @@ function Detail() {
                 <button
                   type="button"
                   onClick={() => void ulozit()}
-                  disabled={busy}
+                  disabled={busy || uzavrete}
                   className="inline-flex items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
                 >
                   {busy && <Loader2 className="h-4 w-4 animate-spin" />} {t("Uložiť")}
@@ -676,7 +708,7 @@ function Detail() {
               </div>
             </div>
           </aside>
-        </fieldset>
+        </div>
         {uzavrete ? (
           <button
             type="button"

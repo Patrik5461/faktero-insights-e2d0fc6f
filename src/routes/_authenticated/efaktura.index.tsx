@@ -19,6 +19,7 @@ import {
 } from "@/lib/faktero/efaktura/efaktura.functions";
 import type { OdosielanieFirmy } from "@/lib/faktero/efaktura/types";
 import { StavOdznak } from "@/components/faktero/web/Stav";
+import { Kopirovatelne } from "@/components/faktero/Kopirovat";
 
 /** Kroky onboardingu „len odosielanie“, ktoré robí firma sama (podľa nextAction ePoštáka). */
 const ROZBEHNUTE_ODOSIELANIE = new Set(["vytvorena", "caka_na_fs", "caka_na_potvrdenie", "aktivuje_sa"]);
@@ -159,11 +160,13 @@ function SparovanieSPostakom({
 
       {stav?.sparovane && (
         <div className="fk-oznam fk-oznam-uspech mt-3 rounded-lg p-3 text-sm">
-          {t("Spárované s")} <span className="font-medium">{stav.name}</span>
+          {t("Spárované s")}{" "}
+          <Kopirovatelne hodnota={stav.name} popis={t("Názov")} className="align-middle font-medium" />
           {stav.peppolId ? (
             <>
               {" "}
-              · Peppol <span className="font-mono text-xs">{stav.peppolId}</span> (
+              · Peppol{" "}
+              <Kopirovatelne hodnota={stav.peppolId} popis={t("Peppol ID")} className="align-middle font-mono text-xs" /> (
               {stav.peppolStatus})
             </>
           ) : null}
@@ -176,7 +179,12 @@ function SparovanieSPostakom({
           {profil.peppol_participant_id ? (
             <>
               {" "}
-              · Peppol <span className="font-mono text-xs">{profil.peppol_participant_id}</span>
+              · Peppol{" "}
+              <Kopirovatelne
+                hodnota={profil.peppol_participant_id}
+                popis={t("Peppol ID")}
+                className="align-middle font-mono text-xs"
+              />
             </>
           ) : (
             " · " + t("Peppol ID zatiaľ nepridelené")
@@ -187,7 +195,8 @@ function SparovanieSPostakom({
       )}
       {stav && !stav.sparovane && (
         <div className="fk-oznam fk-oznam-chyba mt-3 rounded-lg p-3 text-sm">
-          {t("Firmu s IČO")} <span className="font-mono">{stav.ico}</span>{" "}
+          {t("Firmu s IČO")}{" "}
+          <Kopirovatelne hodnota={stav.ico} popis={t("IČO")} className="align-middle font-mono" />{" "}
           {t("ePošták nepozná.")}
           {stav.dostupne?.length ? (
             <div className="mt-1 text-xs opacity-90">

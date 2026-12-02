@@ -58,6 +58,17 @@ import { PravidloZDokladu } from "./PravidloZDokladu";
 import { PouzitPredlohu } from "./PouzitPredlohu";
 import { NastavitPredvolene } from "./NastavitPredvolene";
 import { KtoKedyDokladu } from "./KtoKedyDokladu";
+import { Kopirovatelne, TlacidloKopirovat, maHodnotu } from "./Kopirovat";
+
+/** Obsah `Hodnota` s ikonou kopírovania (FAK-677); prázdna hodnota → null, aby ostala „—“. */
+function kop(hodnota: string | number | null | undefined, popis: string, zobrazit?: ReactNode) {
+  if (!maHodnotu(hodnota)) return null;
+  return (
+    <Kopirovatelne hodnota={hodnota} popis={popis}>
+      {zobrazit ?? hodnota}
+    </Kopirovatelne>
+  );
+}
 import { usePokladne, VyberPokladne } from "./Pokladne";
 import { pokladnaDoFormulara, ukazatVyberPokladne } from "@/lib/faktero/pokladne";
 
@@ -526,7 +537,7 @@ export function BlocekDetailKompaktny({
               />
             </div>
           ) : null}
-          <Hodnota popis="Číslo dokladu">{row.document_number || null}</Hodnota>
+          <Hodnota popis="Číslo dokladu">{kop(row.document_number, t("Číslo dokladu"))}</Hodnota>
           <fieldset disabled={zamknute} className="grid min-w-0 grid-cols-2 gap-3">
             <Pole popis="Dátum daňovej povinnosti">
               <input
@@ -597,7 +608,7 @@ export function BlocekDetailKompaktny({
         <Sekcia nadpis="Čiastka a DPH" ok={sumaSedi}>
           <div className="grid grid-cols-2 gap-3">
             <Hodnota popis="Celková suma">
-              <span className="tabular-nums">{formatujCislo(celkom, 2)}</span>
+              {kop(formatujCislo(celkom, 2), t("Celková suma"), <span className="tabular-nums">{formatujCislo(celkom, 2)}</span>)}
             </Hodnota>
             <Hodnota popis="Mena">{menaDokladu}</Hodnota>
           </div>
@@ -605,10 +616,18 @@ export function BlocekDetailKompaktny({
           {!neplatitel && rozpis.map((r) => (
             <div key={`${r.sadzba}-${r.vat_category ?? ""}`} className="grid grid-cols-2 gap-3">
               <Hodnota popis={popisyRiadkuDph(r, t).zaklad}>
-                <span className="tabular-nums">{formatujCislo(r.zaklad, 2)}</span>
+                {kop(
+                  formatujCislo(r.zaklad, 2),
+                  popisyRiadkuDph(r, t).zaklad,
+                  <span className="tabular-nums">{formatujCislo(r.zaklad, 2)}</span>,
+                )}
               </Hodnota>
               <Hodnota popis={popisyRiadkuDph(r, t).dan}>
-                <span className="tabular-nums">{formatujCislo(r.dph, 2)}</span>
+                {kop(
+                  formatujCislo(r.dph, 2),
+                  popisyRiadkuDph(r, t).dan,
+                  <span className="tabular-nums">{formatujCislo(r.dph, 2)}</span>,
+                )}
               </Hodnota>
             </div>
           ))}
@@ -639,10 +658,10 @@ export function BlocekDetailKompaktny({
         </Sekcia>
 
         <Sekcia nadpis="Obchodník">
-          <Hodnota popis="Názov">{row.supplier_name}</Hodnota>
+          <Hodnota popis="Názov">{kop(row.supplier_name, t("Obchodník"))}</Hodnota>
           <div className="grid grid-cols-2 gap-3">
-            <Hodnota popis="IČO">{row.supplier_ico}</Hodnota>
-            <Hodnota popis="IČ DPH">{row.supplier_ic_dph}</Hodnota>
+            <Hodnota popis="IČO">{kop(row.supplier_ico, t("IČO"))}</Hodnota>
+            <Hodnota popis="IČ DPH">{kop(row.supplier_ic_dph, t("IČ DPH"))}</Hodnota>
           </div>
         </Sekcia>
 
@@ -659,7 +678,11 @@ export function BlocekDetailKompaktny({
           ) : (
             <>
               <Hodnota popis="Zostáva k úhrade">
-                <span className="tabular-nums">{formatujMenu(celkom, menaDokladu)}</span>
+                {kop(
+                  formatujCislo(celkom, 2),
+                  t("Zostáva k úhrade"),
+                  <span className="tabular-nums">{formatujMenu(celkom, menaDokladu)}</span>,
+                )}
               </Hodnota>
               <p className="text-xs text-muted-foreground">
                 {t("Platba prevodom — uhradený bude po spárovaní s pohybom na účte.")}
@@ -693,8 +716,9 @@ export function BlocekDetailKompaktny({
           </label>
           <KomentarDokladu tabulka="expense_documents" id={row.id} komentar={row.komentar} />
           {row.note ? (
-            <p className="whitespace-pre-wrap rounded-lg border border-border px-3 py-2 text-sm">
+            <p className="group/kop relative whitespace-pre-wrap rounded-lg border border-border px-3 py-2 pr-9 text-sm">
               {row.note}
+              <TlacidloKopirovat hodnota={row.note} popis={t("Poznámka")} className="absolute right-1.5 top-1.5 ml-0" />
             </p>
           ) : null}
         </Sekcia>

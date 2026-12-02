@@ -31,6 +31,8 @@ import { toast } from "sonner";
 import { useT } from "@/lib/i18n/useT";
 import { preloz, lokalJazyka } from "@/lib/i18n/jazyk";
 import { zostatkyPodlaMien, formatujSumu, zobrazitZauctovany } from "@/lib/faktero/zostatky";
+import { formatujCislo } from "@/lib/faktero/mena";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { stavSuhlasu, datumSuhlasu } from "@/lib/faktero/bank-suhlas";
 import {
   Building2,
@@ -333,7 +335,9 @@ function BankAccountsPage() {
                   key={z.mena}
                   className="suma mt-1 text-2xl text-foreground"
                 >
-                  {fmtMoney(z.suma, z.mena)}
+                  <Kopirovatelne hodnota={formatujCislo(z.suma)} popis={t("Celkový zostatok")}>
+                    {fmtMoney(z.suma, z.mena)}
+                  </Kopirovatelne>
                 </div>
               ))
             )}
@@ -579,9 +583,13 @@ function BankAccountsPage() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <div className="truncate font-semibold">{a.account_name ?? a.iban ?? t("Účet")}</div>
-                          <div className="break-all font-mono text-xs text-muted-foreground">
-                            {a.iban ?? "—"}
+                          <div className="group/kop flex min-w-0 items-center">
+                            <span className="truncate font-semibold">{a.account_name ?? a.iban ?? t("Účet")}</span>
+                            <TlacidloKopirovat hodnota={a.account_name ?? a.iban} popis={t("Účet")} />
+                          </div>
+                          <div className="group/kop flex min-w-0 items-center">
+                            <span className="break-all font-mono text-xs text-muted-foreground">{a.iban ?? "—"}</span>
+                            <TlacidloKopirovat hodnota={a.iban} popis="IBAN" />
                           </div>
                           {/* Účet, ktorý banka odmieta, sa už v noci neťahá —
                               nech to človek vidí a nečaká na pohyby zbytočne. */}
@@ -609,7 +617,12 @@ function BankAccountsPage() {
                           )}
                         </div>
                         <div className="shrink-0 text-right">
-                          <div className="suma text-lg">
+                          <div className="suma group/kop flex items-center justify-end text-lg">
+                            <TlacidloKopirovat
+                              hodnota={formatujCislo(Number(a.balance ?? 0))}
+                              popis={t("Zostatok")}
+                              className="ml-0 mr-1"
+                            />
                             {fmtMoney(Number(a.balance ?? 0), a.currency)}
                           </div>
                           {(() => {

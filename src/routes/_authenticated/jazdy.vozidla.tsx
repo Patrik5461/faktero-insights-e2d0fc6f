@@ -13,6 +13,7 @@ import { formatujDatum } from "@/lib/faktero/uzavierka";
 import { useT } from "@/lib/i18n/useT";
 import { useKlikNaRiadok } from "@/hooks/useKlikNaRiadok";
 import { cn } from "@/lib/utils";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { preloz } from "@/lib/i18n/jazyk";
 
 import { dnesBratislava } from "@/lib/faktero/datum-vystavenia";
@@ -207,8 +208,16 @@ function VehiclesPage() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="truncate text-base font-semibold">{v.name}</div>
-                    <div className="text-xs font-semibold tabular-nums text-muted-foreground">{v.license_plate ?? "—"}</div>
+                    <div className="text-base font-semibold">
+                      <Kopirovatelne hodnota={v.name} popis={t("Názov")}>
+                        <span className="block truncate">{v.name}</span>
+                      </Kopirovatelne>
+                    </div>
+                    <div className="text-xs font-semibold tabular-nums text-muted-foreground">
+                      <Kopirovatelne hodnota={v.license_plate} popis={t("ŠPZ")}>
+                        {v.license_plate ?? "—"}
+                      </Kopirovatelne>
+                    </div>
                   </div>
                   {smieUpravovat && (
                     <div className="flex gap-1">
@@ -285,7 +294,8 @@ function VehiclesPage() {
                     {f.station_name ? ` · ${f.station_name}` : ""}
                   </div>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="group/kop flex items-center gap-1">
+                  <TlacidloKopirovat hodnota={formatujMenu(f.total_amount, mena.kod)} popis={t("Spolu")} />
                   <span className="whitespace-nowrap font-semibold tabular-nums">
                     {formatujMenu(f.total_amount, mena.kod)}
                   </span>
@@ -334,18 +344,26 @@ function VehiclesPage() {
                 </tr>
               )}
               {tankovania.viditelne.map((f: any) => (
-                <tr key={f.id}>
+                <tr key={f.id} className="group/kop">
                   <td className="p-3 whitespace-nowrap">{formatujDatum(f.fuel_date)}</td>
                   <td className="p-3 font-medium">{f.vehicles?.name ?? "—"}</td>
                   <td className="p-3 text-right tabular-nums">{formatujCislo(f.liters, 2)}</td>
                   <td className="p-3 text-right tabular-nums">
                     {formatujJednotkovuCenu(f.price_per_liter, mena.kod)}
                   </td>
-                  <td className="p-3 text-right suma">
+                  <td className="p-3 text-right suma whitespace-nowrap">
+                    <TlacidloKopirovat
+                      hodnota={formatujMenu(f.total_amount, mena.kod)}
+                      popis={t("Spolu")}
+                      className="ml-0 mr-1"
+                    />
                     {formatujMenu(f.total_amount, mena.kod)}
                   </td>
                   <td className="p-3 pl-6">{f.station_name ?? "—"}</td>
-                  <td className="p-3 cislo-dokladu whitespace-nowrap">{f.receipt_number ?? "—"}</td>
+                  <td className="p-3 cislo-dokladu whitespace-nowrap">
+                    {f.receipt_number ?? "—"}
+                    <TlacidloKopirovat hodnota={f.receipt_number} popis={t("Doklad")} />
+                  </td>
                   <td className="p-3 text-right">
                     {smieUpravovat && (
                       <button

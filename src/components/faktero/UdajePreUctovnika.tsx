@@ -10,6 +10,7 @@ import { formatujCislo, formatujMenu } from "@/lib/faktero/mena";
 import { useKrajinaFirmyKontext, useT } from "@/lib/i18n/useT";
 import { popiskyIdentifikatorov } from "@/lib/faktero/firma-de";
 import { textClenenia } from "@/lib/faktero/clenenie-text";
+import { TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 
 export type UdajeUctovnika = {
   cislo: string | null | undefined;
@@ -94,6 +95,8 @@ export function UdajePreUctovnika({ u }: { u: UdajeUctovnika }) {
   const datum = (v: unknown) => datumNaDoklade(v, jazyk);
   const z = u.naZobrazenie ?? ((n: number) => n);
   const suma = (n: number) => formatujMenu(z(n), u.mena);
+  /** Suma do schránky ako na doklade, bez meny (mena je v riadku Mena). */
+  const sumaKopia = (n: number) => formatujCislo(n).replace(/[\u00a0\u202f]/g, " ");
   const cudzia = u.kurz != null && Number(u.kurz) > 0 && u.mena !== "EUR";
 
   return (
@@ -106,7 +109,7 @@ export function UdajePreUctovnika({ u }: { u: UdajeUctovnika }) {
       </h2>
 
       <dl className="mt-2 grid grid-cols-1 gap-x-6 @md:grid-cols-2">
-        <Udaj popis={t("Číslo dokladu")}>{u.cislo || "—"}</Udaj>
+        <Udaj popis={t("Číslo dokladu")} kopia={u.cislo} kopiaPopis={t("Číslo dokladu")}>{u.cislo || "—"}</Udaj>
         <Udaj popis={t("Druh")}>{u.druh}</Udaj>
         <Udaj
           popis={
@@ -116,14 +119,16 @@ export function UdajePreUctovnika({ u }: { u: UdajeUctovnika }) {
             </span>
           }
           cela
+          kopia={u.strana.nazov}
+          kopiaPopis={t(u.stranaNadpis)}
         >
           {u.strana.nazov || "—"}
         </Udaj>
-        {!de || u.strana.ico ? <Udaj popis={t("IČO")}>{u.strana.ico || "—"}</Udaj> : null}
-        <Udaj popis={t(popisky.dic)}>{u.strana.dic || "—"}</Udaj>
-        <Udaj popis={t(popisky.icDph)}>{u.strana.icDph || "—"}</Udaj>
-        <Udaj popis={t("Vystavenie")}>{datum(u.vystavenie)}</Udaj>
-        <Udaj popis={t("Dodanie (DUZP)")}>{datum(u.dodanie || u.vystavenie)}</Udaj>
+        {!de || u.strana.ico ? <Udaj popis={t("IČO")} kopia={u.strana.ico} kopiaPopis={t("IČO")}>{u.strana.ico || "—"}</Udaj> : null}
+        <Udaj popis={t(popisky.dic)} kopia={u.strana.dic} kopiaPopis={t(popisky.dic)}>{u.strana.dic || "—"}</Udaj>
+        <Udaj popis={t(popisky.icDph)} kopia={u.strana.icDph} kopiaPopis={t(popisky.icDph)}>{u.strana.icDph || "—"}</Udaj>
+        <Udaj popis={t("Vystavenie")} kopia={datum(u.vystavenie)} kopiaPopis={t("Vystavenie")}>{datum(u.vystavenie)}</Udaj>
+        <Udaj popis={t("Dodanie (DUZP)")} kopia={datum(u.dodanie || u.vystavenie)} kopiaPopis={t("Dodanie (DUZP)")}>{datum(u.dodanie || u.vystavenie)}</Udaj>
         {u.datumDph !== undefined ? (
           <Udaj
             popis={
@@ -132,6 +137,8 @@ export function UdajePreUctovnika({ u }: { u: UdajeUctovnika }) {
                 <DatumDphOtaznik druh={u.prijatie !== undefined ? "prijata" : "vystavena"} />
               </>
             }
+            kopia={u.datumDph ? datum(u.datumDph) : null}
+            kopiaPopis={t(POPIS_DATUM_DPH)}
           >
             {u.datumDph ? datum(u.datumDph) : "—"}
           </Udaj>
@@ -144,12 +151,14 @@ export function UdajePreUctovnika({ u }: { u: UdajeUctovnika }) {
                 <DatumPrijatiaOtaznik />
               </>
             }
+            kopia={u.prijatie ? datum(u.prijatie) : null}
+            kopiaPopis={t("Prijatie")}
           >
             {u.prijatie ? datum(u.prijatie) : "—"}
           </Udaj>
         ) : null}
-        <Udaj popis={t("Splatnosť")}>{u.splatnost || "—"}</Udaj>
-        <Udaj popis={t("VS")}>
+        <Udaj popis={t("Splatnosť")} kopia={u.splatnost} kopiaPopis={t("Splatnosť")}>{u.splatnost || "—"}</Udaj>
+        <Udaj popis={t("VS")} kopia={u.vs} kopiaPopis={t("VS")}>
           <span className="font-mono">{u.vs || "—"}</span>
         </Udaj>
         <Udaj popis={t("Forma úhrady")}>{u.formaUhrady || "—"}</Udaj>
@@ -175,19 +184,29 @@ export function UdajePreUctovnika({ u }: { u: UdajeUctovnika }) {
           {u.zlava && Number(u.zlava) > 0 ? (
             <Suma popis={t("Zľava")} hodnota={`−${formatujMenu(u.zlava, u.mena)}`} />
           ) : null}
-          <Suma popis={t("Základ dane")} hodnota={suma(u.zaklad)} />
-          <Suma popis={t("DPH")} hodnota={suma(u.dph)} />
-          <div className="flex items-baseline justify-between gap-3 border-t border-border pt-1 font-semibold">
+          <Suma popis={t("Základ dane")} hodnota={suma(u.zaklad)} kopia={sumaKopia(z(u.zaklad))} />
+          <Suma popis={t("DPH")} hodnota={suma(u.dph)} kopia={sumaKopia(z(u.dph))} />
+          <div className="group/kop flex items-baseline justify-between gap-3 border-t border-border pt-1 font-semibold">
             <span>{t("Spolu")}</span>
-            <span className="text-right">{suma(u.spolu)}</span>
+            <span className="inline-flex items-baseline justify-end text-right">
+              <TlacidloKopirovat hodnota={sumaKopia(z(u.spolu))} popis={t("Spolu")} className="ml-0 mr-1 self-center" />
+              {suma(u.spolu)}
+            </span>
           </div>
           {u.zaloha && Number(u.zaloha) > 0 ? (
             <>
               <Suma popis={t("Zúčtovaná záloha")} hodnota={`−${formatujMenu(u.zaloha, u.mena)}`} />
               {u.kUhrade != null ? (
-                <div className="flex items-baseline justify-between gap-3 font-semibold">
+                <div className="group/kop flex items-baseline justify-between gap-3 font-semibold">
                   <span>{t("Spolu k úhrade")}</span>
-                  <span className="text-right">{suma(u.kUhrade)}</span>
+                  <span className="inline-flex items-baseline justify-end text-right">
+                    <TlacidloKopirovat
+                      hodnota={sumaKopia(z(u.kUhrade))}
+                      popis={t("Spolu k úhrade")}
+                      className="ml-0 mr-1 self-center"
+                    />
+                    {suma(u.kUhrade)}
+                  </span>
                 </div>
               ) : null}
             </>
@@ -217,7 +236,11 @@ export function UdajePreUctovnika({ u }: { u: UdajeUctovnika }) {
         ) : null}
         {u.zauctovanie ? (
           <>
-            <Udaj popis={t("Predkontácia")}>
+            <Udaj
+              popis={t("Predkontácia")}
+              kopia={u.zauctovanie.predkontacia}
+              kopiaPopis={t("Predkontácia")}
+            >
               <span className="font-mono">{u.zauctovanie.predkontacia || "—"}</span>
             </Udaj>
             {/* Členenie DPH a KV DPH spolu („PD · B2“) — účtovníčka ich kontroluje naraz. */}
@@ -247,32 +270,47 @@ export function UdajePreUctovnika({ u }: { u: UdajeUctovnika }) {
   );
 }
 
+/*
+  Kopírovanie (FAK-677): hodnoty sú zarovnané vpravo, preto ikona stojí
+  VĽAVO od hodnoty — čísla ostanú pod sebou zarovnané.
+*/
 function Udaj({
   popis,
   cela,
   children,
+  kopia,
+  kopiaPopis,
 }: {
   popis: ReactNode;
   cela?: boolean;
   children: ReactNode;
+  /** Text do schránky; prázdny = bez ikony. */
+  kopia?: string | null;
+  kopiaPopis?: string;
 }) {
   return (
     <div
-      className={`flex min-w-0 items-baseline justify-between gap-3 border-b border-border/50 py-1 ${
+      className={`group/kop flex min-w-0 items-baseline justify-between gap-3 border-b border-border/50 py-1 ${
         cela ? "@md:col-span-2" : ""
       }`}
     >
       <dt className="shrink-0 text-muted-foreground">{popis}</dt>
-      <dd className="min-w-0 break-words text-right font-medium">{children}</dd>
+      <dd className="min-w-0 break-words text-right font-medium">
+        <TlacidloKopirovat hodnota={kopia} popis={kopiaPopis} className="ml-0 mr-1 -my-1" />
+        {children}
+      </dd>
     </div>
   );
 }
 
-function Suma({ popis, hodnota }: { popis: string; hodnota: string }) {
+function Suma({ popis, hodnota, kopia }: { popis: string; hodnota: string; kopia?: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-3">
+    <div className="group/kop flex items-baseline justify-between gap-3">
       <span className="text-muted-foreground">{popis}</span>
-      <span className="text-right">{hodnota}</span>
+      <span className="inline-flex items-baseline justify-end text-right">
+        <TlacidloKopirovat hodnota={kopia} popis={popis} className="ml-0 mr-1 self-center" />
+        {hodnota}
+      </span>
     </div>
   );
 }

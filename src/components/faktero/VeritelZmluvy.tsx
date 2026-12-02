@@ -7,6 +7,7 @@ import { IcoLookupButton } from "@/components/faktero/IcoLookupButton";
 import { doplnVeritelaZmluvyFn } from "@/lib/faktero/financovanie.functions";
 import { doplnZRegistra, type VeritelZmluvy } from "@/lib/faktero/financovanie-veritel";
 import { Button } from "@/components/ui/button";
+import { Kopirovatelne } from "@/components/faktero/Kopirovat";
 
 /**
  * Veriteľ zmluvy o financovaní (leasingovka/banka): polia formulára a karta
@@ -169,7 +170,11 @@ export function KartaVeritela({
           <h2 className="flex items-center gap-2 text-base font-semibold">
             <Building2 className="h-4 w-4 text-muted-foreground" /> {t("Veriteľ")}
           </h2>
-          <div className="mt-1 text-sm font-medium">{zmluva.provider_name || t("— neuvedený —")}</div>
+          <div className="mt-1 text-sm font-medium">
+            <Kopirovatelne hodnota={zmluva.provider_name} popis={t("Veriteľ")}>
+              {zmluva.provider_name || t("— neuvedený —")}
+            </Kopirovatelne>
+          </div>
           <dl className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
             {(
               [
@@ -180,12 +185,20 @@ export function KartaVeritela({
             ).map(([k, h]) => (
               <div key={k} className="flex min-w-0 gap-2">
                 <dt className="text-muted-foreground">{t(k)}:</dt>
-                <dd className="truncate">{h || "—"}</dd>
+                <dd className="min-w-0">
+                  <Kopirovatelne hodnota={h} popis={t(k)} className="max-w-full">
+                    <span className="block truncate">{h || "—"}</span>
+                  </Kopirovatelne>
+                </dd>
               </div>
             ))}
             <div className="flex min-w-0 gap-2 sm:col-span-3">
               <dt className="text-muted-foreground">{t("Adresa")}:</dt>
-              <dd className="min-w-0 break-words">{adresa || "—"}</dd>
+              <dd className="min-w-0 break-words">
+                <Kopirovatelne hodnota={adresa} popis={t("Adresa")}>
+                  {adresa || "—"}
+                </Kopirovatelne>
+              </dd>
             </div>
           </dl>
           {b2BezIcDph && (

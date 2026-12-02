@@ -19,7 +19,8 @@ import { zrusParovanie } from "@/lib/faktero/parovanie.functions";
 import { usePagedLogs } from "@/hooks/usePagedLogs";
 import { EmptyState, ListFooter, LogsToolbar } from "@/components/faktero/ListControls";
 import { Landmark } from "lucide-react";
-import { formatovacMeny } from "@/lib/faktero/mena";
+import { formatovacMeny, formatujCislo } from "@/lib/faktero/mena";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
 import { DetailPohybu } from "@/components/faktero/DetailPohybu";
 import { ResponsiveTable, MobileListCard } from "@/components/faktero/ResponsiveTable";
@@ -365,7 +366,8 @@ function TxPage() {
                     <dt className="text-muted-foreground">
                       {t("smer::Prijaté")} <span className="text-xs">({s.pocetPrijatych})</span>
                     </dt>
-                    <dd className="suma text-primary-hover">
+                    <dd className="suma text-primary-hover group/kop inline-flex items-center">
+                      <TlacidloKopirovat hodnota={formatujCislo(s.prijate)} popis={t("smer::Prijaté")} className="ml-0 mr-1" />
                       {fmtMoney(s.prijate, s.currency)}
                     </dd>
                   </div>
@@ -373,15 +375,17 @@ function TxPage() {
                     <dt className="text-muted-foreground">
                       {t("smer::Odoslané")} <span className="text-xs">({s.pocetOdoslanych})</span>
                     </dt>
-                    <dd className="suma text-destructive">
+                    <dd className="suma text-destructive group/kop inline-flex items-center">
+                      <TlacidloKopirovat hodnota={formatujCislo(s.odoslane)} popis={t("smer::Odoslané")} className="ml-0 mr-1" />
                       {fmtMoney(s.odoslane, s.currency)}
                     </dd>
                   </div>
                   <div className="flex items-baseline justify-between gap-3 border-t border-border pt-1.5">
                     <dt className="font-semibold">{t("Rozdiel")}</dt>
                     <dd
-                      className={`suma font-bold ${s.rozdiel < 0 ? "text-destructive" : ""}`}
+                      className={`suma group/kop inline-flex items-center font-bold ${s.rozdiel < 0 ? "text-destructive" : ""}`}
                     >
+                      <TlacidloKopirovat hodnota={formatujCislo(s.rozdiel)} popis={t("Rozdiel")} className="ml-0 mr-1" />
                       {fmtMoney(s.rozdiel, s.currency)}
                     </dd>
                   </div>
@@ -418,7 +422,9 @@ function TxPage() {
                       naKlik={() => setDetail(tx.id)}
                       className="border-t border-border"
                     >
-                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">{datumNaDoklade(tx.booking_date)}</td>
+                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                        <Kopirovatelne hodnota={datumNaDoklade(tx.booking_date)} popis={t("Dátum")} />
+                      </td>
                       {!selected && (
                         <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-muted-foreground">
                           {(() => {
@@ -428,8 +434,16 @@ function TxPage() {
                           })()}
                         </td>
                       )}
-                      <td className="px-3 py-2 font-medium">{tx.counterparty ?? "—"}</td>
-                      <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">{tx.variable_symbol ?? "—"}</td>
+                      <td className="px-3 py-2 font-medium">
+                        <Kopirovatelne hodnota={tx.counterparty} popis={t("Protistrana")}>
+                          {tx.counterparty ?? "—"}
+                        </Kopirovatelne>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">
+                        <Kopirovatelne hodnota={tx.variable_symbol} popis={t("VS")}>
+                          {tx.variable_symbol ?? "—"}
+                        </Kopirovatelne>
+                      </td>
                       <td className="px-3 py-2 text-muted-foreground">
                         {/* Pohyb z e-mailovej notifikácie banky — nie z banky samotnej. */}
                         {tx.zdroj === "email" && (
@@ -440,7 +454,9 @@ function TxPage() {
                             {t("z e-mailu")}
                           </span>
                         )}
-                        {tx.description ?? "—"}
+                        <Kopirovatelne hodnota={tx.description} popis={t("Popis")}>
+                          {tx.description ?? "—"}
+                        </Kopirovatelne>
                       </td>
                       <td className="px-3 py-2">
                         {tx.matched_invoice_id ? (
@@ -504,7 +520,15 @@ function TxPage() {
                       <td
                         className={`suma px-3 py-2 text-right ${Number(tx.amount) < 0 ? "text-destructive" : "text-primary-hover"}`}
                       >
-                        {fmtMoney(Number(tx.amount), tx.currency)}
+                        {/* Ikona vľavo od sumy, aby sumy ostali zarovnané vpravo. */}
+                        <span className="group/kop inline-flex items-center">
+                          <TlacidloKopirovat
+                            hodnota={formatujCislo(Number(tx.amount))}
+                            popis={t("Suma")}
+                            className="ml-0 mr-1"
+                          />
+                          {fmtMoney(Number(tx.amount), tx.currency)}
+                        </span>
                       </td>
                     </KlikatelnyRiadok>
                   ))}

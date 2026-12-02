@@ -12,6 +12,7 @@ import { useZatvorNaEscape } from "@/hooks/useZatvorNaEscape";
 import { StavOdznak } from "@/components/faktero/web/Stav";
 import { toast } from "sonner";
 import { potvrd } from "@/lib/potvrdenie";
+import { Kopirovatelne } from "@/components/faktero/Kopirovat";
 
 export const Route = createFileRoute("/_authenticated/api-kluce")({
   head: ({ match }) => ({ meta: [{ title: preloz(match.context.jazyk ?? "sk", "API kľúče — Faktero") }] }),
@@ -185,7 +186,11 @@ function ApiKeysPage() {
                       {k.mode}
                     </StavOdznak>
                   </td>
-                  <td className="whitespace-nowrap p-3 font-mono text-xs">{k.prefix}…</td>
+                  <td className="whitespace-nowrap p-3 font-mono text-xs">
+                    <Kopirovatelne hodnota={k.prefix} popis={t("Prefix")}>
+                      {k.prefix}…
+                    </Kopirovatelne>
+                  </td>
                   <td className="whitespace-nowrap p-3 text-muted-foreground">
                     {new Date(k.created_at).toLocaleDateString("sk-SK")}
                   </td>
@@ -216,7 +221,9 @@ function ApiKeysPage() {
             {t(
               "Jeden kľúč pre všetky firmy, ktoré spravujete (ste vlastník, admin alebo účtovník) — napríklad pre účtovnú kanceláriu. Firmu vyberiete v každej požiadavke hlavičkou",
             )}{" "}
-            <code className="font-mono text-foreground">X-Company</code>{" "}
+            <Kopirovatelne hodnota="X-Company" popis={t("Hlavička")} className="align-middle">
+              <code className="font-mono text-foreground">X-Company</code>
+            </Kopirovatelne>{" "}
             {t("(id alebo IČO); zoznam firiem vráti")}{" "}
             <code className="font-mono text-foreground">GET /api/v1/companies</code>.
           </p>
@@ -227,7 +234,10 @@ function ApiKeysPage() {
             {t(
               "Claude, ChatGPT či iný AI asistent sa na Faktero napojí cez MCP. Claude.ai a ChatGPT sa prihlásia cez Faktero bez kľúča, ostatní API kľúčom. Adresa servera je",
             )}{" "}
-            <code className="break-all font-mono text-foreground">https://www.faktero.sk/api/mcp</code>.{" "}
+            <Kopirovatelne hodnota="https://www.faktero.sk/api/mcp" popis={t("Adresa servera")} className="align-middle">
+              <code className="break-all font-mono text-foreground">https://www.faktero.sk/api/mcp</code>
+            </Kopirovatelne>
+            .{" "}
             <a href="/docs/api#mcp" className="font-medium text-primary hover:text-primary-hover hover:underline">
               {t("Návod na napojenie")}
             </a>

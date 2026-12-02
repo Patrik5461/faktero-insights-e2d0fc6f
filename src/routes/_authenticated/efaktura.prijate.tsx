@@ -23,7 +23,8 @@ import {
   zaevidujPrijatuEfakturuFn,
 } from "@/lib/faktero/efaktura/efaktura.functions";
 import { downloadFile } from "@/lib/faktero/stiahnut-subor";
-import { formatujMenu } from "@/lib/faktero/mena";
+import { formatujCislo, formatujMenu } from "@/lib/faktero/mena";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { velkost } from "@/lib/faktero/faktura-prilohy";
 import { useZatvorNaEscape } from "@/hooks/useZatvorNaEscape";
 import { potvrd } from "@/lib/potvrdenie";
@@ -842,23 +843,38 @@ function ReceivedPage() {
                       {r.received_at ? new Date(r.received_at).toLocaleString("sk-SK") : "—"}
                     </td>
                     <td className="max-w-[190px] px-2 py-3 2xl:max-w-[280px]">
-                      <span className="block truncate" title={r.sender_name ?? undefined}>
-                        {r.sender_name ?? "—"}
+                      <span className="group/kop flex min-w-0 items-center">
+                        <span className="block min-w-0 truncate" title={r.sender_name ?? undefined}>
+                          {r.sender_name ?? "—"}
+                        </span>
+                        <TlacidloKopirovat hodnota={r.sender_name} popis={t("Dodávateľ")} className="-my-1" />
                       </span>
                       {r.sender_participant_id && (
                         <div className="font-mono text-[11px] text-muted-foreground">
-                          {r.sender_participant_id}
+                          <Kopirovatelne hodnota={r.sender_participant_id} popis={t("Peppol ID")} />
                         </div>
                       )}
                     </td>
-                    <td className="cislo-dokladu whitespace-nowrap px-2 py-3">{r.document_number ?? "—"}</td>
+                    <td className="cislo-dokladu whitespace-nowrap px-2 py-3">
+                      <Kopirovatelne hodnota={r.document_number ?? "—"} popis={t("Doklad")} />
+                    </td>
                     <td className="px-2 py-3 whitespace-nowrap">
                       {r.issue_date ? datumNaDoklade(r.issue_date) : "—"}
                     </td>
                     <td className="px-2 py-3 whitespace-nowrap">
                       {r.due_date ? datumNaDoklade(r.due_date) : "—"}
                     </td>
-                    <td className="suma whitespace-nowrap px-2 py-3 text-right">{suma(r.total, r.currency)}</td>
+                    <td className="suma whitespace-nowrap px-2 py-3 text-right">
+                      {/* Ikona vľavo od sumy — sumy ostávajú zarovnané vpravo. */}
+                      <span className="group/kop inline-flex items-center">
+                        <TlacidloKopirovat
+                          hodnota={Number.isFinite(Number(r.total)) ? formatujCislo(r.total) : null}
+                          popis={t("Suma")}
+                          className="-my-1 ml-0 mr-1"
+                        />
+                        {suma(r.total, r.currency)}
+                      </span>
+                    </td>
                     <td className="whitespace-nowrap px-2 py-3">
                       <StavDokladu stav={r.status} />
                     </td>

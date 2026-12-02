@@ -1,5 +1,6 @@
 import { preloz } from "@/lib/i18n/jazyk";
 import { useT } from "@/lib/i18n/useT";
+import { TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -79,10 +80,13 @@ function DeliveriesPage() {
                 </tr>
               )}
               {strankovanie.viditelne.map((d) => (
-                <tr key={d.id}>
+                <tr key={d.id} className="group/kop">
                   <td className="whitespace-nowrap p-3 text-xs">{t(kanalDorucenia(d.channel))}</td>
-                  <td className="max-w-[220px] truncate p-3 font-mono text-xs" title={prijemca(d)}>
-                    {prijemca(d)}
+                  <td className="max-w-[220px] p-3 font-mono text-xs" title={prijemca(d)}>
+                    <div className="flex min-w-0 items-center">
+                      <span className="min-w-0 truncate">{prijemca(d)}</span>
+                      <TlacidloKopirovat hodnota={prijemca(d)} popis={t("Príjemca")} />
+                    </div>
                   </td>
                   <td className="p-3">
                     {/* Stav tohto pokusu podľa spoločných pravidiel (`stavEfaktury`):

@@ -87,10 +87,11 @@ import { StitkyDokladu } from "@/components/faktero/StitkyDokladu";
 import { KomentarDokladu, VyberStavuDokladu } from "@/components/faktero/StavDokladu";
 import { DokladPoradie } from "@/components/faktero/DokladPoradie";
 import { useCiselnikyDokladov } from "@/hooks/useCiselnikyDokladov";
-import { formatovacMeny } from "@/lib/faktero/mena";
+import { formatovacMeny, formatujCislo } from "@/lib/faktero/mena";
 import { potvrd, zadaj } from "@/lib/potvrdenie";
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
 import { DetailSNahladom, useNahladVDetaile } from "@/components/faktero/BocnyNahlad";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { UdajePreUctovnika, type UdajeUctovnika } from "@/components/faktero/UdajePreUctovnika";
 import { ZbaleneK } from "@/components/faktero/DetailDokladuKompaktny";
 import { rezimDphPrijatej, stavZauctovania } from "@/lib/faktero/udaje-pre-uctovnika";
@@ -973,32 +974,42 @@ function PurchaseInvoiceDetail() {
     <div className="grid min-w-0 gap-6 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 sm:p-6">
       <div className="min-w-0 break-words">
         <div className="text-sm font-semibold">{t("Dodávateľ")}</div>
-        <div className="mt-1 font-medium">{row.supplier_name}</div>
+        <div className="mt-1 font-medium">
+          <Kopirovatelne hodnota={row.supplier_name} popis={t("Dodávateľ")} />
+        </div>
         {(row.supplier_street || row.supplier_city) && (
           <div className="text-sm text-muted-foreground">
-            {[row.supplier_street, [row.supplier_zip, row.supplier_city].filter(Boolean).join(" ")]
-              .filter(Boolean)
-              .join(", ")}
+            <Kopirovatelne
+              hodnota={[row.supplier_street, [row.supplier_zip, row.supplier_city].filter(Boolean).join(" ")]
+                .filter(Boolean)
+                .join(", ")}
+              popis={t("Adresa")}
+            />
           </div>
         )}
         <div className="mt-2 text-sm">
-          {t("IČO")}: {row.supplier_ico ?? "—"} · {t("DIČ")}: {row.supplier_dic ?? "—"}
+          {t("IČO")}: <Kopirovatelne hodnota={row.supplier_ico ?? "—"} popis={t("IČO")} /> · {t("DIČ")}:{" "}
+          <Kopirovatelne hodnota={row.supplier_dic ?? "—"} popis={t("DIČ")} />
         </div>
         {row.supplier_ic_dph && (
           <div className="text-sm">
-            {t("IČ DPH")}: {row.supplier_ic_dph}
+            {t("IČ DPH")}: <Kopirovatelne hodnota={row.supplier_ic_dph} popis={t("IČ DPH")} />
           </div>
         )}
-        {row.supplier_iban && <div className="mt-2 font-mono text-sm">{row.supplier_iban}</div>}
+        {row.supplier_iban && (
+          <div className="mt-2 font-mono text-sm">
+            <Kopirovatelne hodnota={row.supplier_iban} popis={t("IBAN")} />
+          </div>
+        )}
         {vsPrijatej(row) && (
           <div className="text-sm text-muted-foreground">
-            {t("VS")}: {vsPrijatej(row)}
+            {t("VS")}: <Kopirovatelne hodnota={vsPrijatej(row)} popis={t("VS")} />
           </div>
         )}
       </div>
       <div>
         <div className="text-sm font-semibold">{t("Dátumy")}</div>
-        <Row label={t("Vystavenie")} value={datumNaDoklade(row.issue_date)} />
+        <Row label={t("Vystavenie")} value={datumNaDoklade(row.issue_date)} kopia={datumNaDoklade(row.issue_date)} />
         <Row
           label={danovy ? t("Prijatie platby (DUZP)") : t("Dodanie (daňové plnenie)")}
           value={
@@ -1006,6 +1017,7 @@ function PurchaseInvoiceDetail() {
               ? datumNaDoklade(row.delivery_date)
               : t("{datum} (ako vystavenie)", { datum: datumNaDoklade(row.issue_date) })
           }
+          kopia={datumNaDoklade(row.delivery_date || row.issue_date)}
         />
         {/* Dátum daňovej povinnosti — uložený, inak doterajšie pravidlo (sivá poznámka). */}
         {row.type !== "proforma" && datumDphDokladu(row, "prijata") ? (
@@ -1023,6 +1035,7 @@ function PurchaseInvoiceDetail() {
                     datum: datumNaDoklade(datumDphDokladu(row, "prijata")),
                   })
             }
+            kopia={datumNaDoklade(row.datum_dph || datumDphDokladu(row, "prijata"))}
           />
         ) : null}
         <Row
@@ -1033,6 +1046,7 @@ function PurchaseInvoiceDetail() {
             </>
           }
           value={datumNaDoklade(row.received_date)}
+          kopia={row.received_date ? datumNaDoklade(row.received_date) : null}
         />
         {/* Obdobie odpočtu DPH — neskorší z DUZP a prijatia (ako výkazy a Pohoda). */}
         {row.type !== "proforma" && obdobieOdpoctu(row) ? (
@@ -1044,7 +1058,9 @@ function PurchaseInvoiceDetail() {
           </div>
         ) : null}
         {danovy ? null : <Row label={t("Splatnosť")} value={popisSplatnosti(row)} />}
-        {row.payment_date && !danovy && <Row label={t("Úhrada")} value={datumNaDoklade(row.payment_date)} />}
+        {row.payment_date && !danovy && (
+          <Row label={t("Úhrada")} value={datumNaDoklade(row.payment_date)} kopia={datumNaDoklade(row.payment_date)} />
+        )}
         {sVazbou && vazbaUhrady}
       </div>
     </div>
@@ -1076,7 +1092,8 @@ function PurchaseInvoiceDetail() {
       </div>
       {row.payment_date && (
         <div>
-          {t("Uhradené:")} {datumNaDoklade(row.payment_date)}
+          {t("Uhradené:")}{" "}
+          <Kopirovatelne hodnota={datumNaDoklade(row.payment_date)} popis={t("Úhrada")} />
         </div>
       )}
       {sVazbou && vazbaUhrady}
@@ -1116,8 +1133,9 @@ function PurchaseInvoiceDetail() {
     />
   );
   const kartaPoznamka = row.note ? (
-    <div className="rounded-xl border border-border bg-card p-5 text-sm whitespace-pre-wrap">
+    <div className="group/kop relative rounded-xl border border-border bg-card p-5 pr-10 text-sm whitespace-pre-wrap">
       {row.note}
+      <TlacidloKopirovat hodnota={row.note} popis={t("Poznámka")} className="absolute right-3 top-3 ml-0" />
     </div>
   ) : null;
   const kartaUhradyPrijatej = (
@@ -1177,17 +1195,30 @@ function PurchaseInvoiceDetail() {
           ) : (
             <>
               <div className="mt-3 space-y-1 text-sm">
-                <div className="flex justify-between gap-2">
+                <div className="group/kop flex justify-between gap-2">
                   <span className="text-muted-foreground">{t("Príjemca")}</span>
-                  <span className="text-right">{row.supplier_name}</span>
+                  <span className="flex min-w-0 items-start justify-end text-right">
+                    <TlacidloKopirovat hodnota={row.supplier_name} popis={t("Príjemca")} className="-my-0.5 ml-0 mr-1" />
+                    {row.supplier_name}
+                  </span>
                 </div>
-                <div className="flex justify-between gap-2">
+                <div className="group/kop flex justify-between gap-2">
                   <span className="text-muted-foreground">{t("IBAN")}</span>
-                  <span className="font-mono text-xs">{row.supplier_iban}</span>
+                  <span className="flex min-w-0 items-center justify-end font-mono text-xs">
+                    <TlacidloKopirovat hodnota={row.supplier_iban} popis={t("IBAN")} className="-my-1 ml-0 mr-1" />
+                    {row.supplier_iban}
+                  </span>
                 </div>
-                <div className="flex justify-between gap-2">
+                <div className="group/kop flex justify-between gap-2">
                   <span className="text-muted-foreground">{t("Suma")}</span>
-                  <span className="font-semibold tabular-nums">
+                  <span className="flex items-center justify-end font-semibold tabular-nums">
+                    <TlacidloKopirovat
+                      hodnota={formatujCislo(
+                        uhradyFaktury.nacitane ? uhradyFaktury.stav.zostava : Number(row.amount_total),
+                      )}
+                      popis={t("Suma")}
+                      className="-my-1 ml-0 mr-1"
+                    />
                     {/* Po čiastočných úhradách sa platí len zvyšok — rovnako počíta server. */}
                     {fmt(
                       uhradyFaktury.nacitane
@@ -1198,9 +1229,12 @@ function PurchaseInvoiceDetail() {
                   </span>
                 </div>
                 {vsPrijatej(row) && (
-                  <div className="flex justify-between gap-2">
+                  <div className="group/kop flex justify-between gap-2">
                     <span className="text-muted-foreground">{t("VS")}</span>
-                    <span className="tabular-nums">{vsPrijatej(row)}</span>
+                    <span className="flex items-center justify-end tabular-nums">
+                      <TlacidloKopirovat hodnota={vsPrijatej(row)} popis={t("VS")} className="-my-1 ml-0 mr-1" />
+                      {vsPrijatej(row)}
+                    </span>
                   </div>
                 )}
               </div>
@@ -1475,11 +1509,18 @@ function PurchaseInvoiceDetail() {
                     <Row
                       label={t("Bez DPH")}
                       value={fmt(Number(row.amount_without_vat), row.currency)}
+                      kopia={formatujCislo(row.amount_without_vat)}
                     />
-                    <Row label={t("DPH")} value={fmt(Number(row.vat_amount), row.currency)} />
+                    <Row
+                      label={t("DPH")}
+                      value={fmt(Number(row.vat_amount), row.currency)}
+                      kopia={formatujCislo(row.vat_amount)}
+                    />
                   </div>
                   <div className="suma mt-3 border-t border-border pt-3 text-lg">
-                    {fmt(Number(row.amount_total), row.currency)}
+                    <Kopirovatelne hodnota={formatujCislo(row.amount_total)} popis={t("Spolu")}>
+                      {fmt(Number(row.amount_total), row.currency)}
+                    </Kopirovatelne>
                   </div>
                 </div>
                 {/* Platba hneď pod sumárom — doteraz bola až pod zákazkou. */}
@@ -1495,11 +1536,30 @@ function PurchaseInvoiceDetail() {
   );
 }
 
-function Row({ label, value }: { label: ReactNode; value: string | number }) {
+function Row({
+  label,
+  value,
+  kopia,
+}: {
+  label: ReactNode;
+  value: string | number;
+  /** Čo skopíruje ikona pri hodnote (napr. dátum bez poznámky, suma bez meny). */
+  kopia?: string | null;
+}) {
   return (
-    <div className="flex items-start justify-between gap-3 text-sm">
+    <div className="group/kop flex items-start justify-between gap-3 text-sm">
       <span className="min-w-0 text-muted-foreground">{label}</span>
-      <span className="min-w-0 text-right tabular-nums">{value}</span>
+      {/* Ikona vľavo od hodnoty, aby čísla ostali zarovnané vpravo. */}
+      <span className="flex min-w-0 items-start justify-end text-right tabular-nums">
+        {kopia !== undefined ? (
+          <TlacidloKopirovat
+            hodnota={kopia}
+            popis={typeof label === "string" ? label : undefined}
+            className="-my-0.5 ml-0 mr-1"
+          />
+        ) : null}
+        <span className="min-w-0">{value}</span>
+      </span>
     </div>
   );
 }

@@ -9,6 +9,8 @@ import {
   zrusPoplatokFn,
 } from "@/lib/faktero/kontokorent.functions";
 import { formatujSumu } from "@/lib/faktero/zostatky";
+import { formatujCislo } from "@/lib/faktero/mena";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { OBDOBIA_UROCENIA, type StavRamca } from "@/lib/faktero/kontokorent";
 import { useT } from "@/lib/i18n/useT";
 import { Button } from "@/components/ui/button";
@@ -128,37 +130,59 @@ export function DetailKontokorentu({
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          ["Úverový rámec", formatujSumu(limit, mena)],
-          ["Čerpané", stav?.znamy ? formatujSumu(stav.cerpanie, mena) : "—"],
-          ["Voľný rámec", stav?.znamy ? formatujSumu(stav.volny, mena) : "—"],
+        {(
           [
-            "Úroky a poplatky spolu",
-            d ? formatujSumu(d.sucty.uroky + d.sucty.poplatky, mena) : "—",
-          ],
-        ].map(([popis, hodnota]) => (
+            ["Úverový rámec", limit],
+            ["Čerpané", stav?.znamy ? stav.cerpanie : null],
+            ["Voľný rámec", stav?.znamy ? stav.volny : null],
+            ["Úroky a poplatky spolu", d ? d.sucty.uroky + d.sucty.poplatky : null],
+          ] as [string, number | null][]
+        ).map(([popis, suma]) => (
           <div key={popis} className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
             <div className="text-sm text-muted-foreground">{t(popis)}</div>
-            <div className="suma mt-1 text-xl">{hodnota}</div>
+            <div className="suma mt-1 text-xl">
+              {suma === null ? (
+                "—"
+              ) : (
+                <Kopirovatelne hodnota={formatujCislo(suma)} popis={t(popis)}>
+                  {formatujSumu(suma, mena)}
+                </Kopirovatelne>
+              )}
+            </div>
           </div>
         ))}
       </div>
 
       <div className="rounded-xl border border-border bg-card p-4 text-sm sm:p-5">
         <dl className="grid gap-x-8 gap-y-2.5 sm:grid-cols-2">
-          <div className="flex min-w-0 justify-between gap-3">
+          <div className="group/kop flex min-w-0 justify-between gap-3">
             <dt className="shrink-0 text-muted-foreground">{t("Účet")}</dt>
-            <dd className="min-w-0 truncate text-right">
-              {d?.ucet
-                ? [d.ucet.account_name, d.ucet.iban].filter(Boolean).join(" · ")
-                : zmluva.account_iban
-                  ? t("{iban} (nenapojený)", { iban: zmluva.account_iban })
-                  : t("nevybraný")}
+            <dd className="flex min-w-0 items-center justify-end text-right">
+              {/* Kopíruje sa IBAN — ten sa vkladá do príkazu, nie názov účtu. */}
+              <TlacidloKopirovat
+                hodnota={d?.ucet ? (d.ucet.iban ?? d.ucet.account_name) : zmluva.account_iban}
+                popis="IBAN"
+                className="ml-0 mr-1"
+              />
+              <span className="min-w-0 truncate">
+                {d?.ucet
+                  ? [d.ucet.account_name, d.ucet.iban].filter(Boolean).join(" · ")
+                  : zmluva.account_iban
+                    ? t("{iban} (nenapojený)", { iban: zmluva.account_iban })
+                    : t("nevybraný")}
+              </span>
             </dd>
           </div>
-          <div className="flex justify-between gap-3">
+          <div className="group/kop flex justify-between gap-3">
             <dt className="shrink-0 text-muted-foreground">{t("Zostatok účtu")}</dt>
-            <dd className={stav?.znamy ? "suma text-right" : "text-right"}>
+            <dd className={stav?.znamy ? "suma inline-flex items-center text-right" : "text-right"}>
+              {stav?.znamy && (
+                <TlacidloKopirovat
+                  hodnota={formatujCislo(stav.zostatok)}
+                  popis={t("Zostatok účtu")}
+                  className="ml-0 mr-1"
+                />
+              )}
               {stav?.znamy ? formatujSumu(stav.zostatok, mena) : t("zostatok účtu nie je známy")}
             </dd>
           </div>
@@ -187,9 +211,16 @@ export function DetailKontokorentu({
                 : "—"}
             </dd>
           </div>
-          <div className="flex justify-between gap-3">
+          <div className="group/kop flex justify-between gap-3">
             <dt className="shrink-0 text-muted-foreground">{t("Rámec platí do")}</dt>
-            <dd className="whitespace-nowrap text-right">{zmluva.valid_until ? datum(zmluva.valid_until) : t("doba neurčitá")}</dd>
+            <dd className="inline-flex items-center whitespace-nowrap text-right">
+              <TlacidloKopirovat
+                hodnota={zmluva.valid_until ? datum(zmluva.valid_until) : null}
+                popis={t("Rámec platí do")}
+                className="ml-0 mr-1"
+              />
+              {zmluva.valid_until ? datum(zmluva.valid_until) : t("doba neurčitá")}
+            </dd>
           </div>
           <div className="flex justify-between gap-3">
             <dt className="shrink-0 text-muted-foreground">{t("Úroky / poplatky")}</dt>
@@ -337,14 +368,23 @@ export function DetailKontokorentu({
               <tbody>
                 {d.poplatky.map((r) => (
                   <tr key={r.id} className="border-b border-border last:border-0">
-                    <td className="whitespace-nowrap p-3">{datum(r.charged_on)}</td>
+                    <td className="whitespace-nowrap p-3">
+                      <Kopirovatelne hodnota={datum(r.charged_on)} popis={t("Dátum")} />
+                    </td>
                     <td className="p-3">{t(NAZOV_DRUHU[r.kind])}</td>
                     <td className="max-w-[18rem] truncate p-3 text-muted-foreground">
                       {r.popis ?? "—"}
                       {r.source === "rucne" ? " " + t("(priradené ručne)") : ""}
                     </td>
                     <td className="suma p-3 text-right">
-                      {formatujSumu(r.amount, r.currency)}
+                      <span className="group/kop inline-flex items-center">
+                        <TlacidloKopirovat
+                          hodnota={formatujCislo(r.amount)}
+                          popis={t("Suma")}
+                          className="ml-0 mr-1"
+                        />
+                        {formatujSumu(r.amount, r.currency)}
+                      </span>
                     </td>
                     <td className="p-3 text-right">
                       <button

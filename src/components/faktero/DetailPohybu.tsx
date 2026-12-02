@@ -6,7 +6,8 @@ import { CheckCircle2, CircleDashed, Loader2, Receipt, Unlink, Wand2, X } from "
 import { useT } from "@/lib/i18n/useT";
 import { useZatvorNaEscape } from "@/hooks/useZatvorNaEscape";
 import { potvrd } from "@/lib/potvrdenie";
-import { formatovacMeny } from "@/lib/faktero/mena";
+import { formatovacMeny, formatujCislo } from "@/lib/faktero/mena";
+import { TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
 import {
   detailPohybuFn,
@@ -186,10 +187,14 @@ export function DetailPohybu({
       </Link>
     );
 
-  const riadok = (nazov: string, hodnota: React.ReactNode) => (
-    <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1">
+  /** `kopia` = čo skopíruje ikona; ikona je vľavo od hodnoty, aby hodnoty ostali zarovnané vpravo. */
+  const riadok = (nazov: string, hodnota: React.ReactNode, kopia?: string | null) => (
+    <div className="group/kop flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1">
       <dt className="text-xs text-muted-foreground">{nazov}</dt>
-      <dd className="min-w-0 break-words text-right text-sm">{hodnota || "—"}</dd>
+      <dd className="flex min-w-0 items-center justify-end break-words text-right text-sm">
+        <TlacidloKopirovat hodnota={kopia} popis={nazov} className="ml-0 mr-1" />
+        <span className="min-w-0 break-words">{hodnota || "—"}</span>
+      </dd>
     </div>
   );
 
@@ -223,21 +228,33 @@ export function DetailPohybu({
         {p && (
           <>
             <dl className="mt-3 divide-y divide-border/60">
-              {riadok(suma < 0 ? t("Príjemca") : t("Odosielateľ"), p.counterparty)}
+              {riadok(suma < 0 ? t("Príjemca") : t("Odosielateľ"), p.counterparty, p.counterparty)}
               {riadok(
                 t("IBAN protistrany"),
                 p.counterparty_iban && (
                   <span className="font-mono text-xs">{p.counterparty_iban}</span>
                 ),
+                p.counterparty_iban,
               )}
               {riadok(
                 t("Variabilný symbol"),
                 p.variable_symbol && <span className="font-mono">{p.variable_symbol}</span>,
+                p.variable_symbol,
               )}
               {riadok(t("Typ platby"), suma < 0 ? t("Výdaj (debet)") : t("Príjem (kredit)"))}
-              {riadok(t("Dátum"), datumNaDoklade(p.booking_date))}
-              {riadok(t("Účet"), d?.ucet ? (d.ucet.account_name ?? d.ucet.iban) : null)}
-              {riadok(t("Popis"), p.description)}
+              {riadok(t("Dátum"), datumNaDoklade(p.booking_date), datumNaDoklade(p.booking_date))}
+              {riadok(
+                t("Účet"),
+                d?.ucet ? (d.ucet.account_name ?? d.ucet.iban) : null,
+                d?.ucet?.iban ?? d?.ucet?.account_name,
+              )}
+              {riadok(t("Popis"), p.description, p.description)}
+              {p.transaction_reference &&
+                riadok(
+                  t("Referencia"),
+                  <span className="font-mono text-xs">{p.transaction_reference}</span>,
+                  p.transaction_reference,
+                )}
               {riadok(
                 t("Suma"),
                 <span
@@ -245,6 +262,7 @@ export function DetailPohybu({
                 >
                   {fmt(suma)}
                 </span>,
+                formatujCislo(suma),
               )}
             </dl>
 
@@ -275,12 +293,22 @@ export function DetailPohybu({
                               <div className="text-xs text-muted-foreground">
                                 {t(DRUH_DOKLADU[x.druh])}
                               </div>
-                              <div className="min-w-0 break-words">
-                                {[x.cislo, x.partner].filter(Boolean).join(" · ") || "—"}
+                              <div className="group/kop flex min-w-0 items-center">
+                                <span className="min-w-0 break-words">
+                                  {[x.cislo, x.partner].filter(Boolean).join(" · ") || "—"}
+                                </span>
+                                <TlacidloKopirovat hodnota={x.cislo} popis={t("Číslo dokladu")} />
                               </div>
                             </td>
-                            <td className="py-1.5 pr-2 text-right tabular-nums">
-                              {fmt(x.suma, x.mena ?? mena)}
+                            <td className="group/kop py-1.5 pr-2 text-right tabular-nums">
+                              <span className="inline-flex items-center">
+                                <TlacidloKopirovat
+                                  hodnota={formatujCislo(x.suma)}
+                                  popis={t("Suma")}
+                                  className="ml-0 mr-1"
+                                />
+                                {fmt(x.suma, x.mena ?? mena)}
+                              </span>
                             </td>
                             <td className="py-1.5 pr-2 text-right text-xs">{odkazDokladu(x)}</td>
                             <td className="py-1.5 text-right">
@@ -324,7 +352,12 @@ export function DetailPohybu({
 
               {(stav === "bez_dokladu" || stav === "transakcna_dan") && (
                 <div className="mt-2 space-y-1 text-sm">
-                  {p.vybavenie_poznamka && <p>{p.vybavenie_poznamka}</p>}
+                  {p.vybavenie_poznamka && (
+                    <p className="group/kop flex items-center">
+                      <span className="min-w-0 break-words">{p.vybavenie_poznamka}</span>
+                      <TlacidloKopirovat hodnota={p.vybavenie_poznamka} popis={t("Poznámka")} />
+                    </p>
+                  )}
                   <p className="text-xs text-muted-foreground">
                     {d?.pravidlo
                       ? t("Označené pravidlom „{nazov}“.", { nazov: d.pravidlo.nazov })

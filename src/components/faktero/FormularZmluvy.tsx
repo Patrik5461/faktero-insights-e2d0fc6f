@@ -16,6 +16,7 @@ import {
 } from "@/lib/faktero/kontokorent";
 import { kalendar, suhrn, type Zmluva } from "@/lib/faktero/financovanie";
 import { formatujSumu } from "@/lib/faktero/zostatky";
+import { TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { sadzbyKrajiny, zoradSadzby } from "@/lib/faktero/vat-rates";
 
 import { useKrajinaDane } from "@/lib/faktero/krajina-firmy";
@@ -1005,25 +1006,26 @@ export function FormularZmluvy({
           <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
             <h2 className="mb-3 text-base font-semibold">{t("Náhľad")}</h2>
             <dl className="space-y-2 text-sm">
-              <div className="flex justify-between gap-3">
+              <div className="group/kop flex justify-between gap-3">
                 <dt className="text-muted-foreground">{t("Úverový rámec")}</dt>
-                <dd className="suma text-right">{formatujSumu(cislo(limit), menaZmluvy)}</dd>
+                <SumaNahladu suma={cislo(limit)} mena={menaZmluvy} popis={t("Úverový rámec")} />
               </div>
-              <div className="flex justify-between gap-3">
+              <div className="group/kop flex justify-between gap-3">
                 <dt className="text-muted-foreground">{t("Úrok pri plnom čerpaní za mesiac")}</dt>
-                <dd className="suma text-right">
-                  {formatujSumu(
-                    Math.round(((cislo(limit) * Math.max(0, efektivnaSadzba)) / 100 / 12) * 100) / 100,
-                    menaZmluvy,
-                  )}
-                </dd>
+                <SumaNahladu
+                  suma={Math.round(((cislo(limit) * Math.max(0, efektivnaSadzba)) / 100 / 12) * 100) / 100}
+                  mena={menaZmluvy}
+                  popis={t("Úrok pri plnom čerpaní za mesiac")}
+                />
               </div>
               {cislo(poplatokRocne) > 0 && (
-                <div className="flex justify-between gap-3">
+                <div className="group/kop flex justify-between gap-3">
                   <dt className="text-muted-foreground">{t("Poplatok za rámec mesačne")}</dt>
-                  <dd className="suma text-right">
-                    {formatujSumu(Math.round((cislo(poplatokRocne) / 12) * 100) / 100, menaZmluvy)}
-                  </dd>
+                  <SumaNahladu
+                    suma={Math.round((cislo(poplatokRocne) / 12) * 100) / 100}
+                    mena={menaZmluvy}
+                    popis={t("Poplatok za rámec mesačne")}
+                  />
                 </div>
               )}
             </dl>
@@ -1049,24 +1051,27 @@ export function FormularZmluvy({
               </p>
             ) : (
               <dl className="space-y-2 text-sm">
-                <div className="flex justify-between gap-3">
+                <div className="group/kop flex justify-between gap-3">
                   <dt className="text-muted-foreground">{t("Mesačná splátka")}</dt>
-                  <dd className="suma text-right text-base">
-                    {formatujSumu(nahlad.riadky[0].amount, menaZmluvy)}
-                  </dd>
+                  <SumaNahladu
+                    suma={nahlad.riadky[0].amount}
+                    mena={menaZmluvy}
+                    popis={t("Mesačná splátka")}
+                    className="text-base"
+                  />
                 </div>
-                <div className="flex justify-between gap-3">
+                <div className="group/kop flex justify-between gap-3">
                   <dt className="text-muted-foreground">{t("Zaplatíte spolu")}</dt>
-                  <dd className="suma text-right">{formatujSumu(nahlad.suhrn.zaplatiSpolu, menaZmluvy)}</dd>
+                  <SumaNahladu suma={nahlad.suhrn.zaplatiSpolu} mena={menaZmluvy} popis={t("Zaplatíte spolu")} />
                 </div>
-                <div className="flex justify-between gap-3">
+                <div className="group/kop flex justify-between gap-3">
                   <dt className="text-muted-foreground">{t("Z toho úrok")}</dt>
-                  <dd className="suma text-right">{formatujSumu(nahlad.suhrn.urokSpolu, menaZmluvy)}</dd>
+                  <SumaNahladu suma={nahlad.suhrn.urokSpolu} mena={menaZmluvy} popis={t("Z toho úrok")} />
                 </div>
                 {nahlad.suhrn.dphSpolu > 0 && (
-                  <div className="flex justify-between gap-3">
+                  <div className="group/kop flex justify-between gap-3">
                     <dt className="text-muted-foreground">{t("Z toho DPH")}</dt>
-                    <dd className="suma text-right">{formatujSumu(nahlad.suhrn.dphSpolu, menaZmluvy)}</dd>
+                    <SumaNahladu suma={nahlad.suhrn.dphSpolu} mena={menaZmluvy} popis={t("Z toho DPH")} />
                   </div>
                 )}
                 <div className="flex justify-between gap-3 border-t border-border pt-2">
@@ -1097,5 +1102,25 @@ export function FormularZmluvy({
         </div>
       )}
     </div>
+  );
+}
+
+/** Suma v náhľade: ikona kopírovania vľavo, aby sumy ostali zarovnané vpravo. */
+function SumaNahladu({
+  suma,
+  mena,
+  popis,
+  className,
+}: {
+  suma: number;
+  mena: string;
+  popis: string;
+  className?: string;
+}) {
+  return (
+    <dd className={`suma inline-flex items-center justify-end text-right ${className ?? ""}`}>
+      <TlacidloKopirovat hodnota={formatujCislo(suma)} popis={popis} className="ml-0 mr-1" />
+      {formatujSumu(suma, mena)}
+    </dd>
   );
 }

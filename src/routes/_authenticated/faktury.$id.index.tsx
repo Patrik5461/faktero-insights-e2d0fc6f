@@ -31,6 +31,7 @@ import {
   PrimarnaAkcia,
 } from "@/components/faktero/DocumentDetailHeader";
 import { PrilohyFaktury } from "@/components/faktero/PrilohyFaktury";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { OdoslanieEfakturyOkno } from "@/components/faktero/OdoslanieEfakturyOkno";
 import { useAktualnyDatum } from "@/components/faktero/AktualnyDatumOkno";
 import { Oprava25aPanel } from "@/components/faktero/Oprava25aPanel";
@@ -1242,22 +1243,42 @@ function InvoiceDetail() {
     jeden stĺpec, navrchu údaje pre účtovníka a platba, a to, čo len
     opakuje PDF (strany, položky, poznámky), je zbalené v „Údajoch faktúry“.
   */
+  const adresaOdberatela = adresaRiadky(
+    inv.customer_street,
+    inv.customer_zip,
+    inv.customer_city,
+    inv.customer_country,
+  );
+  /** Suma do schránky tak, ako je na doklade, bez meny (FAK-677). */
+  const sumaKopia = (n: unknown) => formatujCislo(n, 2).replace(/[\u00a0\u202f]/g, " ");
   const kartaStrany = (
     <div className="grid gap-6 rounded-xl border border-border bg-card p-6 sm:grid-cols-2">
       <div>
         <div className="text-sm font-semibold text-muted-foreground">
           {t("Dodávateľ")}
         </div>
-        <div className="mt-1 font-medium">{company?.name}</div>
-        <div className="text-sm text-muted-foreground">
+        <div className="mt-1 font-medium">
+          <Kopirovatelne hodnota={company?.name} popis={t("Dodávateľ")} />
+        </div>
+        <Kopirovatelne
+          className="text-sm text-muted-foreground"
+          hodnota={adresaRiadky(company?.street, company?.zip, company?.city, company?.country).join(", ")}
+          popis={t("Adresa")}
+        >
           {company?.street}
           <br />
           {company?.zip} {company?.city}, {company?.country}
-        </div>
+        </Kopirovatelne>
         <div className="mt-2 text-sm">
-          {t("IČO")}: {company?.ico ?? "—"} · {t("DIČ")}: {company?.dic ?? "—"}
+          {t("IČO")}: <Kopirovatelne hodnota={company?.ico} popis={t("IČO")}>{company?.ico ?? "—"}</Kopirovatelne>
+          {" · "}
+          {t("DIČ")}: <Kopirovatelne hodnota={company?.dic} popis={t("DIČ")}>{company?.dic ?? "—"}</Kopirovatelne>
         </div>
-        {company?.ic_dph && <div className="text-sm">{t("IČ DPH")}: {company.ic_dph}</div>}
+        {company?.ic_dph && (
+          <div className="text-sm">
+            {t("IČ DPH")}: <Kopirovatelne hodnota={company.ic_dph} popis={t("IČ DPH")} />
+          </div>
+        )}
       </div>
       <div>
         <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
@@ -1272,27 +1293,41 @@ function InvoiceDetail() {
             </Link>
           )}
         </div>
-        <div className="mt-1 font-medium">{inv.customer_name}</div>
+        <div className="mt-1 font-medium">
+          <Kopirovatelne hodnota={inv.customer_name} popis={t("Odberateľ")} />
+        </div>
         {/* Prázdne časti adresy sa vynechajú — inak tam ostane holá čiarka. */}
-        <div className="text-sm text-muted-foreground">
-          {adresaRiadky(
-            inv.customer_street,
-            inv.customer_zip,
-            inv.customer_city,
-            inv.customer_country,
-          ).map((r) => (
+        <Kopirovatelne
+          className="text-sm text-muted-foreground"
+          hodnota={adresaOdberatela.join(", ")}
+          popis={t("Adresa")}
+        >
+          {adresaOdberatela.map((r) => (
             <div key={r}>{r}</div>
           ))}
-        </div>
+        </Kopirovatelne>
         <div className="mt-2 text-sm">
-          {t("IČO")}: {inv.customer_ico ?? "—"} · {t("DIČ")}: {inv.customer_dic ?? "—"}
+          {t("IČO")}: <Kopirovatelne hodnota={inv.customer_ico} popis={t("IČO")}>{inv.customer_ico ?? "—"}</Kopirovatelne>
+          {" · "}
+          {t("DIČ")}: <Kopirovatelne hodnota={inv.customer_dic} popis={t("DIČ")}>{inv.customer_dic ?? "—"}</Kopirovatelne>
         </div>
+        {inv.customer_ic_dph && (
+          <div className="text-sm">
+            {t("IČ DPH")}: <Kopirovatelne hodnota={inv.customer_ic_dph} popis={t("IČ DPH")} />
+          </div>
+        )}
+        {inv.customer_email && (
+          <div className="text-sm">
+            <Kopirovatelne hodnota={inv.customer_email} popis={t("E-mail")} />
+          </div>
+        )}
       </div>
     </div>
   );
   const kartaUvod = inv.intro_note ? (
-    <div className="whitespace-pre-wrap rounded-xl border border-border bg-card p-5 text-sm">
+    <div className="group/kop relative whitespace-pre-wrap rounded-xl border border-border bg-card p-5 pr-10 text-sm">
       {inv.intro_note}
+      <TlacidloKopirovat hodnota={inv.intro_note} popis={t("Text nad položkami")} className="absolute right-2 top-2" />
     </div>
 
   ) : null;
@@ -1314,7 +1349,9 @@ function InvoiceDetail() {
         {polozkyNaZobrazenie.map((it) => (
           <li key={it.id} className="min-w-0 p-3">
             <div className="flex min-w-0 items-start justify-between gap-3">
-              <div className="min-w-0 break-words font-medium">{it.name}</div>
+              <div className="min-w-0 break-words font-medium">
+                <Kopirovatelne hodnota={it.name} popis={t("Položka")} />
+              </div>
               <div className="suma shrink-0 whitespace-nowrap text-right font-medium">
                 {formatujCislo(it.total, 2)}
               </div>
@@ -1354,7 +1391,9 @@ function InvoiceDetail() {
           {polozkyNaZobrazenie.map((it) => (
             <tr key={it.id}>
               <td className="p-3">
-                <div className="font-medium">{it.name}</div>
+                <div className="font-medium">
+                  <Kopirovatelne hodnota={it.name} popis={t("Položka")} />
+                </div>
                 {it.description && (
                   <div className="whitespace-pre-line text-xs text-muted-foreground">{it.description}</div>
                 )}
@@ -1376,8 +1415,9 @@ function InvoiceDetail() {
     </div>
   );
   const kartaPoznamka = inv.notes ? (
-    <div className="rounded-xl border border-border bg-card p-5 text-sm whitespace-pre-wrap">
+    <div className="group/kop relative rounded-xl border border-border bg-card p-5 pr-10 text-sm whitespace-pre-wrap">
       {inv.notes}
+      <TlacidloKopirovat hodnota={inv.notes} popis={t("Poznámka na faktúre")} className="absolute right-2 top-2" />
     </div>
 
   ) : null;
@@ -1418,16 +1458,25 @@ function InvoiceDetail() {
       {zakazka && (
         <div className="rounded-xl border border-border bg-card p-5">
           <div className="text-sm font-semibold text-muted-foreground">{t("Zákazka")}</div>
-          <Link
-            to="/zakazky/$id"
-            params={{ id: zakazka.id }}
-            className="mt-1 block text-sm text-primary hover:underline"
-          >
-            {zakazka.job_number} — {zakazka.name}
-          </Link>
+          <div className="group/kop mt-1 flex min-w-0 items-center">
+            <Link
+              to="/zakazky/$id"
+              params={{ id: zakazka.id }}
+              className="min-w-0 break-words text-sm text-primary hover:underline"
+            >
+              {zakazka.job_number} — {zakazka.name}
+            </Link>
+            <TlacidloKopirovat hodnota={zakazka.job_number} popis={t("Zákazka")} />
+          </div>
         </div>
       )}
     </>
+  );
+  const sumaNaUhradu = sumaNaZobrazenie(
+    inv,
+    inv.status === "paid"
+      ? zostavaUhradit(inv.total, inv.advance_amount)
+      : zostavaPoUhradach(inv.total, inv.advance_amount, uhradene),
   );
   const kartaSumar = (
     <div className="rounded-xl border border-border bg-card p-5">
@@ -1438,6 +1487,7 @@ function InvoiceDetail() {
             <Row
               label={t("Medzisúčet")}
               value={formatujMenu((Number(inv.subtotal) + Number(inv.discount_total)), inv.currency)}
+              kopia={sumaKopia(Number(inv.subtotal) + Number(inv.discount_total))}
             />
             <Row
               label={t("Zľava")}
@@ -1445,8 +1495,16 @@ function InvoiceDetail() {
             />
           </>
         )}
-        <Row label={t("Bez DPH")} value={formatujMenu(sumaNaZobrazenie(inv, inv.subtotal), inv.currency)} />
-        <Row label={t("DPH")} value={formatujMenu(sumaNaZobrazenie(inv, inv.vat_total), inv.currency)} />
+        <Row
+          label={t("Bez DPH")}
+          value={formatujMenu(sumaNaZobrazenie(inv, inv.subtotal), inv.currency)}
+          kopia={sumaKopia(sumaNaZobrazenie(inv, inv.subtotal))}
+        />
+        <Row
+          label={t("DPH")}
+          value={formatujMenu(sumaNaZobrazenie(inv, inv.vat_total), inv.currency)}
+          kopia={sumaKopia(sumaNaZobrazenie(inv, inv.vat_total))}
+        />
         <RozpisDph
           skupiny={rozpisPodlaSadzieb(
             riadkySoZlavou(items, inv.discount_total).map((it: any) => ({
@@ -1462,7 +1520,7 @@ function InvoiceDetail() {
         />
         {maZuctovanuZalohu(inv.advance_amount) && (
           <>
-            <Row label={t("Spolu")} value={formatujMenu(inv.total, inv.currency)} />
+            <Row label={t("Spolu")} value={formatujMenu(inv.total, inv.currency)} kopia={sumaKopia(inv.total)} />
             <Row
               label={t("Zúčtovaná záloha")}
               value={`−${formatujMenu(inv.advance_amount, inv.currency)}`}
@@ -1480,16 +1538,9 @@ function InvoiceDetail() {
                 ? t("Zostáva k úhrade")
                 : t("Spolu k úhrade")}
         </div>
-        <div className="suma text-lg font-semibold">
-          {formatujMenu(
-            sumaNaZobrazenie(
-              inv,
-              inv.status === "paid"
-                ? zostavaUhradit(inv.total, inv.advance_amount)
-                : zostavaPoUhradach(inv.total, inv.advance_amount, uhradene),
-            ),
-            inv.currency,
-          )}
+        <div className="group/kop flex items-center">
+          <span className="suma text-lg font-semibold">{formatujMenu(sumaNaUhradu, inv.currency)}</span>
+          <TlacidloKopirovat hodnota={sumaKopia(sumaNaUhradu)} popis={t("Spolu k úhrade")} />
         </div>
         {ciastocneUhradena && inv.status !== "paid" ? (
           <div className="text-xs text-muted-foreground">
@@ -1587,6 +1638,7 @@ function InvoiceDetail() {
       </Link>
     </div>
   );
+  const ibanFaktury: string | null = sUctomFaktury(company ?? {}, inv).iban ?? null;
   const kartaPlatba = (sumaHore: boolean) =>
     inv.status === "paid" ? (
       <div className="fk-oznam fk-oznam-uspech rounded-xl p-5 text-sm">
@@ -1594,12 +1646,21 @@ function InvoiceDetail() {
           {t("Uhradené")}
         </div>
         {sumaHore && (
-          <div className="suma text-lg font-semibold">
-            {formatujMenu(sumaNaZobrazenie(inv, zostavaUhradit(inv.total, inv.advance_amount)), inv.currency)}
+          <div className="group/kop flex items-center">
+            <span className="suma text-lg font-semibold">
+              {formatujMenu(sumaNaZobrazenie(inv, zostavaUhradit(inv.total, inv.advance_amount)), inv.currency)}
+            </span>
+            <TlacidloKopirovat
+              hodnota={sumaKopia(sumaNaZobrazenie(inv, zostavaUhradit(inv.total, inv.advance_amount)))}
+              popis={t("Uhradené")}
+            />
           </div>
         )}
         <div className="mt-2">
-          {t("Dátum úhrady:")} {inv.paid_at ? String(inv.paid_at).slice(0, 10) : "—"}
+          {t("Dátum úhrady:")}{" "}
+          <Kopirovatelne hodnota={inv.paid_at ? String(inv.paid_at).slice(0, 10) : null} popis={t("Dátum úhrady")}>
+            {inv.paid_at ? String(inv.paid_at).slice(0, 10) : "—"}
+          </Kopirovatelne>
         </div>
         <div>{t("Forma úhrady:")} {t(paymentMethodLabel(inv.payment_method))}</div>
         <div className="mt-2 text-xs">
@@ -1618,28 +1679,56 @@ function InvoiceDetail() {
                   ? t("Zostáva k úhrade")
                   : t("Spolu k úhrade")}
             </div>
-            <div className="suma text-2xl font-semibold">
-              {formatujMenu(
-                sumaNaZobrazenie(inv, zostavaPoUhradach(inv.total, inv.advance_amount, uhradene)),
-                inv.currency,
-              )}
+            <div className="group/kop flex items-center">
+              <span className="suma text-2xl font-semibold">
+                {formatujMenu(
+                  sumaNaZobrazenie(inv, zostavaPoUhradach(inv.total, inv.advance_amount, uhradene)),
+                  inv.currency,
+                )}
+              </span>
+              <TlacidloKopirovat
+                hodnota={sumaKopia(sumaNaZobrazenie(inv, zostavaPoUhradach(inv.total, inv.advance_amount, uhradene)))}
+                popis={t("Spolu k úhrade")}
+              />
             </div>
           </div>
         ) : null}
         <div className="text-sm font-semibold text-muted-foreground">{t("Platba")}</div>
         <div className="mt-2">
           {t("IBAN:")}{" "}
-          <span className="font-mono">
-            {sUctomFaktury(company ?? {}, inv).iban
-              ? formatujIban(sUctomFaktury(company ?? {}, inv).iban)
-              : "—"}
-          </span>
+          <Kopirovatelne hodnota={ibanFaktury ? ibanFaktury.replace(/\s+/g, "").toUpperCase() : null} popis={t("IBAN")}>
+            <span className="font-mono">{ibanFaktury ? formatujIban(ibanFaktury) : "—"}</span>
+          </Kopirovatelne>
         </div>
         {vyberUctu}
         <div>
-          {t("Variabilný symbol:")} <span className="font-mono">{vsVystavenej(inv)}</span>
+          {t("Variabilný symbol:")}{" "}
+          <Kopirovatelne hodnota={vsVystavenej(inv)} popis={t("Variabilný symbol")}>
+            <span className="font-mono">{vsVystavenej(inv)}</span>
+          </Kopirovatelne>
         </div>
-        <div>{t("Splatnosť:")} {popisSplatnosti(inv)}</div>
+        {inv.constant_symbol ? (
+          <div>
+            {t("Konštantný symbol")}:{" "}
+            <Kopirovatelne hodnota={inv.constant_symbol} popis={t("Konštantný symbol")}>
+              <span className="font-mono">{inv.constant_symbol}</span>
+            </Kopirovatelne>
+          </div>
+        ) : null}
+        {inv.specific_symbol ? (
+          <div>
+            {t("Špecifický symbol")}:{" "}
+            <Kopirovatelne hodnota={inv.specific_symbol} popis={t("Špecifický symbol")}>
+              <span className="font-mono">{inv.specific_symbol}</span>
+            </Kopirovatelne>
+          </div>
+        ) : null}
+        <div>
+          {t("Splatnosť:")}{" "}
+          <Kopirovatelne hodnota={inv.due_date ? datumNaDoklade(inv.due_date) : null} popis={t("Dátum splatnosti")}>
+            {popisSplatnosti(inv)}
+          </Kopirovatelne>
+        </div>
         {predlzenieSplatnosti}
         <div>{t("Forma úhrady:")} {t(paymentMethodLabel(inv.payment_method))}</div>
         {chybaIban}
@@ -1684,7 +1773,7 @@ function InvoiceDetail() {
               <div>
                 <StavWeb ton="uspech" maly>{t("Zúčtovaná")}</StavWeb>
               </div>
-              <div>
+              <div className="group/kop">
                 {t("Zúčtovaná vo faktúre:")}{" "}
                 <Link
                   to="/faktury/$id"
@@ -1693,6 +1782,7 @@ function InvoiceDetail() {
                 >
                   {settledIn.invoice_number}
                 </Link>
+                <TlacidloKopirovat hodnota={settledIn.invoice_number} popis={t("Číslo faktúry")} />
               </div>
               <div className="text-xs text-muted-foreground">
                 {datumNaDoklade(settledIn.issue_date)} · <span className="suma">{formatujMenu(settledIn.total, settledIn.currency)}</span>
@@ -1717,6 +1807,7 @@ function InvoiceDetail() {
             </div>
             {dokladKPlatbe ? (
               <div className="mt-2 space-y-1">
+                <div className="group/kop flex items-center">
                 <Link
                   to="/faktury/$id"
                   params={{ id: dokladKPlatbe.id }}
@@ -1724,6 +1815,8 @@ function InvoiceDetail() {
                 >
                   {dokladKPlatbe.invoice_number}
                 </Link>
+                <TlacidloKopirovat hodnota={dokladKPlatbe.invoice_number} popis={t("Číslo dokladu")} />
+                </div>
                 <div className="text-xs text-muted-foreground">
                   {datumNaDoklade(dokladKPlatbe.issue_date)} · <span className="suma">{formatujMenu(dokladKPlatbe.total, dokladKPlatbe.currency)}</span> · {t("daň sa priznáva v tomto období")}
                 </div>
@@ -1773,7 +1866,7 @@ function InvoiceDetail() {
             {odpocitaneZalohy.map((o) => {
               const p = klik({ to: "/faktury/$id", params: { id: o.advance_invoice_id } }, { klavesnica: false });
               return (
-              <li key={o.advance_invoice_id} {...p} className={cn("flex flex-wrap items-baseline gap-2", p.className)}>
+              <li key={o.advance_invoice_id} {...p} className={cn("group/kop flex flex-wrap items-baseline gap-2", p.className)}>
                 <Link
                   to="/faktury/$id"
                   params={{ id: o.advance_invoice_id }}
@@ -1781,6 +1874,11 @@ function InvoiceDetail() {
                 >
                   {o.zaloha?.invoice_number ?? t("zálohová faktúra")}
                 </Link>
+                <TlacidloKopirovat
+                  hodnota={o.zaloha?.invoice_number}
+                  popis={t("Číslo zálohovej faktúry")}
+                  className="-ml-1.5 self-center"
+                />
                 <span className="text-xs text-muted-foreground">
                   {o.zaloha?.issue_date ? datumNaDoklade(o.zaloha.issue_date) : ""} · {t("odpočítané")}{" "}
                   <span className="suma">{formatujMenu(o.amount, o.zaloha?.currency ?? inv.currency)}</span>
@@ -2710,11 +2808,15 @@ function InvoiceDetail() {
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+/** Riadok sumára; `kopia` = čo ide do schránky — ikona VĽAVO od sumy, nech sumy ostanú zarovnané. */
+function Row({ label, value, kopia }: { label: string; value: string; kopia?: string | null }) {
   return (
-    <div className="flex justify-between">
+    <div className="group/kop flex items-center justify-between">
       <span className="text-muted-foreground">{label}</span>
-      <span className="whitespace-nowrap text-right tabular-nums">{value}</span>
+      <span className="inline-flex items-center justify-end whitespace-nowrap text-right tabular-nums">
+        {kopia != null ? <TlacidloKopirovat hodnota={kopia} popis={label} className="ml-0 mr-1" /> : null}
+        {value}
+      </span>
     </div>
   );
 }

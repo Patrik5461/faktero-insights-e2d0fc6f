@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { useKlikNaRiadok } from "@/hooks/useKlikNaRiadok";
 import { cn } from "@/lib/utils";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { AlertTriangle, ArrowLeft, Eye, EyeOff, FileText, Trash2, Upload } from "lucide-react";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
@@ -305,9 +306,13 @@ function CitliveUdaje({ cid, detail, obnov }: Vlastnosti) {
   }
 
   const riadok = (nazov: string, vyplnene: boolean, hodnota: string | null | undefined) => (
-    <div className="flex items-center justify-between gap-3 py-1 text-sm">
+    <div className="group/kop flex items-center justify-between gap-3 py-1 text-sm">
       <span className="text-muted-foreground">{t(nazov)}</span>
-      <span className="font-medium tabular-nums">{hodnoty ? hodnota || "—" : vyplnene ? "••••••••" : t("nevyplnené")}</span>
+      <span className="inline-flex items-center font-medium tabular-nums">
+        {/* Kopíruje sa len odkrytá hodnota, nie bodky. */}
+        <TlacidloKopirovat hodnota={hodnoty ? hodnota : null} popis={t(nazov)} className="ml-0 mr-1" />
+        {hodnoty ? hodnota || "—" : vyplnene ? "••••••••" : t("nevyplnené")}
+      </span>
     </div>
   );
 
@@ -537,7 +542,13 @@ function Zmluvy({ cid, detail, obnov }: Vlastnosti) {
                   <div className="min-w-0">
                     <div className="font-semibold">
                       {t(nazovZmluvy(k.kind, krajina))}{" "}
-                      {k.number ? t("č. {cislo}", { cislo: k.number }) : ""}
+                      {k.number ? (
+                        <Kopirovatelne hodnota={k.number} popis={t("Číslo zmluvy")}>
+                          {t("č. {cislo}", { cislo: k.number })}
+                        </Kopirovatelne>
+                      ) : (
+                        ""
+                      )}
                     </div>
                     <div className="mt-0.5 tabular-nums text-muted-foreground">
                       {datumSk(k.start_date)} – {k.end_date ? datumSk(k.end_date) : t("na dobu neurčitú")}

@@ -33,6 +33,8 @@ import { SumaVDomacejMene, useFormatMenyFirmy } from "@/components/faktero/Sucty
 import { formatujMenuKratko, formatujSucetPoMenach } from "@/lib/faktero/mena-sucet";
 import { StatusBadge } from "./dashboard";
 import { potvrd } from "@/lib/potvrdenie";
+import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
+import { formatujCislo } from "@/lib/faktero/mena";
 import { useMenaFirmy } from "@/lib/faktero/krajina-firmy";
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
 import { useT } from "@/lib/i18n/useT";
@@ -67,21 +69,48 @@ function Karta({
   hodnota,
   farba,
   poznamka,
+  kopirovat,
 }: {
   titulok: string;
   hodnota: React.ReactNode;
   farba?: string;
   poznamka?: string;
+  /** Suma do schránky (číslo bez meny). */
+  kopirovat?: string | null;
 }) {
   const { t } = useT();
   return (
     <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
       <div className="text-sm text-muted-foreground">{t(titulok)}</div>
       <div className={`suma mt-1 text-lg sm:text-xl ${farba ?? ""}`}>
-        {hodnota}
+        {kopirovat !== undefined ? (
+          <Kopirovatelne hodnota={kopirovat} popis={t(titulok)}>
+            {hodnota}
+          </Kopirovatelne>
+        ) : (
+          hodnota
+        )}
       </div>
       {poznamka && <div className="mt-1 text-xs text-muted-foreground">{t(poznamka)}</div>}
     </div>
+  );
+}
+
+/** Číslo dokladu v tabuľke: odkaz a vedľa neho (mimo odkazu) ikona kopírovania. */
+function CisloSKopirovanim({
+  hodnota,
+  popis,
+  children,
+}: {
+  hodnota: string | null | undefined;
+  popis: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <span className="group/kop inline-flex max-w-full items-center">
+      {children}
+      <TlacidloKopirovat hodnota={hodnota} popis={popis} />
+    </span>
   );
 }
 
@@ -249,8 +278,8 @@ function JobDetail() {
         meta={
           <MetaRiadok
             polozky={[
-              j.name,
-              j.customer_name,
+              j.name ? <Kopirovatelne hodnota={j.name} popis={t("Názov")} /> : null,
+              j.customer_name ? <Kopirovatelne hodnota={j.customer_name} popis={t("Odberateľ")} /> : null,
               j.start_date && t("od {datum}", { datum: datumNaDoklade(j.start_date) }),
               j.end_date && t("do {datum}", { datum: datumNaDoklade(j.end_date) }),
             ]}
@@ -456,11 +485,20 @@ function JobDetail() {
 
         {/* Na telefóne dve karty vedľa seba ako súhrny v ostatných agendách, nie sedem pod sebou. */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Karta titulok="Výnosy" hodnota={<SumaVDomacejMene sucet={sucetKarty(v.vynosy)} />} />
-          <Karta titulok="Náklady" hodnota={<SumaVDomacejMene sucet={sucetKarty(v.naklady)} />} />
+          <Karta
+            titulok="Výnosy"
+            hodnota={<SumaVDomacejMene sucet={sucetKarty(v.vynosy)} />}
+            kopirovat={formatujCislo(Number(v.vynosy) || 0, 2)}
+          />
+          <Karta
+            titulok="Náklady"
+            hodnota={<SumaVDomacejMene sucet={sucetKarty(v.naklady)} />}
+            kopirovat={formatujCislo(Number(v.naklady) || 0, 2)}
+          />
           <Karta
             titulok="Zisk"
             hodnota={sucet(v.zisk)}
+            kopirovat={formatujCislo(Number(v.zisk) || 0, 2)}
             farba={v.zisk < 0 ? "text-destructive" : KLADNE}
           />
           <Karta
@@ -482,16 +520,19 @@ function JobDetail() {
           <Karta
             titulok="Materiál zo skladu"
             hodnota={sucet(v.naklad_material)}
+            kopirovat={formatujCislo(Number(v.naklad_material) || 0, 2)}
             poznamka="Vo váženej nákupnej cene"
           />
           <Karta
             titulok="Prijaté faktúry a bločky"
             hodnota={sucet(v.naklad_sluzby)}
+            kopirovat={formatujCislo(Number(v.naklad_sluzby) || 0, 2)}
             poznamka="Bez DPH"
           />
           <Karta
             titulok="Doprava"
             hodnota={sucet(v.naklad_doprava)}
+            kopirovat={formatujCislo(Number(v.naklad_doprava) || 0, 2)}
             poznamka={
               // Bez spotreby vozidla alebo ceny paliva sa jazda uloží bez
               // nákladu. Nula pri načítaných jazdách je vtedy chýbajúci údaj,
@@ -547,7 +588,10 @@ function JobDetail() {
         {j.note && (
           <div className="mt-6 rounded-xl border border-border bg-card p-4 text-sm sm:p-5">
             <h2 className="mb-1 text-sm font-semibold">{t("Poznámka")}</h2>
-            <div className="whitespace-pre-wrap break-words">{j.note}</div>
+            <div className="group/kop flex items-start gap-2">
+              <div className="min-w-0 flex-1 whitespace-pre-wrap break-words">{j.note}</div>
+              <TlacidloKopirovat hodnota={j.note} popis={t("Poznámka")} />
+            </div>
           </div>
         )}
 
@@ -558,14 +602,11 @@ function JobDetail() {
           vpravo={[4]}
           ciele={data.faktury.map((f: any) => ({ to: "/faktury/$id", params: { id: f.id } }))}
           riadky={data.faktury.map((f: any) => [
-            <Link
-              key={f.id}
-              to="/faktury/$id"
-              params={{ id: f.id }}
-              className="cislo-dokladu text-primary hover:underline"
-            >
-              {f.invoice_number}
-            </Link>,
+            <CisloSKopirovanim key={f.id} hodnota={f.invoice_number} popis={t("Číslo faktúry")}>
+              <Link to="/faktury/$id" params={{ id: f.id }} className="cislo-dokladu text-primary hover:underline">
+                {f.invoice_number}
+              </Link>
+            </CisloSKopirovanim>,
             datum(f.issue_date),
             f.type === "credit_note"
               ? t("Dobropis")
@@ -604,15 +645,12 @@ function JobDetail() {
             params: { id: f.id },
           }))}
           riadky={data.prijate_faktury.map((f: any) => [
-            <Link
-              key="c"
-              to="/prijate-faktury/$id"
-              params={{ id: f.id }}
-              className="cislo-dokladu hover:underline"
-            >
-              {f.invoice_number}
-            </Link>,
-            f.supplier_name,
+            <CisloSKopirovanim key="c" hodnota={f.invoice_number} popis={t("Číslo faktúry")}>
+              <Link to="/prijate-faktury/$id" params={{ id: f.id }} className="cislo-dokladu hover:underline">
+                {f.invoice_number}
+              </Link>
+            </CisloSKopirovanim>,
+            <Kopirovatelne key="d" hodnota={f.supplier_name} popis={t("Dodávateľ")} />,
             datum(f.issue_date),
             <span key="s" className="suma">{suma(f.amount_without_vat, f.currency)}</span>,
           ])}
@@ -628,15 +666,12 @@ function JobDetail() {
             search: { id: b.id },
           }))}
           riadky={(data.blocky ?? []).map((b: any) => [
-            <Link
-              key="c"
-              to="/doklady/novy"
-              search={{ id: b.id }}
-              className="cislo-dokladu hover:underline"
-            >
-              {b.document_number ?? "—"}
-            </Link>,
-            b.supplier_name,
+            <CisloSKopirovanim key="c" hodnota={b.document_number} popis={t("Číslo")}>
+              <Link to="/doklady/novy" search={{ id: b.id }} className="cislo-dokladu hover:underline">
+                {b.document_number ?? "—"}
+              </Link>
+            </CisloSKopirovanim>,
+            <Kopirovatelne key="d" hodnota={b.supplier_name} popis={t("Dodávateľ")} />,
             datum(b.issue_date),
             <span key="s" className="suma">{suma(nakladZBlocku(b), b.currency)}</span>,
           ])}
@@ -668,15 +703,16 @@ function JobDetail() {
             params: { id: o.id },
           }))}
           riadky={(data.objednavky ?? []).map((o: any) => [
-            <Link
-              key={o.id}
-              to="/sklad/objednavky/$id"
-              params={{ id: o.id }}
-              className="cislo-dokladu text-primary hover:underline"
-            >
-              {o.order_number}
-            </Link>,
-            o.supplier_name ?? "—",
+            <CisloSKopirovanim key={o.id} hodnota={o.order_number} popis={t("Číslo objednávky")}>
+              <Link
+                to="/sklad/objednavky/$id"
+                params={{ id: o.id }}
+                className="cislo-dokladu text-primary hover:underline"
+              >
+                {o.order_number}
+              </Link>
+            </CisloSKopirovanim>,
+            <Kopirovatelne key="d" hodnota={o.supplier_name ?? "—"} popis={t("Dodávateľ")} />,
             datum(o.order_date),
             datum(o.expected_date),
             <StavOdznak

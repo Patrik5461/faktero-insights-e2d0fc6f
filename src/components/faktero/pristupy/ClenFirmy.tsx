@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Kopirovatelne } from "@/components/faktero/Kopirovat";
 import { toast } from "sonner";
 import { LifeBuoy, Loader2, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -67,11 +68,16 @@ export function UdajeClena({
     return (
       <div className="min-w-0 text-xs">
         <div>
-          <span className="text-muted-foreground">{t("Telefón")}:</span> {clen.telefon || "—"}
+          <span className="text-muted-foreground">{t("Telefón")}:</span>{" "}
+          <Kopirovatelne hodnota={clen.telefon} popis={t("Telefón")}>
+            {clen.telefon || "—"}
+          </Kopirovatelne>
         </div>
         <div>
           <span className="text-muted-foreground">{t("Číslo zamestnanca")}:</span>{" "}
-          {clen.cislo_zamestnanca || "—"}
+          <Kopirovatelne hodnota={clen.cislo_zamestnanca} popis={t("Číslo zamestnanca")}>
+            {clen.cislo_zamestnanca || "—"}
+          </Kopirovatelne>
         </div>
         <div className="break-words">
           <span className="text-muted-foreground">{t("Projekt")}:</span> {clen.zakazka_nazov || "—"}

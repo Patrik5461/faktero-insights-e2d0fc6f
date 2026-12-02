@@ -2,12 +2,13 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronUp, Copy, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { formatujMenu, formatujMnozstvo } from "@/lib/faktero/mena";
+import { formatujCislo, formatujMenu, formatujMnozstvo } from "@/lib/faktero/mena";
 import { formatujIban, upravIban } from "@/lib/faktero/platobny-ucet";
 import { bicZIban, kodBankyZIban } from "@/lib/faktero/bic-z-iban";
 import { sumarPoSadzbach } from "@/lib/faktero/uhrady-prijatej";
 import { useT } from "@/lib/i18n/useT";
 import { lokalJazyka } from "@/lib/i18n/jazyk";
+import { Kopirovatelne, TlacidloKopirovat } from "./Kopirovat";
 
 /*
   Spoločné kúsky detailu dokladu v kompaktnom rozložení (prijatá faktúra,
@@ -177,8 +178,16 @@ export function StranaK({
     <KartaK nadpis={nadpis} akcia={akcia}>
       {s ? (
         <div className="space-y-0.5 text-sm">
-          <div className="break-words font-medium">{s.nazov || "—"}</div>
-          {adresa ? <div className="break-words text-muted-foreground">{adresa}</div> : null}
+          <div className="break-words font-medium">
+            <Kopirovatelne hodnota={s.nazov} popis={t(nadpis)}>
+              {s.nazov || "—"}
+            </Kopirovatelne>
+          </div>
+          {adresa ? (
+            <div className="break-words text-muted-foreground">
+              <Kopirovatelne hodnota={adresa} popis={t("Adresa")} />
+            </div>
+          ) : null}
           <div className="pt-1">
             <RiadokK popis="IČO" hodnota={s.ico} kopirovat={s.ico} />
             <RiadokK popis="DIČ" hodnota={s.dic} kopirovat={s.dic} />
@@ -295,7 +304,9 @@ export function PolozkyK({
                       : null;
                 return (
                   <tr key={i}>
-                    <td className="py-2 pr-3">{p.name ?? "—"}</td>
+                    <td className="py-2 pr-3">
+                      {p.name ? <Kopirovatelne hodnota={p.name} popis={t("Názov")} /> : "—"}
+                    </td>
                     <td className="px-2 py-2 text-right tabular-nums">
                       {p.quantity != null ? formatujMnozstvo(p.quantity, lokalJazyka(jazyk)) : "—"}
                     </td>
@@ -430,9 +441,17 @@ export function SumarK({
           </tbody>
         </table>
       </div>
-      <div className="mt-2 flex items-center justify-between border-t border-border pt-2">
+      <div className="group/kop mt-2 flex items-center justify-between border-t border-border pt-2">
         <span className="text-sm font-medium">{t("Celková suma")}</span>
-        <span className="text-lg font-semibold tabular-nums">{formatujMenu(celkom, mena)}</span>
+        {/* Ikona vľavo od sumy, suma ostane zarovnaná vpravo (FAK-677). */}
+        <span className="inline-flex items-center justify-end">
+          <TlacidloKopirovat
+            hodnota={formatujCislo(celkom, 2).replace(/[\u00a0\u202f]/g, " ")}
+            popis={t("Celková suma")}
+            className="ml-0 mr-1"
+          />
+          <span className="text-lg font-semibold tabular-nums">{formatujMenu(celkom, mena)}</span>
+        </span>
       </div>
       {pod ? <div className="mt-2 space-y-1 border-t border-border pt-2 text-sm">{pod}</div> : null}
     </KartaK>

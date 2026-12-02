@@ -28,6 +28,7 @@ import { useKlikNaRiadok } from "@/hooks/useKlikNaRiadok";
 import { useListFilters, zoznamSearch, type ListSearch } from "@/hooks/useListFilters";
 import { useStrankovanie } from "@/hooks/useStrankovanie";
 import { cn } from "@/lib/utils";
+import { Kopirovatelne } from "@/components/faktero/Kopirovat";
 import { preloz } from "@/lib/i18n/jazyk";
 import { useMozeUpravovat } from "@/lib/faktero/use-opravnenia";
 
@@ -449,12 +450,20 @@ function TripsPage() {
                         )}
                       </td>
                       <td className="hidden min-w-[8rem] p-3 min-[1600px]:table-cell">{r.driver_name ?? "—"}</td>
-                      <td className="min-w-[8.5rem] p-3 [overflow-wrap:anywhere] 2xl:min-w-[13rem]">{r.start_location ?? "—"}</td>
-                      <td className="min-w-[8.5rem] p-3 [overflow-wrap:anywhere] 2xl:min-w-[13rem]">{r.end_location ?? "—"}</td>
+                      <td className="min-w-[8.5rem] p-3 [overflow-wrap:anywhere] 2xl:min-w-[13rem]">
+                        <Kopirovatelne hodnota={r.start_location} popis={t("Odkiaľ")}>{r.start_location ?? "—"}</Kopirovatelne>
+                      </td>
+                      <td className="min-w-[8.5rem] p-3 [overflow-wrap:anywhere] 2xl:min-w-[13rem]">
+                        <Kopirovatelne hodnota={r.end_location} popis={t("Kam")}>{r.end_location ?? "—"}</Kopirovatelne>
+                      </td>
                       {/* Odberateľ je to, čo z jazdy robí služobnú cestu —
                           v knihe jázd patrí do prehľadu, nie len do detailu. */}
                       <td className="p-3">
-                        {r.customer_name ?? <span className="text-muted-foreground">—</span>}
+                        {r.customer_name ? (
+                          <Kopirovatelne hodnota={r.customer_name} popis={t("Za kým")} />
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
                       </td>
                       <td className="p-3 text-right whitespace-nowrap tabular-nums font-semibold">
                         {formatujCislo(r.distance_km, 1)}

@@ -45,6 +45,20 @@ import { jeSamozdanenie } from "@/lib/faktero/datum-prijatia";
 import { datumDphDokladu } from "@/lib/faktero/datum-dph";
 import { DatumDphOtaznik, DatumDphRozdiel, POPIS_DATUM_DPH } from "./DatumDphInfo";
 import { KtoKedyDokladu } from "./KtoKedyDokladu";
+import { Kopirovatelne, TlacidloKopirovat, maHodnotu } from "./Kopirovat";
+
+/**
+ * Obsah `Hodnota` s ikonou kopírovania (FAK-677). Prázdna hodnota vráti null,
+ * aby `Hodnota` ďalej ukázala „—“.
+ */
+function kop(hodnota: string | number | null | undefined, popis: string, zobrazit?: ReactNode) {
+  if (!maHodnotu(hodnota)) return null;
+  return (
+    <Kopirovatelne hodnota={hodnota} popis={popis}>
+      {zobrazit ?? hodnota}
+    </Kopirovatelne>
+  );
+}
 
 /**
  * Detail prijatej faktúry v kompaktnom rozložení — ten istý vzhľad ako
@@ -243,28 +257,37 @@ export function PrijataDetailKompaktna({
               }
             />
           ) : null}
-          <Hodnota popis={danovy ? "Číslo dokladu" : "Číslo faktúry"}>{row.invoice_number || t("bez čísla")}</Hodnota>
+          <Hodnota popis={danovy ? "Číslo dokladu" : "Číslo faktúry"}>
+            {kop(row.invoice_number, t(danovy ? "Číslo dokladu" : "Číslo faktúry")) ?? t("bez čísla")}
+          </Hodnota>
           {danovy ? (
             <>
-              <Hodnota popis="Dátum vydania">{datumNaDoklade(row.issue_date)}</Hodnota>
-              <Hodnota popis="K zálohovej faktúre">{cisloZalohy}</Hodnota>
+              <Hodnota popis="Dátum vydania">
+                {kop(row.issue_date ? datumNaDoklade(row.issue_date) : null, t("Dátum vydania"))}
+              </Hodnota>
+              <Hodnota popis="K zálohovej faktúre">{kop(cisloZalohy, t("K zálohovej faktúre"))}</Hodnota>
             </>
           ) : (
           <div className="grid grid-cols-2 gap-3">
-            <Hodnota popis="Dátum vydania">{datumNaDoklade(row.issue_date)}</Hodnota>
+            <Hodnota popis="Dátum vydania">
+              {kop(row.issue_date ? datumNaDoklade(row.issue_date) : null, t("Dátum vydania"))}
+            </Hodnota>
             <Hodnota popis="Dátum splatnosti">
-              {row.due_date ? datumNaDoklade(row.due_date) : null}
+              {kop(row.due_date ? datumNaDoklade(row.due_date) : null, t("Dátum splatnosti"))}
             </Hodnota>
           </div>
           )}
           <Hodnota popis={danovy ? "Dátum prijatia platby (DUZP)" : "Dátum dodania (DUZP)"}>
-            {datumNaDoklade(row.delivery_date ?? row.issue_date)}
+            {kop(
+              row.delivery_date ?? row.issue_date ? datumNaDoklade(row.delivery_date ?? row.issue_date) : null,
+              t(danovy ? "Dátum prijatia platby (DUZP)" : "Dátum dodania (DUZP)"),
+            )}
           </Hodnota>
           {/* Dátum daňovej povinnosti — uložený, inak doterajšie pravidlo (sivá poznámka). */}
           {row.type !== "proforma" && datumDphDokladu(row, "prijata") ? (
             <div>
               <Hodnota popis={POPIS_DATUM_DPH} napoveda={<DatumDphOtaznik druh="prijata" />}>
-                {datumNaDoklade(datumDphDokladu(row, "prijata"))}
+                {kop(datumNaDoklade(datumDphDokladu(row, "prijata")), t(POPIS_DATUM_DPH))}
                 {row.datum_dph ? null : (
                   <span className="ml-1 text-muted-foreground">{t("(podľa DUZP a prijatia)")}</span>
                 )}
@@ -280,7 +303,7 @@ export function PrijataDetailKompaktna({
           ) : null}
           {/* Dátum prijatia rozhoduje o období odpočtu DPH — preto hneď viditeľný. */}
           <Hodnota popis="Dátum prijatia" napoveda={<DatumPrijatiaOtaznik />}>
-            {row.received_date ? datumNaDoklade(row.received_date) : null}
+            {kop(row.received_date ? datumNaDoklade(row.received_date) : null, t("Dátum prijatia"))}
           </Hodnota>
           <DatumPrijatiaInfo
             kompaktne
@@ -299,7 +322,7 @@ export function PrijataDetailKompaktna({
           <Rozsirene>
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
-                <Hodnota popis="Interné číslo">{row.pohoda_cislo || null}</Hodnota>
+                <Hodnota popis="Interné číslo">{kop(row.pohoda_cislo, t("Interné číslo"))}</Hodnota>
               </div>
               {!row.exported_at ? (
                 <button
@@ -331,7 +354,9 @@ export function PrijataDetailKompaktna({
         <Sekcia nadpis="Čiastka a DPH" ok={sumaSedi}>
           <div className="grid grid-cols-2 gap-3">
             <Hodnota popis="Celková suma">
-              <span className="tabular-nums">{formatujCislo(celkom, 2)}</span>
+              <Kopirovatelne hodnota={formatujCislo(celkom, 2)} popis={t("Celková suma")}>
+                <span className="tabular-nums">{formatujCislo(celkom, 2)}</span>
+              </Kopirovatelne>
             </Hodnota>
             <Hodnota popis="Mena">{menaDokladu}</Hodnota>
           </div>
@@ -344,10 +369,14 @@ export function PrijataDetailKompaktna({
               className="grid grid-cols-2 gap-3"
             >
               <Hodnota popis={popisyRiadkuDph(r as any, t).zaklad}>
-                <span className="tabular-nums">{formatujCislo(r.zaklad, 2)}</span>
+                <Kopirovatelne hodnota={formatujCislo(r.zaklad, 2)} popis={popisyRiadkuDph(r as any, t).zaklad}>
+                  <span className="tabular-nums">{formatujCislo(r.zaklad, 2)}</span>
+                </Kopirovatelne>
               </Hodnota>
               <Hodnota popis={popisyRiadkuDph(r as any, t).dan}>
-                <span className="tabular-nums">{formatujCislo(r.dph, 2)}</span>
+                <Kopirovatelne hodnota={formatujCislo(r.dph, 2)} popis={popisyRiadkuDph(r as any, t).dan}>
+                  <span className="tabular-nums">{formatujCislo(r.dph, 2)}</span>
+                </Kopirovatelne>
               </Hodnota>
             </div>
           ))}
@@ -359,7 +388,9 @@ export function PrijataDetailKompaktna({
                 <span className="tabular-nums">−{formatujCislo(stav.zaloha, 2)}</span>
               </Hodnota>
               <Hodnota popis="Na úhradu">
-                <span className="font-semibold tabular-nums">{formatujCislo(stav.naUhradu, 2)}</span>
+                <Kopirovatelne hodnota={formatujCislo(stav.naUhradu, 2)} popis={t("Na úhradu")}>
+                  <span className="font-semibold tabular-nums">{formatujCislo(stav.naUhradu, 2)}</span>
+                </Kopirovatelne>
               </Hodnota>
             </div>
           ) : null}
@@ -383,35 +414,47 @@ export function PrijataDetailKompaktna({
         </Sekcia>
 
         <Sekcia nadpis="Dodávateľ">
-          <Hodnota popis="Názov">{row.supplier_name}</Hodnota>
+          <Hodnota popis="Názov">{kop(row.supplier_name, t("Dodávateľ"))}</Hodnota>
           <div className="grid grid-cols-2 gap-3">
-            <Hodnota popis="IČO">{row.supplier_ico}</Hodnota>
-            <Hodnota popis="IČ DPH">{row.supplier_ic_dph}</Hodnota>
+            <Hodnota popis="IČO">{kop(row.supplier_ico, t("IČO"))}</Hodnota>
+            <Hodnota popis="IČ DPH">{kop(row.supplier_ic_dph, t("IČ DPH"))}</Hodnota>
           </div>
           {/* Adresa, krajina a DIČ sú menej dôležité — pod „Zobraziť viac“. */}
           <Rozsirene>
-            <Hodnota popis="Ulica a číslo">{row.supplier_street}</Hodnota>
+            <Hodnota popis="Ulica a číslo">
+              {/* Ikona pri ulici skopíruje celú adresu naraz (ulica, PSČ mesto). */}
+              {kop(
+                [row.supplier_street, [row.supplier_zip, row.supplier_city].filter(Boolean).join(" ")]
+                  .filter(Boolean)
+                  .join(", ") || null,
+                t("Adresa"),
+                row.supplier_street,
+              ) ?? (row.supplier_street || null)}
+            </Hodnota>
             <div className="grid grid-cols-[2fr_1fr] gap-3">
-              <Hodnota popis="Mesto">{row.supplier_city}</Hodnota>
-              <Hodnota popis="PSČ">{row.supplier_zip}</Hodnota>
+              <Hodnota popis="Mesto">{kop(row.supplier_city, t("Mesto"))}</Hodnota>
+              <Hodnota popis="PSČ">{kop(row.supplier_zip, t("PSČ"))}</Hodnota>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Hodnota popis="Krajina">{row.supplier_country}</Hodnota>
-              <Hodnota popis="DIČ">{row.supplier_dic}</Hodnota>
+              <Hodnota popis="DIČ">{kop(row.supplier_dic, t("DIČ"))}</Hodnota>
             </div>
           </Rozsirene>
         </Sekcia>
 
         <Sekcia nadpis="Platobné údaje">
-          <Hodnota popis="Variabilný symbol">{vsPrijatej(row) || null}</Hodnota>
+          <Hodnota popis="Variabilný symbol">{kop(vsPrijatej(row) || null, t("Variabilný symbol"))}</Hodnota>
           <Hodnota popis="IBAN" ok={ibanOk}>
-            {row.supplier_iban ? (
-              <span className="font-mono text-xs">{formatujIban(row.supplier_iban)}</span>
-            ) : null}
+            {/* Do schránky IBAN bez medzier — banky ho tak berú najistejšie. */}
+            {kop(
+              row.supplier_iban ? String(row.supplier_iban).replace(/\s+/g, "") : null,
+              t("IBAN"),
+              <span className="font-mono text-xs">{formatujIban(row.supplier_iban)}</span>,
+            )}
           </Hodnota>
           <Rozsirene>
-            <Hodnota popis="Konštantný symbol">{row.constant_symbol}</Hodnota>
-            <Hodnota popis="Špecifický symbol">{row.specific_symbol}</Hodnota>
+            <Hodnota popis="Konštantný symbol">{kop(row.constant_symbol, t("Konštantný symbol"))}</Hodnota>
+            <Hodnota popis="Špecifický symbol">{kop(row.specific_symbol, t("Špecifický symbol"))}</Hodnota>
           </Rozsirene>
           {bokom}
         </Sekcia>
@@ -444,8 +487,9 @@ export function PrijataDetailKompaktna({
           <div ref={setPoznamkaEl} className="empty:hidden" />
           <KomentarDokladu tabulka="purchase_invoices" id={row.id} komentar={row.komentar} />
           {row.note ? (
-            <p className="whitespace-pre-wrap rounded-lg border border-border px-3 py-2 text-sm">
+            <p className="group/kop relative whitespace-pre-wrap rounded-lg border border-border px-3 py-2 pr-9 text-sm">
               {row.note}
+              <TlacidloKopirovat hodnota={row.note} popis={t("Poznámka")} className="absolute right-1.5 top-1.5 ml-0" />
             </p>
           ) : null}
         </Sekcia>
