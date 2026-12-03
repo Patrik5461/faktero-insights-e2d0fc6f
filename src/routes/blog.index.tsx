@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { MarketingShell } from "@/components/faktero/MarketingShell";
-import { Calendar, Clock } from "lucide-react";
+import { Calendar, ChevronRight, Clock } from "lucide-react";
+import { CardGrid, PageHero, Section } from "@/components/landing/web";
 import { postsByDate } from "@/lib/faktero/blog-content";
 import { BlogCover } from "@/components/faktero/BlogCover";
 import { preloz, lokalJazyka } from "@/lib/i18n/jazyk";
@@ -36,57 +37,57 @@ function BlogPage() {
   const { t, jazyk } = useT();
   return (
     <MarketingShell>
-      <section className="border-b border-border/60 bg-gradient-to-b from-primary/5 to-transparent">
-        <div className="mx-auto max-w-6xl px-6 py-16">
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">Blog</p>
-          <h1 className="mt-3 text-4xl font-bold tracking-tight md:text-5xl">
-            {t("Návody, novinky a tipy o fakturácii")}
-          </h1>
-          <p className="mt-4 max-w-2xl text-lg text-muted-foreground">
-            {t(
-              "eFaktúra 2027, Pohoda export, REST API a praktické príklady zo života účtovníkov a SaaS firiem.",
-            )}
-          </p>
-        </div>
-      </section>
-      <section className="mx-auto max-w-6xl px-6 py-14">
-        <ul className="grid gap-5 md:grid-cols-2">
+      <PageHero
+        eyebrow="Blog"
+        title={t("Návody, novinky a tipy o fakturácii")}
+        lead={t(
+          "eFaktúra 2027, Pohoda export, REST API a praktické príklady zo života účtovníkov a SaaS firiem.",
+        )}
+      />
+      <Section padding="none" className="pb-20 md:pb-[120px]">
+        <CardGrid cols={3} as="ul">
           {postsByDate().map((p) => (
-            <li key={p.slug}>
+            <li key={p.slug} className="flex min-w-0">
               <Link
                 to="/blog/$slug"
                 params={{ slug: p.slug }}
-                className="group block h-full overflow-hidden rounded-2xl border border-border bg-card transition hover:border-primary/40 hover:shadow-lg"
+                className="lm-card group flex w-full flex-col overflow-hidden rounded-2xl transition-[border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-lm-mint/40 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
               >
                 <BlogCover icon={p.ikona} odtien={p.odtien} />
-                <div className="p-6">
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5" />
-                      {new Date(p.date).toLocaleDateString(lokalJazyka(jazyk), {
-                        day: "numeric",
-                        month: "long",
-                        year: "numeric",
-                      })}
+                <div className="flex flex-1 flex-col gap-3 p-6">
+                  <div className="lm-mono flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-lm-muted-2">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar aria-hidden="true" className="h-3.5 w-3.5" />
+                      <time dateTime={p.date}>
+                        {new Date(p.date).toLocaleDateString(lokalJazyka(jazyk), {
+                          day: "numeric",
+                          month: "long",
+                          year: "numeric",
+                        })}
+                      </time>
                     </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5" />
-                      {p.minuty} min
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock aria-hidden="true" className="h-3.5 w-3.5" />
+                      {t("{n} min čítania", { n: p.minuty })}
                     </span>
                   </div>
-                  <h2 className="mt-3 text-lg font-semibold group-hover:text-primary">
+                  <h2 className="lm-plain text-[18px] leading-snug tracking-[-0.015em] text-lm-strong">
                     {t(p.title)}
                   </h2>
-                  <p className="mt-2 text-sm text-muted-foreground">{t(p.excerpt)}</p>
-                  <span className="mt-4 inline-block text-sm font-medium text-primary">
-                    {t("Čítať článok →")}
+                  <p className="text-sm leading-[1.6] text-lm-muted">{t(p.excerpt)}</p>
+                  <span className="mt-auto inline-flex items-center gap-1 pt-2 text-sm font-medium text-lm-accent">
+                    {t("Čítať článok")}
+                    <ChevronRight
+                      aria-hidden="true"
+                      className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                    />
                   </span>
                 </div>
               </Link>
             </li>
           ))}
-        </ul>
-      </section>
+        </CardGrid>
+      </Section>
     </MarketingShell>
   );
 }

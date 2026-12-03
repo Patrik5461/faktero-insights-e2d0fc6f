@@ -10,6 +10,18 @@ import { WhatsAppVerejnyOdkaz } from "@/components/faktero/WhatsAppOdkaz";
 
 const ODKAZ = "text-lm-link transition-colors hover:text-lm-text";
 
+/*
+  Právne dokumenty, ktoré mala stará pätička podstránok a v PATA.pravne
+  chýbajú — reklamačný poriadok a podmienky platieb vyžaduje platobná brána
+  (GoPay) na každej stránke webu.
+*/
+const PRAVNE_NAVYSE = [
+  { label: "Reklamačný poriadok", href: "/pravne/reklamacny-poriadok" },
+  { label: "GoPay podmienky", href: "/pravne/gopay-podmienky" },
+  { label: "Opakované platby", href: "/pravne/opakovane-platby" },
+  { label: "Cookies", href: "/pravne/cookies" },
+] as const;
+
 export function Pata() {
   const { t } = useT();
   return (
@@ -50,7 +62,7 @@ export function Pata() {
         <div className="mt-12 flex flex-col gap-3 border-t border-lm-border pt-[22px] text-xs md:flex-row md:items-start md:justify-between md:gap-6">
           <p className="order-2 md:order-1">{t(PATA.copyright)}</p>
           <div className="order-1 flex flex-wrap items-center gap-x-4 gap-y-2 md:order-2">
-            {PATA.pravne.map((l) => (
+            {[...PATA.pravne, ...PRAVNE_NAVYSE].map((l) => (
               <a key={l.href} href={l.href} className={ODKAZ}>
                 {t(l.label)}
               </a>
@@ -90,6 +102,9 @@ export function Pata() {
                 className={l.className}
               />
             ))}
+          </span>
+          <span className="text-[11px] text-lm-muted-2">
+            3-D Secure · {t("Údaje karty spracúva výhradne GoPay.")}
           </span>
         </div>
       </div>

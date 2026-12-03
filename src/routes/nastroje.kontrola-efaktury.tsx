@@ -1,6 +1,7 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
+import { ArrowRight, CheckCircle2, FileCheck2, ShieldCheck } from "lucide-react";
 import { MarketingShell } from "@/components/faktero/MarketingShell";
+import { ButtonLink, CtaBand, PageHero, Section, SectionHeading } from "@/components/landing/web";
 import { KontrolaEfaktury } from "@/components/faktero/KontrolaEfaktury";
 import { MAX_VELKOST_VEREJNA } from "@/lib/faktero/efaktura/kontrola";
 import { preloz, type Jazyk } from "@/lib/i18n/jazyk";
@@ -55,72 +56,91 @@ export const Route = createFileRoute("/nastroje/kontrola-efaktury")({
   component: KontrolaEfakturyVerejna,
 });
 
+/*
+  `KontrolaEfaktury` zdieľa aj aplikácia (/efaktura/kontrola), preto sa nemení.
+  Farby preberá cez most tokenov v `.lm-web`; tvar (pretiahnutie súboru ako
+  výrazná karta, tlačidlá ako pilulky, zaoblenie výsledkov) mu tu dodávajú
+  triedy na obale cez odvodené selektory.
+*/
+const OBAL_KONTROLY = [
+  // oblasť na pretiahnutie súboru
+  "[&_.border-dashed]:rounded-[20px] [&_.border-dashed]:border-lm-mint/35 [&_.border-dashed]:bg-lm-surface-mint",
+  "[&_.border-dashed]:px-5 [&_.border-dashed]:py-10 sm:[&_.border-dashed]:py-14",
+  "[&_.border-dashed>svg]:h-12 [&_.border-dashed>svg]:w-12 [&_.border-dashed>svg]:text-lm-accent",
+  "[&_.border-dashed>p:first-of-type]:text-lg [&_.border-dashed>p:first-of-type]:text-lm-strong",
+  // tlačidlá v štýle webu
+  "[&_.border-dashed_button]:min-h-[44px] [&_.border-dashed_button]:rounded-full [&_.border-dashed_button]:px-6",
+  "[&_.border-dashed_button]:focus-visible:outline-2 [&_.border-dashed_button]:focus-visible:outline-offset-2 [&_.border-dashed_button]:focus-visible:outline-lm-accent",
+  "[&>div>div>button]:min-h-[44px] [&>div>div>button]:rounded-full [&>div>div>button]:px-6",
+  // vložený text, výsledky a nálezy
+  "[&_textarea]:rounded-xl [&_textarea]:border-lm-border-strong [&_textarea]:bg-lm-surface",
+  "[&_section]:space-y-4 [&_section_.rounded-xl]:rounded-2xl [&_section_dl]:p-5",
+  "[&_[role=tablist]_button]:rounded-full",
+].join(" ");
+
 function KontrolaEfakturyVerejna() {
   const { t } = useT();
+  const kontroly = [
+    "Dobre formovaný XML a správny koreň — UBL 2.1 Invoice alebo CreditNote.",
+    "Povinné údaje podľa EN 16931: číslo, dátum, typ dokladu, mena, predávajúci, kupujúci, riadky a sumy.",
+    "Výpočty: súčet riadkov, suma bez DPH a s DPH, suma na úhradu a rozpis DPH podľa kategórií (S, Z, E, AE, K, G, O).",
+    "Pravidlá Peppol BIS Billing 3.0: elektronická adresa so schémou, formát dátumov, kódy mien, krajín a merných jednotiek.",
+    "Slovenská eFaktúra: adresa 0245 s DIČ, tvar IČ DPH a IČO, sadzby DPH a pôvodná faktúra pri dobropise.",
+  ];
   return (
     <MarketingShell>
-      <section className="mx-auto max-w-4xl px-4 pb-8 pt-10 sm:px-6">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("Kontrola e-faktúry")}</h1>
-        <p className="mt-3 max-w-2xl text-muted-foreground">
-          {t(
-            "Od 1. 1. 2027 posielajú slovenskí platitelia DPH faktúry ako XML cez sieť Peppol. Nahrajte svoj súbor a zistite, či prejde — s vysvetlením každej chyby a odkazom na pravidlo.",
-          )}
-        </p>
-        <p className="mt-3 inline-flex items-center gap-2 text-sm text-muted-foreground">
-          <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
+      <PageHero
+        icon={FileCheck2}
+        title={t("Kontrola e-faktúry")}
+        lead={t(
+          "Od 1. 1. 2027 posielajú slovenskí platitelia DPH faktúry ako XML cez sieť Peppol. Nahrajte svoj súbor a zistite, či prejde — s vysvetlením každej chyby a odkazom na pravidlo.",
+        )}
+        className="pb-8 md:pb-12"
+      >
+        <p className="lm-mono mt-1 inline-flex items-center gap-2 text-xs text-lm-muted">
+          <ShieldCheck aria-hidden="true" className="h-4 w-4 shrink-0 text-lm-accent" />
           {t("Zadarmo a bez registrácie. Súbor sa nikam neodosiela ani neukladá.")}
         </p>
-      </section>
+      </PageHero>
 
-      <section className="mx-auto max-w-4xl px-4 pb-10 sm:px-6">
-        <KontrolaEfaktury maxVelkost={MAX_VELKOST_VEREJNA} />
-      </section>
-
-      <section className="mx-auto max-w-4xl px-4 pb-10 sm:px-6">
-        <h2 className="text-xl font-semibold">{t("Čo kontrolujeme")}</h2>
-        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
-          <li>{t("Dobre formovaný XML a správny koreň — UBL 2.1 Invoice alebo CreditNote.")}</li>
-          <li>
-            {t(
-              "Povinné údaje podľa EN 16931: číslo, dátum, typ dokladu, mena, predávajúci, kupujúci, riadky a sumy.",
-            )}
-          </li>
-          <li>
-            {t(
-              "Výpočty: súčet riadkov, suma bez DPH a s DPH, suma na úhradu a rozpis DPH podľa kategórií (S, Z, E, AE, K, G, O).",
-            )}
-          </li>
-          <li>
-            {t(
-              "Pravidlá Peppol BIS Billing 3.0: elektronická adresa so schémou, formát dátumov, kódy mien, krajín a merných jednotiek.",
-            )}
-          </li>
-          <li>
-            {t(
-              "Slovenská eFaktúra: adresa 0245 s DIČ, tvar IČ DPH a IČO, sadzby DPH a pôvodná faktúra pri dobropise.",
-            )}
-          </li>
-        </ul>
-      </section>
-
-      <section className="mx-auto max-w-4xl px-4 pb-16 sm:px-6">
-        <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 sm:flex-row sm:items-center">
-          <div className="min-w-0 flex-1">
-            <h2 className="font-semibold">{t("Nechcete XML riešiť vôbec?")}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t(
-                "Faktero vystaví eFaktúru správne samo, odošle ju cez Peppol a prijaté faktúry vám zaeviduje. Kontrola e-faktúry je v aplikácii k dispozícii aj pre väčšie súbory.",
-              )}
-            </p>
-          </div>
-          <Link
-            to="/registracia"
-            className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
-          >
-            {t("Vyskúšať 30 dní zadarmo")} <ArrowRight className="h-4 w-4" />
-          </Link>
+      <Section padding="none" className="pb-16 md:pb-20" containerClassName="max-w-[880px]">
+        <div className={OBAL_KONTROLY}>
+          <KontrolaEfaktury maxVelkost={MAX_VELKOST_VEREJNA} />
         </div>
-      </section>
+      </Section>
+
+      <Section padding="none" className="pb-16 md:pb-20" containerClassName="max-w-[880px]">
+        <SectionHeading
+          align="left"
+          title={t("Čo kontrolujeme")}
+          titleClassName="text-[28px]! md:text-[36px]!"
+        />
+        <ul className="mt-8 grid gap-2.5">
+          {kontroly.map((x) => (
+            <li
+              key={x}
+              className="lm-card flex gap-3 rounded-xl px-4 py-3.5 text-[15px] leading-snug text-lm-soft"
+            >
+              <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-lm-accent" />
+              <span>{t(x)}</span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section padding="none" className="pb-20 md:pb-[120px]" containerClassName="max-w-[880px]">
+        <CtaBand
+          title={t("Nechcete XML riešiť vôbec?")}
+          text={t(
+            "Faktero vystaví eFaktúru správne samo, odošle ju cez Peppol a prijaté faktúry vám zaeviduje. Kontrola e-faktúry je v aplikácii k dispozícii aj pre väčšie súbory.",
+          )}
+          actions={
+            <ButtonLink to="/registracia">
+              {t("Vyskúšať 30 dní zadarmo")} <ArrowRight aria-hidden="true" className="h-4 w-4" />
+            </ButtonLink>
+          }
+        />
+      </Section>
     </MarketingShell>
   );
 }

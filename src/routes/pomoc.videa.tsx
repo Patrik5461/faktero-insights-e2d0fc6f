@@ -1,9 +1,15 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { BookOpen, Clock, Mail } from "lucide-react";
 import { preloz } from "@/lib/i18n/jazyk";
 import { MarketingShell } from "@/components/faktero/MarketingShell";
 import { useT } from "@/lib/i18n/useT";
-import { VideoNavodPlayer } from "@/components/faktero/VideoNavodPlayer";
-import { VIDEO_NAVODY, videoJsonLd } from "@/lib/faktero/video-navody";
+import {
+  VIDEO_NAVODY,
+  formatDuration,
+  videoJsonLd,
+  type VideoNavod,
+} from "@/lib/faktero/video-navody";
+import { ButtonAnchor, CardGrid, CtaBand, PageHero, Section } from "@/components/landing/web";
 
 export const Route = createFileRoute("/pomoc/videa")({
   head: ({ match }) => ({
@@ -29,49 +35,90 @@ export const Route = createFileRoute("/pomoc/videa")({
   component: Page,
 });
 
+/**
+ * Karta videa v štýle webu. Prehrávač je ten istý ako `VideoNavodPlayer`
+ * (natívne ovládanie, sťahuje sa až po prehratí), len zabalený do `.lm-card`.
+ */
+function VideoKarta({ video }: { video: VideoNavod }) {
+  const { t } = useT();
+  return (
+    <li id={video.slug} className="lm-card flex min-w-0 scroll-mt-24 flex-col overflow-hidden rounded-2xl">
+      <video
+        controls
+        preload="none"
+        playsInline
+        poster={video.posterUrl}
+        className="aspect-video w-full bg-black"
+        aria-label={t("Video návod: {nazov}", { nazov: t(video.title) })}
+      >
+        <source src={video.videoUrl} type="video/mp4" />
+        {t("Váš prehliadač nevie prehrať video.")}{" "}
+        <a href={video.videoUrl}>{t("Stiahnuť video")}</a>.
+      </video>
+      <div className="flex flex-1 flex-col gap-2.5 p-5 sm:p-6">
+        <div className="flex items-start gap-3">
+          <h2 className="lm-plain min-w-0 flex-1 text-[17px] leading-snug tracking-[-0.01em] text-lm-strong">
+            {t(video.title)}
+          </h2>
+          <span className="lm-mono inline-flex shrink-0 items-center gap-1 pt-0.5 text-xs text-lm-muted">
+            <Clock aria-hidden="true" className="h-3.5 w-3.5" />
+            {formatDuration(video.durationSeconds)}
+          </span>
+        </div>
+        <p className="text-sm leading-[1.55] text-lm-muted">{t(video.description)}</p>
+        <p className="mt-auto pt-1 text-sm text-lm-muted">
+          {t("Podrobný písaný návod nájdete v časti")}{" "}
+          <a
+            href={video.helpPath}
+            className="inline-flex items-center gap-1 font-medium text-lm-accent underline-offset-2 hover:underline"
+          >
+            <BookOpen aria-hidden="true" className="h-3.5 w-3.5" />
+            {t(video.helpLabel)}
+          </a>
+          .
+        </p>
+      </div>
+    </li>
+  );
+}
+
 function Page() {
   const { t } = useT();
   return (
     <MarketingShell>
-      <div className="mx-auto max-w-5xl px-4 py-16">
-        <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
-          <Link to="/pomoc" className="hover:underline">
-            {t("Pomoc")}
-          </Link>
-        </p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight">{t("Video návody")}</h1>
-        <p className="mt-2 max-w-2xl text-muted-foreground">
-          {t(
-            "Krátke videá, v ktorých vám krok za krokom ukážeme, ako vo Faktere urobiť bežné veci. Každé má slovenský komentár aj titulky.",
-          )}
-        </p>
+      <PageHero
+        breadcrumbs={[{ label: t("Pomoc"), href: "/pomoc" }, { label: t("Video návody") }]}
+        eyebrow={t("Pomoc")}
+        title={t("Video návody")}
+        lead={t(
+          "Krátke videá, v ktorých vám krok za krokom ukážeme, ako vo Faktere urobiť bežné veci. Každé má slovenský komentár aj titulky.",
+        )}
+      />
 
-        <div className="mt-10 grid gap-8 md:grid-cols-2">
+      <Section padding="none">
+        <CardGrid cols={2} as="ul">
           {VIDEO_NAVODY.map((v) => (
-            <section key={v.slug} id={v.slug} className="scroll-mt-24">
-              <VideoNavodPlayer video={v} />
-              <p className="mt-3 text-sm text-muted-foreground">
-                {t(v.description)} {t("Podrobný písaný návod nájdete v časti")}{" "}
-                <Link to={v.helpPath} className="text-primary underline">
-                  {t(v.helpLabel)}
-                </Link>
-                .
-              </p>
-            </section>
+            <VideoKarta key={v.slug} video={v} />
           ))}
-        </div>
+        </CardGrid>
+      </Section>
 
-        <div className="mt-12 rounded-xl border border-border bg-card p-5 text-sm">
-          <p className="font-semibold">{t("Chýba vám návod?")}</p>
-          <p className="mt-1 text-muted-foreground">
-            {t("Napíšte nám na")}{" "}
-            <a href="mailto:info@faktero.sk" className="text-primary underline">
-              info@faktero.sk
-            </a>
-            {t(", k čomu by sa vám video hodilo. Nové pribúdajú postupne.")}
-          </p>
-        </div>
-      </div>
+      <Section padding="tight" className="pb-20 md:pb-[120px]">
+        <CtaBand
+          title={t("Chýba vám návod?")}
+          text={
+            <>
+              {t("Napíšte nám na")} info@faktero.sk
+              {t(", k čomu by sa vám video hodilo. Nové pribúdajú postupne.")}
+            </>
+          }
+          actions={
+            <ButtonAnchor href="mailto:info@faktero.sk">
+              <Mail aria-hidden="true" className="h-4 w-4" /> info@faktero.sk
+            </ButtonAnchor>
+          }
+        />
+      </Section>
     </MarketingShell>
   );
 }

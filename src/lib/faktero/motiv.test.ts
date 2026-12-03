@@ -130,10 +130,16 @@ describe("motív", () => {
 });
 
 describe("úvodná stránka je predvolene tmavá (FAK-675)", () => {
-  it("bez voľby je úvod tmavý, inde podľa systému; výslovná voľba platí všade", async () => {
+  it("bez voľby je verejný web tmavý, appka podľa systému; výslovná voľba platí všade", async () => {
     const { motivStranky } = await import("./motiv");
     expect(motivStranky("system", false, "/")).toBe("tmavy");
-    expect(motivStranky("system", false, "/cennik")).toBe("svetly");
+    expect(motivStranky("system", false, "/cennik")).toBe("tmavy");
+    expect(motivStranky("system", false, "/pomoc/faktury")).toBe("tmavy");
+    expect(motivStranky("system", false, "/prihlasenie")).toBe("svetly");
+    expect(motivStranky("system", false, "/faktury")).toBe("svetly");
+    expect(motivStranky("system", false, "/faktura/abc")).toBe("svetly");
+    expect(motivStranky("system", false, "/cennikx")).toBe("svetly");
+    expect(motivStranky("svetly", false, "/cennik")).toBe("svetly");
     expect(motivStranky("svetly", true, "/")).toBe("svetly");
     expect(motivStranky("tmavy", false, "/cennik")).toBe("tmavy");
   });

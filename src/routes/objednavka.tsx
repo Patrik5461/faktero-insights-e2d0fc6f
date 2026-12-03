@@ -1,8 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { MarketingShell } from "@/components/faktero/MarketingShell";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Check,
   Crown,
@@ -20,6 +18,8 @@ import { useT } from "@/lib/i18n/useT";
 import { preloz } from "@/lib/i18n/jazyk";
 import { kanonicka } from "@/lib/faktero/kanonicka";
 import { MastercardZnacka } from "@/components/faktero/MastercardZnacka";
+import { cn } from "@/lib/utils";
+import { Callout, Card, IconBadge, Mono, PageHero, Pill, Section } from "@/components/landing/web";
 
 export const Route = createFileRoute("/objednavka")({
   head: ({ match }) => {
@@ -138,196 +138,214 @@ function ObjednavkaPage() {
 
   return (
     <MarketingShell>
-      <section className="border-b border-border/60 bg-gradient-to-b from-primary/5 to-transparent">
-        <div className="mx-auto max-w-6xl px-6 py-16 text-center">
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-            {t("Objednávka")}
-          </p>
-          <h1 className="mt-3 text-4xl font-bold tracking-tight md:text-5xl">
-            {t("Aktivujte si Faktero")}
-          </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-lg text-muted-foreground">
-            {t("Vyberte si plán a začnite fakturovať. Platba cez GoPay — bezpečne a okamžite.")}
-          </p>
-        </div>
-      </section>
+      <PageHero
+        eyebrow={t("Objednávka")}
+        title={t("Aktivujte si Faktero")}
+        lead={t("Vyberte si plán a začnite fakturovať. Platba cez GoPay — bezpečne a okamžite.")}
+      />
 
-      <section className="mx-auto max-w-5xl px-6 py-12">
-        {/* Plan selection */}
-        <div className="grid gap-6 md:grid-cols-2">
+      <Section padding="none" className="pb-20 md:pb-[120px]" containerClassName="max-w-[900px]">
+        {/* Výber plánu — vybraný má gradientový rámik ako zvýraznený plán na úvode */}
+        <div className="grid items-stretch gap-4 md:grid-cols-2">
           {PLANS.map((p) => {
             const Icon = p.icon;
             const isSelected = selectedSlug === p.slug;
             return (
-              <Card
+              <div
                 key={p.slug}
-                className={`flex cursor-pointer flex-col transition-all ${
-                  isSelected
-                    ? "border-primary ring-1 ring-primary/30 shadow-lg"
-                    : "border-border bg-card hover:border-primary/30"
-                }`}
-                onClick={() => setSelectedSlug(p.slug)}
+                className={cn(
+                  "rounded-3xl p-px transition-shadow",
+                  isSelected && "shadow-[0_20px_80px_rgba(67,224,140,0.18)]",
+                )}
+                style={{
+                  background: isSelected
+                    ? "linear-gradient(180deg, var(--lm-mint), color-mix(in srgb, var(--lm-mint) 10%, transparent))"
+                    : "transparent",
+                }}
               >
-                <CardHeader>
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary">
-                        <Icon className="h-4 w-4" />
-                      </span>
-                      <CardTitle className="text-lg">{t(p.name)}</CardTitle>
+                <article
+                  className={cn(
+                    "flex h-full cursor-pointer flex-col gap-[22px] p-7 transition-colors md:p-8",
+                    isSelected
+                      ? "rounded-[23px] bg-lm-surface-mint"
+                      : "lm-card rounded-3xl hover:border-lm-mint/40",
+                  )}
+                  onClick={() => setSelectedSlug(p.slug)}
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <IconBadge icon={Icon} size="sm" />
+                        <h2 className="lm-plain text-xl text-lm-strong">{t(p.name)}</h2>
+                      </div>
+                      {p.featured && (
+                        <Mono className="rounded-full bg-lm-mint/[0.14] px-2.5 py-[5px] text-[11px] uppercase tracking-[0.06em] text-lm-accent">
+                          {t("Najobľúbenejšie")}
+                        </Mono>
+                      )}
                     </div>
-                    {p.featured && (
-                      <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-medium text-primary-foreground">
-                        {t("Najobľúbenejšie")}
-                      </span>
-                    )}
+                    <p className="mt-2 text-sm text-lm-muted-2">{t(p.tagline)}</p>
                   </div>
-                  <div className="mt-3 flex items-baseline gap-1">
-                    <span className="text-4xl font-bold tracking-tight">{p.price}</span>
-                    <span className="text-sm text-muted-foreground">{t(p.period)}</span>
+                  <div>
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                      <Mono className="text-[44px] font-semibold leading-none tracking-[-0.04em] md:text-[52px]">
+                        {p.price}
+                      </Mono>
+                      <span className="text-lm-muted-2">{t(p.period)}</span>
+                    </div>
+                    <p className="mt-2 text-xs text-lm-muted-2">
+                      {t("S DPH 23 %:")}{" "}
+                      <Mono className="font-medium text-lm-text">{p.priceVat}</Mono>
+                    </p>
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {t("S DPH 23 %:")}{" "}
-                    <span className="font-medium text-foreground">{p.priceVat}</span>
-                  </p>
-                  <p className="mt-2 text-sm text-muted-foreground">{t(p.tagline)}</p>
-                </CardHeader>
-                <CardContent className="flex flex-1 flex-col">
-                  <ul className="space-y-2 text-sm">
+                  <ul className="flex flex-col gap-[11px] text-[15px] text-lm-soft">
                     {p.features.map((f) => (
-                      <li key={f} className="flex gap-2">
-                        <Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+                      <li key={f} className="flex items-start gap-2">
+                        <Check aria-hidden="true" className="mt-[3px] h-4 w-4 shrink-0 text-lm-accent" />
                         <span>{t(f)}</span>
                       </li>
                     ))}
                   </ul>
                   {/* mt-auto: tlačidlá oboch kariet stoja na rovnakej výške */}
-                  <div className="mt-auto pt-5">
-                    <Button
-                      variant={isSelected ? "default" : "outline"}
-                      className="w-full"
+                  <div className="mt-auto">
+                    <button
+                      type="button"
+                      aria-pressed={isSelected}
+                      className={cn("w-full", isSelected ? "lm-btn-primary" : "lm-btn-secondary")}
                       onClick={(e) => {
                         e.stopPropagation();
                         setSelectedSlug(p.slug);
                       }}
                     >
+                      {isSelected ? <Check aria-hidden="true" className="h-4 w-4" /> : null}
                       {t(isSelected ? "Vybraté" : "Vybrať tento plán")}
-                    </Button>
+                    </button>
                   </div>
-                </CardContent>
-              </Card>
+                </article>
+              </div>
             );
           })}
         </div>
 
-        {/* Summary + CTA */}
-        <Card className="mt-8 border-primary/20 bg-primary/5">
-          <CardContent className="p-6">
-            <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-              <div>
-                <h2 className="text-lg font-semibold">
-                  {t("Vybratý plán:")} {t(selectedPlan.name)}
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  {t("{cena} / mesiac ({sDph} s DPH)", {
-                    cena: selectedPlan.price,
-                    sDph: selectedPlan.priceVat,
-                  })}
-                </p>
-              </div>
-              <Button
-                size="lg"
-                className="w-full md:w-auto gap-2"
-                onClick={activate}
-                disabled={busy || authLoading}
+        {/* Súhrn objednávky + CTA */}
+        <section
+          aria-labelledby="suhrn-objednavky"
+          className="relative mt-8 overflow-hidden rounded-3xl border border-lm-mint/25 bg-lm-surface-mint p-6 md:p-8"
+        >
+          <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+            <div className="min-w-0">
+              <h2
+                id="suhrn-objednavky"
+                className="lm-plain text-xl leading-tight tracking-[-0.02em] text-lm-strong md:text-2xl"
               >
-                {authLoading ? (
-                  <RefreshCw className="h-4 w-4 animate-spin" />
-                ) : (
-                  <>
-                    {t("Aktivovať plán")} <ArrowRight className="h-4 w-4" />
-                  </>
-                )}
-              </Button>
+                {t("Vybratý plán:")} {t(selectedPlan.name)}
+              </h2>
+              <p className="mt-1.5 text-sm text-lm-muted">
+                {t("{cena} / mesiac ({sDph} s DPH)", {
+                  cena: selectedPlan.price,
+                  sDph: selectedPlan.priceVat,
+                })}
+              </p>
             </div>
-          </CardContent>
-        </Card>
-
-        {/* Recurring payment info box */}
-        <div className="mt-6 flex items-start gap-3 rounded-xl border border-blue-500/30 bg-blue-500/10 p-4 text-sm text-blue-900 dark:text-blue-100">
-          <Info className="mt-0.5 h-5 w-5 shrink-0 text-blue-600 dark:text-blue-300" />
-          <div className="space-y-1">
-            <p className="font-medium">{t("Opakované platby")}</p>
-            <p>
-              {t(
-                "Predplatné sa automaticky obnovuje každý mesiac. Platba je spracovaná cez GoPay (Visa/Mastercard). Zrušiť môžete kedykoľvek v nastaveniach účtu alebo emailom na",
-              )}{" "}
-              <a href={`mailto:${LEGAL_COMPANY.email}`} className="underline">
-                {LEGAL_COMPANY.email}
-              </a>
-              .
-            </p>
+            <button
+              type="button"
+              className="lm-btn-primary w-full disabled:cursor-not-allowed disabled:opacity-60 md:w-auto"
+              onClick={activate}
+              disabled={busy || authLoading}
+            >
+              {authLoading ? (
+                <RefreshCw aria-hidden="true" className="h-4 w-4 animate-spin" />
+              ) : (
+                <>
+                  {t("Aktivovať plán")} <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                </>
+              )}
+            </button>
           </div>
-        </div>
+        </section>
 
-        {/* Trust / payment badges */}
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <span className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground">
-            <CreditCard className="h-3.5 w-3.5" /> {t("GoPay")}
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-semibold text-[#1a1f71]">
-            {t("VISA")}
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-semibold">
+        {/* Opakované platby */}
+        <Callout className="mt-6" tone="mint" icon={Info} title={t("Opakované platby")}>
+          {t(
+            "Predplatné sa automaticky obnovuje každý mesiac. Platba je spracovaná cez GoPay (Visa/Mastercard). Zrušiť môžete kedykoľvek v nastaveniach účtu alebo emailom na",
+          )}{" "}
+          <a
+            href={`mailto:${LEGAL_COMPANY.email}`}
+            className="text-lm-accent underline underline-offset-2"
+          >
+            {LEGAL_COMPANY.email}
+          </a>
+          .
+        </Callout>
+
+        {/* Platobné značky */}
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
+          <Pill>
+            <CreditCard aria-hidden="true" className="h-3.5 w-3.5" /> {t("GoPay")}
+          </Pill>
+          <Pill>{t("VISA")}</Pill>
+          <Pill className="normal-case tracking-normal">
             <MastercardZnacka />
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground">
-            <Lock className="h-3.5 w-3.5" /> {t("3-D Secure")}
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground">
-            <ShieldCheck className="h-3.5 w-3.5" /> {t("Údaje karty spracúva GoPay")}
-          </span>
+          </Pill>
+          <Pill>
+            <Lock aria-hidden="true" className="h-3.5 w-3.5" /> {t("3-D Secure")}
+          </Pill>
+          <Pill tone="mint">
+            <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5" /> {t("Údaje karty spracúva GoPay")}
+          </Pill>
         </div>
 
-        {/* Legal links */}
-        <div className="mt-8 rounded-xl border border-border bg-card p-5 text-xs text-muted-foreground space-y-2">
+        {/* Právne odkazy */}
+        <Card className="mt-8 space-y-2 rounded-2xl p-5 text-sm leading-relaxed text-lm-muted">
           <p>
-            <strong className="text-foreground">{t("Ceny a DPH:")}</strong>{" "}
+            <strong className="text-lm-strong">{t("Ceny a DPH:")}</strong>{" "}
             {t("Uvedené ceny sú bez DPH. Prevádzkovateľ je platca DPH; k cene sa uplatňuje sadzba")}{" "}
-            <strong>23 %</strong>{" "}
+            <strong className="text-lm-strong">23 %</strong>{" "}
             {t("(Starter 9 € → 11,07 € s DPH; Premium 19 € → 23,37 € s DPH).")}
           </p>
           <p>
-            <strong className="text-foreground">{t("Automatické obnovenie:")}</strong>{" "}
+            <strong className="text-lm-strong">{t("Automatické obnovenie:")}</strong>{" "}
             {t(
               "Predplatné sa po skončení obdobia automaticky obnovuje, kým ho nezrušíte. Zrušiť môžete kedykoľvek — prístup ostáva do konca zaplateného obdobia.",
             )}
           </p>
           <p>
             {t("Kliknutím na „Aktivovať plán“ potvrdzujete súhlas s")}{" "}
-            <Link to="/pravne/obchodne-podmienky" target="_blank" className="underline">
+            <Link
+              to="/pravne/obchodne-podmienky"
+              target="_blank"
+              className="text-lm-accent underline underline-offset-2"
+            >
               {t("Obchodnými podmienkami")}
             </Link>
             ,{" "}
-            <Link to="/pravne/opakovane-platby" target="_blank" className="underline">
+            <Link
+              to="/pravne/opakovane-platby"
+              target="_blank"
+              className="text-lm-accent underline underline-offset-2"
+            >
               {t("podmienkami opakovaných platieb")}
             </Link>{" "}
             {t("a")}{" "}
-            <Link to="/pravne/gopay-podmienky" target="_blank" className="underline">
+            <Link
+              to="/pravne/gopay-podmienky"
+              target="_blank"
+              className="text-lm-accent underline underline-offset-2"
+            >
               {t("GoPay podmienkami")}
             </Link>
             .
           </p>
-        </div>
+        </Card>
 
-        <p className="mt-6 text-center text-sm text-muted-foreground">
+        <p className="mt-6 text-center text-sm text-lm-muted">
           {t("Máte otázky?")}{" "}
-          <Link to="/kontakt" className="underline">
+          <Link to="/kontakt" className="text-lm-accent underline underline-offset-2">
             {t("Kontaktujte nás")}
           </Link>
           .
         </p>
-      </section>
+      </Section>
     </MarketingShell>
   );
 }

@@ -1,8 +1,19 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import {
+  Cookie,
+  CreditCard,
+  FileLock2,
+  FileText,
+  MessageSquareWarning,
+  Repeat,
+  ShieldCheck,
+  Zap,
+} from "lucide-react";
 import { MarketingShell } from "@/components/faktero/MarketingShell";
 import { useT } from "@/lib/i18n/useT";
 import { preloz } from "@/lib/i18n/jazyk";
 import { kanonicka } from "@/lib/faktero/kanonicka";
+import { CardGrid, LinkCard, PageHero, Section } from "@/components/landing/web";
 
 export const Route = createFileRoute("/pravne/")({
   head: ({ match }) => ({
@@ -24,37 +35,49 @@ export const Route = createFileRoute("/pravne/")({
 const ITEMS = [
   {
     to: "/pravne/obchodne-podmienky",
+    icon: FileText,
     label: "Obchodné podmienky",
     desc: "Pravidlá používania služby Faktero.",
   },
   {
     to: "/pravne/gdpr",
+    icon: ShieldCheck,
     label: "GDPR — Ochrana osobných údajov",
     desc: "Aké údaje spracúvame a prečo.",
   },
   {
     to: "/pravne/spracovanie-udajov",
+    icon: FileLock2,
     label: "Zmluva o spracúvaní osobných údajov",
     desc: "Podmienky podľa čl. 28 GDPR a zoznam subdodávateľov.",
   },
   {
     to: "/pravne/reklamacny-poriadok",
+    icon: MessageSquareWarning,
     label: "Reklamačný poriadok",
     desc: "Ako podať reklamáciu a lehoty.",
   },
   {
     to: "/pravne/gopay-podmienky",
+    icon: CreditCard,
     label: "GoPay podmienky",
     desc: "Ako fungujú online platby cez GoPay.",
   },
-  { to: "/pravne/cookies", label: "Cookies", desc: "Používanie cookies a lokálneho úložiska." },
+  {
+    to: "/pravne/cookies",
+    icon: Cookie,
+    label: "Cookies",
+    desc: "Používanie cookies a lokálneho úložiska.",
+  },
   {
     to: "/pravne/tesla-podmienky",
+    icon: Zap,
     label: "Tesla Fleet API",
     desc: "Podmienky pripojenia Tesla vozidiel.",
   },
   {
     to: "/pravne/opakovane-platby",
+    icon: Repeat,
     label: "Opakované platby",
     desc: "Podmienky opakovaných platieb za predplatné.",
   },
@@ -64,27 +87,26 @@ function Page() {
   const { t } = useT();
   return (
     <MarketingShell>
-      <div className="mx-auto max-w-4xl px-4 py-16">
-        <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
-          {t("Právne")}
-        </p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight">{t("Právne dokumenty")}</h1>
-        <p className="mt-2 text-muted-foreground">
-          {t("Všetky pravidlá, ktorými sa riadi používanie Faktera.")}
-        </p>
-        <div className="mt-8 grid gap-3 sm:grid-cols-2">
+      <PageHero
+        eyebrow={t("Právne")}
+        title={t("Právne dokumenty")}
+        lead={t("Všetky pravidlá, ktorými sa riadi používanie Faktera.")}
+      />
+      <Section padding="none" className="pb-20 md:pb-[120px]" containerClassName="max-w-[960px]">
+        <CardGrid cols={2} as="ul">
           {ITEMS.map((i) => (
-            <Link
+            <LinkCard
               key={i.to}
-              to={i.to}
-              className="rounded-xl border border-border bg-card p-5 hover:border-emerald-500/50 hover:shadow-sm transition"
-            >
-              <div className="font-semibold">{t(i.label)}</div>
-              <div className="mt-1 text-sm text-muted-foreground">{t(i.desc)}</div>
-            </Link>
+              as="li"
+              href={i.to}
+              icon={i.icon}
+              headingAs="h2"
+              title={t(i.label)}
+              summary={t(i.desc)}
+            />
           ))}
-        </div>
-      </div>
+        </CardGrid>
+      </Section>
     </MarketingShell>
   );
 }

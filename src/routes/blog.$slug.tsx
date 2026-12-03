@@ -1,8 +1,19 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Calendar, Clock } from "lucide-react";
+import { createFileRoute, notFound } from "@tanstack/react-router";
+import { ArrowRight, Clock } from "lucide-react";
+import {
+  ButtonAnchor,
+  ButtonLink,
+  CardGrid,
+  CtaBand,
+  LinkCard,
+  PageHero,
+  TocNav,
+} from "@/components/landing/web";
+import { ZAVER_CTA } from "@/content/landing";
 import { MarketingShell } from "@/components/faktero/MarketingShell";
 import { BlogBlock } from "@/components/faktero/MarketingSectionPage";
 import { getPost, postsByDate } from "@/lib/faktero/blog-content";
+import type { ContentBlock } from "@/lib/faktero/marketing-content";
 import { BlogCover } from "@/components/faktero/BlogCover";
 import { preloz, type Jazyk, lokalJazyka } from "@/lib/i18n/jazyk";
 import { useT } from "@/lib/i18n/useT";
@@ -39,6 +50,26 @@ function datum(iso: string, jazyk: Jazyk): string {
   });
 }
 
+/** Kotva z nadpisu (slovenský text, aby bola rovnaká vo všetkých jazykoch). */
+function kotva(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+}
+
+function nadpisBloku(b: ContentBlock): string | undefined {
+  if (b.type === "section") return b.title;
+  if (b.type === "bullets") return b.title;
+  return undefined;
+}
+
+/** Obsah článku sa ukáže až od toľkých nadpisov — krátky článok ho nepotrebuje. */
+const OBSAH_OD = 4;
+
 function ClanokPage() {
   const { t, jazyk } = useT();
   const { slug } = Route.useParams();
@@ -46,84 +77,137 @@ function ClanokPage() {
   if (!clanok) return null;
   const dalsie = postsByDate()
     .filter((p) => p.slug !== slug)
-    .slice(0, 2);
+    .slice(0, 3);
+
+  const pouzite = new Set<string>();
+  const kotvy = clanok.blocks.map((b) => {
+    const n = nadpisBloku(b);
+    if (!n) return undefined;
+    let id = kotva(n) || "cast";
+    for (let k = 2; pouzite.has(id); k++) id = `${kotva(n)}-${k}`;
+    pouzite.add(id);
+    return id;
+  });
+  const obsah = clanok.blocks.flatMap((b, i) => {
+    const n = nadpisBloku(b);
+    const id = kotvy[i];
+    return n && id ? [{ id, label: t(n) }] : [];
+  });
+  const sObsahom = obsah.length >= OBSAH_OD;
 
   return (
     <MarketingShell>
-      <section className="border-b border-border/60 bg-gradient-to-b from-primary/5 to-transparent">
-        <div className="mx-auto max-w-3xl px-6 py-14 md:py-16">
-          <Link
-            to="/blog"
-            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> Blog
-          </Link>
-          <h1 className="mt-5 text-3xl font-bold tracking-tight md:text-4xl">{t(clanok.title)}</h1>
-          <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5" /> {datum(clanok.date, jazyk)}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5" /> {t("{n} min čítania", { n: clanok.minuty })}
-            </span>
-          </div>
-        </div>
-      </section>
+      <PageHero
+        align="left"
+        size="md"
+        containerClassName="max-w-[1040px]"
+        breadcrumbs={[{ label: "Blog", href: "/blog" }, { label: t(clanok.title) }]}
+        eyebrow={
+          <>
+            Blog · <time dateTime={clanok.date}>{datum(clanok.date, jazyk)}</time>
+          </>
+        }
+        title={t(clanok.title)}
+        lead={t(clanok.excerpt)}
+      >
+        <p className="lm-mono inline-flex items-center gap-1.5 text-xs text-lm-muted-2">
+          <Clock aria-hidden="true" className="h-3.5 w-3.5" />
+          {t("{n} min čítania", { n: clanok.minuty })}
+        </p>
+      </PageHero>
 
-      <div className="mx-auto max-w-3xl px-6 pt-8">
-        <div className="overflow-hidden rounded-2xl border border-border">
-          <BlogCover icon={clanok.ikona} odtien={clanok.odtien} vysoka />
-        </div>
-      </div>
+      <div className="lm-container max-w-[1040px] pb-20 md:pb-[120px]">
+        <div
+          className={
+            sObsahom ? "lg:grid lg:grid-cols-[minmax(0,720px)_240px] lg:gap-14" : undefined
+          }
+        >
+          <article className="min-w-0 max-w-[720px]">
+            <div className="lm-card overflow-hidden rounded-2xl">
+              <BlogCover icon={clanok.ikona} odtien={clanok.odtien} vysoka />
+            </div>
 
-      <article className="mx-auto max-w-3xl px-6 py-12">
-        <div className="flex flex-col gap-8">
-          {clanok.blocks.map((b, i) => (
-            <BlogBlock key={i} block={b} />
-          ))}
-        </div>
+            {sObsahom ? (
+              <TocNav className="mt-8 lg:hidden" title={t("Obsah")} items={obsah} />
+            ) : null}
 
-        <div className="mt-12 flex flex-wrap gap-3 border-t border-border pt-8">
-          <Link
-            to="/registracia"
-            className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90"
-          >
-            {t("Vyskúšať Faktero zdarma")} <ArrowRight className="h-4 w-4" />
-          </Link>
-          <Link
-            to="/blog"
-            className="inline-flex items-center gap-2 rounded-md border border-border bg-background px-5 py-2.5 text-sm font-medium hover:bg-secondary"
-          >
-            {t("Ďalšie články")}
-          </Link>
+            <div className="mt-10 flex flex-col gap-10">
+              {clanok.blocks.map((b, i) => (
+                <div key={i} id={kotvy[i]} className={kotvy[i] ? "scroll-mt-28" : undefined}>
+                  <BlogBlock block={b} />
+                </div>
+              ))}
+            </div>
+          </article>
+
+          {sObsahom ? (
+            <aside className="hidden lg:block">
+              <TocNav
+                className="sticky top-28 max-h-[calc(100vh-8rem)] overflow-y-auto"
+                title={t("Obsah")}
+                items={obsah}
+              />
+            </aside>
+          ) : null}
         </div>
 
         {dalsie.length > 0 && (
-          <div className="mt-12">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              {t("Čítajte ďalej")}
-            </h2>
-            <ul className="mt-4 grid gap-4 md:grid-cols-2">
+          <section
+            aria-labelledby="citajte-dalej"
+            className="mt-20 border-t border-lm-border pt-12"
+          >
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <h2
+                id="citajte-dalej"
+                className="lm-plain text-[24px] leading-tight tracking-[-0.03em] text-lm-strong md:text-[28px]"
+              >
+                {t("Čítajte ďalej")}
+              </h2>
+              <ButtonAnchor href="/blog" variant="secondary" className="min-h-10! px-4! text-sm!">
+                {t("Ďalšie články")}
+              </ButtonAnchor>
+            </div>
+            <CardGrid cols={3} as="ul" className="mt-6">
               {dalsie.map((p) => (
-                <li key={p.slug}>
-                  <Link
-                    to="/blog/$slug"
-                    params={{ slug: p.slug }}
-                    className="block h-full overflow-hidden rounded-2xl border border-border bg-card transition hover:border-primary/40"
-                  >
-                    <BlogCover icon={p.ikona} odtien={p.odtien} />
-                    <div className="p-5">
-                      <div className="text-xs text-muted-foreground">{datum(p.date, jazyk)}</div>
-                      <div className="mt-2 font-semibold">{t(p.title)}</div>
-                      <p className="mt-1.5 text-sm text-muted-foreground">{t(p.excerpt)}</p>
-                    </div>
-                  </Link>
-                </li>
+                <LinkCard
+                  key={p.slug}
+                  as="li"
+                  href={`/blog/${p.slug}`}
+                  icon={p.ikona}
+                  title={t(p.title)}
+                  summary={t(p.excerpt)}
+                  cta={t("Čítať článok")}
+                >
+                  <p className="lm-mono text-xs text-lm-muted-2">
+                    <time dateTime={p.date}>{datum(p.date, jazyk)}</time>
+                  </p>
+                </LinkCard>
               ))}
-            </ul>
-          </div>
+            </CardGrid>
+          </section>
         )}
-      </article>
+
+        <CtaBand
+          className="mt-20"
+          title={
+            <>
+              {t(ZAVER_CTA.titleA)} <span className="text-lm-accent">{t(ZAVER_CTA.titleB)}</span>.
+            </>
+          }
+          text={t(ZAVER_CTA.text)}
+          actions={
+            <>
+              <ButtonLink to={ZAVER_CTA.primary.to}>
+                {t(ZAVER_CTA.primary.label)} <ArrowRight aria-hidden="true" className="h-4 w-4" />
+              </ButtonLink>
+              <ButtonAnchor href={ZAVER_CTA.secondary.href} variant="secondary">
+                {t(ZAVER_CTA.secondary.label)}
+              </ButtonAnchor>
+            </>
+          }
+          bullets={ZAVER_CTA.odrazky.map((x) => t(x))}
+        />
+      </div>
     </MarketingShell>
   );
 }

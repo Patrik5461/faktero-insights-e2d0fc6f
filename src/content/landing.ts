@@ -1130,7 +1130,7 @@ export const PATA = {
   nazov: "Faktero",
   popis: "Moderná fakturácia s API pre slovenské a české firmy. Pripravené na eFaktúru 2027.",
   copyright:
-    "© 2026 Tobify s. r. o. — Športová 707/43, 919 26 Zavar · IČO: 56607016 · DIČ: 2122358579 · info@faktero.sk · +421 902 101 967",
+    "© 2026 Tobify s. r. o. — Športová 707/43, 919 26 Zavar · IČO: 56607016 · DIČ: 2122358579 · IČ DPH: SK2122358579 · info@faktero.sk · +421 902 101 967",
   /**
    * Za týmito odkazmi dnes nasleduje Telegram (`odkazNaTelegram()`,
    * text „Telegram @{TELEGRAM_PODPORA_BOT}“, `data-telegram-pata=""`)

@@ -56,12 +56,26 @@ export function vyslednyMotiv(volba: Motiv, systemTmavy: boolean): "svetly" | "t
 }
 
 /**
- * Úvodná stránka (/) je navrhnutá ako tmavá (FAK-675). Kto si režim nevybral
- * („Podľa systému“), vidí ju tmavú; svetlú dostane len po výslovnej voľbe
- * „Svetlý“ (Patrik 2. 12. 2026). Ostatné stránky sa riadia systémom ako doteraz.
+ * Verejný web (úvod a marketingové podstránky v jednom dizajne s úvodom).
+ * Zdroj regulárneho výrazu je zdieľaný so skriptom do hlavičky, nech sa
+ * zoznam nerozíde. Prihlásenie, registrácia, appka a verejné doklady
+ * (faktura/$token …) sem nepatria.
+ */
+const VEREJNY_WEB_ZDROJ =
+  "^/(?:$|(?:funkcie|efakturacia|uctovnici|vyvojari|pomoc|pravne|blog|nastroje|docs)(?:/|$)|(?:cennik|kontakt|bezpecnost|android|faktura-zadarmo|objednavka)/?$)";
+const VEREJNY_WEB = new RegExp(VEREJNY_WEB_ZDROJ);
+
+export function jeVerejnyWeb(cesta: string): boolean {
+  return VEREJNY_WEB.test(cesta);
+}
+
+/**
+ * Verejný web je navrhnutý ako tmavý (FAK-675, od 4. 12. 2026 aj podstránky).
+ * Kto si režim nevybral („Podľa systému“), vidí ho tmavý; svetlý dostane len
+ * po výslovnej voľbe „Svetlý“ (Patrik 2. 12. 2026). Appka sa riadi systémom.
  */
 export function motivStranky(volba: Motiv, systemTmavy: boolean, cesta: string): "svetly" | "tmavy" {
-  if (volba === "system" && cesta === "/") return "tmavy";
+  if (volba === "system" && jeVerejnyWeb(cesta)) return "tmavy";
   return vyslednyMotiv(volba, systemTmavy);
 }
 
@@ -158,7 +172,7 @@ export function sledujSystem(dajVolbu: () => Motiv): () => void {
  */
 export const SKRIPT_DO_HLAVICKY = `(function(){try{
 var v=localStorage.getItem(${JSON.stringify(KLUC_MOTIVU)})||${JSON.stringify(VYCHODZI)};
-var t=v==="tmavy"||(v==="system"&&(location.pathname==="/"||matchMedia("(prefers-color-scheme: dark)").matches));
+var t=v==="tmavy"||(v==="system"&&(new RegExp(${JSON.stringify(VEREJNY_WEB_ZDROJ)}).test(location.pathname)||matchMedia("(prefers-color-scheme: dark)").matches));
 var k=document.documentElement;
 k.classList.toggle("dark",t);k.style.colorScheme=t?"dark":"light";
 }catch(e){}})();`;

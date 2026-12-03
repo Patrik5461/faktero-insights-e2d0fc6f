@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { MarketingShell } from "./MarketingShell";
 import { useT } from "@/lib/i18n/useT";
+import { Prose } from "@/components/landing/web";
 
 const LINKS = [
   { to: "/pravne/obchodne-podmienky", label: "Obchodné podmienky" },
@@ -27,37 +28,39 @@ export function LegalShell({
   const { t } = useT();
   return (
     <MarketingShell>
-      <div className="mx-auto max-w-6xl px-4 py-12 grid gap-10 md:grid-cols-[220px_1fr]">
-        <aside className="md:sticky md:top-24 md:self-start">
-          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
-            {t("Právne")}
-          </p>
-          <nav className="mt-3 space-y-1 text-sm">
-            {LINKS.map((l) => (
-              <Link
-                key={l.to}
-                to={l.to}
-                className="block rounded-md px-3 py-2 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                activeProps={{
-                  className:
-                    "block rounded-md px-3 py-2 bg-emerald-50 text-emerald-900 font-medium",
-                }}
-              >
-                {t(l.label)}
-              </Link>
-            ))}
+      <div className="lm-container grid gap-10 pt-14 pb-20 md:grid-cols-[220px_minmax(0,1fr)] md:gap-14 md:pt-20 md:pb-[120px]">
+        <aside className="md:sticky md:top-28 md:self-start">
+          <p className="lm-eyebrow">{t("Právne")}</p>
+          <nav aria-label={t("Právne")} className="mt-3">
+            <ul className="flex flex-col gap-0.5 text-sm">
+              {LINKS.map((l) => (
+                <li key={l.to}>
+                  <Link
+                    to={l.to}
+                    className="block rounded-xl px-3 py-2 text-lm-link transition-colors hover:bg-lm-ink/5 hover:text-lm-text"
+                    activeProps={{
+                      "aria-current": "page",
+                      className:
+                        "block rounded-xl px-3 py-2 bg-lm-mint/10 font-medium text-lm-accent! ring-1 ring-lm-mint/25",
+                    }}
+                  >
+                    {t(l.label)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </nav>
         </aside>
-        <article className="min-w-0">
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">{title}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
+        <article className="min-w-0 max-w-[780px]">
+          <h1 className="text-balance text-[32px] leading-[1.08] tracking-[-0.04em] md:text-[44px]">
+            {title}
+          </h1>
+          <p className="lm-mono mt-4 text-xs text-lm-muted-2">
             {t("Posledná aktualizácia: {updated} · Verzia {version}", { updated, version })}
           </p>
-          {/* Plugin @tailwindcss/typography v projekte nie je, triedy `prose` by
-              nerobili nič — typografiu právnych textov preto píšeme priamo. */}
-          <div className="mt-8 max-w-none text-[15px] leading-relaxed text-foreground/90 [&_a]:text-emerald-700 [&_a]:underline [&_a]:underline-offset-2 dark:[&_a]:text-emerald-300 [&_h2]:mb-3 [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-foreground [&_h2:first-child]:mt-0 [&_h3]:mb-2 [&_h3]:mt-6 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-foreground [&_li]:mt-1.5 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-3 [&_strong]:font-semibold [&_strong]:text-foreground [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_li]:marker:text-muted-foreground">
+          <Prose size="sm" className="mt-10 border-t border-lm-border pt-8">
             {children}
-          </div>
+          </Prose>
         </article>
       </div>
     </MarketingShell>
@@ -67,7 +70,7 @@ export function LegalShell({
 /** Upozornenie na začiatku každej nemeckej verzie právneho dokumentu. */
 export function DeUpozornenie() {
   return (
-    <p className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
+    <p className="rounded-xl border border-lm-amber/40 bg-lm-amber/10 px-4 py-3 text-sm text-lm-text">
       <strong>
         Diese Übersetzung dient nur zur Information. Rechtsverbindlich ist die slowakische Fassung.
       </strong>
@@ -83,7 +86,7 @@ export function CsUpozornenie() {
   return (
     <p
       lang="cs"
-      className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"
+      className="rounded-xl border border-lm-amber/40 bg-lm-amber/10 px-4 py-3 text-sm text-lm-text"
     >
       <strong>
         Tento dokument je k dispozici pouze ve slovenském jazyce. Závazné znění je ve slovenském

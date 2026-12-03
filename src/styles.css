@@ -1282,4 +1282,287 @@ html:not(.dark) .lm {
     transform: none;
   }
 }
+
+/*
+  Podstránky verejného webu (MarketingShell, src/components/landing/web.tsx).
+  Koreň má triedy `lm lm-web`. Všetko nižšie platí len pod nimi — vnútro
+  aplikácie sa nemení.
+*/
+.lm {
+  /* Text na plnej mint/zelenej ploche (bg-primary na podstránkach). */
+  --lm-on-primary: #04140b;
+  /* Nadpis podstránky — menší ako 92 px úvodu. */
+  --lm-h1-sub-size: 60px;
+}
+html:not(.dark) .lm {
+  --lm-on-primary: #ffffff;
+}
+@media (max-width: 820px) {
+  .lm {
+    --lm-h1-sub-size: 38px;
+  }
+}
+
+/* Most: tokeny appky (shadcn) prevedené na farby landingu, aby obsah
+   písaný triedami `bg-card`, `text-muted-foreground`, `border-border`,
+   `bg-primary` … vyzeral na podstránkach ako zvyšok webu. */
+.lm-web {
+  --background: var(--lm-bg);
+  --page: var(--lm-bg);
+  --foreground: var(--lm-text);
+  --card: var(--lm-surface);
+  --card-foreground: var(--lm-text);
+  --popover: var(--lm-surface);
+  --popover-foreground: var(--lm-text);
+  --primary: var(--lm-accent);
+  --primary-hover: var(--lm-accent-hover);
+  --primary-foreground: var(--lm-on-primary);
+  --secondary: var(--lm-surface-2);
+  --secondary-foreground: var(--lm-text);
+  --muted: var(--lm-surface-2);
+  --muted-foreground: var(--lm-muted);
+  --accent: var(--lm-surface-2);
+  --accent-foreground: var(--lm-text);
+  --border: var(--lm-border);
+  --input: var(--lm-border-strong);
+  --ring: var(--lm-accent);
+}
+
+/* Pri pretiahnutí stránky (overscroll) nech nepresvitá pozadie appky. */
+html.dark body:has(.lm) {
+  background-color: #070b09;
+}
+html:not(.dark) body:has(.lm) {
+  background-color: #f6f8f6;
+}
+
+@layer components {
+  .lm-h1-sub {
+    font-size: var(--lm-h1-sub-size);
+    line-height: 1.02;
+    letter-spacing: -0.045em;
+    font-weight: 600;
+  }
+
+  /* Políčko formulára v štýle webu (bez shadcn). */
+  .lm-input {
+    width: 100%;
+    min-height: 44px;
+    border-radius: 12px;
+    border: 1px solid var(--lm-border-strong);
+    background: var(--lm-btn2-bg);
+    color: var(--lm-text);
+    padding: 10px 14px;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .lm-input::placeholder {
+    color: var(--lm-faint);
+  }
+  .lm-input:focus-visible {
+    outline: 2px solid var(--lm-accent);
+    outline-offset: 1px;
+    border-color: transparent;
+  }
+
+  /* Dlhý text: články blogu, právne texty, manuály. Plugin typography v
+     projekte nie je — štýly sú tu. Utility na prvku (text-sm …) ich prebijú. */
+  .lm-prose {
+    color: var(--lm-soft);
+    font-size: 16px;
+    line-height: 1.72;
+    overflow-wrap: break-word;
+  }
+  .lm-prose-sm {
+    font-size: 15px;
+    line-height: 1.68;
+  }
+  .lm-prose > :first-child {
+    margin-top: 0;
+  }
+  .lm-prose > :last-child {
+    margin-bottom: 0;
+  }
+  .lm-prose :is(h1, h2, h3, h4) {
+    background-image: none;
+    color: var(--lm-strong);
+    font-weight: 600;
+    scroll-margin-top: 100px;
+    text-wrap: balance;
+  }
+  .lm-prose h1 {
+    font-size: 36px;
+    line-height: 1.1;
+    letter-spacing: -0.035em;
+    margin: 1.6em 0 0.6em;
+  }
+  .lm-prose h2 {
+    font-size: 26px;
+    line-height: 1.2;
+    letter-spacing: -0.03em;
+    margin: 2.2em 0 0.7em;
+  }
+  .lm-prose h3 {
+    font-size: 19px;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+    margin: 1.8em 0 0.5em;
+  }
+  .lm-prose h4 {
+    font-size: 16px;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+    margin: 1.5em 0 0.4em;
+  }
+  .lm-prose p {
+    margin: 0.9em 0;
+  }
+  .lm-prose :is(strong, b) {
+    color: var(--lm-strong);
+    font-weight: 600;
+  }
+  .lm-prose a {
+    color: var(--lm-accent);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    text-decoration-color: color-mix(in oklab, var(--lm-accent) 45%, transparent);
+    transition: text-decoration-color 0.15s ease;
+  }
+  .lm-prose a:hover {
+    text-decoration-color: var(--lm-accent);
+  }
+  .lm-prose :is(ul, ol) {
+    margin: 0.9em 0;
+    padding-left: 1.4em;
+  }
+  .lm-prose ul {
+    list-style: disc;
+  }
+  .lm-prose ol {
+    list-style: decimal;
+  }
+  .lm-prose li {
+    margin: 0.35em 0;
+    padding-left: 0.2em;
+  }
+  .lm-prose li::marker {
+    color: var(--lm-accent);
+  }
+  .lm-prose ol > li::marker {
+    font-family: var(--lm-font-mono);
+    font-size: 0.9em;
+  }
+  .lm-prose :is(ul, ol) :is(ul, ol) {
+    margin: 0.3em 0;
+  }
+  .lm-prose blockquote {
+    margin: 1.4em 0;
+    padding: 0.2em 0 0.2em 1.1em;
+    border-left: 3px solid var(--lm-accent);
+    color: var(--lm-muted);
+  }
+  .lm-prose hr {
+    margin: 2.4em 0;
+    border: 0;
+    border-top: 1px solid var(--lm-border);
+  }
+  .lm-prose :not(pre) > code {
+    font-family: var(--lm-font-mono);
+    font-size: 0.88em;
+    padding: 0.12em 0.4em;
+    border-radius: 6px;
+    background: color-mix(in oklab, var(--lm-ink) 7%, transparent);
+    color: var(--lm-strong);
+  }
+  .lm-prose pre {
+    margin: 1.4em 0;
+    padding: 16px 18px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: var(--lm-code-bg);
+    color: #e6ece8;
+    font-family: var(--lm-font-mono);
+    font-size: 13.5px;
+    line-height: 1.6;
+    overflow-x: auto;
+  }
+  .lm-prose pre code {
+    font: inherit;
+    background: none;
+    padding: 0;
+    color: inherit;
+  }
+  .lm-prose img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 14px;
+    border: 1px solid var(--lm-border);
+  }
+  .lm-prose figure {
+    margin: 1.6em 0;
+  }
+  .lm-prose figcaption {
+    margin-top: 0.6em;
+    font-size: 13px;
+    color: var(--lm-muted-2);
+  }
+  /* Široká tabuľka sa posúva sama, stránka nie. */
+  .lm-prose table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    margin: 1.4em 0;
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 1px solid var(--lm-border);
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .lm-prose :is(th, td) {
+    padding: 10px 14px;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--lm-border);
+  }
+  .lm-prose tr:last-child > td {
+    border-bottom: 0;
+  }
+  .lm-prose th {
+    color: var(--lm-strong);
+    font-weight: 600;
+    background: color-mix(in oklab, var(--lm-ink) 4%, transparent);
+  }
+  .lm-prose :is(th, td) + :is(th, td) {
+    border-left: 1px solid var(--lm-border);
+  }
+}
+
+/* Tlač podstránok (manuály, právne texty): biely papier, čierny text. */
+@media print {
+  html .lm {
+    --lm-bg: #ffffff;
+    --lm-surface: #ffffff;
+    --lm-surface-2: #ffffff;
+    --lm-text: #000000;
+    --lm-strong: #000000;
+    --lm-soft: #111111;
+    --lm-muted: #333333;
+    --lm-muted-2: #333333;
+    --lm-accent: #0b5d33;
+    --lm-border: #cccccc;
+    --lm-border-strong: #999999;
+    --lm-title-gradient: linear-gradient(#000000, #000000);
+    --lm-card-bg: #ffffff;
+    --lm-card-shadow: none;
+    --lm-scheme: light;
+  }
+  html:has(.lm) body {
+    background: #ffffff !important;
+  }
+  .lm .lm-glow {
+    display: none;
+  }
+}
 /* /landing-modern */

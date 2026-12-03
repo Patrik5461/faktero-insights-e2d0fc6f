@@ -1,8 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
 import { preloz } from "@/lib/i18n/jazyk";
 import { MarketingShell } from "@/components/faktero/MarketingShell";
-import { triedaStavu } from "@/components/faktero/web/Stav";
 import { useT } from "@/lib/i18n/useT";
+import { cn } from "@/lib/utils";
 import {
   LifeBuoy,
   Settings,
@@ -40,8 +41,26 @@ import {
   CalendarCheck,
   Flag,
   Handshake,
+  Search,
+  Loader2,
+  Download,
+  Mail,
+  Phone,
+  Scale,
 } from "lucide-react";
 import { VIDEO_NAVODY } from "@/lib/faktero/video-navody";
+import { hladajVManualoch, type Clanok, type Vysledok } from "@/lib/faktero/pomoc-hladanie";
+import {
+  ButtonAnchor,
+  Card,
+  CardGrid,
+  CtaBand,
+  IconBadge,
+  LinkCard,
+  PageHero,
+  Pill,
+  Section,
+} from "@/components/landing/web";
 
 export const Route = createFileRoute("/pomoc/")({
   head: ({ match }) => ({
@@ -395,112 +414,227 @@ function pocetVidei(n: number) {
   return n >= 2 && n <= 4 ? "{n} videá" : "{n} videí";
 }
 
+/** Id nadpisu skupiny pre `aria-labelledby`. */
+const idSkupiny = (s: string) =>
+  "skupina-" +
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-");
+
+/** Hľadanie v manuáloch — ten istý zdroj a algoritmus ako Pomoc a podpora v aplikácii. */
+function HladanieVManualoch() {
+  const { t } = useT();
+  const [otazka, setOtazka] = useState("");
+  const [clanky, setClanky] = useState<Clanok[] | null>(null);
+  const hlada = otazka.trim().length >= 3;
+
+  // Manuály sa načítajú, až keď človek začne písať — je to vyše 300 kB textu.
+  useEffect(() => {
+    if (clanky || !hlada) return;
+    void import("@/lib/faktero/znalosti-manualy.json").then((m: any) =>
+      setClanky((m.default ?? m).clanky as Clanok[]),
+    );
+  }, [hlada, clanky]);
+
+  const vysledky: Vysledok[] = useMemo(
+    () => (clanky && hlada ? hladajVManualoch(clanky, otazka) : []),
+    [clanky, otazka, hlada],
+  );
+
+  return (
+    <div className="mt-4 w-full max-w-[680px] text-left">
+      <form role="search" onSubmit={(e) => e.preventDefault()}>
+        <label className="relative block">
+          <span className="sr-only">{t("Hľadať v pomoci")}</span>
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-lm-muted"
+          />
+          <input
+            type="search"
+            value={otazka}
+            onChange={(e) => setOtazka(e.target.value)}
+            placeholder={t("S čím potrebujete pomôcť? Napríklad „dobropis“ alebo „párovanie platieb“")}
+            className="lm-input min-h-[52px]! pl-11!"
+          />
+        </label>
+      </form>
+      {hlada ? (
+        <div aria-live="polite" className="mt-3">
+          {!clanky ? (
+            <p className="flex items-center gap-2 px-1 text-sm text-lm-muted">
+              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> {t("Hľadám v manuáloch…")}
+            </p>
+          ) : vysledky.length === 0 ? (
+            <p className="px-1 text-sm text-lm-muted">
+              {t("V manuáloch sme nič nenašli.")}{" "}
+              <a href="/pomoc/ai-asistent" className="text-lm-accent underline underline-offset-2">
+                {t("Opýtať sa Faktero AI")}
+              </a>
+            </p>
+          ) : (
+            <ul className="lm-card m-0 flex list-none flex-col divide-y divide-lm-border overflow-hidden rounded-2xl p-0">
+              {vysledky.map((v, i) => (
+                <li key={`${v.cesta}-${i}`}>
+                  <a
+                    href={v.cesta}
+                    className="block px-5 py-3.5 transition-colors hover:bg-lm-ink/[0.04] focus-visible:bg-lm-ink/[0.04]"
+                  >
+                    <span className="block text-[15px] font-medium text-lm-strong">
+                      {v.titulok} <span className="font-normal text-lm-muted">· {v.nadpis}</span>
+                    </span>
+                    <span className="mt-1 block text-[13px] leading-relaxed text-lm-muted">{v.ukazka}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function Page() {
   const { t, jazyk } = useT();
   const jazykPdf = jazyk === "cs" || jazyk === "de" ? jazyk : "sk";
+  const odkaz = "text-lm-accent underline underline-offset-2 hover:text-lm-text";
   return (
     <MarketingShell>
-      <div className="mx-auto max-w-5xl px-4 py-12 sm:py-16">
-        <p className="text-sm font-semibold text-primary">
-          {t("Pomoc")}
-        </p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight">{t("Centrum pomoci")}</h1>
-        <p className="mt-2 text-muted-foreground max-w-2xl">
-          {t(
-            "Vyberte si oblasť, s ktorou potrebujete poradiť. Ak hľadáte konkrétnu odpoveď, napíšte nám na",
-          )}{" "}
-          <a href="mailto:info@faktero.sk" className="text-primary underline underline-offset-2">
-            info@faktero.sk
-          </a>{" "}
-          {t("alebo zavolajte na")}{" "}
-          <a href="tel:+421902101967" className="text-primary underline underline-offset-2">
-            +421 902 101 967
-          </a>
-          .
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <a
-            href={`/docs/faktero-manualy-${jazykPdf}.pdf`}
-            download
-            className="inline-flex items-center rounded-md border border-input bg-card px-3 py-1.5 text-sm font-semibold transition-colors hover:bg-secondary"
-          >
-            {t("Všetky manuály (PDF)")}
-          </a>
-          <a
-            href={`/docs/faktero-prepojenia-${jazykPdf}.pdf`}
-            download
-            className="inline-flex items-center rounded-md border border-input bg-card px-3 py-1.5 text-sm font-semibold transition-colors hover:bg-secondary"
-          >
-            {t("API a prepojenia (PDF)")}
-          </a>
-        </div>
-        {VIDEO_NAVODY.length > 0 && (
-          <Link
-            to="/pomoc/videa"
-            className="mt-8 flex items-center gap-4 rounded-xl border border-primary/30 bg-primary/5 p-4 transition-colors hover:border-primary/60 sm:p-5"
-          >
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
-              <PlayCircle className="h-6 w-6" />
-            </span>
-            <div>
-              <div className="font-semibold">{t("Video návody")}</div>
-              <p className="text-sm text-muted-foreground">
-                {t("Pozrite si, ako na to — krátke videá so slovenským komentárom.")}
-              </p>
-            </div>
-            <span className="ml-auto hidden shrink-0 whitespace-nowrap text-sm font-semibold text-primary-hover sm:block">
-              {t(pocetVidei(VIDEO_NAVODY.length), { n: VIDEO_NAVODY.length })} →
-            </span>
-          </Link>
-        )}
-        {SKUPINY.map((skupina) => (
-          <section key={skupina} className="mt-10">
-            <h2 className="text-base font-semibold text-foreground">
-              {t(skupina)}
-            </h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {CATS.filter((c) => c.skupina === skupina).map((c) => {
-                const Icon = c.icon;
-                const body = (
-                  <div
-                    className={`h-full rounded-xl border p-5 transition-colors ${c.available ? "border-border bg-card shadow-sm hover:border-primary/50 hover:bg-accent" : "border-dashed border-border bg-card/40 opacity-70"}`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary-hover">
-                        <Icon className="h-5 w-5" />
-                      </span>
-                      <div className="min-w-0 font-semibold">{t(c.label)}</div>
-                      {!c.available && (
-                        <span className={`ml-auto shrink-0 ${triedaStavu("neutralny", true)}`}>
-                          {t("Pripravujeme")}
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-3 text-sm text-muted-foreground">{t(c.desc)}</p>
-                  </div>
-                );
-                return c.available ? (
-                  <Link key={c.label} to={c.to}>
-                    {body}
-                  </Link>
-                ) : (
-                  <div key={c.label}>{body}</div>
-                );
-              })}
-            </div>
-          </section>
-        ))}
-        <div className="mt-10 rounded-xl border border-border bg-card p-6 text-sm shadow-sm">
-          <h2 className="text-base font-semibold">{t("Právne dokumenty")}</h2>
-          <p className="text-muted-foreground mt-1">
-            {t("Obchodné podmienky, GDPR, GoPay podmienky a ďalšie nájdete v sekcii")}{" "}
-            <Link to="/pravne" className="text-primary underline underline-offset-2">
-              {t("Právne")}
-            </Link>
+      <PageHero
+        eyebrow={t("Pomoc")}
+        title={t("Centrum pomoci")}
+        lead={
+          <p>
+            {t(
+              "Vyberte si oblasť, s ktorou potrebujete poradiť. Ak hľadáte konkrétnu odpoveď, napíšte nám na",
+            )}{" "}
+            <a href="mailto:info@faktero.sk" className={odkaz}>
+              info@faktero.sk
+            </a>{" "}
+            {t("alebo zavolajte na")}{" "}
+            <a href="tel:+421902101967" className={cn("whitespace-nowrap", odkaz)}>
+              +421 902 101 967
+            </a>
             .
           </p>
+        }
+      >
+        <HladanieVManualoch />
+        <div className="mt-1 flex flex-wrap justify-center gap-3">
+          <ButtonAnchor href={`/docs/faktero-manualy-${jazykPdf}.pdf`} download variant="secondary">
+            <Download aria-hidden="true" className="h-4 w-4" /> {t("Všetky manuály (PDF)")}
+          </ButtonAnchor>
+          <ButtonAnchor href={`/docs/faktero-prepojenia-${jazykPdf}.pdf`} download variant="secondary">
+            <Download aria-hidden="true" className="h-4 w-4" /> {t("API a prepojenia (PDF)")}
+          </ButtonAnchor>
         </div>
-      </div>
+      </PageHero>
+
+      <Section padding="none" className="pb-6">
+        <CardGrid cols={2} as="ul">
+          {VIDEO_NAVODY.length > 0 && (
+            <LinkCard
+              as="li"
+              href="/pomoc/videa"
+              icon={PlayCircle}
+              headingAs="h2"
+              title={t("Video návody")}
+              summary={t("Pozrite si, ako na to — krátke videá so slovenským komentárom.")}
+              cta={t(pocetVidei(VIDEO_NAVODY.length), { n: VIDEO_NAVODY.length })}
+            />
+          )}
+          <LinkCard
+            as="li"
+            href="/pomoc/ai-asistent"
+            icon={Sparkles}
+            headingAs="h2"
+            title={t("Faktero AI")}
+            summary={t(
+              "Otázky nad vlastnými dátami — kto dlží, čo je po splatnosti, čo poslať účtovníčke.",
+            )}
+            cta={t("Zistiť viac")}
+          />
+        </CardGrid>
+      </Section>
+
+      {SKUPINY.map((skupina) => (
+        <Section
+          key={skupina}
+          padding="none"
+          className="pt-12"
+          aria-labelledby={idSkupiny(skupina)}
+        >
+          <h2
+            id={idSkupiny(skupina)}
+            className="lm-plain mb-5 text-[22px] leading-tight tracking-[-0.025em] text-lm-strong md:text-[26px]"
+          >
+            {t(skupina)}
+          </h2>
+          <CardGrid cols={3} as="ul">
+            {CATS.filter((c) => c.skupina === skupina).map((c) =>
+              c.available ? (
+                <LinkCard
+                  key={c.to}
+                  as="li"
+                  href={c.to}
+                  icon={c.icon}
+                  title={t(c.label)}
+                  summary={t(c.desc)}
+                />
+              ) : (
+                <Card
+                  key={c.to}
+                  as="li"
+                  className="flex flex-col gap-3 rounded-2xl border-dashed p-6 opacity-70"
+                >
+                  <div className="flex items-center gap-2">
+                    <IconBadge icon={c.icon} size="sm" tone="neutral" />
+                    <Pill className="ml-auto">{t("Pripravujeme")}</Pill>
+                  </div>
+                  <h3 className="lm-plain text-[17px] leading-snug text-lm-strong">{t(c.label)}</h3>
+                  <p className="text-sm leading-[1.55] text-lm-muted">{t(c.desc)}</p>
+                </Card>
+              ),
+            )}
+          </CardGrid>
+        </Section>
+      ))}
+
+      <Section padding="none" className="pt-12">
+        <Card className="flex flex-col gap-4 rounded-2xl p-6 sm:flex-row sm:items-center">
+          <IconBadge icon={Scale} size="sm" tone="neutral" />
+          <div className="min-w-0">
+            <h2 className="lm-plain text-[17px] leading-snug text-lm-strong">{t("Právne dokumenty")}</h2>
+            <p className="mt-1 text-sm text-lm-muted">
+              {t("Obchodné podmienky, GDPR, GoPay podmienky a ďalšie nájdete v sekcii")}{" "}
+              <a href="/pravne" className={odkaz}>
+                {t("Právne")}
+              </a>
+              .
+            </p>
+          </div>
+        </Card>
+      </Section>
+
+      <Section padding="tight" className="pb-20 md:pb-[120px]">
+        <CtaBand
+          title={t("Nenašli ste odpoveď?")}
+          text={t("Napíšte nám alebo zavolajte, radi vám poradíme.")}
+          actions={
+            <>
+              <ButtonAnchor href="mailto:info@faktero.sk">
+                <Mail aria-hidden="true" className="h-4 w-4" /> info@faktero.sk
+              </ButtonAnchor>
+              <ButtonAnchor href="tel:+421902101967" variant="secondary">
+                <Phone aria-hidden="true" className="h-4 w-4" /> +421 902 101 967
+              </ButtonAnchor>
+            </>
+          }
+        />
+      </Section>
     </MarketingShell>
   );
 }

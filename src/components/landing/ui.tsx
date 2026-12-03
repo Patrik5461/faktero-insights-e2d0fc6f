@@ -4,6 +4,10 @@
  * Štýly sú v `src/styles.css` v bloku `/* landing-modern *\/` a platia len
  * vnútri koreňového elementu s triedou `.lm`. Komponenty texty neprekladajú —
  * dostávajú ich už preložené cez `t("…")` z volajúceho.
+ *
+ * Kúsky pre podstránky webu (PageHero, CardGrid, LinkCard, Prose, FaqList,
+ * CtaBand, Callout, Pill, TocNav, Breadcrumbs, IconBadge) sú v `./web`,
+ * ktorý zároveň re-exportuje všetko odtiaľto.
  */
 import * as React from "react";
 import { createLink } from "@tanstack/react-router";

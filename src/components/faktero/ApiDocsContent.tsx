@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Check,
@@ -11,10 +11,105 @@ import {
   UserPlus,
 } from "lucide-react";
 import { useT } from "@/lib/i18n/useT";
+import { ButtonAnchor, ButtonLink, CtaBand, PageHero } from "@/components/landing/web";
+
+/**
+ * Tá istá dokumentácia beží v aplikácii (`/api-dokumentacia`, vzhľad appky) aj
+ * na verejnom webe (`/docs/api`, vzhľad úvodnej stránky — tmavé bloky kódu,
+ * endpointy ako karty, lepiace menu). Obsah je spoločný, líšia sa len triedy:
+ * `APP` drží pôvodný vzhľad appky bez zmeny, `WEB` je štýl landingu.
+ */
+const WebKontext = createContext(false);
+
+const APP = {
+  sekcia:
+    "scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-7 print:break-inside-auto print:rounded-none print:border-0 print:p-0",
+  h2: "text-xl font-semibold tracking-tight sm:text-2xl",
+  h3: "mt-5 font-semibold",
+  h3b: "mt-6 font-semibold",
+  endpointy: "mt-3 divide-y divide-border rounded-lg border border-border bg-card px-4",
+  endpointyVolne: "mt-3 space-y-1 text-sm",
+  skupina: "flex items-center gap-3 pt-2",
+  skupinaNazov: "text-xs font-semibold uppercase tracking-[0.14em] text-primary",
+  skupinaCiara: "h-px flex-1 bg-border",
+  tabObal: "mt-3 overflow-x-auto rounded-lg border border-border",
+  tabHlava: "bg-muted/40 text-left text-xs uppercase text-muted-foreground",
+  tabTh: "p-3",
+  tabTelo: "divide-y divide-border bg-card",
+  tabKod: "p-3 font-mono",
+  tabText: "p-3 text-muted-foreground",
+  poznamka:
+    "mt-3 rounded-lg border border-dashed border-border bg-card/50 p-6 text-sm text-muted-foreground",
+  udalosti: "mt-2 grid gap-1 text-sm sm:grid-cols-2",
+  udalost: "rounded border border-border bg-card px-3 py-1.5 font-mono text-xs",
+  clanok: "min-w-0 space-y-10 [&_p]:max-w-[760px]",
+};
+
+/** Riadkový kód v texte (mimo blokov) — mono písmo landingu, plná farba. */
+const KOD_V_TEXTE =
+  "[&_:not(pre)>code]:font-lm-mono [&_:not(pre)>code]:text-[0.92em] [&_:not(pre)>code]:text-lm-strong";
+
+const WEB: typeof APP = {
+  // Kotva pod plávajúcou lištou (mobil: lišta + výber sekcie).
+  sekcia: `scroll-mt-40 lg:scroll-mt-28 lm-card rounded-2xl px-4 py-5 sm:p-8 [&>.api-kod]:mt-3 print:break-inside-auto print:rounded-none print:border-0 print:p-0`,
+  h2: "lm-plain text-[22px] font-semibold leading-tight tracking-[-0.03em] text-lm-strong sm:text-[26px] print:text-black",
+  h3: "mt-6 text-base font-semibold tracking-[-0.01em] text-lm-strong",
+  h3b: "mt-7 text-base font-semibold tracking-[-0.01em] text-lm-strong",
+  endpointy: "mt-4 grid list-none gap-2 p-0",
+  endpointyVolne: "mt-4 grid list-none gap-2 p-0",
+  skupina: "flex items-center gap-3 pt-6",
+  skupinaNazov: "lm-eyebrow",
+  skupinaCiara: "h-px flex-1 bg-lm-border",
+  tabObal: "mt-4 overflow-x-auto rounded-xl border border-lm-border",
+  tabHlava:
+    "lm-mono bg-lm-ink/[0.04] text-left text-[11px] uppercase tracking-[0.08em] text-lm-muted-2",
+  tabTh: "px-4 py-3 font-medium",
+  tabTelo: "divide-y divide-lm-border",
+  tabKod: "lm-mono px-4 py-3 align-top text-lm-accent",
+  tabText: "px-4 py-3 text-lm-muted",
+  poznamka:
+    "mt-4 rounded-2xl border border-lm-mint/25 bg-lm-mint/[0.06] p-5 text-[15px] leading-relaxed text-lm-soft",
+  udalosti: "mt-3 grid list-none gap-2 p-0 text-sm sm:grid-cols-2",
+  udalost:
+    "lm-mono rounded-xl border border-lm-border bg-lm-ink/[0.03] px-3.5 py-2 text-[12.5px] text-lm-strong",
+  clanok: `min-w-0 space-y-10 [&_p]:max-w-[760px] ${KOD_V_TEXTE}`,
+};
 
 function CodeBlock({ code, lang }: { code: string; lang?: string }) {
   const { t } = useT();
+  const web = useContext(WebKontext);
   const [copied, setCopied] = useState(false);
+  const kopiruj = () => {
+    navigator.clipboard.writeText(code);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+  if (web) {
+    // Tmavá karta s kódom ako sekcia API na úvodnej stránke (tmavá v oboch režimoch).
+    return (
+      <div className="api-kod lm-tmave relative min-w-0 max-w-full overflow-hidden rounded-2xl border border-lm-border bg-[var(--lm-code-bg)]">
+        <div className="lm-mono flex min-h-10 items-center justify-between gap-3 border-b border-lm-ink/[0.07] py-1.5 pl-4 pr-1.5 text-[11px]">
+          <span className="truncate uppercase tracking-[0.08em] text-lm-muted-2">{lang ?? ""}</span>
+          <button
+            type="button"
+            onClick={kopiruj}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] text-lm-link transition-colors hover:bg-lm-ink/[0.06] hover:text-lm-text print:hidden"
+          >
+            {copied ? (
+              <Check className="h-3.5 w-3.5 text-lm-accent" aria-hidden="true" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span aria-live="polite">{copied ? t("Skopírované") : t("Kopírovať")}</span>
+          </button>
+        </div>
+        {/* Na úzkom displeji sa riadky zalamujú — posuvník v <pre> mobil neukáže. */}
+        <pre className="lm-mono m-0 max-w-full overflow-x-auto whitespace-pre-wrap break-words p-4 text-[12.5px] leading-[1.7] text-lm-soft sm:whitespace-pre sm:break-normal sm:px-5 sm:text-[13px]">
+          <code>{code}</code>
+        </pre>
+      </div>
+    );
+  }
   return (
     <div className="group relative min-w-0 max-w-full">
       {lang && (
@@ -24,11 +119,7 @@ function CodeBlock({ code, lang }: { code: string; lang?: string }) {
       )}
       <button
         type="button"
-        onClick={() => {
-          navigator.clipboard.writeText(code);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        }}
+        onClick={kopiruj}
         className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md border border-border/40 print:hidden bg-background/80 px-2 py-1 text-[11px] text-muted-foreground backdrop-blur transition-opacity hover:text-foreground group-hover:opacity-100 sm:opacity-0"
       >
         {copied ? <Check className="h-3 w-3 text-primary" /> : <Copy className="h-3 w-3" />}
@@ -44,6 +135,23 @@ function CodeBlock({ code, lang }: { code: string; lang?: string }) {
 }
 
 function Method({ m }: { m: "GET" | "POST" | "PUT" | "DELETE" }) {
+  const web = useContext(WebKontext);
+  if (web) {
+    // Štítok metódy: farby majú kontrast ≥ 4,5 : 1 v tmavom aj svetlom režime.
+    const farba: Record<string, string> = {
+      GET: "border-lm-mint/30 bg-lm-mint/10 text-lm-accent",
+      POST: "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+      PUT: "border-lm-amber/40 bg-lm-amber/10 text-lm-warn",
+      DELETE: "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300",
+    };
+    return (
+      <span
+        className={`lm-mono inline-flex min-w-[58px] shrink-0 justify-center rounded-md border px-2 py-0.5 text-[11px] font-semibold tracking-[0.04em] ${farba[m]}`}
+      >
+        {m}
+      </span>
+    );
+  }
   const cls: Record<string, string> = {
     GET: "bg-primary/15 text-primary-hover",
     POST: "bg-emerald-500/15 text-emerald-500",
@@ -69,6 +177,30 @@ function Endpoint({
   desc: string;
 }) {
   const { t } = useT();
+  const web = useContext(WebKontext);
+  if (web) {
+    return (
+      <li className="flex flex-col gap-1.5 rounded-xl border border-lm-border bg-lm-ink/[0.025] px-3.5 py-3 sm:px-4 sm:flex-row sm:items-center sm:gap-3">
+        <span className="flex min-w-0 items-center gap-3">
+          <Method m={method} />
+          <code className="lm-mono min-w-0 text-[13px] text-lm-strong [overflow-wrap:anywhere]">
+            {/* Na úzkom displeji zalomiť za lomkou, nie uprostred slova. */}
+            {path.split("/").map((cast, i) => (
+              <span key={i}>
+                {i > 0 && (
+                  <>
+                    /<wbr />
+                  </>
+                )}
+                {cast}
+              </span>
+            ))}
+          </code>
+        </span>
+        <span className="text-sm text-lm-muted sm:ml-auto sm:text-right">{t(desc)}</span>
+      </li>
+    );
+  }
   return (
     <li className="flex flex-wrap items-baseline gap-3 py-1.5">
       <Method m={method} />
@@ -119,8 +251,18 @@ const SKUPINY: { nazov: string; polozky: { id: string; label: string }[] }[] = [
 ];
 const SECTIONS = SKUPINY.flatMap((g) => g.polozky);
 
+const ZAKLADNE_UDAJE = [
+  { k: "Base URL", v: "https://faktero.sk/api/v1" },
+  { k: "Autentifikácia", v: "Bearer fk_live_…" },
+  { k: "Formát", v: "JSON (UTF-8)" },
+  { k: "Testovací režim", v: "fk_test_…" },
+];
+
 export function ApiDocsContent({ loggedIn = false }: { loggedIn?: boolean }) {
   const { t, jazyk } = useT();
+  /** Verejný web má vzhľad úvodnej stránky, aplikácia svoj. */
+  const web = !loggedIn;
+  const k = web ? WEB : APP;
   /** PDF je vygenerované v slovenčine, češtine a nemčine (`npm run docs:pdf`). */
   const jazykPdf = jazyk === "cs" || jazyk === "de" ? jazyk : "sk";
   const [active, setActive] = useState<string>(SECTIONS[0].id);
@@ -141,18 +283,32 @@ export function ApiDocsContent({ loggedIn = false }: { loggedIn?: boolean }) {
     return () => obs.disconnect();
   }, []);
 
-  return (
-    <div className="api-dokumentacia mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 sm:py-10 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-10 print:block print:max-w-none print:p-0">
-      {/* Mobil: výber sekcie prilepený hore (v aplikácii pod jej hlavičkou). */}
+  const mriezka = (
+    <div
+      className={
+        web
+          ? "lm-container grid gap-6 pb-20 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-10 print:block print:max-w-none print:p-0"
+          : "api-dokumentacia mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 sm:py-10 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-10 print:block print:max-w-none print:p-0"
+      }
+    >
+      {/* Mobil: výber sekcie prilepený hore (v aplikácii pod jej hlavičkou, na webe pod lištou). */}
       <div
-        className={`sticky z-30 -mx-4 bg-background/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 lg:hidden print:hidden ${loggedIn ? "top-14" : "top-0"}`}
+        className={
+          web
+            ? "sticky top-[84px] z-30 -mx-[var(--lm-gutter)] border-b border-lm-border bg-lm-bg/95 px-[var(--lm-gutter)] py-2.5 backdrop-blur lg:hidden print:hidden"
+            : `sticky z-30 -mx-4 bg-background/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 lg:hidden print:hidden ${loggedIn ? "top-14" : "top-0"}`
+        }
       >
         {/* Vnútorný obal: pravidlo kompaktného rozloženia dáva rodičovi popisu
             a výberu `display: block`, čo by prebilo `lg:hidden` vyššie. */}
         <div>
           <label
             htmlFor="api-docs-obsah"
-            className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+            className={
+              web
+                ? "lm-mono block text-[11px] uppercase tracking-[0.1em] text-lm-muted-2"
+                : "block text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+            }
           >
             {t("Obsah dokumentácie")}
           </label>
@@ -164,7 +320,11 @@ export function ApiDocsContent({ loggedIn = false }: { loggedIn?: boolean }) {
               setActive(id);
               document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
             }}
-            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            className={
+              web
+                ? "lm-input mt-1.5"
+                : "mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            }
           >
             {SKUPINY.map((g) => (
               <optgroup key={g.nazov} label={t(g.nazov)}>
@@ -181,129 +341,151 @@ export function ApiDocsContent({ loggedIn = false }: { loggedIn?: boolean }) {
       {/* Desktop sidebar */}
       <aside
         className={`hidden lg:sticky lg:block lg:self-start lg:overflow-y-auto print:hidden ${
-          loggedIn
-            ? "lg:top-20 lg:max-h-[calc(100vh-6.5rem)]"
-            : "lg:top-6 lg:max-h-[calc(100vh-3rem)]"
+          web
+            ? "lg:top-24 lg:max-h-[calc(100vh-7.5rem)]"
+            : "lg:top-20 lg:max-h-[calc(100vh-6.5rem)]"
         }`}
       >
-        <div className="rounded-xl border border-border bg-card/40 p-3">
-          <div className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {t("Obsah")}
-          </div>
-          <nav className="flex flex-col gap-3">
-            {SKUPINY.map((g) => (
-              <div key={g.nazov}>
-                <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/80">
-                  {t(g.nazov)}
+        {web ? (
+          <nav aria-label={t("Obsah")} className="lm-card rounded-2xl p-4">
+            <p className="lm-mono px-2 text-[11px] uppercase tracking-[0.1em] text-lm-accent">
+              {t("Obsah")}
+            </p>
+            <div className="mt-3 flex flex-col gap-4">
+              {SKUPINY.map((g) => (
+                <div key={g.nazov}>
+                  <p className="lm-mono px-2 pb-1.5 text-[10.5px] uppercase tracking-[0.1em] text-lm-muted-2">
+                    {t(g.nazov)}
+                  </p>
+                  <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+                    {g.polozky.map((s) => (
+                      <li key={s.id}>
+                        <a
+                          href={`#${s.id}`}
+                          aria-current={active === s.id ? "location" : undefined}
+                          className={`block rounded-lg border-l-2 px-2.5 py-1.5 text-sm transition-colors ${
+                            active === s.id
+                              ? "border-lm-mint bg-lm-mint/10 font-medium text-lm-accent"
+                              : "border-transparent text-lm-link hover:bg-lm-ink/5 hover:text-lm-text"
+                          }`}
+                        >
+                          {t(s.label)}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                {g.polozky.map((s) => (
-                  <a
-                    key={s.id}
-                    href={`#${s.id}`}
-                    className={`block rounded-md border-l-2 px-3 py-1.5 text-sm transition-colors ${
-                      active === s.id
-                        ? "border-primary bg-primary/10 font-medium text-primary-hover"
-                        : "border-transparent text-muted-foreground hover:bg-secondary hover:text-foreground"
-                    }`}
-                  >
-                    {t(s.label)}
-                  </a>
-                ))}
-              </div>
-            ))}
+              ))}
+            </div>
           </nav>
-        </div>
+        ) : (
+          <div className="rounded-xl border border-border bg-card/40 p-3">
+            <div className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {t("Obsah")}
+            </div>
+            <nav className="flex flex-col gap-3">
+              {SKUPINY.map((g) => (
+                <div key={g.nazov}>
+                  <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/80">
+                    {t(g.nazov)}
+                  </div>
+                  {g.polozky.map((s) => (
+                    <a
+                      key={s.id}
+                      href={`#${s.id}`}
+                      className={`block rounded-md border-l-2 px-3 py-1.5 text-sm transition-colors ${
+                        active === s.id
+                          ? "border-primary bg-primary/10 font-medium text-primary-hover"
+                          : "border-transparent text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      }`}
+                    >
+                      {t(s.label)}
+                    </a>
+                  ))}
+                </div>
+              ))}
+            </nav>
+          </div>
+        )}
       </aside>
 
       {/* Main content */}
-      <article className="min-w-0 space-y-10 [&_p]:max-w-[760px]">
-        {/* Hlavička: čo API je, základné údaje a stiahnutie celej dokumentácie. */}
-        <header className="rounded-2xl border border-border bg-gradient-to-br from-primary/10 via-card to-card p-6 sm:p-8 print:border-0 print:bg-none print:p-0">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0 basis-[28rem] grow">
-              <div className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-                REST API · v1
+      <article className={k.clanok}>
+        {/* Hlavička: čo API je, základné údaje a stiahnutie celej dokumentácie.
+            Na webe je namiesto nej PageHero nad mriežkou. */}
+        {!web && (
+          <header className="rounded-2xl border border-border bg-gradient-to-br from-primary/10 via-card to-card p-6 sm:p-8 print:border-0 print:bg-none print:p-0">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0 basis-[28rem] grow">
+                <div className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+                  REST API · v1
+                </div>
+                <h1 className="mt-1 text-[clamp(2rem,4vw,3.5rem)] font-bold leading-tight tracking-tight [overflow-wrap:anywhere] [text-wrap:balance]">
+                  {t("Faktero API dokumentácia")}
+                </h1>
+                <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">
+                  {t(
+                    "Odberatelia, faktúry, ponuky, prijaté doklady, banka, webhooky a napojenie AI asistentov — všetko cez jeden kľúč.",
+                  )}
+                </p>
               </div>
-              <h1 className="mt-1 text-[clamp(2rem,4vw,3.5rem)] font-bold leading-tight tracking-tight [overflow-wrap:anywhere] [text-wrap:balance]">
-                {t("Faktero API dokumentácia")}
-              </h1>
-              <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">
-                {t(
-                  "Odberatelia, faktúry, ponuky, prijaté doklady, banka, webhooky a napojenie AI asistentov — všetko cez jeden kľúč.",
-                )}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2 print:hidden">
-              <a
-                href={`/docs/faktero-api-${jazykPdf}.pdf`}
-                download
-                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
-              >
-                <Download className="h-4 w-4" /> {t("Stiahnuť PDF")}
-              </a>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-secondary"
-              >
-                <Printer className="h-4 w-4" /> {t("Tlačiť")}
-              </button>
-              <a
-                href={`/docs/faktero-prepojenia-${jazykPdf}.pdf`}
-                download
-                className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-secondary"
-              >
-                <Download className="h-4 w-4" /> {t("API a prepojenia (PDF)")}
-              </a>
-            </div>
-          </div>
-          <dl className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-3">
-            {[
-              { k: "Base URL", v: "https://faktero.sk/api/v1" },
-              { k: "Autentifikácia", v: "Bearer fk_live_…" },
-              { k: "Formát", v: "JSON (UTF-8)" },
-              { k: "Testovací režim", v: "fk_test_…" },
-            ].map((x) => (
-              <div
-                key={x.k}
-                className="min-w-0 rounded-xl border border-border bg-background/70 px-4 py-3"
-              >
-                <dt className="min-w-0 text-[11px] font-medium uppercase tracking-wide text-muted-foreground [overflow-wrap:anywhere]">
-                  {t(x.k)}
-                </dt>
-                <dd className="mt-1 min-w-0 font-mono text-[13px] leading-snug [overflow-wrap:anywhere]">
-                  {x.v}
-                </dd>
+              <div className="flex flex-wrap gap-2 print:hidden">
+                <a
+                  href={`/docs/faktero-api-${jazykPdf}.pdf`}
+                  download
+                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
+                >
+                  <Download className="h-4 w-4" /> {t("Stiahnuť PDF")}
+                </a>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-secondary"
+                >
+                  <Printer className="h-4 w-4" /> {t("Tlačiť")}
+                </button>
+                <a
+                  href={`/docs/faktero-prepojenia-${jazykPdf}.pdf`}
+                  download
+                  className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-secondary"
+                >
+                  <Download className="h-4 w-4" /> {t("API a prepojenia (PDF)")}
+                </a>
               </div>
-            ))}
-          </dl>
-        </header>
+            </div>
+            <dl className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-3">
+              {ZAKLADNE_UDAJE.map((x) => (
+                <div
+                  key={x.k}
+                  className="min-w-0 rounded-xl border border-border bg-background/70 px-4 py-3"
+                >
+                  <dt className="min-w-0 text-[11px] font-medium uppercase tracking-wide text-muted-foreground [overflow-wrap:anywhere]">
+                    {t(x.k)}
+                  </dt>
+                  <dd className="mt-1 min-w-0 font-mono text-[13px] leading-snug [overflow-wrap:anywhere]">
+                    {x.v}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </header>
+        )}
 
         <div className="space-y-5">
-          <div className="flex items-center gap-3 pt-2">
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-              {t("Začíname")}
-            </span>
-            <span className="h-px flex-1 bg-border" aria-hidden />
+          <div className={k.skupina}>
+            <span className={k.skupinaNazov}>{t("Začíname")}</span>
+            <span className={k.skupinaCiara} aria-hidden />
           </div>
-          <section
-            id="uvod"
-            className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-7 print:break-inside-auto print:rounded-none print:border-0 print:p-0"
-          >
-            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{t("Úvod")}</h2>
+          <section id="uvod" className={k.sekcia}>
+            <h2 className={k.h2}>{t("Úvod")}</h2>
             <p className="mt-2 text-base text-muted-foreground">
               {t(
                 "Faktero REST API umožňuje plne automatizovať fakturáciu — vytvárať odberateľov, vystavovať faktúry, sťahovať PDF, posielať e-maily a prijímať webhooky o udalostiach. Všetky odpovede sú v JSON formáte (UTF-8).",
               )}
             </p>
           </section>
-          <section
-            id="autentifikacia"
-            className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-7 print:break-inside-auto print:rounded-none print:border-0 print:p-0"
-          >
-            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-              {t("Autentifikácia")}
-            </h2>
+          <section id="autentifikacia" className={k.sekcia}>
+            <h2 className={k.h2}>{t("Autentifikácia")}</h2>
             <p className="mt-2 text-sm text-muted-foreground">
               {t("Každú požiadavku autentifikujte hlavičkou")}{" "}
               <code className="font-mono">Authorization</code>{" "}
@@ -320,7 +502,7 @@ export function ApiDocsContent({ loggedIn = false }: { loggedIn?: boolean }) {
                 "Kľúč nikdy nezdieľajte ani neukladajte do verejných repozitárov. Stratený kľúč okamžite revokujte v sekcii API kľúče.",
               )}
             </p>
-            <h3 className="mt-6 font-semibold">{t("Kľúč pre viac firiem")}</h3>
+            <h3 className={k.h3b}>{t("Kľúč pre viac firiem")}</h3>
             <p className="mt-1 text-sm text-muted-foreground">
               {t(
                 "Účtovná kancelária či integrátor nepotrebuje kľúč za každú firmu. Kľúč pre viac firiem (API kľúče → Kľúč pre viac firiem) platí pre všetky firmy, kde ste vlastník, admin alebo účtovník, alebo len pre vybrané. Firmu vyberiete v každej požiadavke hlavičkou",
@@ -345,7 +527,7 @@ curl https://faktero.sk/api/v1/invoices \\
   -H "X-Company: 12345678"`}
               />
             </div>
-            <ul className="mt-3 space-y-1 text-sm">
+            <ul className={k.endpointyVolne}>
               <Endpoint
                 method="GET"
                 path="/api/v1/companies"
@@ -353,13 +535,8 @@ curl https://faktero.sk/api/v1/invoices \\
               />
             </ul>
           </section>
-          <section
-            id="test-live"
-            className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-7 print:break-inside-auto print:rounded-none print:border-0 print:p-0"
-          >
-            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-              {t("Testovací a ostrý režim")}
-            </h2>
+          <section id="test-live" className={k.sekcia}>
+            <h2 className={k.h2}>{t("Testovací a ostrý režim")}</h2>
             <p className="mt-2 text-sm text-muted-foreground">
               {t("Faktero rozlišuje dva typy kľúčov podľa prefixu:")}
             </p>
@@ -368,8 +545,7 @@ curl https://faktero.sk/api/v1/invoices \\
                 <code className="font-mono rounded bg-secondary px-1.5 py-0.5">fk_test_…</code> —{" "}
                 {t(
                   "testovací režim — kľúč smie len čítať (GET). Zápis, odoslanie či úhrada vráti 403 s kódom test_key_read_only, takže skúšanie integrácie nič nezmení.",
-                )}
-                {" "}
+                )}{" "}
                 {t(
                   "Dávku pre Pohodu (GET /api/v1/pohoda/davka) dostane testovací kľúč len ako náhľad (?nahlad=1) — bez neho by sa doklady označili za odovzdané, preto vráti 403.",
                 )}
@@ -382,11 +558,8 @@ curl https://faktero.sk/api/v1/invoices \\
               </li>
             </ul>
           </section>
-          <section
-            id="chyby"
-            className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-7 print:break-inside-auto print:rounded-none print:border-0 print:p-0"
-          >
-            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{t("Chyby")}</h2>
+          <section id="chyby" className={k.sekcia}>
+            <h2 className={k.h2}>{t("Chyby")}</h2>
             <p className="mt-2 text-sm text-muted-foreground">
               {t("Všetky chybové odpovede majú jednotný formát:")}
             </p>
@@ -403,22 +576,17 @@ curl https://faktero.sk/api/v1/invoices \\
               />
             </div>
           </section>
-          <section
-            id="status-codes"
-            className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-7 print:break-inside-auto print:rounded-none print:border-0 print:p-0"
-          >
-            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-              {t("Stavové kódy")}
-            </h2>
-            <div className="mt-3 overflow-x-auto rounded-lg border border-border">
+          <section id="status-codes" className={k.sekcia}>
+            <h2 className={k.h2}>{t("Stavové kódy")}</h2>
+            <div className={k.tabObal}>
               <table className="w-full text-sm">
-                <thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground">
+                <thead className={k.tabHlava}>
                   <tr>
-                    <th className="p-3">{t("Kód")}</th>
-                    <th className="p-3">{t("Význam")}</th>
+                    <th className={k.tabTh}>{t("Kód")}</th>
+                    <th className={k.tabTh}>{t("Význam")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border bg-card">
+                <tbody className={k.tabTelo}>
                   {[
                     ["200", "OK — požiadavka úspešná"],
                     ["201", "Created — zdroj vytvorený"],
@@ -442,24 +610,19 @@ curl https://faktero.sk/api/v1/invoices \\
                     ],
                     ["500", "Internal Server Error — chyba na strane Faktero"],
                     ["502", "Bad Gateway — e-mail sa nepodarilo odoslať (send_failed)"],
-                  ].map(([k, v]) => (
-                    <tr key={k}>
-                      <td className="p-3 font-mono">{k}</td>
-                      <td className="p-3 text-muted-foreground">{t(v)}</td>
+                  ].map(([kod, v]) => (
+                    <tr key={kod}>
+                      <td className={k.tabKod}>{kod}</td>
+                      <td className={k.tabText}>{t(v)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           </section>
-          <section
-            id="rate-limits"
-            className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-7 print:break-inside-auto print:rounded-none print:border-0 print:p-0"
-          >
-            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-              {t("Limity požiadaviek")}
-            </h2>
-            <div className="mt-3 rounded-lg border border-dashed border-border bg-card/50 p-6 text-sm text-muted-foreground">
+          <section id="rate-limits" className={k.sekcia}>
+            <h2 className={k.h2}>{t("Limity požiadaviek")}</h2>
+            <div className={k.poznamka}>
               {t(
                 "Počet požiadaviek nie je obmedzený — aj veľký prenos (tisíce dokladov) môžete poslať naraz. Posielajte ich však za sebou, nie stovky súbežne, a pri dočasnej chybe servera (5xx) požiadavku zopakujte s postupne predlžovaným odstupom. S external_id je opakovanie bezpečné.",
               )}
@@ -467,18 +630,13 @@ curl https://faktero.sk/api/v1/invoices \\
           </section>
         </div>
         <div className="space-y-5">
-          <div className="flex items-center gap-3 pt-2">
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-              {t("Endpointy")}
-            </span>
-            <span className="h-px flex-1 bg-border" aria-hidden />
+          <div className={k.skupina}>
+            <span className={k.skupinaNazov}>{t("Endpointy")}</span>
+            <span className={k.skupinaCiara} aria-hidden />
           </div>
-          <section
-            id="customers"
-            className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-7 print:break-inside-auto print:rounded-none print:border-0 print:p-0"
-          >
-            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{t("Odberatelia")}</h2>
-            <ul className="mt-3 divide-y divide-border rounded-lg border border-border bg-card px-4">
+          <section id="customers" className={k.sekcia}>
+            <h2 className={k.h2}>{t("Odberatelia")}</h2>
+            <ul className={k.endpointy}>
               <Endpoint method="POST" path="/api/v1/customers" desc="Vytvorenie odberateľa" />
               <Endpoint method="GET" path="/api/v1/customers" desc="Zoznam odberateľov" />
               <Endpoint method="GET" path="/api/v1/customers/{id}" desc="Detail odberateľa" />
@@ -489,7 +647,7 @@ curl https://faktero.sk/api/v1/invoices \\
                 desc="Hromadný prenos adresára (do 1000)"
               />
             </ul>
-            <h3 className="mt-5 font-semibold">{t("Hromadný prenos adresára")}</h3>
+            <h3 className={k.h3}>{t("Hromadný prenos adresára")}</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               {t(
                 "Prenesie odberateľov aj dodávateľov z iného programu naraz. Páruje podľa external_id, potom IČO, bez IČO podľa mena. Existujúci kontakt sa len doplní o prázdne polia; s update_existing: true sa prepíše. Odpoveď povie, čo sa založilo, doplnilo alebo ostalo bez zmeny, a chyby po riadkoch.",
@@ -510,12 +668,9 @@ curl https://faktero.sk/api/v1/invoices \\
               />
             </div>
           </section>
-          <section
-            id="invoices"
-            className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-7 print:break-inside-auto print:rounded-none print:border-0 print:p-0"
-          >
-            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{t("Faktúry")}</h2>
-            <ul className="mt-3 divide-y divide-border rounded-lg border border-border bg-card px-4">
+          <section id="invoices" className={k.sekcia}>
+            <h2 className={k.h2}>{t("Faktúry")}</h2>
+            <ul className={k.endpointy}>
               <Endpoint method="POST" path="/api/v1/invoices" desc="Vystavenie faktúry" />
               <Endpoint method="GET" path="/api/v1/invoices" desc="Zoznam faktúr" />
               <Endpoint method="GET" path="/api/v1/invoices/{id}" desc="Detail faktúry" />
@@ -537,7 +692,7 @@ curl https://faktero.sk/api/v1/invoices \\
               />
               <Endpoint method="POST" path="/api/v1/invoices/{id}/cancel" desc="Storno faktúry" />
             </ul>
-            <h3 className="mt-5 font-semibold">{t("Vystavenie faktúry")}</h3>
+            <h3 className={k.h3}>{t("Vystavenie faktúry")}</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               {t(
                 "Odberateľa pošlite ako customer_id z adresára alebo ako objekt customer (name, ico, dic, ic_dph, street, city, zip, country, email). Položka má name, quantity, unit, unit_price (bez DPH), vat_rate a voliteľne discount_percent (zľava riadku v %) a prenesenie (prenesenie daňovej povinnosti len pri tejto položke). Bez vat_rate platí základná sadzba krajiny firmy (neplatiteľ DPH 0 %), bez currency mena firmy. S external_id sa tá istá faktúra druhýkrát nevystaví — opakovaná požiadavka vráti existujúcu (200).",
@@ -610,7 +765,7 @@ curl https://faktero.sk/api/v1/invoices \\
                 "GET /invoices vráti najviac 200 faktúr (limit, offset, status) a has_more s next_offset. GET /invoices/{id}/pdf vráti url (podpísaný odkaz na PDF) a expires_in v sekundách — odkaz platí hodinu.",
               )}
             </p>
-            <h3 className="mt-5 font-semibold">{t("Dodací list, pečiatka a zaúčtovanie")}</h3>
+            <h3 className={k.h3}>{t("Dodací list, pečiatka a zaúčtovanie")}</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               {t(
                 "Pri vystavení (POST) aj úprave (PUT) môžete poslať dodaci_list: true (faktúra slúži zároveň ako dodací list — iný nadpis a podpisy odovzdania a prevzatia v PDF), zobrazit_peciatku (true alebo false; bez neho podľa nastavenia firmy) a accounting { predkontacia, clenenie_dph, kv_clenenie, stredisko, cinnost, booked }. V odpovedi sú ako pohoda_predkontacia, pohoda_clenenie_dph a kv_clenenie. Faktúra prijíma aj stav, štítky, komentár a účtovnú poznámku (pozri Prijaté doklady a banka). Na faktúre odovzdanej do účtovníctva sa účtovné údaje, sumy ani dátumy nezmenia — API vráti 409 s kódom locked a v details sú dotknuté polia.",
@@ -636,14 +791,9 @@ curl https://faktero.sk/api/v1/invoices \\
               />
             </div>
           </section>
-          <section
-            id="quotes"
-            className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-7 print:break-inside-auto print:rounded-none print:border-0 print:p-0"
-          >
-            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-              {t("Cenové ponuky")}
-            </h2>
-            <ul className="mt-3 divide-y divide-border rounded-lg border border-border bg-card px-4">
+          <section id="quotes" className={k.sekcia}>
+            <h2 className={k.h2}>{t("Cenové ponuky")}</h2>
+            <ul className={k.endpointy}>
               <Endpoint method="POST" path="/api/v1/quotes" desc="Vytvorenie ponuky" />
               <Endpoint method="GET" path="/api/v1/quotes" desc="Zoznam ponúk" />
               <Endpoint method="GET" path="/api/v1/quotes/{id}" desc="Detail ponuky" />
@@ -659,33 +809,23 @@ curl https://faktero.sk/api/v1/invoices \\
               )}
             </p>
           </section>
-          <section
-            id="recurring"
-            className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-7 print:break-inside-auto print:rounded-none print:border-0 print:p-0"
-          >
-            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-              {t("Opakované faktúry")}
-            </h2>
-            <ul className="mt-3 divide-y divide-border rounded-lg border border-border bg-card px-4">
+          <section id="recurring" className={k.sekcia}>
+            <h2 className={k.h2}>{t("Opakované faktúry")}</h2>
+            <ul className={k.endpointy}>
               <Endpoint method="POST" path="/api/v1/recurring-invoices" desc="Vytvorenie šablóny" />
               <Endpoint method="GET" path="/api/v1/recurring-invoices" desc="Zoznam šablón" />
               <Endpoint method="GET" path="/api/v1/recurring-invoices/{id}" desc="Detail šablóny" />
               <Endpoint method="PUT" path="/api/v1/recurring-invoices/{id}" desc="Úprava šablóny" />
             </ul>
           </section>
-          <section
-            id="expenses"
-            className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-7 print:break-inside-auto print:rounded-none print:border-0 print:p-0"
-          >
-            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-              {t("Prijaté doklady a banka")}
-            </h2>
+          <section id="expenses" className={k.sekcia}>
+            <h2 className={k.h2}>{t("Prijaté doklady a banka")}</h2>
             <p className="mt-2 text-sm text-muted-foreground">
               {t(
                 "Pre účtovný program alebo kanceláriu: prijaté faktúry a bločky so zaúčtovaním (predkontácia, členenie DPH, KV), zmeny od posledného stiahnutia a označenie odovzdaných — rovnako ako to robí konektor Pohody.",
               )}
             </p>
-            <ul className="mt-3 divide-y divide-border rounded-lg border border-border bg-card px-4">
+            <ul className={k.endpointy}>
               <Endpoint method="GET" path="/api/v1/purchase-invoices" desc="Prijaté faktúry" />
               <Endpoint
                 method="POST"
@@ -783,7 +923,7 @@ curl https://faktero.sk/api/v1/invoices \\
                 desc="Preniesť pohyby na taký účet (do 2000)"
               />
             </ul>
-            <h3 className="mt-5 font-semibold">{t("Zápis prijatej faktúry")}</h3>
+            <h3 className={k.h3}>{t("Zápis prijatej faktúry")}</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               {t(
                 "Sumy pošlite buď ako položky (ceny bez DPH, sadzba v %), alebo ako amount_total (+ amount_without_vat a vat_amount). Dodávateľ sa založí v adresári, ak tam nie je. S external_id je opakované volanie bezpečné. Tá istá faktúra (číslo + dodávateľ podľa IČO, inak názvu + suma + rok vystavenia) sa druhýkrát nezaloží ani úpravou nevznikne — API vráti 409 s kódom duplicate_document a v details.existing_id je id existujúcej faktúry. Rovnaké číslo s inou sumou alebo z iného roka sa zapíše. Rovnako 409 duplicate_document vráti aj duplicitný bloček. Súbor (PDF, JPG, PNG) ide ako base64 do 14 MB. Bez accounting.booked príde faktúra nezaúčtovaná.",
@@ -840,7 +980,7 @@ curl https://faktero.sk/api/v1/invoices \\
                 "Úhradu zapíšete cez PUT s payment_date. Bloček: issue_date, total_amount (s DPH), vat_breakdown [{ rate, base, vat }] a payment_method (hotovost, karta, prevod) — hotovosť sa započíta do pokladne, ak nepošlete cash_register: false.",
               )}
             </p>
-            <h3 className="mt-5 font-semibold">{t("Úhrady prijatých faktúr")}</h3>
+            <h3 className={k.h3}>{t("Úhrady prijatých faktúr")}</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               {t(
                 "Prijatá faktúra môže mať viac úhrad, aj čiastočných. POST …/payments prijme amount (v mene faktúry), paid_at (RRRR-MM-DD, predvolene dnes), method (prevod, hotovost, karta) a note; s external_id je opakovanie bezpečné. Keď súčet úhrad dosiahne sumu na úhradu (celková suma mínus zaplatená zálohová faktúra), faktúra je uhradená — stav a payment_date prepočíta Faktero samo. GET vráti úhrady a súhrn amount_due, amount_paid, amount_remaining a payment_status (paid, partially_paid, unpaid). Úhradu zo spárovaného bankového pohybu (source: bank) cez API zmazať nejde (409 bank_payment). Úhrady nezamyká odovzdanie do účtovníctva ani uzávierka.",
@@ -863,7 +1003,7 @@ curl https://faktero.sk/api/v1/invoices \\
 }`}
               />
             </div>
-            <h3 className="mt-5 font-semibold">{t("Stav, štítky, komentár a účtovná poznámka")}</h3>
+            <h3 className={k.h3}>{t("Stav, štítky, komentár a účtovná poznámka")}</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               {t(
                 "Prijaté faktúry, bločky aj vystavené faktúry prijímajú pri zápise (POST) aj úprave (PUT): stav_id alebo stav (názov z GET /document-states; null stav zruší), stitky (nahradia celý zoznam, najviac 5) alebo stitky_pridat a stitky_odobrat (jeden štítok), komentar (pre ľudí vo firme, do účtovníctva nejde nikdy) a int_poznamka (účtovná poznámka, ide s dokladom do účtovníctva). Nový štítok sa zapíše aj do číselníka firmy (GET /tags). Stav, štítky a komentár sa menia aj na doklade odovzdanom do účtovníctva; účtovné údaje vrátane účtovnej poznámky nie — API vráti 409 locked, kým doklad nevrátite (exported: false).",
@@ -881,13 +1021,13 @@ curl https://faktero.sk/api/v1/invoices \\
              "details": { "reason": "odovzdany", "fields": ["pohoda_predkontacia"] } } }`}
               />
             </div>
-            <h3 className="mt-5 font-semibold">{t("Číselníky zaúčtovania")}</h3>
+            <h3 className={k.h3}>{t("Číselníky zaúčtovania")}</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               {t(
                 "GET /accounting-codes vráti číselník firmy (napr. prenesený z Pohody): druh, kod, popis, ucet_md, ucet_d, typ_dokladu a typ_platby. Filter kind (predkontacia, clenenie_dph, stredisko, cinnost, ciselny_rad); document_type (faktura, blocek) a payment_type (hotovost, karta, prevod) vrátia kódy pre daný typ aj tie, ktoré typ neurčujú; active=all vráti aj vypnuté. GET /accounting-templates vráti predlohy zaúčtovania (document_kind: blocek, prijata, vystavena). Kód z číselníka pošlite v accounting.predkontacia.",
               )}
             </p>
-            <h3 className="mt-5 font-semibold">{t("Pohyby bez dokladu")}</h3>
+            <h3 className={k.h3}>{t("Pohyby bez dokladu")}</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               {t(
                 "Nie každý pohyb má doklad — poplatok banky, mzda, odvod či transakčná daň. Každý pohyb nesie stav (sparovany, bez_dokladu, transakcna_dan, nesparovany) a vybavenie, vybavenie_poznamka a vybavene_at; filter state=nesparovany vráti len to, čo treba ešte vyriešiť. POST /bank-transactions/{id}/resolution s resolution bez_dokladu alebo transakcna_dan (a note do 200 znakov) pohyb vybaví, resolution: null označenie zruší. Spárovaný pohyb sa označiť nedá (409 already_matched). Transakčnú daň Faktero väčšinou spozná samo podľa popisu banky.",
@@ -900,7 +1040,7 @@ curl https://faktero.sk/api/v1/invoices \\
 { "resolution": "bez_dokladu", "note": "Poplatok za vedenie účtu" }`}
               />
             </div>
-            <h3 className="mt-5 font-semibold">{t("Prenos bankového účtu")}</h3>
+            <h3 className={k.h3}>{t("Prenos bankového účtu")}</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               {t(
                 "Pre banku, ku ktorej sa Faktero nepripojí, alebo pri prechode z iného programu: POST /bank-accounts založí účet (IBAN, mena, zostatok) a pohyby naň pošlete dávkou. Každý pohyb má mať reference (jedinečné id z banky); bez neho ho Faktero odvodí z dátumu, sumy a symbolov, takže opakované odoslanie nič nezdvojí. Na účet napojený priamo na banku pohyby cez API poslať nejde — vedie ich banka.",
@@ -921,7 +1061,7 @@ curl https://faktero.sk/api/v1/invoices \\
 }`}
               />
             </div>
-            <h3 className="mt-5 font-semibold">{t("Filtre zoznamu")}</h3>
+            <h3 className={k.h3}>{t("Filtre zoznamu")}</h3>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
               <li>
                 <code className="font-mono">updated_since</code> —{" "}
@@ -962,7 +1102,7 @@ curl https://faktero.sk/api/v1/invoices \\
                 {t("— čítajte, kým je has_more true, inak vám riadky z rušného dňa chýbajú.")}
               </li>
             </ul>
-            <h3 className="mt-5 font-semibold">{t("Bankové účty")}</h3>
+            <h3 className={k.h3}>{t("Bankové účty")}</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               <code className="font-mono">id</code> {t("účtu je presne to")}{" "}
               <code className="font-mono">bank_account_id</code>
@@ -992,7 +1132,7 @@ curl https://faktero.sk/api/v1/invoices \\
               {t("Neznáma cesta pod /api/v1/ vráti 404 s telom")}{" "}
               <code className="font-mono">{`{"error":{"code":"not_found",…}}`}</code>.
             </p>
-            <h3 className="mt-5 font-semibold">{t("Označenie odovzdaného")}</h3>
+            <h3 className={k.h3}>{t("Označenie odovzdaného")}</h3>
             <CodeBlock
               lang="bash"
               code={`curl -X POST https://faktero.sk/api/v1/purchase-invoices/{id}/exported \\
@@ -1004,7 +1144,7 @@ curl https://faktero.sk/api/v1/invoices \\
               <code className="font-mono">{`"exported": false`}</code>{" "}
               {t("označenie zruší (doklad sa dá znova upraviť).")}
             </p>
-            <h3 className="mt-5 font-semibold">{t("Nahratie dokladu")}</h3>
+            <h3 className={k.h3}>{t("Nahratie dokladu")}</h3>
             <CodeBlock
               lang="bash"
               code={`curl -X POST https://faktero.sk/api/v1/unprocessed-documents \\
@@ -1021,12 +1161,9 @@ curl https://faktero.sk/api/v1/invoices \\
               <code className="font-mono">chyba</code>) {t("vráti GET.")}
             </p>
           </section>
-          <section
-            id="products"
-            className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-7 print:break-inside-auto print:rounded-none print:border-0 print:p-0"
-          >
-            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{t("Cenník")}</h2>
-            <ul className="mt-3 divide-y divide-border rounded-lg border border-border bg-card px-4">
+          <section id="products" className={k.sekcia}>
+            <h2 className={k.h2}>{t("Cenník")}</h2>
+            <ul className={k.endpointy}>
               <Endpoint
                 method="GET"
                 path="/api/v1/products"
@@ -1042,14 +1179,9 @@ curl https://faktero.sk/api/v1/invoices \\
               )}
             </p>
           </section>
-          <section
-            id="companies-api"
-            className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-7 print:break-inside-auto print:rounded-none print:border-0 print:p-0"
-          >
-            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-              {t("Firmy a používatelia")}
-            </h2>
-            <ul className="mt-3 divide-y divide-border rounded-lg border border-border bg-card px-4">
+          <section id="companies-api" className={k.sekcia}>
+            <h2 className={k.h2}>{t("Firmy a používatelia")}</h2>
+            <ul className={k.endpointy}>
               <Endpoint method="GET" path="/api/v1/companies" desc="Firmy, ku ktorým kľúč smie" />
               <Endpoint method="POST" path="/api/v1/companies" desc="Založiť firmu (kľúč účtu)" />
               <Endpoint method="GET" path="/api/v1/companies/{id}" desc="Detail firmy" />
@@ -1087,24 +1219,19 @@ curl -X POST https://faktero.sk/api/v1/companies/{id}/invitations \\
           </section>
         </div>
         <div className="space-y-5">
-          <div className="flex items-center gap-3 pt-2">
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-              {t("Integrácie")}
-            </span>
-            <span className="h-px flex-1 bg-border" aria-hidden />
+          <div className={k.skupina}>
+            <span className={k.skupinaNazov}>{t("Integrácie")}</span>
+            <span className={k.skupinaCiara} aria-hidden />
           </div>
-          <section
-            id="webhooks"
-            className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-7 print:break-inside-auto print:rounded-none print:border-0 print:p-0"
-          >
-            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{t("Webhooky")}</h2>
+          <section id="webhooks" className={k.sekcia}>
+            <h2 className={k.h2}>{t("Webhooky")}</h2>
             <p className="mt-2 text-sm text-muted-foreground">
               {t(
                 "Webhooky vás v reálnom čase informujú o udalostiach vo Faktero. Endpoint nastavíte v sekcii Webhooky vo vašom účte, kde získate aj signing secret.",
               )}
             </p>
-            <h3 className="mt-5 font-semibold">{t("Udalosti")}</h3>
-            <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
+            <h3 className={k.h3}>{t("Udalosti")}</h3>
+            <ul className={k.udalosti}>
               {[
                 "invoice.created",
                 "invoice.sent",
@@ -1113,16 +1240,13 @@ curl -X POST https://faktero.sk/api/v1/companies/{id}/invitations \\
                 "customer.created",
                 "bank_transaction.created",
               ].map((e) => (
-                <li
-                  key={e}
-                  className="rounded border border-border bg-card px-3 py-1.5 font-mono text-xs"
-                >
+                <li key={e} className={k.udalost}>
                   {e}
                 </li>
               ))}
             </ul>
 
-            <h3 className="mt-6 font-semibold">{t("Kedy príde invoice.paid")}</h3>
+            <h3 className={k.h3b}>{t("Kedy príde invoice.paid")}</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               {t(
                 "Pri každej zmene faktúry na uhradenú — po spárovaní s bankovým pohybom (automaticky aj ručne), po hromadnom označení v zozname, cez POST /api/v1/invoices/…/mark-paid aj zmenou stavu v detaile faktúry. Pri mark-paid príde hneď, inak do minúty. Ak úhradu priniesla banka, payload má bank_transaction_id spárovaného pohybu.",
@@ -1153,7 +1277,7 @@ curl -X POST https://faktero.sk/api/v1/companies/{id}/invitations \\
                 "Ostatné udalosti faktúry (invoice.created, invoice.sent, invoice.cancelled) majú rovnaké data bez paid_at a bank_transaction_id; customer.created nesie customer_id, name, email, ico a external_id.",
               )}
             </p>
-            <h3 className="mt-6 font-semibold">bank_transaction.created</h3>
+            <h3 className={k.h3b}>bank_transaction.created</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               {t(
                 "Príde do minúty po tom, čo sa pohyb objaví vo Fakteri (synchronizácia s bankou, import výpisu, bankové notifikácie). Data majú rovnaký tvar ako položka z GET /api/v1/bank-transactions vrátane iban a bank_name, takže pohyby netreba dopytovať. Pri prvom pripojení banky príde udalosť za každý natiahnutý pohyb.",
@@ -1179,7 +1303,7 @@ curl -X POST https://faktero.sk/api/v1/companies/{id}/invitations \\
 }`}
             />
 
-            <h3 className="mt-6 font-semibold">{t("Overovanie podpisu")}</h3>
+            <h3 className={k.h3b}>{t("Overovanie podpisu")}</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               {t("Každá požiadavka má hlavičku")}{" "}
               <code className="font-mono">X-Faktero-Signature</code>{" "}
@@ -1229,20 +1353,15 @@ function verifyFaktero(rawBody, signatureHeader, secret) {
               />
             </div>
 
-            <h3 className="mt-6 font-semibold">{t("Opakovanie pri zlyhaní")}</h3>
+            <h3 className={k.h3b}>{t("Opakovanie pri zlyhaní")}</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               {t(
                 "Ak váš endpoint nevráti 2xx do 10 sekúnd, Faktero doručenie zopakuje po 1 min, 5 min, 30 min, 2 h, 6 h, 12 h a 24 h — spolu 8 pokusov počas necelých dvoch dní. Potom ho vzdá a upozorní správcu firmy; z nastavení Webhooky ho možno poslať znova. Každý pokus nesie hlavičky Idempotency-Key a X-Faktero-Delivery-Id (pri opakovaní tej istej udalosti rovnaké) a X-Faktero-Attempt s číslom pokusu — podľa kľúča spoznáte, že udalosť už máte spracovanú. Adresa musí byť https na verejnom serveri (port 443) a overuje sa pri každom pokuse.",
               )}
             </p>
           </section>
-          <section
-            id="mcp"
-            className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-7 print:break-inside-auto print:rounded-none print:border-0 print:p-0"
-          >
-            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-              {t("AI asistenti (MCP)")}
-            </h2>
+          <section id="mcp" className={k.sekcia}>
+            <h2 className={k.h2}>{t("AI asistenti (MCP)")}</h2>
             <p className="mt-2 text-sm text-muted-foreground">
               {t(
                 "Faktero má MCP server — cez Model Context Protocol sa naň napojí Claude, ChatGPT, Cursor či iný AI asistent a pracuje s údajmi vašej firmy: povie, kto vám dlhuje, nájde faktúru, vystaví novú alebo pozrie pohyby na účte. Claude.ai a ChatGPT sa prihlásia cez Faktero, ostatní klienti API kľúčom.",
@@ -1268,20 +1387,20 @@ function verifyFaktero(rawBody, signatureHeader, secret) {
                 )}
               </li>
             </ul>
-            <h3 className="mt-5 font-semibold">{t("Claude.ai a ChatGPT")}</h3>
+            <h3 className={k.h3}>{t("Claude.ai a ChatGPT")}</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               {t(
                 "Pridajte vlastný konektor (v Claude: Nastavenia → Konektory, v ChatGPT: Nastavenia → Aplikácie a konektory) a zadajte len adresu servera. Kľúč netreba — otvorí sa Faktero, prihlásite sa, vyberiete firmu a potvrdíte prístup. Prístup sa objaví medzi API kľúčmi ako „AI asistent (MCP)“ a zrušíte ho tam jedným klikom. Pri povolení môžete vybrať aj „Všetky moje firmy“ — asistent sa potom pri otázke spýta, o ktorú firmu ide.",
               )}
             </p>
             <CodeBlock lang="text" code={`https://www.faktero.sk/api/mcp`} />
-            <h3 className="mt-5 font-semibold">Claude Code</h3>
+            <h3 className={k.h3}>Claude Code</h3>
             <CodeBlock
               lang="bash"
               code={`claude mcp add --transport http faktero https://www.faktero.sk/api/mcp \\
   --header "Authorization: Bearer fk_live_..."`}
             />
-            <h3 className="mt-5 font-semibold">{t("Ostatní klienti (konfigurácia JSON)")}</h3>
+            <h3 className={k.h3}>{t("Ostatní klienti (konfigurácia JSON)")}</h3>
             <CodeBlock
               lang="json"
               code={`{
@@ -1297,21 +1416,14 @@ function verifyFaktero(rawBody, signatureHeader, secret) {
           </section>
         </div>
         <div className="space-y-5">
-          <div className="flex items-center gap-3 pt-2">
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-              {t("Príklady a podpora")}
-            </span>
-            <span className="h-px flex-1 bg-border" aria-hidden />
+          <div className={k.skupina}>
+            <span className={k.skupinaNazov}>{t("Príklady a podpora")}</span>
+            <span className={k.skupinaCiara} aria-hidden />
           </div>
-          <section
-            id="examples"
-            className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-7 print:break-inside-auto print:rounded-none print:border-0 print:p-0"
-          >
-            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-              {t("Príklady kódu")}
-            </h2>
+          <section id="examples" className={k.sekcia}>
+            <h2 className={k.h2}>{t("Príklady kódu")}</h2>
 
-            <h3 className="mt-5 font-semibold">{t("Vytvorenie odberateľa")}</h3>
+            <h3 className={k.h3}>{t("Vytvorenie odberateľa")}</h3>
             <div className="mt-2 space-y-3">
               <CodeBlock
                 lang="cURL"
@@ -1366,7 +1478,7 @@ $customer = json_decode(curl_exec($ch), true);`}
               />
             </div>
 
-            <h3 className="mt-6 font-semibold">{t("Vystavenie faktúry")}</h3>
+            <h3 className={k.h3b}>{t("Vystavenie faktúry")}</h3>
             <CodeBlock
               lang="cURL"
               code={`curl -X POST https://faktero.sk/api/v1/invoices \\
@@ -1390,7 +1502,7 @@ $customer = json_decode(curl_exec($ch), true);`}
               )}
             </p>
 
-            <h3 className="mt-6 font-semibold">{t("Stiahnutie PDF")}</h3>
+            <h3 className={k.h3b}>{t("Stiahnutie PDF")}</h3>
             <CodeBlock
               lang="JavaScript"
               code={`const res = await fetch(
@@ -1401,7 +1513,7 @@ const { url, expires_in } = await res.json();
 // url platí hodinu (expires_in = 3600 s) — stiahnite alebo presmerujte používateľa`}
             />
 
-            <h3 className="mt-6 font-semibold">{t("Odoslanie faktúry e-mailom")}</h3>
+            <h3 className={k.h3b}>{t("Odoslanie faktúry e-mailom")}</h3>
             <CodeBlock
               lang="cURL"
               code={`curl -X POST https://faktero.sk/api/v1/invoices/inv_123/send \\
@@ -1441,14 +1553,14 @@ curl -X POST https://faktero.sk/api/v1/invoices/inv_123/send \\
   -d '{ "recipient_email": "klient@example.com", "update_issue_date": true }'`}
             />
 
-            <h3 className="mt-6 font-semibold">{t("Označiť faktúru ako uhradenú")}</h3>
+            <h3 className={k.h3b}>{t("Označiť faktúru ako uhradenú")}</h3>
             <CodeBlock
               lang="cURL"
               code={`curl -X POST https://faktero.sk/api/v1/invoices/inv_123/mark-paid \\
   -H "Authorization: Bearer fk_live_xxx"`}
             />
 
-            <h3 className="mt-6 font-semibold">{t("Prijatie webhooku (PHP)")}</h3>
+            <h3 className={k.h3b}>{t("Prijatie webhooku (PHP)")}</h3>
             <CodeBlock
               lang="PHP"
               code={`<?php
@@ -1467,56 +1579,126 @@ $event = json_decode($payload, true);
 http_response_code(200);`}
             />
           </section>
-          <section
-            id="cta"
-            className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-7 print:break-inside-auto print:rounded-none print:border-0 print:p-0"
-          >
-            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-              {t("Pre vývojárov")}
-            </h2>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {loggedIn ? (
-                <>
-                  <Link
-                    to="/api-kluce"
-                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-medium text-primary-foreground hover:opacity-90"
-                  >
-                    <KeyRound className="h-4 w-4" /> {t("Vytvoriť API kľúč")}
-                  </Link>
-                  <Link
-                    to="/api-playground"
-                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium hover:bg-secondary"
-                  >
-                    <PlayCircle className="h-4 w-4" /> {t("Otvoriť skúšobné prostredie API")}
-                  </Link>
-                </>
-              ) : (
-                <>
-                  <Link
-                    to="/registracia"
-                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-medium text-primary-foreground hover:opacity-90"
-                  >
-                    <UserPlus className="h-4 w-4" /> {t("Vytvoriť účet zdarma")}
-                  </Link>
-                  <Link
-                    to="/vyvojari/$slug"
-                    params={{ slug: "playground" }}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium hover:bg-secondary"
-                  >
-                    <PlayCircle className="h-4 w-4" /> {t("Skúšobné prostredie API")}
-                  </Link>
-                </>
-              )}
-              <a
-                href="mailto:podpora@faktero.sk"
-                className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium hover:bg-secondary"
-              >
-                <LifeBuoy className="h-4 w-4" /> {t("Kontaktovať podporu")}
-              </a>
-            </div>
-          </section>
+          {web ? (
+            <section id="cta" className="scroll-mt-40 lg:scroll-mt-28 print:hidden">
+              <CtaBand
+                title={t("Pre vývojárov")}
+                actions={
+                  <>
+                    <ButtonLink to="/registracia">
+                      <UserPlus className="h-4 w-4" aria-hidden="true" />{" "}
+                      {t("Vytvoriť účet zdarma")}
+                    </ButtonLink>
+                    <ButtonLink
+                      to="/vyvojari/$slug"
+                      params={{ slug: "playground" }}
+                      variant="secondary"
+                    >
+                      <PlayCircle className="h-4 w-4" aria-hidden="true" />{" "}
+                      {t("Skúšobné prostredie API")}
+                    </ButtonLink>
+                    <ButtonAnchor href="mailto:podpora@faktero.sk" variant="secondary">
+                      <LifeBuoy className="h-4 w-4" aria-hidden="true" /> {t("Kontaktovať podporu")}
+                    </ButtonAnchor>
+                  </>
+                }
+              />
+            </section>
+          ) : (
+            <section id="cta" className={k.sekcia}>
+              <h2 className={k.h2}>{t("Pre vývojárov")}</h2>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {loggedIn ? (
+                  <>
+                    <Link
+                      to="/api-kluce"
+                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-medium text-primary-foreground hover:opacity-90"
+                    >
+                      <KeyRound className="h-4 w-4" /> {t("Vytvoriť API kľúč")}
+                    </Link>
+                    <Link
+                      to="/api-playground"
+                      className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium hover:bg-secondary"
+                    >
+                      <PlayCircle className="h-4 w-4" /> {t("Otvoriť skúšobné prostredie API")}
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      to="/registracia"
+                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-medium text-primary-foreground hover:opacity-90"
+                    >
+                      <UserPlus className="h-4 w-4" /> {t("Vytvoriť účet zdarma")}
+                    </Link>
+                    <Link
+                      to="/vyvojari/$slug"
+                      params={{ slug: "playground" }}
+                      className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium hover:bg-secondary"
+                    >
+                      <PlayCircle className="h-4 w-4" /> {t("Skúšobné prostredie API")}
+                    </Link>
+                  </>
+                )}
+                <a
+                  href="mailto:podpora@faktero.sk"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium hover:bg-secondary"
+                >
+                  <LifeBuoy className="h-4 w-4" /> {t("Kontaktovať podporu")}
+                </a>
+              </div>
+            </section>
+          )}
         </div>
       </article>
     </div>
+  );
+
+  if (!web) return mriezka;
+  return (
+    <WebKontext.Provider value>
+      <div className="api-dokumentacia">
+        <PageHero
+          align="left"
+          eyebrow="REST API · v1"
+          title={<span className="print:text-black">{t("Faktero API dokumentácia")}</span>}
+          lead={t(
+            "Odberatelia, faktúry, ponuky, prijaté doklady, banka, webhooky a napojenie AI asistentov — všetko cez jeden kľúč.",
+          )}
+          actions={
+            <span className="contents print:hidden">
+              <ButtonAnchor href={`/docs/faktero-api-${jazykPdf}.pdf`} download>
+                <Download className="h-4 w-4" aria-hidden="true" /> {t("Stiahnuť PDF")}
+              </ButtonAnchor>
+              <button type="button" onClick={() => window.print()} className="lm-btn-secondary">
+                <Printer className="h-4 w-4" aria-hidden="true" /> {t("Tlačiť")}
+              </button>
+              <ButtonAnchor
+                href={`/docs/faktero-prepojenia-${jazykPdf}.pdf`}
+                download
+                variant="secondary"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" /> {t("API a prepojenia (PDF)")}
+              </ButtonAnchor>
+            </span>
+          }
+          className="pb-10 md:pb-12 print:pt-0 print:pb-6"
+        >
+          <dl className="mt-4 grid w-full grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(220px,1fr))] sm:gap-3">
+            {ZAKLADNE_UDAJE.map((x) => (
+              <div key={x.k} className="lm-card min-w-0 rounded-2xl px-3.5 py-3 sm:px-4 sm:py-3.5">
+                <dt className="lm-mono min-w-0 text-[11px] uppercase tracking-[0.08em] text-lm-muted-2 [overflow-wrap:anywhere]">
+                  {t(x.k)}
+                </dt>
+                <dd className="lm-mono mt-1.5 min-w-0 text-[12px] leading-snug sm:text-[13px] text-lm-strong [overflow-wrap:anywhere]">
+                  {x.v}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </PageHero>
+        {mriezka}
+      </div>
+    </WebKontext.Provider>
   );
 }

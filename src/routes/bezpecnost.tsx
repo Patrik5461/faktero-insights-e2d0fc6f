@@ -13,6 +13,16 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { MarketingShell } from "@/components/faktero/MarketingShell";
+import {
+  Callout,
+  Card,
+  CardGrid,
+  IconBadge,
+  PageHero,
+  Prose,
+  Section,
+  SectionHeading,
+} from "@/components/landing/web";
 import { LEGAL_COMPANY } from "@/components/faktero/LegalShell";
 import { kanonicka } from "@/lib/faktero/kanonicka";
 import { preloz } from "@/lib/i18n/jazyk";
@@ -112,80 +122,79 @@ function BezpecnostPage() {
   const { t } = useT();
   return (
     <MarketingShell>
-      <div className="mx-auto max-w-5xl px-6 py-14">
-        <p className="text-xs font-semibold uppercase tracking-wider text-primary">{t("Bezpečnosť")}</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight md:text-4xl">
-          {t("Bezpečnosť a ochrana dát")}
-        </h1>
-        <p className="mt-3 max-w-3xl text-muted-foreground">
-          {t(
-            "Faktero využíva infraštruktúru poskytovateľov certifikovaných podľa ISO/IEC 27001:2022 (Hetzner Online GmbH, Supabase). Dáta sú uložené v EÚ.",
-          )}
-        </p>
+      <PageHero
+        eyebrow={t("Bezpečnosť")}
+        title={t("Bezpečnosť a ochrana dát")}
+        lead={t(
+          "Faktero využíva infraštruktúru poskytovateľov certifikovaných podľa ISO/IEC 27001:2022 (Hetzner Online GmbH, Supabase). Dáta sú uložené v EÚ.",
+        )}
+      />
 
-        <section className="mt-12" aria-labelledby="infrastruktura">
-          <h2 id="infrastruktura" className="text-xl font-semibold">
-            {t("Infraštruktúra")}
-          </h2>
-          <div className="mt-5 grid gap-4 md:grid-cols-2">
-            {POSKYTOVATELIA.map((p) => (
-              <div key={p.nazov} className="min-w-0 rounded-2xl border border-border bg-card p-6">
-                <div className="flex items-center gap-2 font-semibold">
-                  <p.ikona className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+      <Section padding="none" className="pb-16 md:pb-20" aria-labelledby="infrastruktura">
+        <SectionHeading align="left" titleId="infrastruktura" titleClassName="text-[28px]! md:text-[36px]!" title={t("Infraštruktúra")} />
+        <CardGrid cols={2} className="mt-8">
+          {POSKYTOVATELIA.map((p) => (
+            <Card key={p.nazov} className="flex min-w-0 flex-col gap-3 rounded-2xl p-6">
+              <div className="flex items-center gap-3">
+                <IconBadge icon={p.ikona} />
+                <h3 className="lm-plain text-[17px] leading-snug tracking-[-0.01em] text-lm-strong">
                   {p.nazov}
-                </div>
-                <p className="mt-2 text-sm text-muted-foreground">{t(p.popis)}</p>
-                <a
-                  href={p.odkaz}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
-                >
-                  {t(p.odkazText)}
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                </a>
+                </h3>
               </div>
-            ))}
-          </div>
-        </section>
+              <p className="text-sm leading-[1.6] text-lm-muted">{t(p.popis)}</p>
+              <a
+                href={p.odkaz}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-auto inline-flex items-center gap-1.5 self-start pt-1 text-sm font-medium text-lm-accent hover:underline"
+              >
+                {t(p.odkazText)}
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            </Card>
+          ))}
+        </CardGrid>
+      </Section>
 
-        <section className="mt-12" aria-labelledby="ochrana">
-          <h2 id="ochrana" className="text-xl font-semibold">
-            {t("Ako chránime vaše dáta")}
-          </h2>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {OCHRANA.map((o) => (
-              <div key={o.nazov} className="min-w-0 rounded-2xl border border-border bg-card p-5">
-                <o.ikona className="h-5 w-5 text-primary" aria-hidden="true" />
-                <div className="mt-3 font-medium">{t(o.nazov)}</div>
-                <p className="mt-1 text-sm text-muted-foreground">{t(o.popis)}</p>
-              </div>
-            ))}
-          </div>
-          <p className="mt-5 text-sm text-muted-foreground">
+      <Section padding="none" className="pb-16 md:pb-20" aria-labelledby="ochrana">
+        <SectionHeading align="left" titleId="ochrana" titleClassName="text-[28px]! md:text-[36px]!" title={t("Ako chránime vaše dáta")} />
+        <CardGrid cols={3} className="mt-8">
+          {OCHRANA.map((o) => (
+            <Card key={o.nazov} className="flex min-w-0 flex-col gap-3 rounded-2xl p-6">
+              <IconBadge icon={o.ikona} size="sm" />
+              <h3 className="lm-plain text-[16px] leading-snug tracking-[-0.01em] text-lm-strong">
+                {t(o.nazov)}
+              </h3>
+              <p className="text-sm leading-[1.6] text-lm-muted">{t(o.popis)}</p>
+            </Card>
+          ))}
+        </CardGrid>
+        <Prose size="sm" className="mt-6 max-w-[720px]">
+          <p>
             {t(
               "Certifikáty ISO/IEC 27001 sa vzťahujú na uvedených poskytovateľov infraštruktúry, nie na spoločnosť Tobify s.r.o.",
             )}
           </p>
-        </section>
+        </Prose>
+      </Section>
 
-        <section className="mt-12 rounded-2xl border border-border bg-card p-6" aria-labelledby="hlasenie">
-          <h2 id="hlasenie" className="flex items-center gap-2 text-base font-semibold">
-            <ShieldCheck className="h-5 w-5 text-primary" aria-hidden="true" />
+      <Section padding="none" className="pb-20 md:pb-[120px]" aria-labelledby="hlasenie">
+        <Callout tone="mint" icon={ShieldCheck} className="p-6">
+          <h2 id="hlasenie" className="lm-plain text-[17px] leading-snug tracking-[-0.01em] text-lm-strong">
             {t("Bezpečnostný problém?")}
           </h2>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="mt-1.5">
             {t("Napíšte nám na")}{" "}
             <a
               href={`mailto:${LEGAL_COMPANY.email}`}
-              className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+              className="inline-flex items-center gap-1 font-medium text-lm-accent hover:underline"
             >
               <Mail className="h-3.5 w-3.5" aria-hidden="true" />
               {LEGAL_COMPANY.email}
             </a>
           </p>
-        </section>
-      </div>
+        </Callout>
+      </Section>
     </MarketingShell>
   );
 }

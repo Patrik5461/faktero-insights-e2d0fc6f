@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -16,8 +16,10 @@ import {
   ShieldCheck,
   Trash2,
   User,
+  type LucideIcon,
 } from "lucide-react";
 import { MarketingShell } from "@/components/faktero/MarketingShell";
+import { ButtonLink, CtaBand, IconBadge, PageHero, Section, SectionHeading } from "@/components/landing/web";
 import { TurnstileWidget } from "@/components/faktero/TurnstileWidget";
 import { nastavenieRegistracieFn } from "@/lib/faktero/registracia.functions";
 import {
@@ -464,51 +466,49 @@ function FakturaZadarmoStranka() {
   return (
     <MarketingShell>
       {/* Úvod */}
-      <section className="border-b border-border/60 bg-gradient-to-b from-primary/5 to-transparent">
-        <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-medium text-primary-hover">
-            <ShieldCheck className="h-3.5 w-3.5" /> {t("Zadarmo a bez registrácie")}
+      <PageHero
+        eyebrow={
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5" /> {t("Zadarmo a bez registrácie")}
           </span>
-          <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
-            {t("Faktúra zadarmo")}
-          </h1>
-          <p className="mt-3 max-w-2xl text-base text-muted-foreground sm:text-lg">
-            {t(
-              "Vyplňte dodávateľa, odberateľa a položky — PDF faktúru s QR kódom na platbu máte za pár minút. Údaje nikam neukladáme a nič za vás neposielame.",
-            )}
-          </p>
-          <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
-            {[
-              "Náležitosti podľa zákona o DPH",
-              "QR platba PAY by square / QR Platba",
-              "Slovensko aj Česko, EUR aj CZK",
-            ].map((x) => (
-              <li key={x} className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-primary" /> {t(x)}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+        }
+        title={t("Faktúra zadarmo")}
+        lead={t(
+          "Vyplňte dodávateľa, odberateľa a položky — PDF faktúru s QR kódom na platbu máte za pár minút. Údaje nikam neukladáme a nič za vás neposielame.",
+        )}
+        className="pb-8 md:pb-12"
+      >
+        <ul className="lm-mono mt-1 flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs text-lm-muted">
+          {[
+            "Náležitosti podľa zákona o DPH",
+            "QR platba PAY by square / QR Platba",
+            "Slovensko aj Česko, EUR aj CZK",
+          ].map((x) => (
+            <li key={x} className="inline-flex items-center gap-1.5">
+              <CheckCircle2 aria-hidden="true" className="h-4 w-4 text-lm-accent" /> {t(x)}
+            </li>
+          ))}
+        </ul>
+      </PageHero>
 
       <form
         id="formular"
         onSubmit={stiahni}
         noValidate
-        className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6"
+        className="lm-container relative max-w-[1040px] space-y-6 pb-16 md:pb-20"
       >
         {/* Krajina, mena, jazyk */}
         <Karta>
           <div className="grid gap-4 sm:grid-cols-3">
             <Pole label={t("Krajina dodávateľa")}>
-              <div className="mt-1 grid grid-cols-2 gap-1 rounded-md border border-input p-1">
+              <div className="mt-1.5 grid grid-cols-2 gap-1 rounded-xl border border-lm-border-strong bg-lm-ink/[0.03] p-1">
                 {(["SK", "CZ"] as const).map((k) => (
                   <button
                     key={k}
                     type="button"
                     onClick={() => zmenKrajinu(k)}
                     aria-pressed={u.krajina === k}
-                    className={`rounded px-3 py-1.5 text-sm font-medium ${u.krajina === k ? "bg-primary text-primary-foreground" : "hover:bg-secondary"}`}
+                    className={`min-h-[34px] rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-lm-accent ${u.krajina === k ? "bg-lm-mint text-lm-on-accent" : "text-lm-soft hover:bg-lm-ink/[0.06]"}`}
                   >
                     {k === "SK" ? t("Slovensko") : t("Česko")}
                   </button>
@@ -519,7 +519,7 @@ function FakturaZadarmoStranka() {
               <select
                 value={u.mena}
                 onChange={(e) => zmen("mena", e.target.value as any)}
-                className="input mt-1"
+                className="lm-input mt-1.5"
               >
                 <option value="EUR">EUR €</option>
                 <option value="CZK">CZK Kč</option>
@@ -529,7 +529,7 @@ function FakturaZadarmoStranka() {
               <select
                 value={u.jazyk}
                 onChange={(e) => zmen("jazyk", e.target.value as any)}
-                className="input mt-1"
+                className="lm-input mt-1.5"
               >
                 <option value="sk">Slovenčina</option>
                 <option value="cs">Čeština</option>
@@ -542,7 +542,7 @@ function FakturaZadarmoStranka() {
 
         <div className="grid gap-6 lg:grid-cols-2">
           {/* Dodávateľ */}
-          <Karta nadpis={t("Dodávateľ")} ikona={<Building2 className="h-4 w-4" />}>
+          <Karta nadpis={t("Dodávateľ")} ikona={Building2}>
             <div className="space-y-3">
               <IcoPole
                 id="pole-dodavatel.ico"
@@ -593,11 +593,12 @@ function FakturaZadarmoStranka() {
                   />
                 </div>
               </div>
-              <label className="flex items-center gap-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-sm">
+              <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-lm-border bg-lm-ink/[0.03] px-3.5 py-2 text-sm text-lm-text">
                 <input
                   type="checkbox"
                   checked={u.dodavatel.platitel}
                   onChange={(e) => zmenDodavatela("platitel", e.target.checked)}
+                  className="h-4 w-4 accent-[var(--lm-accent)]"
                 />
                 <span className="font-medium">
                   {u.krajina === "CZ" ? t("Som plátca DPH") : t("Som platiteľ DPH")}
@@ -685,7 +686,7 @@ function FakturaZadarmoStranka() {
                 <button
                   type="button"
                   onClick={() => logoInput.current?.click()}
-                  className="inline-flex items-center gap-2 rounded-md border border-dashed border-border px-3 py-2 text-sm hover:bg-secondary"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-dashed border-lm-border-strong px-4 py-2 text-sm text-lm-soft transition-colors hover:border-lm-mint/50 hover:text-lm-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lm-accent"
                 >
                   <ImagePlus className="h-4 w-4" />{" "}
                   {logo ? t("Zmeniť logo") : t("Pridať logo (nepovinné)")}
@@ -700,7 +701,7 @@ function FakturaZadarmoStranka() {
                     <button
                       type="button"
                       onClick={() => setLogo(null)}
-                      className="text-xs text-muted-foreground underline"
+                      className="text-xs text-lm-muted underline hover:text-lm-text"
                     >
                       {t("Odstrániť")}
                     </button>
@@ -711,13 +712,13 @@ function FakturaZadarmoStranka() {
           </Karta>
 
           {/* Odberateľ */}
-          <Karta nadpis={t("Odberateľ")} ikona={<User className="h-4 w-4" />}>
+          <Karta nadpis={t("Odberateľ")} ikona={User}>
             <div className="space-y-3">
               <Pole label={t("Krajina")}>
                 <select
                   value={u.odberatel.krajina}
                   onChange={(e) => zmenOdberatela("krajina", e.target.value)}
-                  className="input mt-1"
+                  className="lm-input mt-1.5"
                 >
                   {KRAJINY_ODBERATELA.map((k) => (
                     <option key={k.kod} value={k.kod}>
@@ -805,7 +806,7 @@ function FakturaZadarmoStranka() {
         </div>
 
         {/* Údaje faktúry */}
-        <Karta nadpis={t("Faktúra")} ikona={<FileText className="h-4 w-4" />}>
+        <Karta nadpis={t("Faktúra")} ikona={FileText}>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Text
               id="pole-cislo"
@@ -830,7 +831,7 @@ function FakturaZadarmoStranka() {
               <select
                 value={u.sposobUhrady}
                 onChange={(e) => zmen("sposobUhrady", e.target.value as any)}
-                className="input mt-1"
+                className="lm-input mt-1.5"
               >
                 <option value="bank_transfer">{t("Prevodom na účet")}</option>
                 <option value="cash">{t("V hotovosti")}</option>
@@ -868,7 +869,7 @@ function FakturaZadarmoStranka() {
                   <select
                     value={u.rezim}
                     onChange={(e) => zmen("rezim", e.target.value as RezimZadarmo)}
-                    className="input mt-1"
+                    className="lm-input mt-1.5"
                   >
                     <option value="bezny">{t("Bežná faktúra s DPH")}</option>
                     <option value="pdp_tuzemsko">
@@ -889,7 +890,7 @@ function FakturaZadarmoStranka() {
 
         {/* Položky */}
         <Karta nadpis={t("Položky")}>
-          <div className="hidden gap-2 px-1 pb-1 text-xs font-medium text-muted-foreground sm:grid sm:grid-cols-[minmax(0,1fr)_72px_76px_104px_84px_104px_32px]">
+          <div className="lm-mono hidden gap-2 px-1 pb-1.5 text-[11px] uppercase tracking-[0.08em] text-lm-muted-2 sm:grid sm:grid-cols-[minmax(0,1fr)_72px_76px_104px_84px_104px_32px]">
             <span>{t("Názov")}</span>
             <span>{t("Množstvo")}</span>
             <span>{t("MJ")}</span>
@@ -902,7 +903,7 @@ function FakturaZadarmoStranka() {
             {u.polozky.map((p, i) => (
               <div
                 key={i}
-                className="grid grid-cols-6 gap-2 rounded-lg border border-border p-3 sm:grid-cols-[minmax(0,1fr)_72px_76px_104px_84px_104px_32px] sm:items-start sm:border-0 sm:p-0"
+                className="grid grid-cols-6 gap-2 rounded-xl border border-lm-border p-3 sm:grid-cols-[minmax(0,1fr)_72px_76px_104px_84px_104px_32px] sm:items-start sm:border-0 sm:p-0"
               >
                 <div className="col-span-6 sm:col-span-1">
                   <input
@@ -912,7 +913,7 @@ function FakturaZadarmoStranka() {
                     maxLength={LIMITY_ZADARMO.nazovPolozky}
                     onChange={(e) => zmenPolozku(i, { nazov: e.target.value })}
                     placeholder={t("Napr. Tvorba webovej stránky")}
-                    className="input"
+                    className="lm-input"
                   />
                   {chybaPola(`polozky.${i}.nazov`) && (
                     <p className="mt-1 text-xs text-destructive">
@@ -925,7 +926,7 @@ function FakturaZadarmoStranka() {
                   inputMode="decimal"
                   value={p.mnozstvo}
                   onChange={(e) => zmenPolozku(i, { mnozstvo: e.target.value })}
-                  className="input col-span-2 sm:col-span-1"
+                  className="lm-input col-span-2 px-3 sm:col-span-1"
                 />
                 <input
                   aria-label={t("MJ")}
@@ -933,7 +934,7 @@ function FakturaZadarmoStranka() {
                   value={p.mj}
                   maxLength={LIMITY_ZADARMO.mj}
                   onChange={(e) => zmenPolozku(i, { mj: e.target.value })}
-                  className="input col-span-2 sm:col-span-1"
+                  className="lm-input col-span-2 px-3 sm:col-span-1"
                 />
                 <input
                   id={`pole-polozky.${i}.cena`}
@@ -942,10 +943,10 @@ function FakturaZadarmoStranka() {
                   value={p.cena}
                   placeholder="0,00"
                   onChange={(e) => zmenPolozku(i, { cena: e.target.value })}
-                  className="input col-span-2 sm:col-span-1"
+                  className="lm-input col-span-2 px-3 sm:col-span-1"
                 />
                 {bezDph ? (
-                  <span className="col-span-3 flex h-9 items-center text-sm text-muted-foreground sm:col-span-1">
+                  <span className="col-span-3 flex h-11 items-center text-sm text-lm-muted sm:col-span-1">
                     {u.dodavatel.platitel ? t("bez DPH") : "0 %"}
                   </span>
                 ) : (
@@ -953,7 +954,7 @@ function FakturaZadarmoStranka() {
                     aria-label={t("Sadzba DPH")}
                     value={p.sadzba}
                     onChange={(e) => zmenPolozku(i, { sadzba: Number(e.target.value) })}
-                    className="input col-span-3 sm:col-span-1"
+                    className="lm-input col-span-3 px-2.5 sm:col-span-1"
                   >
                     {sadzby.map((s) => (
                       <option key={s} value={s}>
@@ -962,7 +963,7 @@ function FakturaZadarmoStranka() {
                     ))}
                   </select>
                 )}
-                <span className="col-span-2 flex h-9 items-center justify-end text-sm font-medium tabular-nums sm:col-span-1">
+                <span className="col-span-2 flex h-11 items-center justify-end text-sm font-medium tabular-nums text-lm-strong sm:col-span-1">
                   {peniaze(sucty.riadky[i]?.spolu ?? 0)}
                 </span>
                 <button
@@ -972,7 +973,7 @@ function FakturaZadarmoStranka() {
                   }
                   disabled={u.polozky.length === 1}
                   aria-label={t("Odstrániť položku {n}", { n: i + 1 })}
-                  className="col-span-1 grid h-9 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-destructive disabled:opacity-30"
+                  className="col-span-1 grid h-11 place-items-center rounded-lg text-lm-muted transition-colors hover:bg-lm-ink/[0.06] hover:text-destructive focus-visible:outline-2 focus-visible:outline-lm-accent disabled:opacity-30"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -993,25 +994,25 @@ function FakturaZadarmoStranka() {
             type="button"
             onClick={pridajPolozku}
             disabled={u.polozky.length >= LIMITY_ZADARMO.polozky}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-secondary disabled:opacity-50"
+            className="lm-btn-secondary mt-4 px-5! py-2.5! text-sm! disabled:opacity-50"
           >
             <Plus className="h-4 w-4" /> {t("Pridať položku")}
           </button>
 
-          <div className="mt-5 grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
+          <div className="mt-6 grid gap-5 border-t border-lm-border pt-5 sm:grid-cols-2">
             <Pole label={t("Poznámka na faktúre")}>
               <textarea
                 value={u.poznamka}
                 maxLength={LIMITY_ZADARMO.poznamka}
                 onChange={(e) => zmen("poznamka", e.target.value)}
                 rows={3}
-                className="input mt-1"
+                className="lm-input mt-1.5"
               />
             </Pole>
-            <dl className="space-y-1.5 text-sm sm:pl-6">
+            <dl className="space-y-2 text-sm text-lm-soft sm:pl-6">
               {!bezDph &&
                 sucty.podlaSadzby.map((s) => (
-                  <div key={s.sadzba} className="flex justify-between gap-3 text-muted-foreground">
+                  <div key={s.sadzba} className="flex justify-between gap-3 text-lm-muted">
                     <dt>{t("Základ {s} % / DPH", { s: s.sadzba })}</dt>
                     <dd className="tabular-nums">
                       {peniaze(s.zaklad)} / {peniaze(s.dan)}
@@ -1028,7 +1029,7 @@ function FakturaZadarmoStranka() {
                   <dd className="tabular-nums">{peniaze(sucty.dan)}</dd>
                 </div>
               )}
-              <div className="flex justify-between gap-3 border-t border-border pt-2 text-base font-semibold">
+              <div className="flex justify-between gap-3 border-t border-lm-border pt-3 text-lg font-semibold text-lm-strong">
                 <dt>{t("Na úhradu")}</dt>
                 <dd className="tabular-nums">{peniaze(sucty.spolu)}</dd>
               </div>
@@ -1041,7 +1042,7 @@ function FakturaZadarmoStranka() {
           {chyby.length > 0 && (
             <div
               role="alert"
-              className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              className="mb-5 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
             >
               <ul className="list-disc space-y-0.5 pl-4">
                 {chyby.slice(0, 6).map((c, i) => (
@@ -1065,7 +1066,7 @@ function FakturaZadarmoStranka() {
             <button
               type="submit"
               disabled={generujem}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-sm hover:opacity-90 disabled:opacity-60"
+              className="lm-btn-primary disabled:translate-y-0 disabled:opacity-60"
             >
               {generujem ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -1075,7 +1076,7 @@ function FakturaZadarmoStranka() {
               {t("Stiahnuť PDF faktúru")}
             </button>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">
+          <p className="mt-4 text-xs leading-relaxed text-lm-muted">
             {t(
               "Faktúru nikam neukladáme a nikomu ju neposielame — PDF si stiahnete a odošlete sami. V pätičke PDF je malá poznámka „Vystavené vo Faktero“.",
             )}
@@ -1083,41 +1084,39 @@ function FakturaZadarmoStranka() {
         </Karta>
 
         {hotovo && (
-          <div role="status" className="rounded-2xl border border-primary/40 bg-primary/5 p-6">
+          <div
+            role="status"
+            className="rounded-2xl border border-lm-mint/30 bg-lm-mint/[0.06] p-5 sm:p-6"
+          >
             <div className="flex items-start gap-3">
-              <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-primary" />
+              <CheckCircle2 aria-hidden="true" className="mt-0.5 h-6 w-6 shrink-0 text-lm-accent" />
               <div className="min-w-0">
-                <h2 className="text-lg font-semibold">{t("Faktúra je stiahnutá")}</h2>
-                <p className="mt-1 break-words text-sm text-muted-foreground">
+                <h2 className="lm-plain text-lg font-semibold text-lm-strong">
+                  {t("Faktúra je stiahnutá")}
+                </h2>
+                <p className="mt-1 break-words text-sm text-lm-muted">
                   {t("Súbor {nazov} nájdete v stiahnutých súboroch.", { nazov: hotovo.nazov })}
                 </p>
               </div>
             </div>
-            <div className="mt-5 rounded-xl border border-border bg-card p-5">
-              <h3 className="font-semibold">
+            <div className="lm-card mt-5 rounded-2xl p-5 sm:p-6">
+              <h3 className="lm-plain text-[17px] font-semibold leading-snug text-lm-strong">
                 {t("Uložte si faktúru a vystavujte ďalšie — 30 dní zadarmo")}
               </h3>
-              <p className="mt-1 text-sm text-muted-foreground">
+              <p className="mt-1.5 text-sm leading-relaxed text-lm-muted">
                 {t(
                   "Po registrácii z vyplnených údajov založíme vašu firmu, odberateľa pridáme do adresára a faktúru uložíme ako koncept. Ďalšie faktúry, párovanie platieb s bankou, upomienky a eFaktúra sú potom na pár kliknutí.",
                 )}
               </p>
-              <div className="mt-4 flex flex-wrap gap-3">
-                <Link
-                  to="/registracia"
-                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90"
-                >
-                  {t("Vyskúšať 30 dní zadarmo")} <ArrowRight className="h-4 w-4" />
-                </Link>
-                <button
-                  type="button"
-                  onClick={dalsiaFaktura}
-                  className="inline-flex items-center gap-2 rounded-lg border border-border px-5 py-2.5 text-sm font-semibold hover:bg-secondary"
-                >
+              <div className="mt-5 flex flex-wrap gap-3">
+                <ButtonLink to="/registracia">
+                  {t("Vyskúšať 30 dní zadarmo")} <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                </ButtonLink>
+                <button type="button" onClick={dalsiaFaktura} className="lm-btn-secondary">
                   {t("Vystaviť ďalšiu faktúru")}
                 </button>
               </div>
-              <p className="mt-3 text-xs text-muted-foreground">
+              <p className="mt-4 text-xs text-lm-muted">
                 {t("Bez platobnej karty. Údaje faktúry ostávajú len vo vašom prehliadači.")}
               </p>
             </div>
@@ -1127,25 +1126,20 @@ function FakturaZadarmoStranka() {
 
       <Nalezitosti krajina={u.krajina} />
 
-      <section className="mx-auto max-w-5xl px-4 pb-16 sm:px-6">
-        <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 sm:flex-row sm:items-center">
-          <QrCode className="h-10 w-10 shrink-0 text-primary" />
-          <div className="min-w-0 flex-1">
-            <h2 className="font-semibold">{t("Fakturujete pravidelne?")}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t(
-                "Vo Faktere máte číselné rady, adresár odberateľov, opakované faktúry, párovanie platieb a eFaktúru od roku 2027.",
-              )}
-            </p>
-          </div>
-          <Link
-            to="/registracia"
-            className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary"
-          >
-            {t("Vyskúšať zdarma")} <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-      </section>
+      <Section padding="none" className="pb-20 md:pb-[120px]" containerClassName="max-w-[1040px]">
+        <CtaBand
+          title={t("Fakturujete pravidelne?")}
+          text={t(
+            "Vo Faktere máte číselné rady, adresár odberateľov, opakované faktúry, párovanie platieb a eFaktúru od roku 2027.",
+          )}
+          actions={
+            <ButtonLink to="/registracia">
+              <QrCode aria-hidden="true" className="h-4 w-4" /> {t("Vyskúšať zdarma")}{" "}
+              <ArrowRight aria-hidden="true" className="h-4 w-4" />
+            </ButtonLink>
+          }
+        />
+      </Section>
     </MarketingShell>
   );
 }
@@ -1190,26 +1184,33 @@ function Nalezitosti({ krajina }: { krajina: KrajinaZadarmo }) {
   const { t } = useT();
   const cz = krajina === "CZ";
   return (
-    <section className="mx-auto max-w-5xl px-4 pb-10 sm:px-6">
-      <h2 className="text-2xl font-semibold tracking-tight">{t("Čo musí faktúra obsahovať")}</h2>
-      <p className="mt-2 text-sm text-muted-foreground">
-        {cz
-          ? t(
-              "Podľa § 29 zákona č. 235/2004 Sb. o DPH (Česko). Daňový doklad sa vystavuje do 15 dní od uskutočnenia plnenia.",
-            )
-          : t(
-              "Podľa § 74 zákona č. 222/2004 Z. z. o DPH (Slovensko). Faktúra sa vyhotovuje do 15 dní od dodania alebo prijatia platby.",
-            )}
-      </p>
-      <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+    <Section padding="none" className="pb-16 md:pb-20" containerClassName="max-w-[1040px]">
+      <SectionHeading
+        align="left"
+        title={t("Čo musí faktúra obsahovať")}
+        titleClassName="text-[28px]! md:text-[36px]!"
+        subtitle={
+          cz
+            ? t(
+                "Podľa § 29 zákona č. 235/2004 Sb. o DPH (Česko). Daňový doklad sa vystavuje do 15 dní od uskutočnenia plnenia.",
+              )
+            : t(
+                "Podľa § 74 zákona č. 222/2004 Z. z. o DPH (Slovensko). Faktúra sa vyhotovuje do 15 dní od dodania alebo prijatia platby.",
+              )
+        }
+      />
+      <ul className="mt-8 grid gap-2.5 sm:grid-cols-2">
         {(cz ? NALEZITOSTI_CZ : NALEZITOSTI_SK).map((x) => (
-          <li key={x} className="flex gap-2 rounded-lg border border-border bg-card p-3 text-sm">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+          <li
+            key={x}
+            className="lm-card flex gap-3 rounded-xl px-4 py-3.5 text-[15px] leading-snug text-lm-soft"
+          >
+            <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-lm-accent" />
             <span>{t(x)}</span>
           </li>
         ))}
       </ul>
-    </section>
+    </Section>
   );
 }
 
@@ -1221,14 +1222,14 @@ function Karta({
   children,
 }: {
   nadpis?: string;
-  ikona?: React.ReactNode;
+  ikona?: LucideIcon;
   children: React.ReactNode;
 }) {
   return (
-    <section className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
+    <section className="lm-card min-w-0 rounded-2xl p-4 sm:p-6">
       {nadpis && (
-        <h2 className="mb-4 flex items-center gap-2 text-base font-semibold">
-          {ikona && <span className="text-primary">{ikona}</span>}
+        <h2 className="lm-plain mb-5 flex items-center gap-2.5 text-[17px] font-semibold tracking-[-0.01em] text-lm-strong">
+          {ikona && <IconBadge icon={ikona} size="sm" />}
           {nadpis}
         </h2>
       )}
@@ -1240,7 +1241,7 @@ function Karta({
 function Pole({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block min-w-0">
-      <span className="text-sm font-medium">{label}</span>
+      <span className="text-sm font-medium text-lm-soft">{label}</span>
       {children}
     </label>
   );
@@ -1273,7 +1274,7 @@ function Text({
 }) {
   return (
     <label className="block min-w-0">
-      <span className="text-sm font-medium">
+      <span className="text-sm font-medium text-lm-soft">
         {label}
         {povinne && <span className="text-destructive"> *</span>}
       </span>
@@ -1287,7 +1288,7 @@ function Text({
         inputMode={inputMode}
         aria-invalid={chyba ? true : undefined}
         onChange={(e) => onChange(e.target.value)}
-        className={`input mt-1 ${chyba ? "border-destructive" : ""}`}
+        className={`lm-input mt-1.5 ${chyba ? "border-destructive!" : ""}`}
       />
       {chyba && <span className="mt-1 block text-xs text-destructive">{chyba}</span>}
     </label>
@@ -1315,8 +1316,8 @@ function IcoPole({
 }) {
   return (
     <label className="block min-w-0">
-      <span className="text-sm font-medium">{label}</span>
-      <div className="mt-1 flex gap-2">
+      <span className="text-sm font-medium text-lm-soft">{label}</span>
+      <div className="mt-1.5 flex gap-2">
         <input
           id={id}
           value={value}
@@ -1330,14 +1331,14 @@ function IcoPole({
               onHladaj();
             }
           }}
-          className={`input ${chyba ? "border-destructive" : ""}`}
+          className={`lm-input ${chyba ? "border-destructive!" : ""}`}
         />
         {onHladaj && (
           <button
             type="button"
             onClick={onHladaj}
             disabled={hladam}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-60"
+            className="lm-btn-secondary shrink-0 gap-1.5! px-4! py-2! text-sm! disabled:opacity-60"
           >
             {hladam ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
             {tlacidlo}

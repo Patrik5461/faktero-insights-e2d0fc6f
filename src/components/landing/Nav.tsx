@@ -121,7 +121,7 @@ export function LandingNav() {
 
   return (
     <header className="sticky top-[14px] z-40 px-3 sm:px-4 print:hidden">
-      <div className="mx-auto flex max-w-[1100px] items-center gap-3 rounded-full border border-lm-ink/[0.09] bg-lm-nav py-1.5 pr-1.5 pl-4 backdrop-blur-[14px] sm:gap-6 sm:py-2 sm:pr-2 sm:pl-5">
+      <div className="mx-auto flex max-w-[1100px] items-center gap-2 rounded-full border border-lm-ink/[0.09] bg-lm-nav py-1.5 pr-1.5 pl-3 backdrop-blur-[14px] sm:gap-6 sm:py-2 sm:pr-2 sm:pl-5">
         <Link to="/" className="flex shrink-0 items-center rounded-full" aria-label="Faktero">
           <LogoLanding />
         </Link>
@@ -177,7 +177,7 @@ export function LandingNav() {
           ))}
         </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 text-sm">
+        <div className="ml-auto flex shrink-0 items-center gap-1 text-sm sm:gap-1.5">
           {/* Jazyk a motív — v pilulke od 1200 px, užšie sú v rozbaľovacom menu. */}
           <div className="hidden items-center gap-1.5 min-[1200px]:flex">
             <PrepinacJazyka className="h-9! rounded-full! border-lm-border-strong! font-lm-mono text-lm-muted! hover:text-lm-text!" />
@@ -186,7 +186,7 @@ export function LandingNav() {
           {/* Prihlásenie je viditeľné vždy, aj na telefóne. */}
           <Link
             to="/prihlasenie"
-            className="inline-flex min-h-[40px] items-center whitespace-nowrap rounded-full px-3 text-lm-text transition-colors hover:bg-lm-ink/5 sm:min-h-[44px] sm:px-3.5"
+            className="inline-flex min-h-[40px] items-center whitespace-nowrap rounded-full px-2 text-lm-text transition-colors hover:bg-lm-ink/5 sm:min-h-[44px] sm:px-3.5"
           >
             <span className="sm:hidden">{t("Prihlásiť sa")}</span>
             <span className="hidden sm:inline">{t("Prihlásenie")}</span>
@@ -194,7 +194,7 @@ export function LandingNav() {
           {/* Pod 380 px sa CTA nezmestí — je v menu aj v úvode stránky. */}
           <Link
             to="/registracia"
-            className="lm-btn-primary min-h-[40px]! px-3.5! text-sm! shadow-none! max-[379px]:hidden sm:min-h-[44px]! sm:px-[18px]!"
+            className="lm-btn-primary min-h-[40px]! px-3! text-sm! shadow-none! max-[379px]:hidden sm:min-h-[44px]! sm:px-[18px]!"
           >
             <span className="sm:hidden">{t("Vyskúšať")}</span>
             <span className="hidden sm:inline">{t("Vyskúšať zdarma")}</span>

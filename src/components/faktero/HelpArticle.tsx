@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ReactNode } from "react";
 import { Download, Printer } from "lucide-react";
 import { useT } from "@/lib/i18n/useT";
+import { ButtonAnchor, Callout, PageHero, Prose, TocNav } from "@/components/landing/web";
 
 export type HelpSection = { id: string; title: string; body: ReactNode };
 
@@ -24,84 +25,80 @@ export function HelpArticle({
   const j = jazyk === "cs" || jazyk === "de" ? jazyk : "sk";
   return (
     <MarketingShell>
-      <div className="pomoc-manual mx-auto max-w-6xl px-4 py-12 lg:py-16 print:max-w-none print:p-0">
-        <div className="lg:grid lg:grid-cols-[1fr_220px] lg:gap-10">
-          <article className="max-w-3xl">
-            <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
-              {category}
-            </p>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight">{title}</h1>
-            {intro && <div className="mt-4 text-muted-foreground">{intro}</div>}
-            {/* PDF: tento manuál (vlastné alebo cez tlač) a všetky manuály naraz. */}
-            <div className="mt-5 flex flex-wrap gap-2 print:hidden">
+      <div className="pomoc-manual print:max-w-none print:p-0">
+        <PageHero
+          align="left"
+          size="md"
+          glow
+          className="pb-8! md:pb-10!"
+          eyebrow={category}
+          title={title}
+          lead={intro}
+          actions={
+            /* PDF: tento manuál (vlastné alebo cez tlač) a všetky manuály naraz. */
+            <div className="flex flex-wrap gap-2.5 print:hidden">
               {pdf ? (
-                <a
+                <ButtonAnchor
                   href={`/docs/faktero-${pdf}-${j}.pdf`}
                   download
-                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90"
+                  className="min-h-10! px-4! text-sm!"
                 >
-                  <Download className="h-4 w-4" /> {t("Stiahnuť PDF")}
-                </a>
+                  <Download aria-hidden="true" className="h-4 w-4" /> {t("Stiahnuť PDF")}
+                </ButtonAnchor>
               ) : null}
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium hover:bg-secondary"
+                className="lm-btn-secondary min-h-10! cursor-pointer px-4! text-sm!"
               >
-                <Printer className="h-4 w-4" />{" "}
+                <Printer aria-hidden="true" className="h-4 w-4" />{" "}
                 {pdf ? t("Tlačiť") : t("Tlačiť alebo uložiť ako PDF")}
               </button>
-              <a
+              <ButtonAnchor
                 href={`/docs/faktero-manualy-${j}.pdf`}
                 download
-                className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium hover:bg-secondary"
+                variant="secondary"
+                className="min-h-10! px-4! text-sm!"
               >
-                <Download className="h-4 w-4" /> {t("Všetky manuály (PDF)")}
-              </a>
+                <Download aria-hidden="true" className="h-4 w-4" /> {t("Všetky manuály (PDF)")}
+              </ButtonAnchor>
             </div>
-            <div className="mt-10 space-y-10">
-              {sections.map((s) => (
-                <section key={s.id} id={s.id} className="scroll-mt-24">
-                  <h2 className="text-xl font-semibold tracking-tight">{s.title}</h2>
-                  <div className="prose prose-sm mt-3 max-w-none text-foreground/90 [&_p]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:text-primary [&_a]:underline [&_strong]:font-semibold">
-                    {s.body}
-                  </div>
-                </section>
-              ))}
-            </div>
-            <div className="mt-12 rounded-xl border border-border bg-card p-5 text-sm print:hidden">
-              <p className="font-semibold">{t("Potrebujete ďalšiu pomoc?")}</p>
-              <p className="mt-1 text-muted-foreground">
+          }
+        />
+
+        <div className="lm-container pb-20 md:pb-[120px]">
+          <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_240px] lg:gap-14">
+            <article className="min-w-0 max-w-[760px]">
+              <div className="flex flex-col gap-12 border-t border-lm-border pt-10">
+                {sections.map((s) => (
+                  <section key={s.id} id={s.id} className="scroll-mt-28">
+                    <h2 className="lm-plain text-[24px] leading-tight tracking-[-0.03em] text-lm-strong md:text-[28px]">
+                      {s.title}
+                    </h2>
+                    <Prose className="mt-4">{s.body}</Prose>
+                  </section>
+                ))}
+              </div>
+              <Callout tone="neutral" className="mt-14 print:hidden" title={t("Potrebujete ďalšiu pomoc?")}>
                 {t("Napíšte nám na")}{" "}
-                <a href="mailto:info@faktero.sk" className="text-primary underline">
+                <a href="mailto:info@faktero.sk" className="text-lm-accent underline underline-offset-2">
                   info@faktero.sk
                 </a>{" "}
                 {t("alebo sa vráťte do")}{" "}
-                <Link to="/pomoc" className="text-primary underline">
+                <Link to="/pomoc" className="text-lm-accent underline underline-offset-2">
                   {t("centra pomoci")}
                 </Link>
                 .
-              </p>
-            </div>
-          </article>
-          <aside className="hidden lg:block print:hidden">
-            <div className="sticky top-24 rounded-xl border border-border bg-card p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {t("Obsah")}
-              </p>
-              <nav className="mt-3 space-y-2 text-sm">
-                {sections.map((s) => (
-                  <a
-                    key={s.id}
-                    href={`#${s.id}`}
-                    className="block text-foreground/80 hover:text-emerald-700"
-                  >
-                    {s.title}
-                  </a>
-                ))}
-              </nav>
-            </div>
-          </aside>
+              </Callout>
+            </article>
+            <aside className="hidden lg:block print:hidden">
+              <TocNav
+                className="sticky top-28 max-h-[calc(100vh-8rem)] overflow-y-auto"
+                title={t("Obsah")}
+                items={sections.map((s) => ({ id: s.id, label: s.title }))}
+              />
+            </aside>
+          </div>
         </div>
       </div>
     </MarketingShell>

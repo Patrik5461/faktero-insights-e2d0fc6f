@@ -270,8 +270,8 @@ export default {
   Integrácie: "Integrace",
   "Návody a pomoc": "Návody a nápověda",
   Registrácia: "Registrace",
-  "© 2026 Tobify s. r. o. — Športová 707/43, 919 26 Zavar · IČO: 56607016 · DIČ: 2122358579 · info@faktero.sk · +421 902 101 967":
-    "© 2026 Tobify s. r. o. — Športová 707/43, 919 26 Zavar · IČO: 56607016 · DIČ: 2122358579 · info@faktero.sk · +421 902 101 967",
+  "© 2026 Tobify s. r. o. — Športová 707/43, 919 26 Zavar · IČO: 56607016 · DIČ: 2122358579 · IČ DPH: SK2122358579 · info@faktero.sk · +421 902 101 967":
+    "© 2026 Tobify s. r. o. — Športová 707/43, 919 26 Zavar · IČO: 56607016 · DIČ: 2122358579 · IČ DPH: SK2122358579 · info@faktero.sk · +421 902 101 967",
   "Spracúvanie údajov (čl. 28)": "Zpracování údajů (čl. 28)",
   "Podporované spôsoby platby": "Podporované způsoby platby",
   "Platby zabezpečuje:": "Platby zajišťuje:",
