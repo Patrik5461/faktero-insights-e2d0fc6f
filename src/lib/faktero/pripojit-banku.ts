@@ -64,8 +64,9 @@ export const BANKY: BankaNaVyber[] = [
   },
   { kod: "vub", nazov: "VÚB", skratka: "VÚB", farba: "#0e7490", sposoby: ["tb-multibanking", "email"] },
   { kod: "csob", nazov: "ČSOB", skratka: "ČSOB", farba: "#1e3a8a", sposoby: ["tb-multibanking", "email"] },
-  { kod: "prima", nazov: "Prima banka", skratka: "PB", farba: "#b91c1c", sposoby: ["tb-multibanking", "email"] },
-  { kod: "365", nazov: "365.bank", skratka: "365", farba: "#6d28d9", sposoby: ["tb-multibanking", "email"] },
+  // Prima banka a 365.bank v One bankingTB nie sú (zoznam TB k 12/2026) — len e-mail.
+  { kod: "prima", nazov: "Prima banka", skratka: "PB", farba: "#b91c1c", sposoby: ["email"] },
+  { kod: "365", nazov: "365.bank", skratka: "365", farba: "#6d28d9", sposoby: ["email"] },
   {
     kod: "unicredit",
     nazov: "UniCredit Bank",
@@ -83,8 +84,9 @@ export const BANKY: BankaNaVyber[] = [
     prekladat: true,
     skratka: "CZ",
     farba: "#475569",
-    popis: "Česká spořitelna, KB, ČSOB CZ, Air Bank…",
-    sposoby: ["email"],
+    popis: "Česká spořitelna, KB, ČSOB, Air Bank, UniCredit, Fio",
+    // One bankingTB vedie aj tieto české banky (Patrik 3. 12. 2026, zoznam na tatrabanka.sk).
+    sposoby: ["tb-multibanking", "email"],
   },
   {
     kod: "ina",

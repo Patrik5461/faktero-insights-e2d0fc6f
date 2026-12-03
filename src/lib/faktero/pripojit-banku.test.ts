@@ -9,13 +9,15 @@ import {
 } from "./pripojit-banku";
 
 describe("výber banky na Pripojiť banku", () => {
-  it("slovenské banky okrem TB odporúčajú multibanking, e-mail je až druhý", () => {
-    for (const kod of ["slsp", "vub", "csob", "prima", "365", "unicredit"]) {
+  it("banky z One bankingTB (aj české) odporúčajú multibanking, e-mail je až druhý", () => {
+    for (const kod of ["slsp", "vub", "csob", "unicredit", "cz"]) {
       const b = BANKY.find((x) => x.kod === kod)!;
       expect(b.sposoby).toEqual(["tb-multibanking", "email"]);
     }
     expect(BANKY.find((x) => x.kod === "tatra")!.sposoby[0]).toBe("tb-api");
-    expect(BANKY.find((x) => x.kod === "cz")!.sposoby[0]).toBe("email");
+    // Prima a 365.bank One bankingTB nepodporuje
+    expect(BANKY.find((x) => x.kod === "prima")!.sposoby).toEqual(["email"]);
+    expect(BANKY.find((x) => x.kod === "365")!.sposoby).toEqual(["email"]);
   });
   it("výpis od banky dá len Tatra banka pre vlastné účty", () => {
     const sVypisom = Object.entries(SCHOPNOSTI).filter(([, s]) => s.vypisyOdBanky === true);

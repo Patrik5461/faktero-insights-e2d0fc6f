@@ -429,7 +429,7 @@ function MultibankingKarta({
       <p className="mt-4 text-sm text-foreground/80">
         {nazovBanky
           ? t("Účet v {banka} pripojíte cez Tatra banku (multibanking) — potrebujete účet v Tatra banke. Prídu pohyby aj zostatok priamo z banky, až 13 mesiacov dozadu.", { banka: nazovBanky })
-          : t("Ak je vaša banka slovenská a v internetbankingu Tatra banky ju máte pridanú cez multibanking, pripojte ju cez Tatra banku — prídu pohyby aj zostatok priamo z banky.")}
+          : t("Ak máte vašu banku pridanú v internetbankingu Tatra banky cez One bankingTB (aj viaceré české banky), pripojte ju cez Tatra banku — prídu pohyby aj zostatok priamo z banky.")}
       </p>
       <p className="mt-2 text-xs text-muted-foreground">
         {t("Mesačný výpis zostaví Faktero z pohybov — Tatra banka vydáva výpisy len k účtom vedeným u nej.")}

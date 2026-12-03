@@ -19,8 +19,8 @@ export default {
   "Potrebujete účet v Tatra banke.": "Potřebujete účet v Tatra bance.",
   "Účet v {banka} pripojíte cez Tatra banku (multibanking) — potrebujete účet v Tatra banke. Prídu pohyby aj zostatok priamo z banky, až 13 mesiacov dozadu.":
     "Účet v {banka} připojíte přes Tatra banku (multibanking) — potřebujete účet v Tatra bance. Přijdou pohyby i zůstatek přímo z banky, až 13 měsíců zpětně.",
-  "Ak je vaša banka slovenská a v internetbankingu Tatra banky ju máte pridanú cez multibanking, pripojte ju cez Tatra banku — prídu pohyby aj zostatok priamo z banky.":
-    "Pokud je vaše banka slovenská a v internetbankingu Tatra banky ji máte přidanou přes multibanking, připojte ji přes Tatra banku — přijdou pohyby i zůstatek přímo z banky.",
+  "Ak máte vašu banku pridanú v internetbankingu Tatra banky cez One bankingTB (aj viaceré české banky), pripojte ju cez Tatra banku — prídu pohyby aj zostatok priamo z banky.":
+    "Pokud máte svou banku přidanou v internetbankingu Tatra banky přes One bankingTB (i několik českých bank), připojte ji přes Tatra banku — přijdou pohyby i zůstatek přímo z banky.",
   "Mesačný výpis zostaví Faktero z pohybov — Tatra banka vydáva výpisy len k účtom vedeným u nej.":
     "Měsíční výpis sestaví Faktero z pohybů — Tatra banka vydává výpisy jen k účtům vedeným u ní.",
   "1. V internetbankingu Tatra banky si pridajte účet z {banka} do multibankingu.":
