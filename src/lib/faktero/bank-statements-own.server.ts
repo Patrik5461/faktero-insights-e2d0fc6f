@@ -769,6 +769,14 @@ export async function generateOwnStatements(period?: {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { start, end } = period ?? previousMonth();
 
+  /*
+    Účty pripojené inak než cez Tatra banku (e-mailové notifikácie, Wise, Fio)
+    mesačný beh TB nevidí — riadok výpisu by im nevznikol nikdy a výpis by si
+    museli zostaviť ručne (BÝVAJLEPŠIE VÚB 11/2026, Jarmila 3. 12. 2026).
+    Založíme im riadky sami; ďalej ich vybaví to isté ako účty mimo TB.
+  */
+  await zalozRiadkyUctovMimoTb(supabaseAdmin, start, end);
+
   const { data: rows } = await supabaseAdmin
     .from("bank_statements")
     .select("id, company_id, bank_account_id, export_type, status, source")
@@ -855,4 +863,37 @@ export async function generateOwnStatements(period?: {
     `[bank-statements-own] obdobie ${start}..${end}: ${generated} vygenerovaných, ${skipped} preskočených, ${errors.length} chýb`,
   );
   return { period: { start, end }, generated, skipped, errors };
+}
+
+
+/** Riadky výpisu (PDF aj XML) za obdobie pre pripojené účty, ktoré nevedie Tatra banka. */
+async function zalozRiadkyUctovMimoTb(db: any, start: string, end: string): Promise<void> {
+  const { data: spojenia } = await db
+    .from("bank_connections")
+    .select("id")
+    .neq("provider", "tatrabanka")
+    .eq("status", "connected");
+  const ids = (spojenia ?? []).map((c: any) => c.id);
+  if (!ids.length) return;
+  const { data: ucty } = await db
+    .from("bank_accounts")
+    .select("id, company_id")
+    .in("bank_connection_id", ids);
+  const riadky = (ucty ?? []).flatMap((u: any) =>
+    (["PDF", "XML"] as const).map((typ) => ({
+      company_id: u.company_id,
+      bank_account_id: u.id,
+      export_type: typ,
+      period_start: start,
+      period_end: end,
+      status: "unsupported",
+      source: "faktero",
+      error: "účet mimo Tatra banky — výpis zostaví Faktero z pohybov",
+    })),
+  );
+  if (!riadky.length) return;
+  const { error } = await db
+    .from("bank_statements")
+    .upsert(riadky, { onConflict: "bank_account_id,period_start,period_end,export_type", ignoreDuplicates: true });
+  if (error) console.error("[bank-statements-own] riadky mimo TB:", error.message);
 }
