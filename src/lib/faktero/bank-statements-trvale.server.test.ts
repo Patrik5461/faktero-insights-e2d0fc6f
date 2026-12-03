@@ -23,6 +23,12 @@ describe("jeTrvalaChyba", () => {
     expect(jeTrvalaChyba('403 {"errorDescription": "Account does not exist"}')).toBe("nepozna");
   });
 
+  it("výpis starší, než banka uchováva, je trvalý (BÝVAJLEPŠIE 10/2025)", () => {
+    const skutocna =
+      'tb_statement_task_failed: 400 {\r\n"errorCode": "INVALID_PARAMETER",\r\n"errorDescription": "Invalid dateFromStatements. Earliest allowed value is 2025-10-30"\r\n}';
+    expect(jeTrvalaChyba(skutocna)).toBe("mimo-historie");
+  });
+
   it("obdobie pred otvorením účtu je trvalé (každú noc to isté 400)", () => {
     const skutocna =
       'tb_statement_task_failed: 400 {\r\n"errorCode": "DATE_F_ACC_NOT_OPEN",\r\n"errorDescription": "DateFrom precedes account opening date."\r\n}';

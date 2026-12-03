@@ -192,8 +192,16 @@ async function processRow(supabaseAdmin: any, accessToken: string, row: any, acc
  * Všetko ostatné (výpadok, 500, vypršaný token) je dočasné a riadok ostáva
  * `failed`, takže sa naň nočný beh vráti.
  */
-export function jeTrvalaChyba(sprava: string): "mimo-tb" | "nepozna" | "pred-otvorenim" | null {
+export function jeTrvalaChyba(
+  sprava: string,
+): "mimo-tb" | "nepozna" | "pred-otvorenim" | "mimo-historie" | null {
   if (/PRODUCT_UNKNOWN/.test(sprava)) return "mimo-tb";
+  /*
+    Výpis starší, než banka uchováva (TB ~13 mesiacov: „Invalid
+    dateFromStatements. Earliest allowed value is 2025-10-30“). Neskôr ho už
+    nevydá nikdy — nie je to porucha (BÝVAJLEPŠIE 10/2025, Jarmila 3. 12. 2026).
+  */
+  if (/Earliest allowed (value|dateFrom)/i.test(sprava)) return "mimo-historie";
   // Obdobie začína pred otvorením účtu — banka za ten mesiac výpis nevydá nikdy.
   if (/DATE_F_ACC_NOT_OPEN|precedes account opening/i.test(sprava)) return "pred-otvorenim";
   if (/NO_ACCOUNT|Account does not exist/i.test(sprava)) return "nepozna";
@@ -206,7 +214,7 @@ export type VysledokZBanky =
   | {
       stav: "unsupported";
       vytvoreny: boolean;
-      dovod: "mimo-tb" | "nepozna" | "pred-otvorenim";
+      dovod: "mimo-tb" | "nepozna" | "pred-otvorenim" | "mimo-historie";
       chyba: string;
     }
   | { stav: "failed"; vytvoreny: boolean; chyba: string; bezRiadku?: boolean };

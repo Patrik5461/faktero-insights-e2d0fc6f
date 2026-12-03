@@ -827,7 +827,11 @@ function DokladyPage() {
     setSelected((prev) => (prev.size === rows.length ? new Set() : new Set(rows.map((r) => r.id))));
   }
 
-  const [volbyExportu, setVolbyExportu] = useState(false);
+  /*
+    Okno volieb exportu: „odovzdat“ (tlačidlo Odovzdať), „xml“ (XML pre Pohodu —
+    predtým bez okna, teda bez dátumu zaúčtovania; Timotea 3. 12. 2026, FAK-681).
+  */
+  const [volbyExportu, setVolbyExportu] = useState<false | "odovzdat" | "xml">(false);
   // Či firma posiela položky bločkov — predvolená voľba „Exportovať položky dokladu".
   const [polozkyBlockovFirmy, setPolozkyBlockovFirmy] = useState(false);
   useEffect(() => {
@@ -1050,7 +1054,7 @@ function DokladyPage() {
             {selected.size === 0 && (
               <TlacidloXmlPohody
                 pocet={0}
-                onClick={() => void handleExport(false, undefined, "xml")}
+                onClick={() => setVolbyExportu("xml")}
                 disabled={exporting || !rows.length}
                 busy={exporting}
                 title={t("Len pohoda.xml na import do Pohody, bez skenov (tie sú v ZIP-e)")}
@@ -1072,7 +1076,7 @@ function DokladyPage() {
               {selected.size ? `(${selected.size})` : t("všetko")}
             </button>
             <button
-              onClick={() => setVolbyExportu(true)}
+              onClick={() => setVolbyExportu("odovzdat")}
               disabled={exporting || !rows.length || (!vObdobi && !bezMesiaca && !selected.size)}
               title={
                 !vObdobi && !bezMesiaca && !selected.size
@@ -1245,7 +1249,7 @@ function DokladyPage() {
               onHotovo={() => void refresh(true)}
               pdfZip={() => void handleExport(false)}
               pdfZipNazov={t("Stiahnuť ZIP (skeny + XML)")}
-              xmlPohoda={() => void handleExport(false, undefined, "xml")}
+              xmlPohoda={() => setVolbyExportu("xml")}
               zmazat={() => void zmazVybrane()}
             />
           )}
@@ -1353,12 +1357,19 @@ function DokladyPage() {
           )}
           {volbyExportu ? (
             <VolbyExportuOkno
+              key={volbyExportu}
               pocet={selected.size || rows.length}
-              nazov={t("Bločky do Pohody — samotné XML na import, alebo ZIP so XML a skenmi")}
+              nazov={
+                volbyExportu === "xml"
+                  ? t("Bločky do Pohody (XML)")
+                  : t("Bločky do Pohody — samotné XML na import, alebo ZIP so XML a skenmi")
+              }
               ponukaPolozky={{ predvolene: polozkyBlockovFirmy }}
-              ponukaFormat
+              ponukaFormat={volbyExportu !== "xml"}
+              // XML pre Pohodu bolo doteraz len stiahnutie — bez označenia, kým ho človek nezaškrtne.
+              predvoleneOznacit={volbyExportu !== "xml"}
               onClose={() => setVolbyExportu(false)}
-              onExport={(v) => handleExport(v.oznacit, v)}
+              onExport={(v) => handleExport(v.oznacit, volbyExportu === "xml" ? { ...v, format: "xml" } : v)}
             />
           ) : null}
         </div>

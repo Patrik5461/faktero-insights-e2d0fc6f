@@ -4,4 +4,5 @@ export default {
   "Faktúra do Pohody (XML)": "Faktura do Pohody (XML)",
   "Vybrané faktúry sú už odovzdané do Pohody.": "Vybrané faktury jsou už předány do Pohody.",
   "Pre doklady z už uzavretého obdobia. Prázdne = dátum dokladu.": "Pro doklady z již uzavřeného období. Prázdné = datum dokladu.",
+  "Bločky do Pohody (XML)": "Účtenky do Pohody (XML)",
 };

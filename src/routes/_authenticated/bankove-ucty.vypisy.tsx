@@ -292,11 +292,15 @@ function BankStatementsPage() {
 
   // Účty, kde výpis nevydala banka a ani my sme ho nedokázali zostaviť —
   // spravidla preto, že nemáme transakcie za celé obdobie.
+  // Mesiac staršie, než banka uchováva (mimo histórie), nie je vec účtu — do zoznamu nepatrí.
+  const mimoHistorie = (s: any) => /Earliest allowed (value|dateFrom)/i.test(String(s.error ?? ""));
   const nepodporovane = accounts
-    .filter((a) => statements.some((s) => s.bank_account_id === a.id && s.status === "unsupported"))
+    .filter((a) =>
+      statements.some((s) => s.bank_account_id === a.id && s.status === "unsupported" && !mimoHistorie(s)),
+    )
     .map((a) => ({
       ...a,
-      dovod: statements.find((s) => s.bank_account_id === a.id && s.status === "unsupported")
+      dovod: statements.find((s) => s.bank_account_id === a.id && s.status === "unsupported" && !mimoHistorie(s))
         ?.error,
     }));
 
