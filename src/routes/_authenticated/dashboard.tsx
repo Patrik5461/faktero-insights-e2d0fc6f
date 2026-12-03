@@ -25,6 +25,7 @@ import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import { TRIEDA_KLIK_RIADKU, useKlikNaRiadok } from "@/hooks/useKlikNaRiadok";
 import { cn } from "@/lib/utils";
 import { UpozornenieKleinunternehmer } from "@/components/faktero/UpozornenieKleinunternehmer";
+import { UpozornenieBanka } from "@/components/faktero/UpozornenieBanka";
 import { PrenosFakturyZadarmo } from "@/components/faktero/PrenosFakturyZadarmo";
 import { BankWidget } from "@/components/faktero/BankWidget";
 import { AutoUctovanieWidget } from "@/components/faktero/AutoUctovanieWidget";
@@ -371,6 +372,8 @@ function Dashboard() {
         <div className="@container min-w-0 space-y-6">
         {/* Nemecký Kleinunternehmer: obrat blízko hranice § 19 UStG. */}
         <UpozornenieKleinunternehmer firma={company} />
+        {/* Sú bankové účty pripojené? Odpojené/vypršaný súhlas výrazne, inak nenápadný riadok. */}
+        <UpozornenieBanka />
         {/* Faktúra z verejnej stránky „Faktúra zadarmo“ — jedným kliknutím koncept. */}
         <PrenosFakturyZadarmo />
         {/* Daňové termíny firmy (FAK-667) — aby kalendár nebol schovaný v Účtovníctve. */}
