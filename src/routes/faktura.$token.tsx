@@ -277,6 +277,8 @@ function VerejnaFaktura() {
   useEffect(() => vynutSvetlyMotiv(), []);
   const mena = doklad.currency ?? "EUR";
   const suma = (n: unknown) => formatujMenu(n, mena, localeDokladu(jazyk));
+  // Zálohová faktúra nie je daňový doklad — DPH len informatívne (ako v PDF; nie pri firme z Nemecka).
+  const proformaNieDanovy = doklad.type === "proforma" && krajinaFirmy !== "DE";
   const nazov =
     doklad.type === "credit_note"
       ? "Dobropis"
@@ -301,7 +303,8 @@ function VerejnaFaktura() {
             {t(doklad.type === "credit_note" && !doklad.oprava_25a ? "Celkom" : "Na úhradu")}
           </div>
           <div className="text-2xl font-semibold tabular-nums">{suma(doklad.total)}</div>
-          {doklad.status === "paid" && (
+          {/* Zálohová faktúra ostáva výzvou na platbu aj po zaplatení — ako v PDF. */}
+          {doklad.status === "paid" && doklad.type !== "proforma" && (
             <span className="mt-1 inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
               {t("Uhradené")}
             </span>
@@ -385,7 +388,11 @@ function VerejnaFaktura() {
       <div className="mt-6 sm:ml-auto sm:w-72">
         <Riadok k={t("Základ")} v={suma(doklad.subtotal)} />
         <Riadok
-          k={t(doklad.reverse_charge ? "DPH (PDP)" : "DPH")}
+          k={
+            !doklad.reverse_charge && proformaNieDanovy
+              ? P.dphInformativne
+              : t(doklad.reverse_charge ? "DPH (PDP)" : "DPH")
+          }
           v={suma(doklad.reverse_charge ? 0 : doklad.vat_total)}
         />
         <div className="mt-1 flex justify-between border-t border-border pt-2 text-base font-semibold">
@@ -449,6 +456,10 @@ function VerejnaFaktura() {
             </tfoot>
           </table>
         </div>
+      )}
+
+      {proformaNieDanovy && (
+        <p className="mt-4 text-sm font-medium text-muted-foreground">{P.zalohovaNieJeDanovyDoklad}</p>
       )}
 
       {/* Prenesenie daňovej povinnosti s celým ustanovením — rovnaká veta ako v PDF. */}

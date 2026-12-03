@@ -24,6 +24,7 @@ import {
   predvolenyJazykFirmy,
   jednotkaNaDoklade,
   type JazykDokladu,
+  nazovKrajinyNaDoklade,
 } from "./faktura-jazyk";
 import { pataFirmyDe } from "./firma-de";
 import { textZapisuVRegistri } from "./zapis-v-registri";
@@ -125,16 +126,20 @@ function sumaVJazyku(n: number, currency = "EUR", jazyk: JazykDokladu = "sk") {
  * „0,13 × 1 000 = 125,00" vyzeralo ako chyba v počítaní. Zobrazia sa len
  * miesta, ktoré cena naozaj má.
  */
-function cenaVJazyku(n: number, currency = "EUR", jazyk: JazykDokladu = "sk") {
+function cenaVJazyku(n: number, currency = "EUR", jazyk: JazykDokladu = "sk", mnozstvo?: number) {
   const v0 = Number.isFinite(n) ? n : 0;
   /*
     Zvyšok po spätnom výpočte zo sumy s DPH (246 / 1,23 = 200,00001) nie je
     cena v zlomkoch centa — od celých centov sa líši menej než o 0,00002.
   */
   const v = Math.abs(v0 - Math.round(v0 * 100) / 100) < 0.00002 ? Math.round(v0 * 100) / 100 : v0;
-  // Koľko desatinných miest cena naozaj má — dve sú základ, päť je strop.
-  const orezana = Math.abs(v).toFixed(5).replace(/(\.\d{2}\d*?)0+$/, "$1");
-  const miest = (orezana.split(".")[1] ?? "").length;
+  /*
+    Na doklade dve desatinné miesta (účtovníčka 3. 12. 2026: cena dopočítaná
+    zo sumy s DPH sa tlačila ako „6 504,06504“). Viac miest — najviac päť —
+    len vtedy, keď by s dvoma nesedel súčet riadku: 0,12345 € × 1 000 ks je
+    123,45 €, kým 0,12 × 1 000 by bolo 120,00.
+  */
+  const miest = najmenejMiestCeny(Math.abs(v), mnozstvo);
   const cislo = new Intl.NumberFormat(localeDokladu(jazyk), {
     minimumFractionDigits: Math.max(2, miest),
     maximumFractionDigits: Math.max(2, miest),
@@ -142,6 +147,22 @@ function cenaVJazyku(n: number, currency = "EUR", jazyk: JazykDokladu = "sk") {
     .format(Math.abs(v))
     .replace(/\u202F|\s/g, "\u00A0");
   return `${v < 0 ? "-" : ""}${cislo}\u00A0${currency}`;
+}
+
+/**
+ * Koľko desatinných miest (2 až 5) treba jednotkovej cene, aby s množstvom
+ * dala tú istú sumu riadku na centy ako cena uložená v databáze. Bez
+ * množstva sa berie 1 ks.
+ */
+export function najmenejMiestCeny(cena: number, mnozstvo?: number): number {
+  const q = Math.abs(Number.isFinite(Number(mnozstvo)) && Number(mnozstvo) ? Number(mnozstvo) : 1);
+  const centy = (x: number) => Math.round(Number((x * 100).toFixed(6)));
+  const ciel = centy(cena * q);
+  for (let d = 2; d < 5; d++) {
+    const zaokr = Math.round(cena * 10 ** d) / 10 ** d;
+    if (centy(zaokr * q) === ciel) return d;
+  }
+  return 5;
 }
 
 // Unicode-safe — Roboto TTF embedded via fontkit supports full Slovak/Czech diacritics.
@@ -231,7 +252,15 @@ async function vykresliFakturu(
       (invoice.reverse_charge_type === "eu_b2b" && invoice.eu_plnenie !== "sluzba"));
   const stitokPdp = oslobodenieDe ? "0\u00A0%" : t.pdp;
   const fmt = (n: number, currency = "EUR") => sumaVJazyku(n, currency, jazyk);
-  const fmtCenaJ = (n: number, currency = "EUR") => cenaVJazyku(n, currency, jazyk);
+  const fmtCenaJ = (n: number, currency = "EUR", mnozstvo?: number) =>
+    cenaVJazyku(n, currency, jazyk, mnozstvo);
+  /*
+    Zálohová faktúra nie je daňový doklad (§ 71 zákona o DPH) — daň na nej je
+    len pre informáciu a pod súčtami to musí byť povedané. Nie pri firme
+    z Nemecka: tam je Anzahlungsrechnung s USt riadnou faktúrou (§ 14 Abs. 5 UStG).
+  */
+  const proformaNieDanovy =
+    String((invoice as any).type ?? "") === "proforma" && krajinaDane(company.country) !== "DE";
   /* Spôsob úhrady číta odberateľ, nie účtovník — preto v jeho jazyku. */
   const sposobUhrady = (kod?: string | null) => {
     const k = String(kod ?? "").toLowerCase();
@@ -378,7 +407,12 @@ async function vykresliFakturu(
   const popisKarty = { ico: t.ico, dic: t.dic, icDph: t.icDph };
   const kartaDodavatela = {
     name: company.name,
-    lines: addressLines(company.street, company.zip, company.city, company.country),
+    lines: addressLines(
+      company.street,
+      company.zip,
+      company.city,
+      nazovKrajinyNaDoklade(company.country, jazyk),
+    ),
     ico: company.ico,
     dic: company.dic,
     ic_dph: company.ic_dph,
@@ -391,7 +425,7 @@ async function vykresliFakturu(
       invoice.customer_street,
       invoice.customer_zip,
       invoice.customer_city,
-      invoice.customer_country,
+      nazovKrajinyNaDoklade(invoice.customer_country, jazyk),
     ),
     ico: invoice.customer_ico,
     dic: invoice.customer_dic,
@@ -422,7 +456,12 @@ async function vykresliFakturu(
   // ── Meta strip (compact, divided) ──
   // A paid invoice must not look like a payment request (double-payment risk):
   // due date / variable symbol are replaced by the settlement details.
-  const isPaid = invoice.status === "paid";
+  /*
+    Zálohová faktúra ostáva výzvou na platbu aj po zaplatení (Patrik 3. 12. 2026):
+    bez boxu „UHRADENÉ“, s dátumom splatnosti a platobnými údajmi ako neuhradená.
+    Úhradu potvrdzuje až daňový doklad k prijatej platbe.
+  */
+  const isPaid = invoice.status === "paid" && String((invoice as any).type ?? "") !== "proforma";
   const paidDate = invoice.paid_at ? String(invoice.paid_at).slice(0, 10) : null;
   const meta: [string, string][] =
     input.metaOverride ??
@@ -639,7 +678,7 @@ async function vykresliFakturu(
     drawAligned(
       cur,
       font,
-      fmtCenaJ(Number(it.unit_price), invoice.currency),
+      fmtCenaJ(Number(it.unit_price), invoice.currency, Number(it.quantity)),
       cols.price.x + cols.price.w - PAD,
       numBaseline,
       10,
@@ -792,7 +831,8 @@ async function vykresliFakturu(
   const lenOprava = Boolean((invoice as any).oprava_25a);
   const naUhradu = zostavaUhradit(invoice.total, zalohaSpolu);
   // Platobné údaje (karta vľavo vedľa súčtov) a ich QR.
-  const kresliPlatbu = !input.hidePayment && !isPaid && !lenOprava;
+  // Zaplatená zálohová sa tlačí ako výzva (bez boxu UHRADENÉ), ale bez QR a platobných údajov — inak by ju odberateľ mohol zaplatiť znova.
+  const kresliPlatbu = !input.hidePayment && !isPaid && !lenOprava && invoice.status !== "paid";
   // Dobropis QR nemá nikdy (ani starší, kladne uložený) — pozri nižšie.
   const kresliQr = Boolean(company.iban) && naUhradu > 0 && !dobropis;
   /*
@@ -937,7 +977,11 @@ async function vykresliFakturu(
     drawTotalRow(
       cur,
       font,
-      rozpisDph.filter((r) => r.dph).length > 1 ? t.dphSpolu : t.dph,
+      proformaNieDanovy
+        ? t.dphInformativne
+        : rozpisDph.filter((r) => r.dph).length > 1
+          ? t.dphSpolu
+          : t.dph,
       // Bez dane zo zdanených záloh — tá je priznaná dokladom k platbe.
       fmt(
         Number(invoice.vat_total) -
@@ -1248,13 +1292,17 @@ async function vykresliFakturu(
     Vety pod súčtami (§ 68d/§ 65/§ 66, režim DPH) a poznámky do voľného
     miesta vľavo vedľa súčtov, keď sa tam zmestia; inak idú pod blok súčtov.
   */
-  const vetyPodSuctami = vetyNaDoklad({
-    danZPrijatejPlatby: (company as any).dan_z_prijatej_platby,
-    osobitnaUprava: invoice.osobitna_uprava,
-    // Nemecká firma: § 14a Abs. 6 (Differenzbesteuerung) a § 14 Abs. 4 Nr. 9 UStG.
-    krajina: cudziVystavovatel ? null : krajinaDane(company.country),
-    upozornenieUschova: (invoice as any).de_hinweis_aufbewahrung,
-  });
+  const vetyPodSuctami = [
+    ...vetyNaDoklad({
+      danZPrijatejPlatby: (company as any).dan_z_prijatej_platby,
+      osobitnaUprava: invoice.osobitna_uprava,
+      // Nemecká firma: § 14a Abs. 6 (Differenzbesteuerung) a § 14 Abs. 4 Nr. 9 UStG.
+      krajina: cudziVystavovatel ? null : krajinaDane(company.country),
+      upozornenieUschova: (invoice as any).de_hinweis_aufbewahrung,
+    }),
+    // Zálohová faktúra nie je daňový doklad — veta pod súčtami (účtovníčka 3. 12. 2026).
+    ...(proformaNieDanovy ? [t.zalohovaNieJeDanovyDoklad] : []),
+  ];
   const rezimVystavovatela = rezimFirmy(company as FirmaDph);
   const textDph =
     Number(invoice.vat_total ?? 0) > 0

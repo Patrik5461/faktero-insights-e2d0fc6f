@@ -136,9 +136,16 @@ type Popisky = {
   uhradaPrevod: string;
   uhradaKarta: string;
   uhradaHotovost: string;
+  /** Riadok dane v súčtoch zálohovej faktúry — nie je daňový doklad, daň je len pre informáciu. */
+  dphInformativne: string;
+  /** Veta pod súčtami zálohovej faktúry (účtovníčka 3. 12. 2026). */
+  zalohovaNieJeDanovyDoklad: string;
 };
 
 const SK: Popisky = {
+  dphInformativne: "DPH (informatívne)",
+  zalohovaNieJeDanovyDoklad:
+    "DPH je uvedená len informatívne. Tento doklad nie je daňovým dokladom.",
   mj: "MJ",
   pdp: "PDP",
   dphPdp: "DPH (PDP)",
@@ -213,6 +220,9 @@ const SK: Popisky = {
 
 const CS: Popisky = {
   ...SK,
+  dphInformativne: "DPH (informativně)",
+  zalohovaNieJeDanovyDoklad:
+    "DPH je uvedena pouze informativně. Tento doklad není daňovým dokladem.",
   vystaveneCez: "Vystaveno ve Faktero — faktero.sk",
   dphPdp: "DPH (PDP)",
   polozkyPdp: "Položky označené PDP:",
@@ -275,6 +285,9 @@ const CS: Popisky = {
 };
 
 const EN: Popisky = {
+  dphInformativne: "VAT (for information only)",
+  zalohovaNieJeDanovyDoklad:
+    "VAT is stated for information only. This document is not a tax document.",
   mj: "UNIT",
   pdp: "RC",
   dphPdp: "VAT (reverse charge)",
@@ -348,6 +361,9 @@ const EN: Popisky = {
 };
 
 const DE: Popisky = {
+  dphInformativne: "USt. (nur zur Information)",
+  zalohovaNieJeDanovyDoklad:
+    "Die Umsatzsteuer ist nur zur Information angegeben. Dieses Dokument ist kein Steuerbeleg.",
   mj: "EINHEIT",
   pdp: "RC",
   dphPdp: "USt. (Reverse-Charge)",
@@ -422,6 +438,9 @@ const DE: Popisky = {
 
 const HU: Popisky = {
   ...EN,
+  dphInformativne: "ÁFA (tájékoztató jellegű)",
+  zalohovaNieJeDanovyDoklad:
+    "Az ÁFA csak tájékoztató jelleggel szerepel. Ez a bizonylat nem adóügyi bizonylat.",
   vystaveneCez: "Kiállítva a Faktero rendszerrel — faktero.sk",
   mj: "M.E.",
   pdp: "FAD",
@@ -502,6 +521,31 @@ export function popisky(jazyk: unknown, krajina?: KrajinaDane | null): Popisky {
  */
 export function localeDokladu(jazyk: unknown): string {
   return { sk: "sk-SK", cs: "cs-CZ", en: "en-GB", de: "de-DE", hu: "hu-HU" }[jazykDokladu(jazyk)];
+}
+
+/** Kódy, ktoré používa DPH (Grécko „EL“) alebo bežná reč („UK“), nie ISO 3166. */
+const KOD_KRAJINY_ISO: Record<string, string> = { EL: "GR", UK: "GB" };
+
+/**
+ * Krajina v adrese na doklade — celý názov v jazyku dokladu („SK“ → „Slovensko“,
+ * po anglicky „Slovakia“). Účtovníčka 3. 12. 2026: holý kód na doklade nepatrí.
+ * Ak je v poli už názov (nie dvojpísmenový kód) alebo kód nepoznáme, ostane,
+ * ako je.
+ */
+export function nazovKrajinyNaDoklade(krajina: unknown, jazyk: unknown): string {
+  const text = String(krajina ?? "").trim();
+  if (!/^[A-Za-z]{2}$/.test(text)) return text;
+  const kod = text.toUpperCase();
+  try {
+    const nazov = new Intl.DisplayNames([jazykDokladu(jazyk)], { type: "region" }).of(
+      KOD_KRAJINY_ISO[kod] ?? kod,
+    );
+    return nazov && nazov.toUpperCase() !== kod && nazov.toUpperCase() !== (KOD_KRAJINY_ISO[kod] ?? kod)
+      ? nazov
+      : text;
+  } catch {
+    return text;
+  }
 }
 
 /**
