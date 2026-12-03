@@ -582,6 +582,7 @@ function Detail() {
                 <label className="block text-sm">
                   <span className="font-medium">{t("Predkontácia (Pohoda)")}</span>
                   <KodPohody
+                    pridatPredkontaciu={{ agenda: navrhy?.agendaPredkontacie }}
                     ariaLabel="Predkontácia"
                     value={f.predkontacia}
                     onChange={(v) => zmen({ predkontacia: v })}

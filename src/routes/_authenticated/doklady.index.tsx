@@ -1,4 +1,5 @@
 import { preloz, lokalJazyka } from "@/lib/i18n/jazyk";
+import { useSmiePridatPredkontaciu } from "@/components/faktero/PridatPredkontaciuOkno";
 import { sFirmouAktivnej } from "@/lib/faktero/nazov-suboru-aktivnej-firmy";
 import { textClenenia, textZauctovania } from "@/lib/faktero/clenenie-text";
 import { obnovPoctyMenu } from "@/lib/faktero/pocty-menu";
@@ -342,6 +343,11 @@ function DokladyPage() {
   const je = zobrazenie.je;
   // Číselník predkontácií sa načíta raz (len keď je stĺpec zapnutý), stavy a uzávierka vždy.
   const cis = useCiselnikyDokladov(getActiveCompanyId(), "doklad", je("predkontacia"));
+  // „+ Pridať predkontáciu“ vo výbere v riadku — právo sa zistí raz za stránku, nie v každom riadku.
+  const smiePridatPredkontaciu = useSmiePridatPredkontaciu();
+  const pridatPredkontaciu = smiePridatPredkontaciu
+    ? { agenda: cis.navrhy?.agendaPredkontacie }
+    : undefined;
   const stavPodlaId = useMemo(() => new Map(cis.stavy.map((s) => [s.id, s])), [cis.stavy]);
   // Bez vlastných stavov firmy (Nastavenia → Stavy dokladov) by stĺpec ostal prázdny — rovnako ako v prijatých.
   const stlpecStavDokladu = je("stavDokladu") && cis.stavy.length > 0;
@@ -1875,6 +1881,7 @@ function DokladyPage() {
                                   moznosti={moznostiPredkontacie(r.payment_method)}
                                   zamok={z ? t(NAZOV_ZAMKU[z]) : null}
                                   onVyber={(v) => zmenPredkontaciuRiadku(r.id, v)}
+                                  pridatPredkontaciu={pridatPredkontaciu}
                                 />
                               );
                             })()}

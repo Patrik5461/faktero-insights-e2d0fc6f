@@ -101,6 +101,8 @@ export type Navrhy = {
   agendaExportu?: string | null;
   /** Kód predkontácie → agendy, v ktorých ho má číselník Pohody. */
   agendyPredkontacii?: Record<string, string[]>;
+  /** Agenda Pohody pre novú predkontáciu pridanú z výberu („+ Pridať predkontáciu“). */
+  agendaPredkontacie?: string | null;
 };
 
 type Hodnoty = {
@@ -184,6 +186,7 @@ export function PoliaZauctovania<H extends HodnotyPoli>({
             {stitok("predkontacia")}
           </span>
           <KodPohody
+            pridatPredkontaciu={{ agenda: navrhy?.agendaPredkontacie }}
             ariaLabel="Predkontácia"
             odkazNaCiselnik
             value={hodnoty.predkontacia}
@@ -330,6 +333,7 @@ export function PoliaZauctovania<H extends HodnotyPoli>({
           {stitok("predkontacia")}
         </span>
         <KodPohody
+          pridatPredkontaciu={{ agenda: navrhy?.agendaPredkontacie }}
           ariaLabel="Predkontácia"
           odkazNaCiselnik
           value={hodnoty.predkontacia}
@@ -1246,6 +1250,7 @@ export function ZauctovaniePanel({
               {stitok("predkontacia")}
             </span>
             <KodPohody
+              pridatPredkontaciu={{ agenda: navrhy?.agendaPredkontacie }}
               odkazNaCiselnik
               ariaLabel="Predkontácia"
               value={h.predkontacia}

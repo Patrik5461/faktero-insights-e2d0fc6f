@@ -245,6 +245,7 @@ function UpravaPredlohy({
           <label className="block text-sm">
             <span className="text-xs font-semibold text-muted-foreground">{t("Predkontácia (Pohoda)")}</span>
             <KodPohody
+              pridatPredkontaciu={{ agenda: kody?.agendaPredkontacie }}
               ariaLabel="Predkontácia"
               value={p.predkontacia ?? ""}
               onChange={(v) => zmen({ predkontacia: v })}

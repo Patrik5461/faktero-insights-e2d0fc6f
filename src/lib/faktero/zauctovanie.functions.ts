@@ -197,6 +197,8 @@ export const navrhyKodovFn = createServerFn({ method: "POST" })
             : "issuedInvoice"
         : null,
       agendyPredkontacii: agendyKodovPohody(ciselnik ?? []),
+      /** Agenda Pohody, do ktorej sa zaradí nová predkontácia pridaná z výberu pri doklade. */
+      agendaPredkontacie: (agendy[0] ?? null) as string | null,
       /** Predvolené členenie KV DPH bežného dokladu tohto druhu (prázdne = automaticky). */
       predvoleneKv: ((vystavena
         ? firma?.kv_clenenie_faktura

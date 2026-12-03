@@ -1,9 +1,15 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { TEXT_MIMO_CISELNIKA, textMoznosti, type MoznostKodu } from "@/lib/faktero/predkontacie";
 import { useT } from "@/lib/i18n/useT";
 import { VyberKodu } from "./VyberKodu";
 import { moznostiKodov } from "./VyberVRiadku";
+import {
+  usePridaniePredkontacie,
+  useSmiePridatPredkontaciu,
+  useSNovymiPredkontaciami,
+  type PridatPredkontaciu,
+} from "./PridatPredkontaciuOkno";
 
 /**
  * Políčko na kód Pohody — predkontáciu alebo členenie DPH.
@@ -11,7 +17,34 @@ import { moznostiKodov } from "./VyberVRiadku";
  * Píše sa voľne (kód nemusí byť v číselníku), ale ponúka sa zoznam s popisom. Pod políčkom je popis vybraného kódu, nech je vidieť, čo
  * skratka znamená.
  */
-export function KodPohody({
+type PropsKodu = Omit<Parameters<typeof KodPohodyVnutro>[0], "onPridat" | "okno">;
+
+export function KodPohody(props: PropsKodu & {
+  /**
+   * Pole predkontácie: na konci výberu ponúkne „+ Pridať predkontáciu“
+   * (len kto smie upravovať číselník) a nová sa hneď vyberie. `agenda` =
+   * agenda Pohody dokladu. Nie pri členení DPH, KV ani filtroch.
+   */
+  pridatPredkontaciu?: PridatPredkontaciu;
+}) {
+  const { pridatPredkontaciu, ...zvysok } = props;
+  // Hooky práv a okna len pri poli predkontácie — členenie DPH a ostatné kódy ich nepotrebujú.
+  if (pridatPredkontaciu) return <KodPohodySPridanim {...zvysok} pridatPredkontaciu={pridatPredkontaciu} />;
+  return <KodPohodyVnutro {...zvysok} />;
+}
+
+function KodPohodySPridanim({
+  pridatPredkontaciu,
+  ...props
+}: PropsKodu & { pridatPredkontaciu: PridatPredkontaciu }) {
+  // Práve pridané predkontácie sú v ponuke hneď, hoci ju doklad načítal skôr.
+  const moznosti = useSNovymiPredkontaciami(props.moznosti);
+  const smie = useSmiePridatPredkontaciu();
+  const { pridat, okno } = usePridaniePredkontacie(pridatPredkontaciu, props.onChange, smie);
+  return <KodPohodyVnutro {...props} moznosti={moznosti} onPridat={pridat} okno={okno} />;
+}
+
+function KodPohodyVnutro({
   value,
   onChange,
   moznosti,
@@ -22,6 +55,8 @@ export function KodPohody({
   vyber,
   odkazNaCiselnik,
   zdedeny,
+  onPridat: pridat,
+  okno,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -42,6 +77,10 @@ export function KodPohody({
    * prázdna voľba ukáže „ako doklad (PD)“ namiesto samotného „ako doklad“.
    */
   zdedeny?: string | null;
+  /** „+ Pridať predkontáciu“ (z KodPohodySPridanim). */
+  onPridat?: (text: string) => void;
+  /** Okno novej predkontácie, keď je otvorené. */
+  okno?: ReactNode;
 }) {
   const { t } = useT();
   const id = useId();
@@ -78,6 +117,7 @@ export function KodPohody({
           prazdne={prazdne}
           nazovPrazdnej={prazdne}
           vlastny
+          onPridat={pridat}
           onVyber={(v) => onChange(v)}
           className={
             className ??
@@ -89,6 +129,7 @@ export function KodPohody({
             {t("Kód nie je v číselníku — skontrolujte, či ho Pohoda pozná")}
           </span>
         ) : null}
+        {okno}
       </>
     );
   }
@@ -133,6 +174,18 @@ export function KodPohody({
           </Link>
         </span>
       ) : null}
+      {/* Prázdny číselník: výber sa neukazuje, predkontácia sa dá pridať odkazom pod poľom. */}
+      {vyber && pridat && !moznosti.length && !bezPopisu ? (
+        <button
+          type="button"
+          onClick={() => pridat(value.trim())}
+          data-pridat-kod=""
+          className="mt-0.5 block text-xs text-primary hover:underline"
+        >
+          {t("+ Pridať predkontáciu")}
+        </button>
+      ) : null}
+      {okno}
     </>
   );
 }

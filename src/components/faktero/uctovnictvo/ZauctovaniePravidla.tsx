@@ -1174,6 +1174,7 @@ function UpravaPravidla({
           <label className="block text-sm">
             <span className="font-medium">{t("Predkontácia (Pohoda)")}</span>
             <KodPohody
+              pridatPredkontaciu={{ agenda: kody?.agendaPredkontacie }}
               ariaLabel="Predkontácia"
               value={p.predkontacia ?? ""}
               onChange={(v) => zmen({ predkontacia: v })}

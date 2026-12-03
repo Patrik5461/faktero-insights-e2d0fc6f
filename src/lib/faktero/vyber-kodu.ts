@@ -74,21 +74,26 @@ export function posunAktivny(aktivny: number, klavesa: Klavesa, dlzka: number): 
   }
 }
 
-/** Položka zoznamu v okne: prázdna voľba, voľby a prípadne „Použiť kód“. */
+/**
+ * Položka zoznamu v okne: prázdna voľba, voľby, prípadne „Použiť kód“ a na
+ * konci „Pridať predkontáciu“ (`hodnota` = napísaný text na predvyplnenie).
+ */
 export type PolozkaZoznamu =
   | { druh: "prazdne"; hodnota: "" }
   | { druh: "moznost"; hodnota: string; moznost: MoznostVyberu }
-  | { druh: "vlastny"; hodnota: string };
+  | { druh: "vlastny"; hodnota: string }
+  | { druh: "pridat"; hodnota: string };
 
 /**
  * Celý zoznam, ako sa ukáže v okne. Prázdna voľba („Nedefinované“) je len bez
  * hľadania; vlastný kód sa ponúkne, keď je dovolený a napísaný text nie je
- * presne kódom žiadnej voľby.
+ * presne kódom žiadnej voľby. Voľba „Pridať“ (založiť nový kód do číselníka)
+ * je vždy posledná — aj keď hľadanie niečo našlo.
  */
 export function polozkyZoznamu(
   moznosti: MoznostVyberu[],
   hladane: string,
-  volby: { prazdne?: boolean; vlastny?: boolean },
+  volby: { prazdne?: boolean; vlastny?: boolean; pridat?: boolean },
 ): PolozkaZoznamu[] {
   const q = hladane.trim();
   const out: PolozkaZoznamu[] = [];
@@ -102,6 +107,7 @@ export function polozkyZoznamu(
     !moznosti.some((m) => bezDiakritiky(m.hodnota) === bezDiakritiky(q))
   )
     out.push({ druh: "vlastny", hodnota: q });
+  if (volby.pridat) out.push({ druh: "pridat", hodnota: q });
   return out;
 }
 
@@ -111,7 +117,9 @@ export function zaciatocnyAktivny(
   hodnota: string | null | undefined,
 ): number {
   if (!polozky.length) return -1;
-  const i = polozky.findIndex((p) => p.druh !== "vlastny" && p.hodnota === (hodnota ?? ""));
+  const i = polozky.findIndex(
+    (p) => (p.druh === "prazdne" || p.druh === "moznost") && p.hodnota === (hodnota ?? ""),
+  );
   return i >= 0 ? i : 0;
 }
 

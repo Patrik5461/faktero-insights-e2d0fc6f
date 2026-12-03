@@ -69,6 +69,37 @@ describe("výber klávesnicou", () => {
     expect(polozkyZoznamu(M, "9Xy", { prazdne: true })).toEqual([]);
   });
 
+  it("„Pridať predkontáciu“ je vždy posledná — aj bez hľadania, aj keď sa niečo našlo", () => {
+    const bez = polozkyZoznamu(M, "", { prazdne: true, pridat: true });
+    expect(bez[0].druh).toBe("prazdne");
+    expect(bez.at(-1)).toEqual({ druh: "pridat", hodnota: "" });
+    expect(bez).toHaveLength(M.length + 2);
+
+    // Hľadanie niečo našlo — voľby, potom pridanie s napísaným textom.
+    const nasiel = polozkyZoznamu(M, " služby ", { pridat: true });
+    expect(nasiel.map((p) => p.druh)).toEqual(["moznost", "moznost", "pridat"]);
+    expect(nasiel.at(-1)).toEqual({ druh: "pridat", hodnota: "služby" });
+
+    // Nič sa nenašlo — vlastný kód a za ním pridanie.
+    expect(polozkyZoznamu(M, "518000 321000", { vlastny: true, pridat: true })).toEqual([
+      { druh: "vlastny", hodnota: "518000 321000" },
+      { druh: "pridat", hodnota: "518000 321000" },
+    ]);
+    // Bez práva (pridat nevyplnené) sa voľba neukáže.
+    expect(polozkyZoznamu(M, "xyz", {}).some((p) => p.druh === "pridat")).toBe(false);
+  });
+
+  it("šípky dôjdu aj na „Pridať“ a vybraná hodnota ju po otvorení neoznačí", () => {
+    const p = polozkyZoznamu(M, "", { pridat: true });
+    const posledna = p.length - 1;
+    expect(p[posledna].druh).toBe("pridat");
+    expect(posunAktivny(0, "End", p.length)).toBe(posledna);
+    expect(posunAktivny(posledna - 1, "ArrowDown", p.length)).toBe(posledna);
+    // Prázdna hodnota bez prázdnej voľby → prvá voľba, nie „Pridať“ (má tiež hodnotu "").
+    expect(zaciatocnyAktivny(p, "")).toBe(0);
+    expect(zaciatocnyAktivny(polozkyZoznamu([], "", { pridat: true }), "")).toBe(0);
+  });
+
   it("po otvorení je aktívna vybraná hodnota, inak prvá voľba", () => {
     const p = polozkyZoznamu(M, "", { prazdne: true });
     expect(zaciatocnyAktivny(p, "3Fv")).toBe(3);

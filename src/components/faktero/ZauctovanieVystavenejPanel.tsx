@@ -471,6 +471,7 @@ export function useZauctovanieVystavenej({
                   </BunkaPolozky>
                   <BunkaPolozky popis={t("Predkontácia")} uzky={6}>
                     <KodPohody
+                      pridatPredkontaciu={{ agenda: navrhy?.agendaPredkontacie }}
                       ariaLabel={t("Predkontácia položky {n}", { n: i + 1 })}
                       value={p.predkontacia}
                       onChange={(v) => zmen({ predkontacia: v })}

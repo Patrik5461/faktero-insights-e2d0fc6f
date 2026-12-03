@@ -1591,6 +1591,7 @@ function NovyDokladPage() {
                     <PodriadokPolozky>
                       <BunkaPolozky popis={t("Predkontácia")} uzky={12} siroky={6} vzdyPopis>
                         <KodPohody
+                          pridatPredkontaciu={{ agenda: kody?.agendaPredkontacie }}
                           ariaLabel={t("Predkontácia položky {n}", { n: i + 1 })}
                           value={p.predkontacia ?? ""}
                           onChange={(v) =>
@@ -2028,6 +2029,7 @@ function NovyDokladPage() {
                   <label className="block">
                     <span className="mb-1 block text-sm font-medium">{t("Predkontácia")}</span>
                     <KodPohody
+                      pridatPredkontaciu={{ agenda: kody?.agendaPredkontacie }}
                       ariaLabel={t("Predkontácia")}
                       odkazNaCiselnik
                       value={form.pohoda_predkontacia}

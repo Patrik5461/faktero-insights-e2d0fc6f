@@ -7,7 +7,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { Check, ChevronDown, Lock } from "lucide-react";
+import { Check, ChevronDown, Lock, Plus } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   polozkyZoznamu,
@@ -44,6 +44,7 @@ export function ZoznamKodov({
   onZavri,
   nazov,
   placeholderHladania,
+  onPridat,
 }: {
   moznosti: MoznostVyberu[];
   hodnota?: string | null;
@@ -58,16 +59,36 @@ export function ZoznamKodov({
   nazov?: string;
   /** Text v prázdnom hľadaní (preložený); predvolene hľadanie kódu. */
   placeholderHladania?: string;
+  /**
+   * Posledná voľba „+ Pridať predkontáciu“ — dostane napísaný text (na
+   * predvyplnenie okna). Bez nej sa voľba neukáže.
+   */
+  onPridat?: (text: string) => void;
 }) {
   const { t } = useT();
   const popisy = popisyVyberu(nazov, t);
   const id = useId();
   const [hladane, setHladane] = useState("");
   const polozky = useMemo(
-    () => polozkyZoznamu(moznosti, hladane, { prazdne: !!prazdne, vlastny }),
-    [moznosti, hladane, prazdne, vlastny],
+    () => polozkyZoznamu(moznosti, hladane, { prazdne: !!prazdne, vlastny, pridat: !!onPridat }),
+    [moznosti, hladane, prazdne, vlastny, onPridat],
   );
-  const viditelne = polozky.length > NAJVIAC_VOLIEB ? polozky.slice(0, NAJVIAC_VOLIEB) : polozky;
+  // Pri orezaní zoznamu ostane „Pridať…“ na konci.
+  const viditelne = useMemo(
+    () =>
+      polozky.length > NAJVIAC_VOLIEB
+        ? [
+            ...polozky.slice(0, NAJVIAC_VOLIEB),
+            ...polozky.filter((p) => p.druh === "pridat"),
+          ]
+        : polozky,
+    [polozky],
+  );
+  const nicSaNenaslo = !viditelne.some((p) => p.druh !== "pridat");
+  const vyber = (p: PolozkaZoznamu) => {
+    if (p.druh === "pridat") onPridat?.(p.hodnota);
+    else onVyber(p.hodnota);
+  };
   const [aktivny, setAktivny] = useState(() => zaciatocnyAktivny(polozky, hodnota));
   const zoznam = useRef<HTMLUListElement>(null);
 
@@ -96,7 +117,7 @@ export function ZoznamKodov({
     } else if (e.key === "Enter") {
       e.preventDefault();
       const p = viditelne[aktivny];
-      if (p) onVyber(p.hodnota);
+      if (p) vyber(p);
     } else if (e.key === "Escape") {
       // Len tento výber — ručne kreslené okno okolo počúva Escape na window.
       e.preventDefault();
@@ -108,6 +129,19 @@ export function ZoznamKodov({
   const idPolozky = (i: number) => `${id}-v${i}`;
   const text = (p: PolozkaZoznamu): ReactNode => {
     if (p.druh === "prazdne") return <span className="text-muted-foreground">{prazdne}</span>;
+    if (p.druh === "pridat")
+      return (
+        <span className="min-w-0 font-medium text-primary">
+          <span className="block truncate">
+            {p.hodnota
+              ? t("Pridať predkontáciu „{text}“", { text: p.hodnota })
+              : t("Pridať predkontáciu")}
+          </span>
+          <span className="block text-xs font-normal text-muted-foreground">
+            {t("uloží sa do číselníka firmy")}
+          </span>
+        </span>
+      );
     if (p.druh === "vlastny")
       return (
         <span>
@@ -150,9 +184,14 @@ export function ZoznamKodov({
         aria-label={popisy.zoznam}
         className="min-h-0 flex-1 overflow-y-auto p-1"
       >
-        {viditelne.length ? (
-          viditelne.map((p, i) => {
-            const vybrana = p.druh !== "vlastny" && p.hodnota === (hodnota ?? "");
+        {nicSaNenaslo ? (
+          <li role="presentation" className="px-2 py-4 text-center text-sm text-muted-foreground">
+            {t("Nič sa nenašlo")}
+          </li>
+        ) : null}
+        {viditelne.map((p, i) => {
+            const vybrana =
+              (p.druh === "prazdne" || p.druh === "moznost") && p.hodnota === (hodnota ?? "");
             return (
               <li
                 key={`${p.druh}:${p.hodnota}`}
@@ -163,23 +202,23 @@ export function ZoznamKodov({
                 onMouseMove={() => aktivny !== i && setAktivny(i)}
                 // mousedown, aby sa nestratil fokus z hľadania skôr, než sa vyberie
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => onVyber(p.hodnota)}
+                onClick={() => vyber(p)}
+                data-pridat-kod={p.druh === "pridat" ? "" : undefined}
                 className={`flex cursor-pointer items-start gap-1.5 rounded-sm px-2 py-1.5 text-sm ${
-                  i === aktivny ? "bg-accent text-accent-foreground" : ""
-                }`}
+                  p.druh === "pridat" && i > 0 ? "mt-1 border-t border-border pt-2" : ""
+                } ${i === aktivny ? "bg-accent text-accent-foreground" : ""}`}
               >
-                <Check
-                  className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${vybrana ? "opacity-100" : "opacity-0"}`}
-                />
+                {p.druh === "pridat" ? (
+                  <Plus className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                ) : (
+                  <Check
+                    className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${vybrana ? "opacity-100" : "opacity-0"}`}
+                  />
+                )}
                 {text(p)}
               </li>
             );
-          })
-        ) : (
-          <li role="presentation" className="px-2 py-4 text-center text-sm text-muted-foreground">
-            {t("Nič sa nenašlo")}
-          </li>
-        )}
+          })}
         {polozky.length > NAJVIAC_VOLIEB ? (
           <li role="presentation" className="px-2 py-1.5 text-center text-xs text-muted-foreground">
             {t("Ďalšie voľby nájdete hľadaním")}
@@ -210,6 +249,7 @@ export function VyberKodu({
   className,
   id,
   placeholderHladania,
+  onPridat,
 }: {
   hodnota: string | null | undefined;
   moznosti: MoznostVyberu[];
@@ -228,10 +268,14 @@ export function VyberKodu({
   /** id tlačidla — nech naň ukazuje `<label htmlFor>`. */
   id?: string;
   placeholderHladania?: string;
+  /** Voľba „+ Pridať predkontáciu“ na konci zoznamu — výber sa zavrie a dostane napísaný text. */
+  onPridat?: (text: string) => void;
 }) {
   const { t } = useT();
   const [otvorene, setOtvorene] = useState(false);
   const [ukladam, setUkladam] = useState(false);
+  // Po „Pridať…“ fokus nevracať na tlačidlo — prevezme ho okno novej predkontácie.
+  const ideNaPridat = useRef(false);
   const vybrana = hodnota ? moznosti.find((m) => m.hodnota === hodnota) : undefined;
   const text = hodnota
     ? (textHodnoty ?? vybrana?.text ?? hodnota)
@@ -291,6 +335,12 @@ export function VyberKodu({
         align="start"
         collisionPadding={16}
         onClick={(e) => e.stopPropagation()}
+        onCloseAutoFocus={(e) => {
+          if (ideNaPridat.current) {
+            ideNaPridat.current = false;
+            e.preventDefault();
+          }
+        }}
       >
         <ZoznamKodov
           moznosti={moznosti}
@@ -300,6 +350,15 @@ export function VyberKodu({
           nazov={ariaLabel}
           placeholderHladania={placeholderHladania}
           onZavri={() => setOtvorene(false)}
+          onPridat={
+            onPridat
+              ? (text) => {
+                  ideNaPridat.current = true;
+                  setOtvorene(false);
+                  onPridat(text);
+                }
+              : undefined
+          }
           onVyber={async (v) => {
             setOtvorene(false);
             if (v === (hodnota ?? "")) return;

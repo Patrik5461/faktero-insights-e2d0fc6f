@@ -1,4 +1,5 @@
 import { preloz } from "@/lib/i18n/jazyk";
+import { useSmiePridatPredkontaciu } from "@/components/faktero/PridatPredkontaciuOkno";
 import { orHladania } from "@/lib/faktero/hladanie-zoznamu";
 import { sFirmouAktivnej } from "@/lib/faktero/nazov-suboru-aktivnej-firmy";
 import { poDavkach } from "@/lib/faktero/po-davkach";
@@ -277,6 +278,11 @@ function PurchaseInvoicesPage() {
   const je = zobrazenie.je;
   // Číselník predkontácií raz (keď je stĺpec zapnutý), stavy, štítky a uzávierka vždy.
   const cis = useCiselnikyDokladov(getActiveCompanyId(), "prijata", je("predkontacia"));
+  // „+ Pridať predkontáciu“ vo výbere v riadku — právo sa zistí raz za stránku, nie v každom riadku.
+  const smiePridatPredkontaciu = useSmiePridatPredkontaciu();
+  const pridatPredkontaciu = smiePridatPredkontaciu
+    ? { agenda: cis.navrhy?.agendaPredkontacie }
+    : undefined;
   const stavPodlaId = useMemo(() => new Map(cis.stavy.map((s) => [s.id, s])), [cis.stavy]);
   /* Prázdne stĺpce zaberali šírku a stĺpec Stav na konci tabuľky sa už
      nezmestil — „Stav dokladu“ len keď má firma stavy, „Spracoval“ len keď
@@ -1597,6 +1603,7 @@ function PurchaseInvoicesPage() {
                             zamok={z ? t(NAZOV_ZAMKU[z]) : null}
                             prazdne={t("Nedefinované")}
                             onVyber={(v) => zmenPredkontaciuRiadku(r.id, v)}
+                            pridatPredkontaciu={pridatPredkontaciu}
                           />
                         );
                       })()}

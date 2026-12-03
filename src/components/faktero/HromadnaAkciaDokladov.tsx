@@ -39,6 +39,11 @@ import { potvrd, zadaj } from "@/lib/potvrdenie";
 import { TlacidloXmlPohody } from "@/components/faktero/TlacidloXmlPohody";
 import { useT } from "@/lib/i18n/useT";
 import { ZoznamMoznosti, moznostiKodov } from "./VyberVRiadku";
+import {
+  usePridaniePredkontacie,
+  useSmiePridatPredkontaciu,
+  useSNovymiPredkontaciami,
+} from "./PridatPredkontaciuOkno";
 
 import { dnesBratislava } from "@/lib/faktero/datum-vystavenia";
 type Akcia = AkciaHromadna;
@@ -180,6 +185,14 @@ export function HromadnaAkciaDokladov({
 
   const kv = agenda === "vystavena" ? KV_VYSTAVENE : KV_PRIJATE;
   const navrhy = c.navrhy;
+  // „+ Pridať predkontáciu“ v okne hromadnej predkontácie: nová sa uloží do číselníka a hneď nastaví označeným.
+  const predkontacieSNovymi = useSNovymiPredkontaciami(navrhy?.predkontacie ?? []);
+  const smiePridat = useSmiePridatPredkontaciu();
+  const novaPredkontacia = usePridaniePredkontacie(
+    { agenda: navrhy?.agendaPredkontacie },
+    (kod) => void spusti({ typ: "predkontacia", kod }),
+    smiePridat && uctovne,
+  );
 
   return (
     <>
@@ -348,12 +361,21 @@ export function HromadnaAkciaDokladov({
                 moznosti={moznostiKodov(
                   okno === "clenenie"
                     ? navrhy.clenenia
-                    : zoradPodlaDokladu(navrhy.predkontacie, {
+                    : zoradPodlaDokladu(predkontacieSNovymi, {
                         typ: agenda === "doklad" ? "blocek" : "faktura",
                       }),
                   t,
                 )}
                 prazdne={t("Nedefinované (vymazať)")}
+                onPridat={
+                  okno === "predkontacia" && novaPredkontacia.pridat
+                    ? (text) => {
+                        // Najprv zavrieť toto okno — nové sa otvorí samo, nie vnorené.
+                        setOkno(null);
+                        novaPredkontacia.pridat?.(text);
+                      }
+                    : undefined
+                }
                 onVyber={(v) => {
                   const typ = okno === "clenenie" ? "clenenie" : "predkontacia";
                   setOkno(null);
@@ -366,6 +388,7 @@ export function HromadnaAkciaDokladov({
           )}
         </DialogContent>
       </Dialog>
+      {novaPredkontacia.okno}
     </>
   );
 }

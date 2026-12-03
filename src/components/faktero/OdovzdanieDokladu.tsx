@@ -438,6 +438,7 @@ export function OpravitZauctovanie({
               <label className="block sm:col-span-2">
                 <span className="text-xs text-muted-foreground">{t("Predkontácia")}</span>
                 <KodPohody
+                  pridatPredkontaciu={{ agenda: navrhy?.agendaPredkontacie }}
                   ariaLabel="Predkontácia"
                   value={h.pohoda_predkontacia}
                   onChange={(v) => setH({ ...h, pohoda_predkontacia: v })}

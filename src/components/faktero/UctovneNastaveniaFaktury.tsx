@@ -394,6 +394,7 @@ export function UctovneNastaveniaFaktury({
             >
               <fieldset id="predkontacia-faktury" disabled={kodyZamknute} className="min-w-0 disabled:opacity-70">
                 <KodPohody
+                  pridatPredkontaciu={{ agenda: navrhy?.agendaPredkontacie }}
                   odkazNaCiselnik
                   ariaLabel="Predkontácia"
                   value={kody.predkontacia}

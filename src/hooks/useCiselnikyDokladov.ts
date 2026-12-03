@@ -49,6 +49,11 @@ export function zabudniCiselnikyFirmy(cid: string) {
   firma.delete(cid);
 }
 
+/** Po pridaní predkontácie — ďalšie načítanie kódov firmy (každý druh dokladu) pôjde z databázy. */
+export function zabudniKodyFirmy(cid: string) {
+  for (const k of [...kody.keys()]) if (k.startsWith(`${cid}|`)) kody.delete(k);
+}
+
 export function useCiselnikyDokladov(
   cid: string | null | undefined,
   pre: Pre | null,

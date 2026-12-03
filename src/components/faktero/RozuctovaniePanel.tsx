@@ -218,6 +218,7 @@ export function RozuctovaniePanel({
           <RiadokPolozky key={i} className="items-start">
             <BunkaPolozky popis={t("Predkontácia")} uzky={6}>
               <KodPohody
+                pridatPredkontaciu={{ agenda: navrhy?.agendaPredkontacie }}
                 ariaLabel={t("Predkontácia riadku {n}", { n: i + 1 })}
                 value={r.predkontacia ?? ""}
                 onChange={(v) => zmen(i, { predkontacia: v })}

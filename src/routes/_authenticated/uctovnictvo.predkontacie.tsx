@@ -17,7 +17,8 @@ import { ImportZXmlOkno } from "@/components/faktero/ImportZXmlOkno";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import { KodPohody } from "@/components/faktero/KodPohody";
-import { PomerEditor, type PomerHodnota } from "@/components/faktero/PomerEditor";
+import { type PomerHodnota } from "@/components/faktero/PomerEditor";
+import { FormularKoduCiselnika, PRAZDNY_KOD } from "@/components/faktero/uctovnictvo/FormularKoduCiselnika";
 import { OZNACENIA } from "@/lib/faktero/vypis-oznacenie";
 import { KATEGORIE_VYDAVKOV } from "@/lib/mobile/kategorie-vydavkov";
 import {
@@ -1136,20 +1137,7 @@ function Import({
 
 /* --------------------------------------------------------------- číselník */
 
-const PRAZDNY = {
-  id: null as string | null,
-  kod: "",
-  popis: "",
-  agenda: "",
-  ucet_md: "",
-  ucet_d: "",
-  aktivne: true,
-  druhy_dokladov: [] as string[],
-  kategoria: "",
-  pomer: null as PomerHodnota,
-  typ_dokladu: null as TypDokladuPolozky | "vydane" | "prijate" | null,
-  typ_platby: null as TypPlatbyPolozky | null,
-};
+const PRAZDNY = PRAZDNY_KOD;
 
 function Ciselnik({
   companyId,
@@ -1411,203 +1399,17 @@ function Ciselnik({
       )}
 
       {form && (
-        <div ref={formular} className="mt-4 grid gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3 sm:grid-cols-6 sm:p-4">
-          <label className="block sm:col-span-1">
-            <span className="text-xs font-medium text-muted-foreground">{t("Kód")}</span>
-            <input
-              value={form.kod}
-              onChange={(e) => setForm({ ...form, kod: e.target.value })}
-              // Systémový kód je spoločný pre všetky firmy — meniť sa dá popis, nie skratka.
-              readOnly={upravujemSystemovy}
-              title={upravujemSystemovy ? t("Systémový kód sa nedá premenovať — pridajte vlastný.") : undefined}
-              className={`${vstup} ${upravujemSystemovy ? "bg-muted text-muted-foreground" : ""}`}
-              placeholder={
-                druh === "predkontacia"
-                  ? "1Fp"
-                  : druh === "clenenie_dph"
-                    ? "PD"
-                    : druh === "ciselny_rad"
-                      ? "26FP"
-                      : druh === "pokladna"
-                        ? "HP"
-                        : "BA"
-              }
-              autoFocus
-            />
-          </label>
-          <label className="block sm:col-span-2">
-            <span className="text-xs font-medium text-muted-foreground">{t("Popis")}</span>
-            <input
-              value={form.popis}
-              onChange={(e) => setForm({ ...form, popis: e.target.value })}
-              className={vstup}
-              placeholder={druh === "predkontacia" ? t("Nákup materiálu") : t("Tuzemské plnenie")}
-            />
-          </label>
-          <label className="block sm:col-span-1">
-            <span className="text-xs text-muted-foreground">
-              {druh === "predkontacia" ? t("Agenda") : t("Typ")}
-            </span>
-            {druh === "predkontacia" ? (
-              <select
-                value={form.agenda}
-                onChange={(e) => setForm({ ...form, agenda: e.target.value })}
-                className={vstup}
-              >
-                <option value="">{t("všetky")}</option>
-                {AGENDY.map((a) => (
-                  <option key={a.kod} value={a.kod}>
-                    {t(a.nazov)}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                value={form.agenda}
-                onChange={(e) => setForm({ ...form, agenda: e.target.value })}
-                className={vstup}
-                placeholder={t("napr. prijaté plnenia")}
-              />
-            )}
-          </label>
-          {druh === "predkontacia" ? (
-            <>
-              <label className="block">
-                <span className="text-xs font-medium text-muted-foreground">MD</span>
-                <input
-                  value={form.ucet_md}
-                  onChange={(e) => setForm({ ...form, ucet_md: e.target.value })}
-                  className={vstup}
-                  placeholder="501"
-                />
-              </label>
-              <label className="block">
-                <span className="text-xs font-medium text-muted-foreground">D</span>
-                <input
-                  value={form.ucet_d}
-                  onChange={(e) => setForm({ ...form, ucet_d: e.target.value })}
-                  className={vstup}
-                  placeholder="321"
-                />
-              </label>
-            </>
-          ) : (
-            <div className="sm:col-span-2" />
-          )}
-          <div className="sm:col-span-4">
-            <span className="text-xs text-muted-foreground">
-              {t("Ponúkať pri dokladoch (nič nezaškrtnuté = všade)")}
-            </span>
-            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-              {PREDVOLENE.filter((p) =>
-                druh === "clenenie_dph" ? p.clenenie : p.predkontacia,
-              ).map((p) => (
-                <label key={p.kluc} className="flex items-center gap-1.5 text-xs">
-                  <input
-                    type="checkbox"
-                    checked={form.druhy_dokladov.includes(p.kluc)}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        druhy_dokladov: e.target.checked
-                          ? [...form.druhy_dokladov, p.kluc]
-                          : form.druhy_dokladov.filter((k) => k !== p.kluc),
-                      })
-                    }
-                  />
-                  {t(p.nazov)}
-                </label>
-              ))}
-            </div>
-          </div>
-          {druh === "predkontacia" && (
-            <>
-              <label className="block">
-                <span className="text-xs font-medium text-muted-foreground">{t("Typ dokladu")}</span>
-                <select
-                  value={form.typ_dokladu ?? ""}
-                  onChange={(e) =>
-                    setForm({ ...form, typ_dokladu: (e.target.value || null) as TypDokladuPolozky | null })
-                  }
-                  className={vstup}
-                >
-                  <option value="">{t("Všetky doklady")}</option>
-                  {TYPY_DOKLADU_POLOZKY.map((x) => (
-                    <option key={x.kod} value={x.kod}>
-                      {t(x.nazov)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block">
-                <span className="text-xs font-medium text-muted-foreground">{t("Typ platby")}</span>
-                <select
-                  value={form.typ_platby ?? ""}
-                  onChange={(e) =>
-                    setForm({ ...form, typ_platby: (e.target.value || null) as TypPlatbyPolozky | null })
-                  }
-                  className={vstup}
-                >
-                  <option value="">{t("Všetky platby")}</option>
-                  {TYPY_PLATBY_POLOZKY.map((x) => (
-                    <option key={x.kod} value={x.kod}>
-                      {t(x.nazov)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <p className="text-xs text-muted-foreground sm:col-span-4 sm:self-end">
-                {t(
-                  "Pri doklade s rovnakým typom a platbou sa táto položka ponúkne medzi prvými — napr. „Nákup PHM – platba kartou“ len pri bločku platenom kartou.",
-                )}
-              </p>
-            </>
-          )}
-          <label className="block sm:col-span-2">
-            <span className="text-xs font-medium text-muted-foreground">{t("Použiť sám pre kategóriu nákladu")}</span>
-            <select
-              value={form.kategoria}
-              onChange={(e) => setForm({ ...form, kategoria: e.target.value })}
-              className={vstup}
-            >
-              <option value="">—</option>
-              {KATEGORIE_VYDAVKOV.map((k) => (
-                <option key={k.kod} value={k.kod}>
-                  {t(k.nazov)}
-                </option>
-              ))}
-            </select>
-          </label>
-          {druh === "predkontacia" && (
-            <div className="sm:col-span-6">
-              <PomerEditor
-                value={form.pomer}
-                onChange={(pomer) => setForm({ ...form, pomer })}
-                predkontacie={ponuka(zaznamy, "predkontacia")}
-                clenenia={ponukaClenenia(ponuka(zaznamy, "clenenie_dph"), "prijata")}
-              />
-            </div>
-          )}
-          <div className="flex flex-wrap items-center justify-end gap-2 sm:col-span-6">
-            <p className="mr-auto text-xs text-muted-foreground">
-              {t("Kód musí byť rovnaký ako v Pohode, inak ho Pohoda pri importe nenájde.")}
-            </p>
-            <button
-              onClick={() => setForm(null)}
-              className="rounded-md border border-input bg-card px-3 py-1.5 text-sm font-semibold hover:bg-secondary"
-            >
-              {t("Zrušiť")}
-            </button>
-            <button
-              onClick={ulozit}
-              disabled={busy || !form.kod.trim()}
-              className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
-            >
-              {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-              {t("Uložiť")}
-            </button>
-          </div>
-        </div>
+        <FormularKoduCiselnika
+          refObal={formular}
+          druh={druh}
+          form={form}
+          setForm={setForm}
+          upravujemSystemovy={upravujemSystemovy}
+          zaznamy={zaznamy}
+          busy={busy}
+          onZrus={() => setForm(null)}
+          onUloz={ulozit}
+        />
       )}
 
       <div className="mt-4 flex flex-wrap items-center gap-2">

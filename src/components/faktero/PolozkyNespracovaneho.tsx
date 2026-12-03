@@ -168,6 +168,7 @@ export function PolozkyNespracovaneho({
                 <PodriadokPolozky poradie={7}>
                   <BunkaPolozky ako="label" popis={t("Predkontácia")} vzdyPopis uzky={6} siroky={4}>
                     <KodPohody
+                      pridatPredkontaciu={{ agenda: navrhy?.agendaPredkontacie }}
                       ariaLabel={t("Predkontácia položky {n}", { n: i + 1 })}
                       value={p.predkontacia ?? ""}
                       onChange={(v) => zmen(i, { predkontacia: v.trim() || null })}

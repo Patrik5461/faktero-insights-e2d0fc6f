@@ -32,6 +32,8 @@ type Navrhy = {
   predkontacie: MoznostKodu[];
   clenenia: MoznostKodu[];
   kv?: { kod: string; nazov: string }[];
+  /** Agenda Pohody pre novú predkontáciu pridanú z výberu. */
+  agendaPredkontacie?: string | null;
 };
 
 type Kody = { predkontacia: string; clenenie: string; kv: string };
@@ -59,6 +61,7 @@ function PoliaKodov({
       <label className="block">
         <span className="text-xs text-muted-foreground">{t("Predkontácia (Pohoda)")}</span>
         <KodPohody
+          pridatPredkontaciu={{ agenda: navrhy?.agendaPredkontacie }}
           ariaLabel="Predkontácia"
           odkazNaCiselnik
           value={hodnoty.predkontacia}
@@ -158,6 +161,7 @@ function RozuctovanieZloziek({
             <label className="block">
               <span className="text-xs text-muted-foreground">{t("Predkontácia (Pohoda)")}</span>
               <KodPohody
+                pridatPredkontaciu={{ agenda: navrhy?.agendaPredkontacie }}
                 ariaLabel={`${t(nazov)} – ${t("Predkontácia (Pohoda)")}`}
                 value={hodnoty[kluc].predkontacia}
                 placeholder={ako(kluc, "predkontacia")}

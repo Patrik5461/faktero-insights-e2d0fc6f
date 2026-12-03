@@ -100,6 +100,7 @@ export function ZauctovanieFakturOkno({
               {t("Predkontácia (Pohoda)")}
             </span>
             <KodPohody
+              pridatPredkontaciu={{ agenda: navrhy?.agendaPredkontacie }}
               ariaLabel="Predkontácia"
               value={h.predkontacia}
               onChange={(v) => setH({ ...h, predkontacia: v })}

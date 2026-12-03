@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useSmiePridatPredkontaciu } from "@/components/faktero/PridatPredkontaciuOkno";
 import { sFirmouAktivnej } from "@/lib/faktero/nazov-suboru-aktivnej-firmy";
 import { textClenenia, textZauctovania } from "@/lib/faktero/clenenie-text";
 import { preloz } from "@/lib/i18n/jazyk";
@@ -294,6 +295,11 @@ function InvoicesPage() {
   });
   // Predkontácie, vlastné stavy, štítky a uzávierka — raz za firmu, nie za riadok.
   const cis = useCiselnikyDokladov(getActiveCompanyId(), "vystavena");
+  // „+ Pridať predkontáciu“ vo výbere v riadku — právo sa zistí raz za stránku, nie v každom riadku.
+  const smiePridatPredkontaciu = useSmiePridatPredkontaciu();
+  const pridatPredkontaciu = smiePridatPredkontaciu
+    ? { agenda: cis.navrhy?.agendaPredkontacie }
+    : undefined;
   const stavPodlaId = useMemo(() => new Map(cis.stavy.map((s) => [s.id, s])), [cis.stavy]);
   /* Voľby predkontácie do riadku — líšia sa len podľa platby, nepočítajú sa
      znova pre každý zo stoviek riadkov pri každom prekreslení. */
@@ -1590,6 +1596,7 @@ function InvoicesPage() {
                               prazdne={t("Nedefinované")}
                               nazovPrazdnej={t("predvolená")}
                               onVyber={(v) => zmenPredkontaciuRiadku(i, v)}
+                              pridatPredkontaciu={pridatPredkontaciu}
                             />
                           );
                         })()}

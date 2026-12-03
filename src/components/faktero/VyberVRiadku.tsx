@@ -1,6 +1,11 @@
 import { TEXT_MIMO_CISELNIKA, agendaVoVybere, textMoznosti, type MoznostKodu } from "@/lib/faktero/predkontacie";
 import type { MoznostVyberu } from "@/lib/faktero/vyber-kodu";
 import { VyberKodu, ZoznamKodov } from "./VyberKodu";
+import {
+  useNovePredkontacie,
+  usePridaniePredkontacie,
+  type PridatPredkontaciu,
+} from "./PridatPredkontaciuOkno";
 
 export type { MoznostVyberu };
 
@@ -29,6 +34,7 @@ export function ZoznamMoznosti({
   onVyber,
   prazdne,
   nazov,
+  onPridat,
 }: {
   moznosti: MoznostVyberu[];
   hodnota?: string | null;
@@ -37,6 +43,8 @@ export function ZoznamMoznosti({
   prazdne?: string;
   /** Čo sa vyberá (preložené) — popis hľadania a zoznamu pre čítačku. */
   nazov?: string;
+  /** „+ Pridať predkontáciu“ na konci zoznamu (okno otvára volajúci). */
+  onPridat?: (text: string) => void;
 }) {
   return (
     <ZoznamKodov
@@ -45,8 +53,18 @@ export function ZoznamMoznosti({
       onVyber={onVyber}
       prazdne={prazdne}
       nazov={nazov}
+      onPridat={onPridat}
     />
   );
+}
+
+/** Voľby výberu doplnené o práve pridané predkontácie (navrch, bez zdvojenia). */
+export function useSNovymiVolbami(moznosti: MoznostVyberu[], zapnute: boolean): MoznostVyberu[] {
+  const nove = useNovePredkontacie();
+  if (!zapnute || !nove.length) return moznosti;
+  const zname = new Set(moznosti.map((m) => m.hodnota));
+  const pridat = nove.filter((n) => !zname.has(n.kod));
+  return pridat.length ? [...moznostiKodov(pridat), ...moznosti] : moznosti;
 }
 
 /**
@@ -62,6 +80,7 @@ export function VyberVRiadku({
   ariaLabel,
   prazdne,
   nazovPrazdnej,
+  pridatPredkontaciu,
 }: {
   hodnota: string | null | undefined;
   moznosti: MoznostVyberu[];
@@ -73,18 +92,34 @@ export function VyberVRiadku({
   prazdne?: string;
   /** Text tlačidla bez hodnoty. */
   nazovPrazdnej?: string;
+  /**
+   * Výber predkontácie: „+ Pridať predkontáciu“ na konci zoznamu. Stránka ho
+   * dáva len človeku, ktorý smie upravovať číselník (useSmiePridatPredkontaciu
+   * raz za stránku, nie v každom riadku).
+   */
+  pridatPredkontaciu?: PridatPredkontaciu;
 }) {
+  const volby = useSNovymiVolbami(moznosti, !!pridatPredkontaciu);
+  const { pridat, okno } = usePridaniePredkontacie(
+    pridatPredkontaciu,
+    (kod) => void onVyber(kod),
+    !!pridatPredkontaciu,
+  );
   return (
+    <>
     <VyberKodu
       vzhlad="riadok"
       hodnota={hodnota}
-      moznosti={moznosti}
+      moznosti={volby}
       onVyber={onVyber}
       zamok={zamok}
       ariaLabel={ariaLabel}
       prazdne={prazdne}
       nazovPrazdnej={nazovPrazdnej}
+      onPridat={pridat}
     />
+    {okno}
+    </>
   );
 }
 
