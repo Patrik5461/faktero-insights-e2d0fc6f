@@ -57,6 +57,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { generateInvoicePdf, getInvoicePdfSignedUrl } from "@/lib/faktero/pdf.functions";
 import { sendInvoiceEmailFn, triggerEventFn } from "@/lib/faktero/email.functions";
 import { exportInvoicesFn } from "@/lib/faktero/export.functions";
+import { VolbyExportuOkno, type VolbyExportu } from "@/components/faktero/VolbyExportuOkno";
 import { toastNeodovzdane } from "@/components/faktero/NeodovzdaneDoklady";
 import { exportSPotvrdenim } from "@/lib/faktero/export-potvrdenie";
 import { vystavDokladKPlatbeFn } from "@/lib/faktero/doklad-k-platbe.functions";
@@ -905,7 +906,13 @@ function InvoiceDetail() {
     }
   }
 
-  async function handlePohodaExport() {
+  /** Okno volieb pred exportom do Pohody — dátum zaúčtovania ako pri prijatých (FAK-681). */
+  const [volbyExportu, setVolbyExportu] = useState(false);
+  function handlePohodaExport() {
+    if (!inv?.company_id) return;
+    setVolbyExportu(true);
+  }
+  async function exportujDoPohody(v: VolbyExportu) {
     if (!inv?.company_id) return;
     setExportBusy(true);
     try {
@@ -920,6 +927,8 @@ function InvoiceDetail() {
               invoiceIds: [inv.id],
               format: "pohoda_xml",
               kopia: Boolean(inv.exported_at),
+              oznacit: inv.exported_at ? false : v.oznacit,
+              datumZauctovania: v.datumZauctovania,
               potvrdene_varovania: potvrdene,
             },
           }),
@@ -2144,6 +2153,15 @@ function InvoiceDetail() {
 
   return (
     <>
+      {volbyExportu ? (
+        <VolbyExportuOkno
+          pocet={1}
+          nazov={t("Faktúra do Pohody (XML)")}
+          ponukaOznacit={!inv?.exported_at}
+          onClose={() => setVolbyExportu(false)}
+          onExport={exportujDoPohody}
+        />
+      ) : null}
       {nahladUrl && (
         <NahladPdfOkno
           url={nahladUrl}

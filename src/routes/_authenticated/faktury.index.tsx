@@ -47,6 +47,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { exportInvoicesFn } from "@/lib/faktero/export.functions";
 import { toastNeodovzdane } from "@/components/faktero/NeodovzdaneDoklady";
 import { exportSPotvrdenim } from "@/lib/faktero/export-potvrdenie";
+import { VolbyExportuOkno, type VolbyExportu } from "@/components/faktero/VolbyExportuOkno";
 import { cloneInvoiceFn } from "@/lib/faktero/invoice-clone.functions";
 import { sendInvoiceEmailFn } from "@/lib/faktero/email.functions";
 import {
@@ -488,12 +489,31 @@ function InvoicesPage() {
   ).length;
 
   const program = useExportDoProgramu();
+  /** Okno volieb pred exportom do Pohody (dátum zaúčtovania, poradie…) — ako pri prijatých (FAK-681). */
+  const [volbyExportu, setVolbyExportu] = useState(false);
   async function bulkExport() {
     const cid = getActiveCompanyId();
     if (!cid || !list.selectedIds.length) return;
     // Firma s iným programom než Pohoda dostane zaúčtovaný súbor pre svoj program.
     if (program.inyProgram) {
       if (await program.spusti("vystavena", list.selectedIds)) list.clearSelection();
+      return;
+    }
+    setVolbyExportu(true);
+  }
+  async function exportujDoPohody(v: VolbyExportu) {
+    const cid = getActiveCompanyId();
+    if (!cid || !list.selectedIds.length) return;
+    /*
+      Bez „Exportovať aj už odovzdané“ idú len neodovzdané. Pri označení ich
+      server vynechá sám; pri samotnom stiahnutí ich treba vynechať tu.
+    */
+    const odovzdane = new Set(
+      list.selectedRows.filter((r: any) => r.exported_at).map((r: any) => r.id as string),
+    );
+    const ids = v.ajOdovzdane || v.oznacit ? list.selectedIds : list.selectedIds.filter((id: string) => !odovzdane.has(id));
+    if (!ids.length) {
+      toast.error(t("Vybrané faktúry sú už odovzdané do Pohody."));
       return;
     }
     setBusy(true);
@@ -504,8 +524,11 @@ function InvoicesPage() {
           exportFn({
             data: {
               companyId: cid,
-              invoiceIds: list.selectedIds,
+              invoiceIds: ids,
               format: "pohoda_xml",
+              oznacit: v.oznacit,
+              datumZauctovania: v.datumZauctovania,
+              radenie: v.radenie,
               potvrdene_varovania: potvrdene,
             },
           }),
@@ -1034,6 +1057,14 @@ function InvoicesPage() {
   const rowWarning = rowDelete && (rowDelete.status === "paid" || rowDelete.status === "sent");
   return (
     <>
+      {volbyExportu ? (
+        <VolbyExportuOkno
+          pocet={list.selectedIds.length}
+          nazov={t("Vydané faktúry do Pohody (XML)")}
+          onClose={() => setVolbyExportu(false)}
+          onExport={exportujDoPohody}
+        />
+      ) : null}
       <NahladDokladuOkno
         okno={okno}
         idcka={visibleRows.map((r: any) => r.id)}

@@ -137,6 +137,8 @@ const DRUH_DOKLADU_EXPORTU: Record<string, string> = {
 function ExportsPage() {
   const { t } = useT();
   const [format, setFormat] = useState<ExportFormat>("pohoda_xml");
+  /** Dátum zaúčtovania pre Pohodu (doklady z uzavretého obdobia) — prázdny = dátum dokladu (FAK-681). */
+  const [datumZauctovania, setDatumZauctovania] = useState("");
   const [jobs, setJobs] = useState<any[]>([]);
   const [invoices, setInvoices] = useState<any[]>([]);
   const [picked, setPicked] = useState<Record<string, boolean>>({});
@@ -281,7 +283,14 @@ function ExportsPage() {
       const r = await exportSPotvrdenim(
         (potvrdene) =>
           exportFn({
-            data: { companyId: cid, invoiceIds: selectedIds, format, oznacit, potvrdene_varovania: potvrdene },
+            data: {
+              companyId: cid,
+              invoiceIds: selectedIds,
+              format,
+              oznacit,
+              datumZauctovania: format === "pohoda_xml" ? datumZauctovania || null : null,
+              potvrdene_varovania: potvrdene,
+            },
           }),
         t,
       );
@@ -614,6 +623,18 @@ function ExportsPage() {
                           </option>
                         ))}
                       </select>
+                      {format === "pohoda_xml" && (
+                        <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                          {t("Dátum zaúčtovania")}
+                          <input
+                            type="date"
+                            value={datumZauctovania}
+                            onChange={(e) => setDatumZauctovania(e.target.value)}
+                            title={t("Pre doklady z už uzavretého obdobia. Prázdne = dátum dokladu.")}
+                            className="rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground"
+                          />
+                        </label>
+                      )}
                       <button
                         onClick={runExport}
                         disabled={busy || !selectedIds.length}
