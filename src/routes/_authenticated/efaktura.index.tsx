@@ -12,6 +12,7 @@ import { CheckCircle2, Circle, Clock, Info, Mail, AlertTriangle, Link2, Send } f
 import { toast } from "sonner";
 import { AktivaciaEfakturyKroky } from "@/components/faktero/AktivaciaEfakturyKroky";
 import { EfakturaPrijemNastavenia } from "@/components/faktero/EfakturaPrijemNastavenia";
+import { EfakturaMigracnyKod } from "@/components/faktero/EfakturaMigracnyKod";
 import { dicPrePortal, jeEfakturaAktivovana } from "@/lib/faktero/efaktura-oznam";
 import {
   getEfakturaReadinessFn,
@@ -383,6 +384,8 @@ function EFakturaPage() {
         )}
         {/* Kam sa zaradí zaevidovaná prijatá eFaktúra — len pri vlastnom príjme. */}
         {!lenOdosielanie && profil?.epostak_firm_id && <EfakturaPrijemNastavenia companyId={companyId} />}
+        {/* Odchod k inému poskytovateľovi — len firma zaregistrovaná cez Faktero, len majiteľ/admin (stráži server). */}
+        {!lenOdosielanie && profil?.epostak_firm_id && <EfakturaMigracnyKod companyId={companyId} />}
         {readinessQuery.data && (
           <div className="mb-6 rounded-xl border border-border bg-card p-6">
             <div className="flex items-center justify-between gap-4">

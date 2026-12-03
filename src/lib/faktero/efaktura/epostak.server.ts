@@ -163,6 +163,11 @@ type FetchOpts = {
   query?: Record<string, string | number | undefined>;
   /** Vždy hlavným integrátorským kľúčom, aj keď má firma vlastný kľúč (webhooky, správa). */
   hlavnyKluc?: boolean;
+  /**
+   * Odpoveď nesie tajomstvo (napr. migračný kód) — pri chybe sa telo odpovede
+   * nevypíše do logu ani nepriloží k chybe; ostane len stav a text chyby.
+   */
+  tajnaOdpoved?: boolean;
 };
 
 /**
@@ -251,18 +256,25 @@ async function epostakFetch<T>(path: string, opts: FetchOpts = {}): Promise<T> {
   }
 
   if (!res.ok) {
-    const msg = chybaEPostaka(parsed, res.status);
+    // Pri tajnej odpovedi ani surový text (nie JSON) nejde do správy chyby.
+    const msg =
+      opts.tajnaOdpoved && typeof parsed === "string"
+        ? `HTTP ${res.status}`
+        : chybaEPostaka(parsed, res.status);
     // Firma a druh kľúča do logu — pri opakovanom 401 inak nevedno, čí kľúč neplatí.
     console.error(
       `[epostak] ${opts.method ?? "GET"} ${path} → ${res.status} (firma ${opts.firmId ?? "—"}, kľúč ${kluc ? "firmy" : "hlavný"})`,
-      text.slice(0, 1000),
+      opts.tajnaOdpoved ? "(telo odpovede sa nevypisuje)" : text.slice(0, 1000),
     );
     const err = new Error(`ePošták ${path} zlyhal: ${msg}`) as Error & {
       status?: number;
       response?: unknown;
+      kod?: string;
     };
     err.status = res.status;
-    err.response = parsed;
+    if (!opts.tajnaOdpoved) err.response = parsed;
+    const kodChyby = (parsed as any)?.error?.code;
+    if (typeof kodChyby === "string") err.kod = kodChyby;
     throw err;
   }
 
@@ -1032,6 +1044,74 @@ export async function zistiPoskytovatelaVSmp(dic: string): Promise<string | null
     }
   } catch {
     /* doplnková informácia — nič sa nedeje */
+  }
+  return null;
+}
+
+/** Odpoveď na žiadosť o migračný kód (prechod firmy k inému poskytovateľovi). */
+export type WhiteLabelMigracnyKod = {
+  operation: WhiteLabelOperacia & { operationType?: string };
+  /** Len kým ho SMP sprístupní. Tajné — nikdy do logu, DB ani auditu. */
+  migrationCode: string | null;
+};
+
+/**
+ * Požiada ePošták o migračný kód pre firmu, ktorú v SMP spravujeme my — firma
+ * ním prejde k inému poskytovateľovi. Rovnaký `Idempotency-Key` vráti tú istú
+ * operáciu (dopytovanie pri `processing` = to isté volanie znova). Kód je
+ * v ODPOVEDI, preto `tajnaOdpoved` — pri chybe sa telo nevypisuje.
+ */
+export async function poziadajOMigracnyKod(
+  participantId: string,
+  idempotencyKey: string,
+): Promise<WhiteLabelMigracnyKod> {
+  return epostakFetch<WhiteLabelMigracnyKod>(
+    `/api/v1/white-label/participants/${encodeURIComponent(participantId)}/migration-code`,
+    { method: "POST", idempotencyKey, tajnaOdpoved: true },
+  );
+}
+
+type WhiteLabelUcastnik = {
+  id: string;
+  firmId?: string | null;
+  operationId?: string | null;
+  peppolId?: string | null;
+};
+
+/**
+ * ID účastníka v SMP (participantId) — Faktero si ho neukladá. Najprv z
+ * operácie registrácie/migrácie, keď ho nemá, zo zoznamu účastníkov podľa
+ * operácie, firmy ePoštáka alebo Peppol ID.
+ */
+export async function najdiWhiteLabelUcastnika(v: {
+  operaciaId: string | null;
+  firmId: string | null;
+  peppolId: string | null;
+}): Promise<string | null> {
+  if (v.operaciaId) {
+    try {
+      const op = await stavWhiteLabel(v.operaciaId);
+      if (op?.participantId) return op.participantId;
+    } catch (e: any) {
+      if (e?.status !== 404) throw e;
+    }
+  }
+  const peppol = v.peppolId?.trim().toLowerCase() || null;
+  let cursor: string | null = null;
+  for (let strana = 0; strana < 50; strana++) {
+    const r: { participants?: WhiteLabelUcastnik[]; nextCursor?: string | null } =
+      await epostakFetch("/api/v1/white-label/participants", {
+        query: { limit: 100, cursor: cursor ?? undefined },
+      });
+    const najdeny = (r?.participants ?? []).find(
+      (p) =>
+        (v.operaciaId && p.operationId === v.operaciaId) ||
+        (v.firmId && p.firmId === v.firmId) ||
+        (peppol && String(p.peppolId ?? "").toLowerCase() === peppol),
+    );
+    if (najdeny?.id) return najdeny.id;
+    cursor = r?.nextCursor ?? null;
+    if (!cursor) break;
   }
   return null;
 }

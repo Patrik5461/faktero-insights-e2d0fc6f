@@ -960,3 +960,45 @@ export const prilohaPrijatejEfakturyFn = createServerFn({ method: "POST" })
       obsah: Buffer.from(p.bajty).toString("base64"),
     };
   });
+
+/**
+ * Smie firma (a prihlásený) žiadať o migračný kód na prechod k inému
+ * poskytovateľovi? Len firma zaregistrovaná cez Faktero a len majiteľ/admin.
+ */
+export const migracnyKodMoznostiFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => {
+    const v = d as { company_id?: unknown };
+    if (typeof v?.company_id !== "string" || !v.company_id) throw new Error("Chýba company_id.");
+    return { company_id: v.company_id };
+  })
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: Sb; userId: string };
+    const { overPristup } = await import("../over-pristup");
+    const rola = await overPristup({ supabase, userId }, data.company_id);
+    const { smieZiadatMigracnyKod, registrovanaZiadostFirmy } = await import("./migracny-kod-von.server");
+    if (!smieZiadatMigracnyKod(rola)) return { mozne: false as const };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const z = await registrovanaZiadostFirmy(supabaseAdmin, data.company_id);
+    return { mozne: Boolean(z) };
+  });
+
+/**
+ * Vydá migračný kód (ePošták white-label). Kód sa vráti len sem — neukladá
+ * sa ani nelogguje; opakované volanie ide s tým istým Idempotency-Key.
+ */
+export const vydajMigracnyKodFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => {
+    const v = d as { company_id?: unknown };
+    if (typeof v?.company_id !== "string" || !v.company_id) throw new Error("Chýba company_id.");
+    return { company_id: v.company_id };
+  })
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: Sb; userId: string };
+    const { overPristup } = await import("../over-pristup");
+    const rola = await overPristup({ supabase, userId }, data.company_id);
+    const { vydajMigracnyKod } = await import("./migracny-kod-von.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    return vydajMigracnyKod(supabaseAdmin, { companyId: data.company_id, userId, rola });
+  });
