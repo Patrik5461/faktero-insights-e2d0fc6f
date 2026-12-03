@@ -40,6 +40,13 @@ try {
   for (const jazyk of ["sk", "cs", "de"]) {
     const ctx = await b.newContext({
       locale: jazyk === "sk" ? "sk-SK" : jazyk === "cs" ? "cs-CZ" : "de-DE",
+      colorScheme: "light",
+    });
+    // Web je predvolene tmavý — PDF sa tlačí vo svetlom motíve (inak ostanú okraje strán tmavé).
+    await ctx.addInitScript(() => {
+      try {
+        localStorage.setItem("faktero.motiv", "svetly");
+      } catch {}
     });
     const host = new URL(BASE).hostname;
     await ctx.addCookies([

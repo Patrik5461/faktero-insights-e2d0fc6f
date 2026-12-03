@@ -1558,8 +1558,11 @@ html:not(.dark) body:has(.lm) {
     --lm-card-shadow: none;
     --lm-scheme: light;
   }
+  /* Aj <html> — inak okraje strany v PDF ostanú v tmavej farbe webu. */
+  html:has(.lm),
   html:has(.lm) body {
     background: #ffffff !important;
+    color-scheme: light;
   }
   .lm .lm-glow {
     display: none;
