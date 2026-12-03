@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 type Polozka = { label: string; href: string };
 type Skupina = { label: string; href: string; items: Polozka[] };
 
-// Rovnaké ako `menus` v MarketingNav.tsx.
+// Poradie podľa Patrika (4. 12. 2026): Funkcie, Účtovníci, eFaktúra, API, Cenník, Blog, Kontakt.
 const SKUPINY: Skupina[] = [
   {
     label: "Funkcie",
@@ -33,13 +33,13 @@ const SKUPINY: Skupina[] = [
     ],
   },
   {
-    label: "API",
-    href: "/vyvojari",
+    label: "Účtovníci",
+    href: "/uctovnici",
     items: [
-      { label: "Prehľad API", href: "/vyvojari" },
-      { label: "Dokumentácia", href: "/docs/api" },
-      { label: "Webhooky", href: "/vyvojari/webhooky" },
-      { label: "API Playground", href: "/vyvojari/playground" },
+      { label: "Pohoda export", href: "/uctovnici/pohoda-export" },
+      { label: "Mesačné podklady", href: "/uctovnici/mesacne-podklady" },
+      { label: "Automatické účtovanie", href: "/uctovnici/pravidla-uctovania" },
+      { label: "Integrácie", href: "/uctovnici/integracie" },
     ],
   },
   {
@@ -53,13 +53,13 @@ const SKUPINY: Skupina[] = [
     ],
   },
   {
-    label: "Účtovníci",
-    href: "/uctovnici",
+    label: "API",
+    href: "/vyvojari",
     items: [
-      { label: "Pohoda export", href: "/uctovnici/pohoda-export" },
-      { label: "Mesačné podklady", href: "/uctovnici/mesacne-podklady" },
-      { label: "Automatické účtovanie", href: "/uctovnici/pravidla-uctovania" },
-      { label: "Integrácie", href: "/uctovnici/integracie" },
+      { label: "Prehľad API", href: "/vyvojari" },
+      { label: "Dokumentácia", href: "/docs/api" },
+      { label: "Webhooky", href: "/vyvojari/webhooky" },
+      { label: "API Playground", href: "/vyvojari/playground" },
     ],
   },
 ];
