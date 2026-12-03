@@ -202,9 +202,9 @@ describe("vydajMigracnyKod", () => {
     expect(r.stav).toBe("na_kontrole");
   });
 
-  it("neoprávnený používateľ (účtovník, člen) nič nevolá", async () => {
-    for (const rola of ["accountant", "member", "custom", ""]) {
-      await expect(vydaj(rola)).rejects.toThrow(/majiteľ alebo admin/);
+  it("neoprávnený používateľ (člen, vlastný prístup) nič nevolá", async () => {
+    for (const rola of ["member", "custom", ""]) {
+      await expect(vydaj(rola)).rejects.toThrow(/majiteľ, admin alebo účtovník/);
     }
     expect(volania).toHaveLength(0);
     expect(tabulky.platform_audit_logs ?? []).toHaveLength(0);

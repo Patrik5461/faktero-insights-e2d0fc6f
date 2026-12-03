@@ -13,8 +13,8 @@
   ten istý kľúč vracal stále to isté zamietnutie.
 */
 
-/** Kto smie žiadať — len majiteľ a admin firmy (nie účtovník ani vlastný prístup). */
-export const ROLY_MIGRACNEHO_KODU = ["owner", "admin"] as const;
+/** Kto smie žiadať — majiteľ, admin a účtovník firmy (Patrik 3. 12. 2026), nie vlastný prístup ani člen. */
+export const ROLY_MIGRACNEHO_KODU = ["owner", "admin", "accountant"] as const;
 
 export const AKCIA_VYDANY = "efaktura_migracny_kod_vydany";
 export const AKCIA_ZIADOST = "efaktura_migracny_kod_ziadost";
@@ -81,7 +81,7 @@ export async function vydajMigracnyKod(
   v: { companyId: string; userId: string; rola: string },
 ): Promise<VysledokMigracnehoKodu> {
   if (!smieZiadatMigracnyKod(v.rola))
-    throw new Error("O migračný kód môže požiadať len majiteľ alebo admin firmy.");
+    throw new Error("O migračný kód môže požiadať len majiteľ, admin alebo účtovník firmy.");
   const z = await registrovanaZiadostFirmy(db, v.companyId);
   if (!z)
     throw new Error("Migračný kód sa dá vydať len firme, ktorú pre eFaktúru zaregistrovalo Faktero.");
