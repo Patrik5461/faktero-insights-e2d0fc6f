@@ -1,3 +1,4 @@
+import { OdovzdaneIkona } from "@/components/faktero/OdovzdaneIkona";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { NahladDokladuOkno, TlacidloNahladu, useNahladOkna } from "@/components/faktero/NahladDokladuOkno";
 import { getInvoicePdfSignedUrl } from "@/lib/faktero/pdf.functions";
@@ -846,11 +847,9 @@ function ProformaListPage() {
                           >
                             {i.invoice_number}
                           </Link>
-                          {i.exported_at ? (
-                            <StavOdznak ton="uspech" maly className="ml-2 align-middle">
-                              {t("V Pohode")}
-                            </StavOdznak>
-                          ) : null}
+                          <span className="ml-2 inline-flex align-middle">
+                            <OdovzdaneIkona kedy={i.exported_at} doklad={i} />
+                          </span>
                         </td>
                         <td className="p-3">
                           <span

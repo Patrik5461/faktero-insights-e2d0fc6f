@@ -1,3 +1,4 @@
+import { OdovzdaneIkona } from "@/components/faktero/OdovzdaneIkona";
 import { preloz } from "@/lib/i18n/jazyk";
 import { obsadzujeZalohu } from "@/lib/faktero/prijaty-danovy-doklad";
 import { useT } from "@/lib/i18n/useT";
@@ -631,11 +632,9 @@ function PrijateZalohovePage() {
                             >
                               {r.invoice_number}
                             </Link>
-                            {r.exported_at ? (
-                              <StavOdznak ton="uspech" maly className="ml-2 align-middle">
-                                {t("V Pohode")}
-                              </StavOdznak>
-                            ) : null}
+                            <span className="ml-2 inline-flex align-middle">
+                            <OdovzdaneIkona kedy={r.exported_at} doklad={r} />
+                          </span>
                           </td>
                           <td className="p-3">
                             <span
