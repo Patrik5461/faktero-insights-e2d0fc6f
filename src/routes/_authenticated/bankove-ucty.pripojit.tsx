@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
-import { startBankConnect } from "@/lib/faktero/tatrabanka.functions";
+import { startBankConnect, listBankData, renewBankConsent } from "@/lib/faktero/tatrabanka.functions";
 import {
   zacniRevolut,
   ulozClientIdRevolut,
@@ -33,6 +33,17 @@ import { useClenstvoFirmy, useJeAdminFirmy } from "@/lib/faktero/use-opravnenia"
 import { TEXT_BANKU_SPRAVUJE } from "@/lib/faktero/banka-ui";
 import { preloz, lokalJazyka } from "@/lib/i18n/jazyk";
 import {
+  SCHOPNOSTI,
+  bankaPodlaKodu,
+  kodZoSearch,
+  poradieBank,
+  type BankaNaVyber,
+  type Hodnota,
+  type KodBanky,
+  type Sposob,
+} from "@/lib/faktero/pripojit-banku";
+import { cn } from "@/lib/utils";
+import {
   Building2,
   ExternalLink,
   Wallet,
@@ -40,22 +51,69 @@ import {
   CreditCard,
   Landmark,
   Mail,
+  CircleCheck,
+  CircleX,
+  CircleMinus,
+  ShieldCheck,
+  TriangleAlert,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/bankove-ucty/pripojit")({
   head: ({ match }) => ({ meta: [{ title: preloz(match.context.jazyk ?? "sk", "Pripojiť banku — Faktero") }] }),
+  // Vybraná banka je v adrese — odkaz „Pripojiť cez Tatra banku“ pri účte ju predvyberie.
+  validateSearch: (s: Record<string, unknown>): { banka?: KodBanky } => ({
+    banka: kodZoSearch(s.banka),
+  }),
   component: ConnectPage,
 });
 
 function ConnectPage() {
   const { t } = useT();
   const startFn = useServerFn(startBankConnect);
-  // Českej firme je Fio najbližšia banka — ide hneď za Tatra banku.
+  const listFn = useServerFn(listBankData);
+  const renewFn = useServerFn(renewBankConsent);
+  // Českej firme je Fio najbližšia banka — ide hneď na začiatok výberu.
   const ceska = useKrajinaDane() === "CZ";
   const [busy, setBusy] = useState(false);
   // Pripojiť banku smie len majiteľ/administrátor — ostatným vysvetlenie namiesto tlačidiel.
   const jeAdmin = useJeAdminFirmy();
   const clenstvo = useClenstvoFirmy();
+  const { banka } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const vybrana = bankaPodlaKodu(banka);
+  const odporucaniaRef = useRef<HTMLDivElement>(null);
+  const posunut = useRef(false);
+  /*
+    Pripojenie Tatra banky, ktoré firma už má. Účet z inej banky cez
+    multibanking sa vtedy nepripája nanovo (vzniklo by druhé pripojenie
+    a s ním druhá kópia všetkých účtov), ale obnovou súhlasu na tom istom.
+  */
+  const [tbPripojenie, setTbPripojenie] = useState<string | null>(null);
+
+  useEffect(() => {
+    const cid = getActiveCompanyId();
+    if (!cid || !jeAdmin) return;
+    listFn({ data: { company_id: cid } })
+      .then((r: any) => {
+        const tb = (r?.connections ?? []).find(
+          (c: any) => c.provider === "tatrabanka" && c.status === "connected",
+        );
+        setTbPripojenie(tb?.id ?? null);
+      })
+      .catch(() => setTbPripojenie(null));
+  }, [listFn, jeAdmin]);
+
+  // Po kliknutí na banku posunúť na odporúčania — na mobile sú pod mriežkou mimo obrazovky.
+  useEffect(() => {
+    if (!posunut.current || !vybrana) return;
+    posunut.current = false;
+    odporucaniaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [vybrana]);
+
+  function vyber(kod: KodBanky) {
+    posunut.current = true;
+    navigate({ search: { banka: kod }, replace: true, resetScroll: false });
+  }
 
   async function connect() {
     const cid = getActiveCompanyId();
@@ -81,11 +139,58 @@ function ConnectPage() {
     }
   }
 
+  /** Rovnaké ako „Obnoviť súhlas“ na /bankove-ucty — dáta ostanú. */
+  async function obnovSuhlas() {
+    const cid = getActiveCompanyId();
+    if (!cid || !tbPripojenie) return;
+    setBusy(true);
+    try {
+      const { authorize_url } = await renewFn({ data: { company_id: cid, connection_id: tbPripojenie } });
+      window.location.href = authorize_url;
+    } catch (e: any) {
+      toast.error(e?.message ?? t("Obnovu súhlasu sa nepodarilo spustiť"));
+      setBusy(false);
+    }
+  }
+
+  function volba(sposob: Sposob, b: BankaNaVyber): ReactNode {
+    const nazov = b.prekladat ? null : b.nazov;
+    switch (sposob) {
+      case "tb-api":
+        return <TatraBankaKarta busy={busy} connect={connect} maTb={Boolean(tbPripojenie)} />;
+      case "tb-multibanking":
+        return (
+          <MultibankingKarta
+            nazovBanky={nazov}
+            busy={busy}
+            connect={connect}
+            maTb={Boolean(tbPripojenie)}
+            obnovSuhlas={obnovSuhlas}
+          />
+        );
+      case "fio":
+        return <FioPripojenie />;
+      case "wise":
+        return <WisePripojenie />;
+      case "revolut":
+        return <RevolutPripojenie />;
+      case "wallester":
+        return <WallesterPripojenie />;
+      case "email":
+        return (
+          <EmailKarta
+            multibanking={b.sposoby.includes("tb-multibanking")}
+            hlavna={b.sposoby[0] === "email"}
+          />
+        );
+    }
+  }
+
   return (
     <>
       <PageHeader
         title={t("Pripojiť banku")}
-        description={t("Tatra banka, Fio banka, Wise, Wallester a Revolut Business. Zostatky a pohyby sa len čítajú.")}
+        description={t("Vyberte banku, v ktorej máte účet — ukážeme, ako ju pripojiť a čo z nej bude chodiť.")}
       />
       <PageBody>
         {clenstvo.nacitane && !jeAdmin ? (
@@ -99,84 +204,309 @@ function ConnectPage() {
             </Link>
           </div>
         ) : (
-        <>
-        {/* Dva a dva vedľa seba: štyri panely pod sebou pôsobili rozhádzane. */}
-        <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-2">
-          <div className="min-w-0 rounded-xl border border-primary/25 bg-primary/5 p-5 sm:p-6">
-            <div className="flex items-center gap-3">
-              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
-                <Building2 className="h-6 w-6" />
+          <div className="mx-auto max-w-5xl">
+            <section aria-labelledby="vyber-banky">
+              <h2 id="vyber-banky" className="text-base font-semibold">
+                {t("V ktorej banke máte účet?")}
+              </h2>
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" data-testid="vyber-banky">
+                {poradieBank(ceska).map((b) => {
+                  const zvolena = b.kod === banka;
+                  return (
+                    <button
+                      key={b.kod}
+                      type="button"
+                      aria-pressed={zvolena}
+                      onClick={() => vyber(b.kod)}
+                      data-banka={b.kod}
+                      className={cn(
+                        "flex min-w-0 items-center gap-2.5 rounded-lg border bg-card p-2.5 text-left transition-colors hover:border-primary/50 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                        zvolena ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border",
+                      )}
+                    >
+                      <span
+                        aria-hidden
+                        className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-[11px] font-bold tracking-tight text-white"
+                        style={{ backgroundColor: b.farba }}
+                      >
+                        {b.skratka}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold leading-tight [overflow-wrap:anywhere]">
+                          {b.prekladat ? t(b.nazov) : b.nazov}
+                        </span>
+                        {b.popis ? (
+                          <span className="mt-0.5 block line-clamp-2 text-xs leading-tight text-muted-foreground">{b.popis}</span>
+                        ) : null}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-              <div>
-                <h2 className="text-lg font-semibold">
-                  Tatra banka <span className="font-normal text-muted-foreground">{t("a ďalšie")}</span>
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  {t("Premium API. Cez multibanking aj účty vedené v iných bankách.")}
+            </section>
+
+            <div ref={odporucaniaRef} className="scroll-mt-4">
+              {vybrana ? (
+                <section aria-labelledby="ako-pripojit" className="mt-8">
+                  <h2 id="ako-pripojit" className="text-base font-semibold">
+                    {vybrana.prekladat
+                      ? t(vybrana.kod === "cz" ? "Ako pripojiť českú banku" : "Ako pripojiť inú banku")
+                      : t("Ako pripojiť {banka}", { banka: vybrana.nazov })}
+                  </h2>
+                  <div className="mt-3 space-y-6">
+                    <Volba sposob={vybrana.sposoby[0]!} odporucana>
+                      {volba(vybrana.sposoby[0]!, vybrana)}
+                    </Volba>
+                    {vybrana.sposoby.slice(1).map((s) => (
+                      <Volba key={s} sposob={s}>
+                        {volba(s, vybrana)}
+                      </Volba>
+                    ))}
+                  </div>
+                </section>
+              ) : (
+                <p className="mt-6 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
+                  {t("Kliknite na svoju banku. Ukážeme odporúčaný spôsob pripojenia a čo z banky bude chodiť — pohyby, zostatok a výpisy.")}
                 </p>
-              </div>
+              )}
             </div>
-            <ul className="mt-6 space-y-2 text-sm text-foreground/80">
-              <li>• {t("Načítanie zoznamu účtov a aktuálnych zostatkov")}</li>
-              <li>• {t("Načítanie pohybov až 13 mesiacov dozadu")}</li>
-              <li>• {t("Automatické párovanie platieb s faktúrami")}</li>
-              <li>• {t("Úhrada prijatých faktúr z účtu v Tatra banke — každú platbu potvrdíte v banke")}</li>
-            </ul>
-            {/*
-              Najčastejšia otázka na tejto obrazovke: „a čo keď mám inú banku?".
-              Z názvu panela to nikto neuhádne, tak je to napísané rovno pod ním.
-            */}
-            <div className="mt-4 rounded-lg border border-border bg-card p-4 text-sm">
-              <p className="font-semibold">{t("Máte inú banku?")}</p>
-              <p className="mt-1 text-foreground/80">
-                {t("Ak ju máte v internetbankingu Tatra banky pripojenú cez multibanking (Slovenská sporiteľňa, VÚB, ČSOB a ďalšie), natiahnu sa aj tieto účty — zostatky aj pohyby. Oficiálne výpisy na stiahnutie vydá banka len pre účty vedené v TB.")}
-              </p>
-            </div>
-            <button
-              onClick={connect}
-              disabled={busy}
-              className="mt-6 inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
-            >
-              <ExternalLink className="h-4 w-4" />
-              {busy ? t("Presmerovanie…") : t("Pripojiť cez Tatra banku")}
-            </button>
-            <p className="mt-3 text-xs text-muted-foreground">
-              {t("Po pripojení vás presmerujeme späť do Faktera. Prístupové tokeny sa ukladajú bezpečne na serveri a nikdy nie sú dostupné v prehliadači.")}
-            </p>
           </div>
-          {ceska && <FioPripojenie />}
-          <WisePripojenie />
-          <WallesterPripojenie />
-          <RevolutPripojenie />
-          {!ceska && <FioPripojenie />}
-          {/* Ktorákoľvek iná banka: pohyby z e-mailových notifikácií. */}
-          <div className="min-w-0 rounded-xl border border-border bg-card p-5 sm:p-6 lg:col-span-2">
-            <div className="flex items-center gap-3">
-              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-border bg-muted text-foreground">
-                <Mail className="h-6 w-6" />
-              </div>
-              <div>
-                <h2 className="text-lg font-semibold">{t("Iná banka — e-mailové notifikácie")}</h2>
-                <p className="text-sm text-muted-foreground">
-                  {t("VÚB, Slovenská sporiteľňa, ČSOB, Prima banka, Česká spořitelna, KB, Air Bank a ďalšie.")}
-                </p>
-              </div>
-            </div>
-            <p className="mt-4 text-sm text-foreground/80">
-              {t("V internetbankingu si zapnete posielanie e-mailu o každej platbe na tajnú adresu, ktorú vám Faktero vytvorí. Z každého e-mailu vznikne pohyb na účte a spáruje sa s faktúrou.")}
-            </p>
-            <Link
-              to="/bankove-ucty/notifikacie"
-              className="mt-6 inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover"
-            >
-              <Mail className="h-4 w-4" /> {t("Nastaviť e-mailové notifikácie")}
-            </Link>
-          </div>
-        </div>
-        </>
         )}
       </PageBody>
     </>
+  );
+}
+
+/** Jedna možnosť pripojenia: štítok, čo prinesie, a pod tým samotný panel. */
+function Volba({
+  sposob,
+  odporucana = false,
+  children,
+}: {
+  sposob: Sposob;
+  odporucana?: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useT();
+  return (
+    <div data-volba={sposob} data-odporucana={odporucana || undefined}>
+      <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        {odporucana ? (
+          <span className="stav stav-uspech">{t("Odporúčané")}</span>
+        ) : (
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {t("Ďalšia možnosť")}
+          </span>
+        )}
+        <SchopnostiRiadok sposob={sposob} />
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Pohyby / Zostatok / Výpisy od banky — ✓, ✗ alebo „len niekedy“. */
+function SchopnostiRiadok({ sposob }: { sposob: Sposob }) {
+  const { t } = useT();
+  const s = SCHOPNOSTI[sposob];
+  const polozky: Array<{ text: string; hodnota: Hodnota; poznamka?: string }> = [
+    { text: t("Pohyby"), hodnota: s.pohyby },
+    {
+      text: t("Zostatok"),
+      hodnota: s.zostatok,
+      poznamka: s.zostatok === "cast" ? t("len ak ho banka uvedie v e-maile") : undefined,
+    },
+    {
+      text: t("Výpisy od banky"),
+      hodnota: s.vypisyOdBanky,
+      poznamka: !s.vypisyOdBanky && s.vypisZostaviFaktero ? t("výpis zostaví Faktero") : undefined,
+    },
+  ];
+  return (
+    <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+      {polozky.map((p) => (
+        <li key={p.text} className="inline-flex items-center gap-1">
+          {p.hodnota === true ? (
+            <CircleCheck aria-hidden className="h-4 w-4 shrink-0 text-[color:var(--stav-uspech-bod)]" />
+          ) : p.hodnota === "cast" ? (
+            <CircleMinus aria-hidden className="h-4 w-4 shrink-0 text-warning" />
+          ) : (
+            <CircleX aria-hidden className="h-4 w-4 shrink-0 text-[color:var(--stav-chyba-bod)]" />
+          )}
+          <span className={cn("font-medium", p.hodnota === false && "text-muted-foreground")}>{p.text}</span>
+          <span className="sr-only">
+            {": "}
+            {p.hodnota === true ? t("áno") : p.hodnota === "cast" ? t("čiastočne") : t("nie")}
+          </span>
+          {p.poznamka ? <span className="text-muted-foreground">({p.poznamka})</span> : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Tatra banka cez Premium API — panel ako doteraz. */
+function TatraBankaKarta({ busy, connect, maTb }: { busy: boolean; connect: () => void; maTb: boolean }) {
+  const { t } = useT();
+  return (
+    <div className="min-w-0 rounded-xl border border-primary/25 bg-primary/5 p-5 sm:p-6">
+      <div className="flex items-center gap-3">
+        <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
+          <Building2 className="h-6 w-6" />
+        </div>
+        <div>
+          <h3 className="text-lg font-semibold">
+            Tatra banka <span className="font-normal text-muted-foreground">{t("a ďalšie")}</span>
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            {t("Premium API. Cez multibanking aj účty vedené v iných bankách.")}
+          </p>
+        </div>
+      </div>
+      <ul className="mt-6 space-y-2 text-sm text-foreground/80">
+        <li>• {t("Načítanie zoznamu účtov a aktuálnych zostatkov")}</li>
+        <li>• {t("Načítanie pohybov až 13 mesiacov dozadu")}</li>
+        <li>• {t("Automatické párovanie platieb s faktúrami")}</li>
+        <li>• {t("Úhrada prijatých faktúr z účtu v Tatra banke — každú platbu potvrdíte v banke")}</li>
+      </ul>
+      {maTb && (
+        <p className="mt-4 rounded-lg border border-border bg-card p-3 text-sm">
+          {t("Tatra banku už máte pripojenú. Ďalší účet (aj z multibankingu) pridáte tlačidlom Obnoviť súhlas pri Tatra banke v Bankových účtoch — dáta ostanú.")}{" "}
+          <Link to="/bankove-ucty" className="font-semibold text-primary underline underline-offset-2">
+            {t("Bankové účty")}
+          </Link>
+        </p>
+      )}
+      <button
+        onClick={connect}
+        disabled={busy}
+        className="mt-6 inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50"
+      >
+        <ExternalLink className="h-4 w-4" />
+        {busy ? t("Presmerovanie…") : t("Pripojiť cez Tatra banku")}
+      </button>
+      <p className="mt-3 text-xs text-muted-foreground">
+        {t("Po pripojení vás presmerujeme späť do Faktera. Prístupové tokeny sa ukladajú bezpečne na serveri a nikdy nie sú dostupné v prehliadači.")}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Iná slovenská banka cez multibanking Tatra banky.
+ *
+ * Účet z inej banky sa najprv pridá do multibankingu v internetbankingu TB;
+ * Premium API ho potom vráti spolu s účtami v TB (pohyby aj zostatok). Výpis
+ * pre neho TB nevydá (`PRODUCT_UNKNOWN`) — zostaví ho Faktero z pohybov.
+ * Keď firma TB už pripojenú má, nepripája sa druhýkrát (účty by sa
+ * zdvojili), ale obnoví sa súhlas na existujúcom pripojení.
+ */
+function MultibankingKarta({
+  nazovBanky,
+  busy,
+  connect,
+  maTb,
+  obnovSuhlas,
+}: {
+  nazovBanky: string | null;
+  busy: boolean;
+  connect: () => void;
+  maTb: boolean;
+  obnovSuhlas: () => void;
+}) {
+  const { t } = useT();
+  return (
+    <div className="min-w-0 rounded-xl border border-primary/25 bg-primary/5 p-5 sm:p-6">
+      <div className="flex items-center gap-3">
+        <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
+          <Building2 className="h-6 w-6" />
+        </div>
+        <div className="min-w-0">
+          <h3 className="text-lg font-semibold">{t("Cez Tatra banku (multibanking)")}</h3>
+          <p className="text-sm text-muted-foreground">{t("Potrebujete účet v Tatra banke.")}</p>
+        </div>
+      </div>
+      <p className="mt-4 text-sm text-foreground/80">
+        {nazovBanky
+          ? t("Účet v {banka} pripojíte cez Tatra banku (multibanking) — potrebujete účet v Tatra banke. Prídu pohyby aj zostatok priamo z banky, až 13 mesiacov dozadu.", { banka: nazovBanky })
+          : t("Ak je vaša banka slovenská a v internetbankingu Tatra banky ju máte pridanú cez multibanking, pripojte ju cez Tatra banku — prídu pohyby aj zostatok priamo z banky.")}
+      </p>
+      <p className="mt-2 text-xs text-muted-foreground">
+        {t("Mesačný výpis zostaví Faktero z pohybov — Tatra banka vydáva výpisy len k účtom vedeným u nej.")}
+      </p>
+      <ol className="mt-4 space-y-1 text-sm text-foreground/80">
+        <li>
+          {nazovBanky
+            ? t("1. V internetbankingu Tatra banky si pridajte účet z {banka} do multibankingu.", { banka: nazovBanky })
+            : t("1. V internetbankingu Tatra banky si pridajte účet z vašej banky do multibankingu.")}
+        </li>
+        <li>
+          {maTb
+            ? t("2. Tatra banku už máte pripojenú — kliknite na Obnoviť súhlas a potvrďte ho v Tatra banke. Účet pribudne k ostatným, už stiahnuté pohyby a výpisy ostanú.")
+            : t("2. Kliknite na Pripojiť cez Tatra banku a prihláste sa. Účty z multibankingu sa natiahnu spolu s účtami v Tatra banke.")}
+        </li>
+      </ol>
+      {maTb ? (
+        <button
+          onClick={obnovSuhlas}
+          disabled={busy}
+          className="mt-5 inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50"
+        >
+          <ShieldCheck className="h-4 w-4" />
+          {busy ? t("Presmerovanie…") : t("Obnoviť súhlas Tatra banky")}
+        </button>
+      ) : (
+        <button
+          onClick={connect}
+          disabled={busy}
+          className="mt-5 inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50"
+        >
+          <ExternalLink className="h-4 w-4" />
+          {busy ? t("Presmerovanie…") : t("Pripojiť cez Tatra banku")}
+        </button>
+      )}
+      <p className="mt-3 text-xs text-muted-foreground">
+        {t("Ak tento účet už chodí cez e-mailové notifikácie, po pripojení cez Tatra banku ich v banke vypnite — inak bude vo Faktere dvakrát.")}
+      </p>
+    </div>
+  );
+}
+
+/** E-mailové notifikácie — pre banky bez API, alebo ako záložná možnosť. */
+function EmailKarta({ multibanking, hlavna }: { multibanking: boolean; hlavna: boolean }) {
+  const { t } = useT();
+  return (
+    <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
+      <div className="flex items-center gap-3">
+        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-border bg-muted text-foreground">
+          <Mail className="h-5 w-5" />
+        </div>
+        <h3 className="text-base font-semibold">{t("E-mailové notifikácie")}</h3>
+      </div>
+      <p className="mt-3 text-sm text-foreground/80">
+        {t("V internetbankingu si zapnete posielanie e-mailu o každej platbe na tajnú adresu, ktorú vám Faktero vytvorí. Z každého e-mailu vznikne pohyb na účte a spáruje sa s faktúrou.")}
+      </p>
+      <div className="mt-3 flex gap-2 rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm" role="note">
+        <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+        <p>
+          {t("Prenášajú len pohyby. Výpisy ani zostatok od banky takto neprídu — Faktero výpis zostaví z pohybov, ale nie je to výpis od banky.")}
+          {multibanking
+            ? ` ${t("Ak chcete aj zostatok a pohyby priamo z banky, zvoľte pripojenie cez Tatra banku.")}`
+            : ""}
+        </p>
+      </div>
+      <Link
+        to="/bankove-ucty/notifikacie"
+        className={cn(
+          "mt-4 inline-flex items-center gap-2 rounded-md text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          hlavna
+            ? "h-10 bg-primary px-4 text-primary-foreground hover:bg-primary-hover"
+            : "h-9 border border-input bg-background px-3 hover:bg-accent",
+        )}
+      >
+        <Mail className="h-4 w-4" /> {t("Nastaviť e-mailové notifikácie")}
+      </Link>
+    </div>
   );
 }
 

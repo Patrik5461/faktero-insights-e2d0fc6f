@@ -53,6 +53,7 @@ import { akciePripojenia } from "@/lib/faktero/akcie-pripojenia";
 import { StavOdznak, triedaStavu } from "@/components/faktero/web/Stav";
 import { cn } from "@/lib/utils";
 import { useKlikNaRiadok } from "@/hooks/useKlikNaRiadok";
+import { PROVIDER_EMAIL, kodBankyZIban } from "@/lib/faktero/pripojit-banku";
 
 export const Route = createFileRoute("/_authenticated/bankove-ucty/")({
   head: ({ match }) => ({ meta: [{ title: preloz(match.context.jazyk ?? "sk", "Bankové účty — Faktero") }] }),
@@ -285,6 +286,13 @@ function BankAccountsPage() {
 
   // Meny sa nesčítavajú dokopy — každá má vlastný riadok.
   const zostatky = zostatkyPodlaMien(data?.accounts ?? []);
+  /*
+    Firma má Tatra banku — účet, ktorý chodí len z e-mailových notifikácií,
+    sa dá pripojiť cez jej multibanking (zostatok, história). Pri ňom ponuka.
+  */
+  const maTb = (data?.connections ?? []).some(
+    (c) => c.provider === "tatrabanka" && c.status === "connected",
+  );
 
   return (
     <>
@@ -591,6 +599,29 @@ function BankAccountsPage() {
                             <span className="break-all font-mono text-xs text-muted-foreground">{a.iban ?? "—"}</span>
                             <TlacidloKopirovat hodnota={a.iban} popis="IBAN" />
                           </div>
+                          {/* E-mail prenáša len pohyby — nech je to vidieť pri účte, nie len v hlavičke pripojenia. */}
+                          {c.provider === PROVIDER_EMAIL && (
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <StavOdznak
+                                ton="neutralny"
+                                maly
+                                ikona={<Mail />}
+                                title={t("Pohyby chodia z e-mailov banky. Zostatok ani výpisy od banky takto neprídu.")}
+                              >
+                                {t("cez e-mailové notifikácie")}
+                              </StavOdznak>
+                              {jeAdmin && maTb && (
+                                <Link
+                                  to="/bankove-ucty/pripojit"
+                                  search={{ banka: kodBankyZIban(a.iban) }}
+                                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                  title={t("Cez multibanking Tatra banky prídu pohyby aj zostatok priamo z banky.")}
+                                >
+                                  {t("Pripojiť cez Tatra banku (so zostatkom)")} <ArrowRight className="h-3 w-3" />
+                                </Link>
+                              )}
+                            </div>
+                          )}
                           {/* Účet, ktorý banka odmieta, sa už v noci neťahá —
                               nech to človek vidí a nečaká na pohyby zbytočne. */}
                           {a.unavailable_since && (

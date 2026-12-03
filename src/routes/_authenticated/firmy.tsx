@@ -32,6 +32,7 @@ import { useT } from "@/lib/i18n/useT";
 import { HLADANIE_OD } from "@/lib/faktero/hladanie-firiem";
 import { citajPosledneFirmy, zoradFirmy } from "@/lib/faktero/poradie-firiem";
 import { riadkyPreIds } from "@/lib/faktero/strankovanie";
+import { PROVIDER_EMAIL, pocetCezEmailPodlaFirmy } from "@/lib/faktero/pripojit-banku";
 import { AvatarFirmy, StitokTestovacej } from "@/components/faktero/PrepinacFiriem";
 import { zoradPrepinacSTestovacimi } from "@/lib/faktero/testovacia-firma-ui";
 import { KlikatelnyRiadok } from "@/components/faktero/KlikatelnyRiadok";
@@ -116,6 +117,8 @@ function CompanyManagementPage() {
   const [posledne] = useState(citajPosledneFirmy);
   /** Stav firiem (eFaktúra, počty, banka); `null` = ešte sa načítava. */
   const [stav, setStav] = useState<Map<string, StavFirmy> | null>(null);
+  /** Koľko napojených účtov firmy chodí len z e-mailových notifikácií (bez zostatku a výpisov banky). */
+  const [cezEmail, setCezEmail] = useState<Map<string, number>>(new Map());
 
   async function load() {
     // Bez filtra na seba vráti RLS aj členstvá kolegov a firma sa v zozname
@@ -177,6 +180,34 @@ function CompanyManagementPage() {
       zrusene = true;
     };
   }, [rows]);
+
+  /*
+    Účty cez e-mailové notifikácie. `prehlad_firiem_stav` ich ráta medzi
+    napojené a provider nevracia — dočítajú sa tu. Len firmy, kde funkcia
+    banku vrátila (správca); `bank_connections` aj tak pustí RLS len správcovi.
+  */
+  useEffect(() => {
+    if (!stav) return;
+    const ids = [...stav].filter(([, s]) => s.banka && s.banka.napojene > 0).map(([id]) => id);
+    if (!ids.length) return;
+    let zrusene = false;
+    riadkyPreIds<any>(ids, (kus, od, po) =>
+      (supabase.from("bank_accounts") as any)
+        .select("id, company_id, iban, unavailable_since, bank_connections!inner(provider, status)")
+        .eq("bank_connections.provider", PROVIDER_EMAIL)
+        .in("company_id", kus)
+        .order("id")
+        .range(od, po),
+    )
+      .then((r) => {
+        if (!zrusene) setCezEmail(pocetCezEmailPodlaFirmy(r));
+      })
+      // Len doplnok k číslu — bez neho ostane „2/2“ ako doteraz.
+      .catch(() => {});
+    return () => {
+      zrusene = true;
+    };
+  }, [stav]);
 
   const roly = useMemo(() => [...new Set((rows ?? []).map((r) => r.role))], [rows]);
   const zobrazene = useMemo(() => {
@@ -326,6 +357,14 @@ function CompanyManagementPage() {
         >
           <Landmark className="h-3 w-3" /> {b.napojene}/{b.spolu}
         </button>
+        {(cezEmail.get(r.id) ?? 0) > 0 ? (
+          <span
+            className="text-xs text-muted-foreground"
+            title={t("Tieto účty chodia len z e-mailových notifikácií banky — prenášajú pohyby, ale nie zostatok ani výpisy od banky.")}
+          >
+            · {t("{n} cez e-mail", { n: cezEmail.get(r.id) ?? 0 })}
+          </span>
+        ) : null}
         {sb.ton === "chyba" && sb.text ? (
           <span className="text-xs text-destructive">{t(sb.text)}</span>
         ) : null}
