@@ -40,6 +40,7 @@ import { SamofakturaPanel } from "@/components/faktero/SamofakturaPanel";
 import { RegistrPlatcuDph } from "@/components/faktero/RegistrPlatcuDph";
 import { PredlzitSplatnost } from "@/components/faktero/PredlzitSplatnost";
 import { ZauctovaniePanel } from "@/components/faktero/ZauctovaniePanel";
+import { hintBlokuEfaktury } from "@/lib/faktero/efaktura/odpoved-efaktury";
 import { PolozkyNaCitanie } from "@/components/faktero/PolozkyNaCitanie";
 import { skocNaZauctovanie } from "@/components/faktero/TlacidloZauctovat";
 import { SchvalovaniePanel } from "@/components/faktero/SchvalovaniePanel";
@@ -512,7 +513,13 @@ function PurchaseInvoiceDetail() {
           </MenuAkcia>
         )}
         {((row as any).type === "regular" || danovy) && !navrh && (
-          <MenuAkcia ikona={BookCheck} onClick={skocNaZauctovanie}>
+          <MenuAkcia
+            ikona={BookCheck}
+            onClick={skocNaZauctovanie}
+            // eFaktúra čaká na schválenie / je odmietnutá — zaúčtovať sa nedá (vysvetlenie je v časti Zaúčtovanie).
+            disabled={!row.zauctovane_at && !!hintBlokuEfaktury(row)}
+            title={!row.zauctovane_at && hintBlokuEfaktury(row) ? t(hintBlokuEfaktury(row)!) : undefined}
+          >
             {row.zauctovane_at ? t("Zaúčtovanie") : t("Zaúčtovať")}
           </MenuAkcia>
         )}

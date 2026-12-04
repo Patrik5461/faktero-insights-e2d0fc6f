@@ -110,6 +110,7 @@ import {
 import {
   IkonaEfaktury,
   UpozornenieEfaktury,
+  OdpovedOdberatelaWeb,
   usePopisEfaktury,
 } from "@/components/faktero/EfakturaStavWeb";
 import {
@@ -2000,8 +2001,10 @@ function InvoiceDetail() {
         <UpozornenieEfaktury stav={stavEf} onZnova={handleSendEfaktura} zaneprazdnene={efakturaOkno} />
       )}
       <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
-        <span className="text-muted-foreground">{t("eFaktúra:")}</span>
-        <EfakturaStatusBadge status={efakturaUi} />
+        {/* Štítok skutočného stavu má „eFaktúra:“ v sebe; popisok len pri stave XML. */}
+        {!stavEf && <span className="text-muted-foreground">{t("eFaktúra:")}</span>}
+        <EfakturaStatusBadge status={efakturaUi} stav={stavEf} />
+        <OdpovedOdberatelaWeb stav={stavEf} />
         {efakturaTest && (
           <span className="fk-oznam fk-oznam-pozor rounded-full px-2.5 py-1">
             {t("testovací režim — odberateľovi nič nepríde")}

@@ -15,6 +15,7 @@ import {
   textStavuEfaktury,
   ukazatDetailEfaktury,
   VSETKY_TEXTY_STAVU,
+  TEXTY_ODPOVEDE_WEB,
 } from "./stav-efaktury-texty";
 
 const r = (o: Partial<RiadokDorucenia>): RiadokDorucenia => ({
@@ -73,6 +74,7 @@ describe("texty stavu eFaktúry na webe", () => {
   it("každý text má preklad do nemčiny aj češtiny", () => {
     const vsetky = [
       ...VSETKY_TEXTY_STAVU,
+      ...TEXTY_ODPOVEDE_WEB,
       ...Object.values(TEXT_STAVU),
       ...Object.values(TEXT_CASU),
       ...Object.values(TEXT_ODPOVEDE),

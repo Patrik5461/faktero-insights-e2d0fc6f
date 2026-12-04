@@ -7,8 +7,15 @@ import {
   DOVOD_EFAKTURA_CAKA,
   DOVOD_EFAKTURA_ODMIETNUTA,
   KOD_ODPOVEDE,
+  HINT_EFAKTURA_CAKA,
+  HINT_EFAKTURA_ODMIETNUTA,
+  HROMADNE_LEN_BLOKOVANE_EFAKTURY,
+  HROMADNE_PRESKOCI_EFAKTURY,
   blokEfaktury,
+  blokovaneEfakturou,
   dorucenieZOdpovede,
+  hintBlokuEfaktury,
+  popisPreskocenychEfaktur,
   dovodBlokuEfaktury,
   klucOdpovede,
   overDovod,
@@ -150,5 +157,37 @@ describe("blokovanie zaúčtovania", () => {
     expect(r.platby.map((p) => p.id)).toEqual(["p3"]);
     expect(JSON.stringify(r.preskocene)).toMatch(/odmietnutá/);
     expect(JSON.stringify(r.preskocene)).toMatch(/čaká na schválenie/);
+  });
+});
+
+describe("zakázané zaúčtovanie v rozhraní", () => {
+  it("hint pri čakajúcej a odmietnutej eFaktúre, inak nič", () => {
+    expect(hintBlokuEfaktury({ efaktura_schvalenie: "caka" })).toBe(HINT_EFAKTURA_CAKA);
+    expect(hintBlokuEfaktury({ efaktura_schvalenie: "odmietnuta" })).toBe(HINT_EFAKTURA_ODMIETNUTA);
+    expect(hintBlokuEfaktury({ efaktura_schvalenie: "schvalena" })).toBeNull();
+    expect(hintBlokuEfaktury({ efaktura_schvalenie: null })).toBeNull();
+    expect(hintBlokuEfaktury(undefined)).toBeNull();
+    expect(HINT_EFAKTURA_CAKA).toBe("Najprv eFaktúru schváľte");
+    expect(HINT_EFAKTURA_ODMIETNUTA).toBe("eFaktúra je odmietnutá dodávateľovi — čakajte na dobropis");
+  });
+
+  it("hromadne: blokované sa vynechajú, so všetkými blokovanými sa nedá nič", () => {
+    const r = [
+      { id: "a", efaktura_schvalenie: "caka" },
+      { id: "b", efaktura_schvalenie: "odmietnuta" },
+      { id: "c", efaktura_schvalenie: "schvalena" },
+      { id: "d", efaktura_schvalenie: null },
+    ];
+    const v = blokovaneEfakturou(r);
+    expect(v.blokovane.map((x) => x.id)).toEqual(["a", "b"]);
+    expect(v.povolene.map((x) => x.id)).toEqual(["c", "d"]);
+    expect([v.caka, v.odmietnuta]).toEqual([1, 1]);
+    expect(popisPreskocenychEfaktur(v)).toEqual({ kluc: HROMADNE_PRESKOCI_EFAKTURY, n: 2, vsetky: false });
+    expect(popisPreskocenychEfaktur(blokovaneEfakturou(r.slice(0, 2)))).toEqual({
+      kluc: HROMADNE_LEN_BLOKOVANE_EFAKTURY,
+      n: 2,
+      vsetky: true,
+    });
+    expect(popisPreskocenychEfaktur(blokovaneEfakturou(r.slice(2)))).toBeNull();
   });
 });

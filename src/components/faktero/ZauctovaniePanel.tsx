@@ -55,6 +55,7 @@ import {
   useVarovanieVratenia,
 } from "./OdovzdanieDokladu";
 import { RozuctovaniePanel } from "./RozuctovaniePanel";
+import { hintBlokuEfaktury } from "@/lib/faktero/efaktura/odpoved-efaktury";
 import { NapovedaPredkontacii, SekciaZauctovania } from "./DetailDokladu";
 import { rozpisPrijatej } from "@/lib/faktero/prijate-do-pohody";
 import { potvrd } from "@/lib/potvrdenie";
@@ -613,6 +614,20 @@ export function ZauctovaniePanel({
   const upozornenieDuplicity = duplicitny ? (
     <UpozornenieDuplicity druh="prijata" druhe={duplicity} className="mt-2" />
   ) : null;
+  /*
+    eFaktúra čaká na schválenie alebo je odmietnutá dodávateľovi — zaúčtovať ani
+    odovzdať sa nedá (server ju odmietne aj tak); tlačidlá sú zakázané s vysvetlením.
+  */
+  const blokEfaktury = hintBlokuEfaktury(row);
+  const upozornenieEfaktury = blokEfaktury ? (
+    <p
+      role="note"
+      data-blok-efaktury={row.efaktura_schvalenie}
+      className="dk-pozor mt-2 w-full rounded-md border px-3 py-2 text-xs"
+    >
+      {t(blokEfaktury)}
+    </p>
+  ) : null;
   const upozornenieClenenia = bezClenenia ? (
     <p
       role="alert"
@@ -874,8 +889,8 @@ export function ZauctovaniePanel({
               type="button"
               onClick={() => uloz(false)}
               // Cudzia faktúra sa zaúčtuje až po potvrdení „patrí tejto firme“ (server ju aj tak vynechá).
-              disabled={busy || Boolean(row.locked_at) || bezClenenia || jeCudzia(row) || duplicitny}
-              title={duplicitny ? t("Duplicitný doklad — zaúčtovať sa nedá, kým sa jeden z rovnakých dokladov nezmaže.") : undefined}
+              disabled={busy || Boolean(row.locked_at) || bezClenenia || jeCudzia(row) || duplicitny || !!blokEfaktury}
+              title={blokEfaktury ? t(blokEfaktury) : duplicitny ? t("Duplicitný doklad — zaúčtovať sa nedá, kým sa jeden z rovnakých dokladov nezmaže.") : undefined}
               className={TLACIDLO_HLAVNE}
             >
               {busy ? (
@@ -916,10 +931,14 @@ export function ZauctovaniePanel({
               <button
                 type="button"
                 onClick={() => stiahniXml(true)}
-                disabled={busy}
-                title={t(
-                  "Stiahne XML na import do Pohody a označí faktúru ako odovzdanú, aby ju konektor neposlal druhýkrát.",
-                )}
+                disabled={busy || !!blokEfaktury}
+                title={
+                  blokEfaktury
+                    ? t(blokEfaktury)
+                    : t(
+                        "Stiahne XML na import do Pohody a označí faktúru ako odovzdanú, aby ju konektor neposlal druhýkrát.",
+                      )
+                }
                 className={odkaz}
               >
                 <Download className="h-3.5 w-3.5" /> {t("Stiahnuť XML pre Pohodu")}
@@ -1061,7 +1080,7 @@ export function ZauctovaniePanel({
           </fieldset>
           {aktivneAi && <NavrhAiInfo dovod={navrh?.dovod ?? null} onZahod={zahodNavrh} />}
           {navrh?.stav === "bez_ciselnika" && <NavrhBezCiselnika />}
-          {!odovzdana && !zauctovana && (<>{upozornenieDuplicity}{upozornenieClenenia}</>)}
+          {!odovzdana && !zauctovana && (<>{upozornenieEfaktury}{upozornenieDuplicity}{upozornenieClenenia}</>)}
           {!zamknutaUprava ? (
             <Rozsirene>
               <VyberPravidla
@@ -1309,15 +1328,15 @@ export function ZauctovaniePanel({
         {aktivneAi && <NavrhAiInfo dovod={navrh?.dovod ?? null} onZahod={zahodNavrh} />}
         {navrh?.stav === "bez_ciselnika" && <NavrhBezCiselnika />}
 
-        {!odovzdana && !zauctovana && (<>{upozornenieDuplicity}{upozornenieClenenia}</>)}
+        {!odovzdana && !zauctovana && (<>{upozornenieEfaktury}{upozornenieDuplicity}{upozornenieClenenia}</>)}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {!odovzdana && !zauctovana ? (
             <button
               type="button"
               onClick={() => uloz(false)}
               // Cudzia faktúra sa zaúčtuje až po potvrdení „patrí tejto firme“ (server ju aj tak vynechá).
-              disabled={busy || Boolean(row.locked_at) || bezClenenia || jeCudzia(row) || duplicitny}
-              title={duplicitny ? t("Duplicitný doklad — zaúčtovať sa nedá, kým sa jeden z rovnakých dokladov nezmaže.") : undefined}
+              disabled={busy || Boolean(row.locked_at) || bezClenenia || jeCudzia(row) || duplicitny || !!blokEfaktury}
+              title={blokEfaktury ? t(blokEfaktury) : duplicitny ? t("Duplicitný doklad — zaúčtovať sa nedá, kým sa jeden z rovnakých dokladov nezmaže.") : undefined}
               className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
             >
               {busy ? (
@@ -1356,10 +1375,14 @@ export function ZauctovaniePanel({
             <button
               type="button"
               onClick={() => stiahniXml(true)}
-              disabled={busy}
-              title={t(
-                "Stiahne XML na import do Pohody a označí faktúru ako odovzdanú, aby ju konektor neposlal druhýkrát.",
-              )}
+              disabled={busy || !!blokEfaktury}
+              title={
+                blokEfaktury
+                  ? t(blokEfaktury)
+                  : t(
+                      "Stiahne XML na import do Pohody a označí faktúru ako odovzdanú, aby ju konektor neposlal druhýkrát.",
+                    )
+              }
               className={male}
             >
               <Download className="h-3.5 w-3.5" /> {t("Stiahnuť XML pre Pohodu")}
@@ -1712,13 +1735,13 @@ export function ZauctovaniePanel({
               }}
               onZmena={onZmena}
             />
-            {!zauctovana && (<>{upozornenieDuplicity}{upozornenieClenenia}</>)}
+            {!zauctovana && (<>{upozornenieEfaktury}{upozornenieDuplicity}{upozornenieClenenia}</>)}
             <div className="mt-3 flex flex-wrap gap-2">
               {!zauctovana && (
                 <button
                   onClick={() => uloz(false)}
-                  disabled={busy || bezClenenia || jeCudzia(row) || duplicitny}
-                  title={duplicitny ? t("Duplicitný doklad — zaúčtovať sa nedá, kým sa jeden z rovnakých dokladov nezmaže.") : undefined}
+                  disabled={busy || bezClenenia || jeCudzia(row) || duplicitny || !!blokEfaktury}
+                  title={blokEfaktury ? t(blokEfaktury) : duplicitny ? t("Duplicitný doklad — zaúčtovať sa nedá, kým sa jeden z rovnakých dokladov nezmaže.") : undefined}
                   className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
                 >
                   {busy && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -1735,10 +1758,14 @@ export function ZauctovaniePanel({
               {(zauctovana || row.status === "received" || row.status === "paid") && (
                 <button
                   onClick={() => stiahniXml(true)}
-                  disabled={busy}
-                  title={t(
-                    "Stiahne XML na import do Pohody a označí faktúru ako odovzdanú, aby ju konektor neposlal druhýkrát.",
-                  )}
+                  disabled={busy || !!blokEfaktury}
+                  title={
+                    blokEfaktury
+                      ? t(blokEfaktury)
+                      : t(
+                          "Stiahne XML na import do Pohody a označí faktúru ako odovzdanú, aby ju konektor neposlal druhýkrát.",
+                        )
+                  }
                   className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/5 px-3 py-1.5 text-sm font-medium text-primary-hover hover:bg-primary/10 disabled:opacity-50"
                 >
                   <Download className="h-4 w-4" /> {t("Stiahnuť XML pre Pohodu")}

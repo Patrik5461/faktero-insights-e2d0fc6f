@@ -23,6 +23,13 @@ import { peppolId, schemaZId } from "./peppol-id";
 import { sUctomFaktury } from "@/lib/faktero/platobny-ucet";
 import { createHash } from "node:crypto";
 import { zastavAkTestovacia } from "@/lib/faktero/testovacia-firma.server";
+import {
+  KLUC_ODPOVEDE_ODBERATELA,
+  maOdpovedOdberatela,
+  ulozenaOdpoved,
+  zmenaDorucenia,
+  type OdpovedOdberatelaZaznam,
+} from "./odpoved-odberatela";
 
 /** Hláška, keď testovacia firma skúsi poslať eFaktúru (kľúč prekladu = text). */
 export const HLASKA_TESTOVACIA_EFAKTURA = "Testovacia firma — eFaktúra sa neodoslala (náhľad).";
@@ -38,9 +45,14 @@ export function jeTestovaciRezim(): boolean {
   return (process.env.EPOSTAK_ENV ?? "sandbox").toLowerCase() !== "production";
 }
 
+/** Adresa API ePoštáka, kam pôjdu volania (nočná kontrola si ju overuje). */
+export function epostakBaseUrl(): string {
+  return jeTestovaciRezim() ? "https://dev.epostak.sk" : "https://epostak.sk";
+}
+
 function getConfig() {
   const env = jeTestovaciRezim() ? "sandbox" : "production";
-  const baseUrl = env === "production" ? "https://epostak.sk" : "https://dev.epostak.sk";
+  const baseUrl = epostakBaseUrl();
   const clientId = process.env.EPOSTAK_CLIENT_ID;
   const clientSecret = process.env.EPOSTAK_CLIENT_SECRET;
   if (!clientId || !clientSecret) {
@@ -539,32 +551,61 @@ export type EfakturaStatusResult = {
   documentId: string;
   transport_status: string;
   raw: unknown;
+  /** Odpoveď odberateľa (kód, dôvod, čas), ak nejaká prišla. */
+  odpoved: OdpovedOdberatelaZaznam | null;
 };
 
+/**
+ * Doplní stav odoslanej eFaktúry z ePoštáka do `efaktura_deliveries`.
+ *
+ * Keď už odberateľ odpovedal (schválil/odmietol/zaplatil), stiahne aj zoznam
+ * odpovedí — len v ňom je dôvod odmietnutia. Čas doručenia sa nikdy
+ * neprepíše na `null` (pravidlá v `zmenaDorucenia`).
+ */
 export async function getEfakturaStatus(
   documentId: string,
   firmEpostakId: string,
 ): Promise<EfakturaStatusResult> {
-  const res = await epostakFetch<{ status?: string; transport_status?: string }>(
+  const res = await epostakFetch<Record<string, unknown>>(
     `/api/v1/documents/${encodeURIComponent(documentId)}/status`,
     { firmId: firmEpostakId },
   );
-  const transportStatus = res.transport_status ?? res.status ?? "unknown";
+  const transportStatus = String(res.transport_status ?? res.status ?? "unknown");
 
-  // Update latest delivery row if we know about it
-  await supabaseAdmin
+  let odpovede: unknown = undefined;
+  if (maOdpovedOdberatela(res)) {
+    try {
+      odpovede = await epostakFetch<unknown>(
+        `/api/v1/documents/${encodeURIComponent(documentId)}/responses`,
+        { firmId: firmEpostakId },
+      );
+    } catch (e: any) {
+      // Bez zoznamu ostane kód (a dôvod z histórie stavu) — stav sa uloží aj tak.
+      console.warn("[efaktura] odpovede odberateľa:", String(e?.message ?? e).slice(0, 200));
+    }
+  }
+
+  const { data: povodne } = await (supabaseAdmin as any)
     .from("efaktura_deliveries")
-    .update({
-      status: mapTransportStatus(transportStatus),
-      delivered_at:
-        transportStatus === "delivered" || transportStatus === "accepted"
-          ? new Date().toISOString()
-          : null,
-      raw_response: res as any,
-    } as any)
+    .select(`id, delivered_at, odpoved:raw_response->${KLUC_ODPOVEDE_ODBERATELA}`)
     .eq("provider_message_id", documentId);
 
-  return { documentId, transport_status: transportStatus, raw: res };
+  let odpoved: OdpovedOdberatelaZaznam | null = null;
+  for (const p of ((povodne ?? []) as { id: string; delivered_at: string | null; odpoved: unknown }[])) {
+    const zmena = zmenaDorucenia({
+      stav: res,
+      status: mapTransportStatus(transportStatus),
+      odpovede,
+      povodne: p,
+    });
+    odpoved = ulozenaOdpoved(zmena.raw_response[KLUC_ODPOVEDE_ODBERATELA]);
+    await supabaseAdmin
+      .from("efaktura_deliveries")
+      .update(zmena as any)
+      .eq("id", p.id);
+  }
+
+  return { documentId, transport_status: transportStatus, raw: res, odpoved };
 }
 
 export type InboundDocument = {

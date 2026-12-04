@@ -627,9 +627,25 @@ export async function prijmiUdalostEpostaka(args: {
       .update({ posledna_udalost_at: new Date().toISOString() })
       .eq("company_id", k.company_id);
     const { synchronizujFirmu } = await import("./nocna-uloha.server");
-    void synchronizujFirmu(k.company_id, k.epostak_firm_id).catch((e) =>
-      console.warn("[efaktura-webhook] sync:", String(e?.message ?? e)),
-    );
+    /*
+      Udalosť o konkrétnom doklade (doručenie, odpoveď odberateľa) — jeho stav
+      sa doplní hneď a cielene, aj keď by ho celková synchronizácia už
+      nepovažovala za rozbehnutý. Potom ako doteraz celá firma.
+    */
+    const dokument = u?.dokumentId ?? null;
+    void (async () => {
+      if (dokument) {
+        const { getEfakturaStatus } = await import("./epostak.server");
+        const { data: nasa } = await db
+          .from("efaktura_deliveries")
+          .select("id")
+          .eq("company_id", k.company_id)
+          .eq("provider_message_id", dokument)
+          .limit(1);
+        if (nasa?.length) await getEfakturaStatus(dokument, k.epostak_firm_id).catch(() => undefined);
+      }
+      await synchronizujFirmu(k.company_id, k.epostak_firm_id);
+    })().catch((e) => console.warn("[efaktura-webhook] sync:", String(e?.message ?? e)));
     return { ok: true };
   }
   return { ok: false, dovod: posledny };

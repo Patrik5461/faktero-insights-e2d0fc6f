@@ -28,7 +28,7 @@ export type DorucenieVZozname = Pick<
   | "updated_at"
   | "error_code"
   | "error_message"
-> & { zlyhanie: Json | null; odpoved: string | null };
+> & { zlyhanie: Json | null; odpoved: string | null; odpoved_odberatela: Json | null };
 
 async function assertCompanyMember(supabase: Sb, companyId: string, userId: string) {
   const { data, error } = await supabase.rpc("is_company_member", {
@@ -676,6 +676,35 @@ export const stiahniPrijateEfakturyFn = createServerFn({ method: "POST" })
       throw new Error("Prijaté eFaktúry vám chodia k vášmu poskytovateľovi príjmu — z Faktera eFaktúry len odosielate.");
     }
     return r;
+  });
+
+/**
+ * Zistí u ePoštáka aktuálny stav odoslaných eFaktúr firmy — doručenie aj
+ * odpoveď odberateľa (prijal / odmietol s dôvodom / zaplatil). Inak sa stav
+ * doplní sám (webhook ePoštáka, nočná úloha); tlačidlo je pre toho, kto
+ * na odpoveď čaká hneď.
+ */
+export const obnovStavyOdoslanychFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => {
+    const v = d as { company_id?: unknown };
+    if (typeof v?.company_id !== "string" || !/^[0-9a-f-]{36}$/i.test(v.company_id))
+      throw new Error("Chýba company_id.");
+    return { company_id: v.company_id };
+  })
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: Sb; userId: string };
+    await assertCompanyMember(supabase, data.company_id, userId);
+    const { data: profil } = await supabase
+      .from("efaktura_profiles")
+      .select("epostak_firm_id")
+      .eq("company_id", data.company_id)
+      .maybeSingle();
+    if (!profil?.epostak_firm_id) {
+      throw new Error("Firma nie je spárovaná s ePoštákom — spárujte ju na prehľade eFaktúry.");
+    }
+    const { obnovStavyOdoslanych } = await import("./nocna-uloha.server");
+    return { obnovenych: await obnovStavyOdoslanych(data.company_id, profil.epostak_firm_id) };
   });
 
 /**

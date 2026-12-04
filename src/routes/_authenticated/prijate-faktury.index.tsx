@@ -114,6 +114,7 @@ import { zoradPodlaDokladu } from "@/lib/faktero/predkontacie";
 import { stiahniZipPrijatych } from "@/lib/faktero/zip-prijatych-lista";
 import { StavOdznak, type TonStavu } from "@/components/faktero/web/Stav";
 import { StitokSchvaleniaEfaktury } from "@/components/faktero/OdpovedEfaktury";
+import { blokovaneEfakturou, popisPreskocenychEfaktur } from "@/lib/faktero/efaktura/odpoved-efaktury";
 import { stavPlatby, type StavPlatby } from "@/lib/faktero/stav-platby";
 import { IkonaPlatby } from "@/components/faktero/IkonaPlatby";
 import { PasNavrhovPlatieb } from "@/components/faktero/PasNavrhovPlatieb";
@@ -539,13 +540,13 @@ function PurchaseInvoicesPage() {
   useEffect(() => {
     setKontrolaCl(null);
     const cid = getActiveCompanyId();
-    if (!zauctovanie || !cid || !selected.size) return;
+    if (!zauctovanie || !cid || !selected.size || !idsBezBlokuEf().length) return;
     let zrusene = false;
     const casovac = setTimeout(() => {
       zauctuj({
         data: {
           company_id: cid,
-          ids: [...selected],
+          ids: idsBezBlokuEf(),
           predkontacia: kody.predkontacia || undefined,
           clenenie: kody.clenenie || undefined,
           kategoria: kody.kategoria || undefined,
@@ -608,6 +609,16 @@ function PurchaseInvoicesPage() {
   */
   const vratZPohody = useServerFn(vratZPohodyFn);
   const vybraneOdovzdane = rows.filter((r: any) => selected.has(r.id) && r.exported_at);
+  /*
+    eFaktúra čaká na schválenie alebo je odmietnutá dodávateľovi — hromadné
+    zaúčtovanie a export ju vynechajú (server ju odmietne aj tak). Keď sú
+    vybrané len také, tlačidlo Zaúčtovať je zakázané.
+  */
+  const efBlok = blokovaneEfakturou(rows.filter((r: any) => selected.has(r.id)) as any[]);
+  const blokovaneEfIds = new Set(efBlok.blokovane.map((r: any) => r.id as string));
+  const idsBezBlokuEf = () => [...selected].filter((id) => !blokovaneEfIds.has(id));
+  const popisBlokuEf = popisPreskocenychEfaktur(efBlok);
+  const textBlokuEf = popisBlokuEf ? t(popisBlokuEf.kluc, { n: popisBlokuEf.n }) : null;
   async function vratitVybrane() {
     const cid = getActiveCompanyId();
     if (!cid || !vybraneOdovzdane.length) return;
@@ -634,8 +645,13 @@ function PurchaseInvoicesPage() {
   async function hromadneXml() {
     const cid = getActiveCompanyId();
     if (!cid || !selected.size) return;
+    if (!idsBezBlokuEf().length && textBlokuEf) {
+      toast.error(textBlokuEf);
+      return;
+    }
     if (program.inyProgram) {
-      if (await program.spusti("prijata", [...selected])) await load();
+      if (textBlokuEf) toast.info(textBlokuEf);
+      if (await program.spusti("prijata", idsBezBlokuEf())) await load();
       return;
     }
     setVolbyExportu(true);
@@ -650,7 +666,7 @@ function PurchaseInvoicesPage() {
           exportujXml({
             data: {
               company_id: cid,
-              ids: [...selected],
+              ids: idsBezBlokuEf(),
               oznacit: v.oznacit,
               datum_zauctovania: v.datumZauctovania,
               aj_odovzdane: v.ajOdovzdane,
@@ -693,7 +709,7 @@ function PurchaseInvoicesPage() {
       const r = await zauctuj({
         data: {
           company_id: cid,
-          ids: [...selected],
+          ids: idsBezBlokuEf(),
           predkontacia: kody.predkontacia || undefined,
           clenenie: kody.clenenie || undefined,
           kv: kody.kv || undefined,
@@ -1244,7 +1260,9 @@ function PurchaseInvoicesPage() {
             )}
             <button
               onClick={otvorZauctovanie}
-              disabled={hromadneBusy}
+              disabled={hromadneBusy || Boolean(popisBlokuEf?.vsetky)}
+              title={textBlokuEf ?? undefined}
+              data-blok-efaktury={popisBlokuEf ? popisBlokuEf.n : undefined}
               className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary disabled:opacity-50"
             >
               <BookCheck className="h-3.5 w-3.5" /> {t("Zaúčtovať")}
@@ -1782,6 +1800,11 @@ function PurchaseInvoicesPage() {
             <div className="mt-4">
               <PoliaZauctovania navrhy={kodyNavrhy} hodnoty={kody} setHodnoty={setKody} hromadne />
             </div>
+            {textBlokuEf && (
+              <p role="note" className="dk-pozor mt-3 rounded-md border px-3 py-2 text-xs">
+                {textBlokuEf}
+              </p>
+            )}
             {kontrolaCl && kontrolaCl.doplnene > 0 && (
               <p className="mt-3 text-xs text-muted-foreground">
                 {t("Členenie DPH sa doplní z pravidla alebo zo zvyku dodávateľa: {n}", { n: kontrolaCl.doplnene })}
@@ -1811,7 +1834,7 @@ function PurchaseInvoicesPage() {
               </button>
               <button
                 onClick={hromadneZauctovat}
-                disabled={hromadneBusy || Boolean(kontrolaCl?.bez.length)}
+                disabled={hromadneBusy || Boolean(kontrolaCl?.bez.length) || Boolean(popisBlokuEf?.vsetky)}
                 className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
               >
                 {hromadneBusy && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -1824,7 +1847,8 @@ function PurchaseInvoicesPage() {
       {navrhyAi && getActiveCompanyId() && (
         <NavrhyAiOkno
           companyId={getActiveCompanyId()!}
-          ids={[...selected]}
+          // Blokované eFaktúry (čakajú na schválenie / odmietnuté) sa zaúčtovať nedajú.
+          ids={idsBezBlokuEf()}
           onClose={() => setNavrhyAi(false)}
           onHotovo={() => {
             setSelected(new Set());

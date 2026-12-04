@@ -94,6 +94,65 @@ export function ukazatDetailEfaktury(s: StavEfaktury): boolean {
   return s.stav === "zlyhala" && (s.dovod ?? "neznamy") === "neznamy" && !!s.detail;
 }
 
+/*
+  Skutočný stav eFaktúry v hlavičke detailu faktúry („eFaktúra: …“). Predtým
+  tam bol stav XML dokladu — „vygenerovaná“ ostávala aj po doručení, prijatí
+  či odmietnutí odberateľom.
+*/
+export const TEXT_ODZNAKU: Record<StavEfakturyKod | "zaplatena", string> = {
+  odoslana: "eFaktúra: odoslaná",
+  dorucena: "eFaktúra: doručená",
+  prijata: "eFaktúra: prijatá odberateľom",
+  zamietnuta: "eFaktúra: odmietnutá odberateľom",
+  zlyhala: "eFaktúra: odoslanie zlyhalo",
+  zaplatena: "eFaktúra: zaplatená",
+};
+
+export function textOdznakuEfaktury(s: StavEfaktury): string {
+  if (s.stav === "prijata" && s.odpoved === "zaplatena") return TEXT_ODZNAKU.zaplatena;
+  return TEXT_ODZNAKU[s.stav];
+}
+
+/** Vety o odpovedi odberateľa s dátumom (kľúče `t()` s `{datum}` a `{dovod}`). */
+export const TEXT_ODPOVEDE_S_DATUMOM = {
+  zamietnuta: "Odberateľ eFaktúru odmietol {datum}.",
+  zamietnutaDovod: "Odberateľ eFaktúru odmietol {datum}: {dovod}",
+  prijata: "Odberateľ eFaktúru prijal {datum}.",
+  prijataDovod: "Odberateľ eFaktúru prijal {datum}: {dovod}",
+  zaplatena: "Odberateľ eFaktúru označil ako zaplatenú {datum}.",
+} as const;
+
+/** Popis pri dôvode odmietnutia v zozname a upozornení. */
+export const TEXT_DOVOD_ODBERATELA = "Dôvod odberateľa: {dovod}";
+
+/**
+ * Veta o odpovedi odberateľa — „Odberateľ eFaktúru odmietol 4. 12. 2026:
+ * Tovar/služba nebola objednaná“. `null`, keď odberateľ (zatiaľ) neodpovedal.
+ * Dátum formátuje volajúci (`datum`), dôvod ide ako text odberateľa bez prekladu.
+ */
+export function vetaOdpovedeOdberatela(
+  s: StavEfaktury | null | undefined,
+): { kluc: string; dovod: string | null; kedy: string | null } | null {
+  if (!s) return null;
+  const dovod = s.dovodOdberatela?.trim() || null;
+  if (s.stav === "zamietnuta")
+    return {
+      kluc: dovod ? TEXT_ODPOVEDE_S_DATUMOM.zamietnutaDovod : TEXT_ODPOVEDE_S_DATUMOM.zamietnuta,
+      dovod,
+      kedy: s.kedy,
+    };
+  if (s.stav === "prijata") {
+    if (s.odpoved === "zaplatena")
+      return { kluc: TEXT_ODPOVEDE_S_DATUMOM.zaplatena, dovod: null, kedy: s.kedy };
+    return {
+      kluc: dovod ? TEXT_ODPOVEDE_S_DATUMOM.prijataDovod : TEXT_ODPOVEDE_S_DATUMOM.prijata,
+      dovod,
+      kedy: s.kedy,
+    };
+  }
+  return null;
+}
+
 /** Všetky texty (na kontrolu prekladov v teste). */
 export const VSETKY_TEXTY_STAVU: string[] = [
   ...Object.values(TEXT_STAVU),
@@ -101,4 +160,11 @@ export const VSETKY_TEXTY_STAVU: string[] = [
   ...Object.values(TEXT_DOVODU),
   TEXT_ZAMIETNUTIA,
   ...Object.values(TEXT_ODPOVEDE),
+];
+
+/** Texty len pre web (štítok v detaile, veta a dôvod odberateľa) — appka ich nemá. */
+export const TEXTY_ODPOVEDE_WEB: string[] = [
+  ...Object.values(TEXT_ODZNAKU),
+  ...Object.values(TEXT_ODPOVEDE_S_DATUMOM),
+  TEXT_DOVOD_ODBERATELA,
 ];

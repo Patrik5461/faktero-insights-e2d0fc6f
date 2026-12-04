@@ -91,6 +91,59 @@ export function dovodBlokuEfaktury(
   return b === "caka" ? DOVOD_EFAKTURA_CAKA : b === "odmietnuta" ? DOVOD_EFAKTURA_ODMIETNUTA : null;
 }
 
+/*
+  Krátke texty pre rozhranie — tlačidlá Zaúčtovať a Odovzdať do Pohody sú pri
+  blokovanej eFaktúre zakázané už v prehliadači (server ju odmietne aj tak).
+*/
+export const HINT_EFAKTURA_CAKA = "Najprv eFaktúru schváľte";
+export const HINT_EFAKTURA_ODMIETNUTA = "eFaktúra je odmietnutá dodávateľovi — čakajte na dobropis";
+
+/** Vysvetlenie zakázaného zaúčtovania/exportu (`null` = nič neblokuje). */
+export function hintBlokuEfaktury(
+  row: { efaktura_schvalenie?: unknown } | null | undefined,
+): string | null {
+  const b = blokEfaktury(row);
+  return b === "caka" ? HINT_EFAKTURA_CAKA : b === "odmietnuta" ? HINT_EFAKTURA_ODMIETNUTA : null;
+}
+
+/**
+ * Hromadná akcia nad vybranými prijatými faktúrami: koľko z nich blokuje
+ * eFaktúra (čaká na schválenie / odmietnutá) a či ostane vôbec niečo.
+ */
+export function blokovaneEfakturou<T extends { efaktura_schvalenie?: unknown }>(
+  riadky: readonly T[],
+): { blokovane: T[]; povolene: T[]; caka: number; odmietnuta: number } {
+  const blokovane: T[] = [];
+  const povolene: T[] = [];
+  let caka = 0;
+  let odmietnuta = 0;
+  for (const r of riadky) {
+    const b = blokEfaktury(r);
+    if (b) {
+      blokovane.push(r);
+      if (b === "caka") caka += 1;
+      else odmietnuta += 1;
+    } else povolene.push(r);
+  }
+  return { blokovane, povolene, caka, odmietnuta };
+}
+
+export const HROMADNE_PRESKOCI_EFAKTURY =
+  "Preskočí sa {n}: eFaktúra čaká na schválenie alebo je odmietnutá dodávateľovi.";
+export const HROMADNE_LEN_BLOKOVANE_EFAKTURY =
+  "Vybrané faktúry sa nedajú zaúčtovať ani odovzdať ({n}): eFaktúra čaká na schválenie alebo je odmietnutá dodávateľovi.";
+
+/** Text pre hromadnú akciu (kľúč `t()` s `{n}`), `null` = nič sa nepreskočí. */
+export function popisPreskocenychEfaktur(v: {
+  blokovane: readonly unknown[];
+  povolene: readonly unknown[];
+}): { kluc: string; n: number; vsetky: boolean } | null {
+  const n = v.blokovane.length;
+  if (!n) return null;
+  const vsetky = v.povolene.length === 0;
+  return { kluc: vsetky ? HROMADNE_LEN_BLOKOVANE_EFAKTURY : HROMADNE_PRESKOCI_EFAKTURY, n, vsetky };
+}
+
 /** Prijatá faktúra je zaúčtovaná/odovzdaná/zamknutá — odmietnutie už nedáva zmysel. */
 export function jeUzZauctovana(
   p: { zauctovane_at?: unknown; exported_at?: unknown; locked_at?: unknown } | null | undefined,

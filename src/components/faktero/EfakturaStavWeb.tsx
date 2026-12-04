@@ -8,7 +8,9 @@ import {
   textDovoduEfaktury,
   textOdpovedeEfaktury,
   textStavuEfaktury,
+  TEXT_DOVOD_ODBERATELA,
   ukazatDetailEfaktury,
+  vetaOdpovedeOdberatela,
 } from "@/lib/faktero/efaktura/stav-efaktury-texty";
 import { kanalDorucenia, kratkyCas } from "./EfakturaStatusBadge";
 
@@ -27,7 +29,16 @@ export function usePopisEfaktury() {
     ].filter(Boolean);
     const dovod = textDovoduEfaktury(s);
     const odpoved = textOdpovedeEfaktury(s);
-    return [t(textStavuEfaktury(s)), ...casy, dovod ? t(dovod) : null, odpoved ? t(odpoved) : null]
+    const dovodOdberatela = s.dovodOdberatela
+      ? t(TEXT_DOVOD_ODBERATELA, { dovod: s.dovodOdberatela })
+      : null;
+    return [
+      t(textStavuEfaktury(s)),
+      ...casy,
+      dovodOdberatela,
+      dovod ? t(dovod) : null,
+      odpoved ? t(odpoved) : null,
+    ]
       .filter(Boolean)
       .join(" · ");
   };
@@ -89,6 +100,14 @@ export function BunkaStavuEfaktury({ stav }: { stav: StavEfaktury | null | undef
       <span className="inline-flex items-center gap-1 font-medium">
         <IkonaEfaktury stav={stav} /> {t(textStavuEfaktury(stav))}
       </span>
+      {stav.dovodOdberatela && (
+        <span
+          className="mt-0.5 block max-w-[280px] whitespace-normal font-medium text-foreground"
+          data-efaktura-dovod-odberatela
+        >
+          {t(TEXT_DOVOD_ODBERATELA, { dovod: stav.dovodOdberatela })}
+        </span>
+      )}
       {dovod && (
         <span
           className="mt-0.5 block max-w-[280px] whitespace-normal text-foreground"
@@ -134,6 +153,11 @@ export function UpozornenieEfaktury({
           <IkonaEfaktury stav={stav} className="h-4 w-4 shrink-0" />
           {t(textStavuEfaktury(stav))}
         </div>
+        {stav.dovodOdberatela && (
+          <p className="mt-1 font-medium" data-efaktura-dovod-odberatela>
+            {t(TEXT_DOVOD_ODBERATELA, { dovod: stav.dovodOdberatela })}
+          </p>
+        )}
         {dovod && <p className="mt-1">{t(dovod)}</p>}
         {ukazatDetailEfaktury(stav) && (
           <p className="mt-1 break-words text-xs text-muted-foreground">
@@ -161,5 +185,37 @@ export function UpozornenieEfaktury({
         </button>
       )}
     </div>
+  );
+}
+
+/** Dátum bez času („4. 12. 2026“). */
+function datumOdpovede(v: string | null): string {
+  if (!v) return "";
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}`;
+}
+
+/**
+ * Veta o odpovedi odberateľa v detaile faktúry — „Odberateľ eFaktúru odmietol
+ * 4. 12. 2026: Tovar/služba nebola objednaná“. Bez odpovede sa nekreslí nič.
+ */
+export function OdpovedOdberatelaWeb({
+  stav,
+  className,
+}: {
+  stav: StavEfaktury | null | undefined;
+  className?: string;
+}) {
+  const { t } = useT();
+  const v = vetaOdpovedeOdberatela(stav);
+  if (!stav || !v) return null;
+  return (
+    <span
+      data-efaktura-odpoved-odberatela={stav.stav}
+      className={className ?? (stav.stav === "zamietnuta" ? "text-destructive" : "text-muted-foreground")}
+    >
+      {t(v.kluc, { datum: datumOdpovede(v.kedy), dovod: v.dovod ?? "" })}
+    </span>
   );
 }

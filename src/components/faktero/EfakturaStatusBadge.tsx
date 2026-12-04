@@ -1,4 +1,6 @@
-import { CheckCircle2, AlertTriangle, FileCode2, Send, Circle } from "lucide-react";
+import { CheckCircle2, AlertTriangle, FileCode2, Send, Circle, XCircle } from "lucide-react";
+import type { StavEfaktury, StavEfakturyKod } from "@/lib/faktero/efaktura/stav-efaktury";
+import { jeChybaEfaktury, textOdznakuEfaktury } from "@/lib/faktero/efaktura/stav-efaktury-texty";
 import { useT } from "@/lib/i18n/useT";
 import { StavOdznak, TON_EFAKTURY, tonStavu } from "@/components/faktero/web/Stav";
 
@@ -39,8 +41,45 @@ const MAP: Record<EfakturaUiStatus, { label: string; Icon: typeof CheckCircle2 }
   },
 };
 
-export function EfakturaStatusBadge({ status }: { status: EfakturaUiStatus }) {
+/** Tón štítku podľa skutočného stavu eFaktúry (doručenia). */
+const TON_STAVU: Record<StavEfakturyKod, string> = {
+  odoslana: "sent",
+  dorucena: "delivered",
+  prijata: "accepted",
+  zamietnuta: "rejected",
+  zlyhala: "failed",
+};
+
+/**
+ * Štítok „eFaktúra: …“. S `stav` (z doručení) ukáže skutočný stav — odoslaná,
+ * doručená, prijatá/odmietnutá odberateľom, zaplatená; bez neho stav XML dokladu.
+ */
+export function EfakturaStatusBadge({
+  status,
+  stav,
+}: {
+  status: EfakturaUiStatus;
+  stav?: StavEfaktury | null;
+}) {
   const { t } = useT();
+  if (stav) {
+    const Ikona =
+      stav.stav === "zlyhala"
+        ? AlertTriangle
+        : stav.stav === "zamietnuta"
+          ? XCircle
+          : stav.stav === "odoslana"
+            ? Send
+            : CheckCircle2;
+    return (
+      <StavOdznak
+        ton={jeChybaEfaktury(stav) ? "chyba" : tonStavu(TON_EFAKTURY, TON_STAVU[stav.stav])}
+        ikona={<Ikona />}
+      >
+        <span data-efaktura-odznak={stav.stav}>{t(textOdznakuEfaktury(stav))}</span>
+      </StavOdznak>
+    );
+  }
   const m = MAP[status];
   const Icon = m.Icon;
   return (

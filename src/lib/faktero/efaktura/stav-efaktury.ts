@@ -14,9 +14,14 @@
  * - `invoiceResponseStatus` — odpoveď odberateľa (UBL kódy AB/IP/UQ/CA/RE/AP/PD):
  *   prijal ju, zamietol, alebo má otázku.
  *
+ * - `faktero_odpoved` — odpoveď odberateľa tak, ako ju uložilo Faktero pri
+ *   synchronizácii (kód, **dôvod** a čas; `odpoved-odberatela.ts`).
+ *
  * Pozor na `accepted` v stĺpci `status`: to je „ePošták doklad prevzal“, prvý
  * krok v jeho histórii, nie prijatie odberateľom — preto znamená „odoslaná“.
  */
+
+import { ulozenaOdpoved } from "./odpoved-odberatela";
 
 export type StavEfakturyKod = "odoslana" | "dorucena" | "prijata" | "zamietnuta" | "zlyhala";
 
@@ -47,6 +52,8 @@ export type StavEfaktury = {
   /** Text chyby od služby (už očistený, zväčša po slovensky) — len ako doplnok. */
   detail?: string | null;
   odpoved?: OdpovedOdberatela;
+  /** Dôvod/poznámka, ktorú odberateľ poslal s odpoveďou (pri odmietnutí). */
+  dovodOdberatela?: string | null;
   /** Počet pokusov o doručenie (riadkov). */
   pokusov: number;
 };
@@ -65,6 +72,8 @@ export type RiadokDorucenia = {
   zlyhanie?: unknown;
   /** `raw_response->>invoiceResponseStatus` */
   odpoved?: string | null;
+  /** `raw_response->faktero_odpoved` — `{ kod, poznamka, kedy }` */
+  odpoved_odberatela?: unknown;
 };
 
 /**
@@ -72,7 +81,7 @@ export type RiadokDorucenia = {
  * (býva pár kB na doklad), len dve polia, ktoré stav potrebuje.
  */
 export const STLPCE_DORUCENIA =
-  "status, channel, sent_at, delivered_at, created_at, updated_at, error_code, error_message, zlyhanie:raw_response->deliveryFailure, odpoved:raw_response->>invoiceResponseStatus";
+  "status, channel, sent_at, delivered_at, created_at, updated_at, error_code, error_message, zlyhanie:raw_response->deliveryFailure, odpoved:raw_response->>invoiceResponseStatus, odpoved_odberatela:raw_response->faktero_odpoved";
 
 /** Vnorený výber k `invoices` — jeden dotaz na celý zoznam, nie dotaz na faktúru. */
 export const VYBER_EFAKTURY_K_FAKTURE = `efaktura_documents(efaktura_deliveries(${STLPCE_DORUCENIA}))`;
@@ -141,13 +150,28 @@ export function stavEfaktury(dorucenia: RiadokDorucenia[] | null | undefined): S
     kanal: posledne.channel ?? null,
     pokusov: dorucenia.length,
   };
-  const odpoved = (text(posledne.odpoved) ?? "").toUpperCase();
+  const ulozena = ulozenaOdpoved(posledne.odpoved_odberatela);
+  const odpoved = (text(posledne.odpoved) ?? ulozena?.kod ?? "").toUpperCase();
   const zmena = posledne.updated_at ?? posledne.delivered_at ?? posledne.sent_at ?? null;
+  // Čas a dôvod z uloženej odpovede — len keď patrí k tomu istému kódu.
+  const k = ulozena && ulozena.kod === odpoved ? ulozena : null;
 
   // Odpoveď odberateľa je konečná — po nej už nič „nezlyhá“.
-  if (odpoved === "RE") return { ...zaklad, stav: "zamietnuta", kedy: zmena };
+  if (odpoved === "RE")
+    return {
+      ...zaklad,
+      stav: "zamietnuta",
+      kedy: k?.kedy ?? zmena,
+      dovodOdberatela: k?.poznamka ?? null,
+    };
   if (odpoved === "AP" || odpoved === "CA" || odpoved === "PD")
-    return { ...zaklad, stav: "prijata", kedy: zmena, odpoved: odpovedOdberatela(odpoved) };
+    return {
+      ...zaklad,
+      stav: "prijata",
+      kedy: k?.kedy ?? zmena,
+      odpoved: odpovedOdberatela(odpoved),
+      dovodOdberatela: k?.poznamka ?? null,
+    };
 
   const zlyhanie = posledne.zlyhanie && typeof posledne.zlyhanie === "object";
   if (zlyhanie || posledne.status === "failed" || posledne.status === "rejected") {

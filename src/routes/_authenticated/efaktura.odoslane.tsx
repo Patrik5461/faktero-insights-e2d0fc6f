@@ -18,6 +18,7 @@ import {
   getEfakturaXmlUrlFn,
   generateEfakturaXmlFn,
   listEfakturaDeliveriesFn,
+  obnovStavyOdoslanychFn,
 } from "@/lib/faktero/efaktura/efaktura.functions";
 import {
   deriveEfakturaUiStatus,
@@ -58,6 +59,22 @@ function SentPage() {
   const getUrl = useServerFn(getEfakturaXmlUrlFn);
   const regen = useServerFn(generateEfakturaXmlFn);
   const listDorucenia = useServerFn(listEfakturaDeliveriesFn);
+  const obnovFn = useServerFn(obnovStavyOdoslanychFn);
+  const [obnovujem, setObnovujem] = useState(false);
+  /* Stav u odberateľa (doručenie, prijatie, odmietnutie s dôvodom) hneď, nie až po webhooku. */
+  async function obnovStavy() {
+    if (!companyId) return;
+    setObnovujem(true);
+    try {
+      await obnovFn({ data: { company_id: companyId } });
+      await qd.refetch();
+      toast.success(t("Stav eFaktúr je aktuálny."));
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setObnovujem(false);
+    }
+  }
   const efakturaTest = useEfakturaTestovaciRezim();
   const lf = useListFilters({ pageSizeKey: "efaktura-odoslane" });
   const { od: obdobieOd, do: obdobieDo } = lf.rozsah("obdobie");
@@ -214,6 +231,18 @@ function SentPage() {
       <PageHeader
         title={t("Odoslané eFaktúry")}
         description={t("XML dokumenty vygenerované z vašich faktúr.")}
+        action={
+          <button
+            type="button"
+            onClick={() => void obnovStavy()}
+            disabled={obnovujem || !companyId}
+            title={t("Zistí u ePoštáka doručenie a odpoveď odberateľov (prijatie, odmietnutie s dôvodom).")}
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-sm hover:bg-secondary disabled:opacity-50"
+          >
+            <RefreshCw className={cn("h-4 w-4", obnovujem && "animate-spin")} aria-hidden="true" />{" "}
+            {obnovujem ? t("Zisťujem…") : t("Zistiť stav u odberateľov")}
+          </button>
+        }
       />
       <PageBody>
         <DocumentListToolbar

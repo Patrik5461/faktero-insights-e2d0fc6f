@@ -11,8 +11,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-/** Stavy, pri ktorých sa už nemá čo zmeniť — tie sa nedoťahujú. */
-const HOTOVE = new Set(["delivered", "accepted", "rejected", "failed"]);
+import { trebaDotiahnut } from "./odpoved-odberatela";
 
 export type VysledokFirmy = {
   companyId: string;
@@ -22,39 +21,58 @@ export type VysledokFirmy = {
 };
 
 /**
+ * Doplní stavy odoslaných eFaktúr firmy (vrátane odpovede odberateľa).
+ * Vráti počet doručení, ktorých stav sa zisťoval.
+ *
+ * Stav sa doťahuje len k doručeniam, ktoré sa ešte môžu zmeniť. Hotové
+ * (zlyhané, odmietnuté, zaplatené) by sa pýtali donekonečna a míňali by
+ * kvótu za nič. Doručené a prijaté sa doťahujú ešte 30 dní — odpoveď
+ * odberateľa (schválenie, odmietnutie s dôvodom) prichádza až po doručení;
+ * predtým sa doručené vynechávali a odmietnutie sa k odosielateľovi
+ * nedostalo nikdy.
+ */
+export async function obnovStavyOdoslanych(companyId: string, firmId: string): Promise<number> {
+  const { getEfakturaStatus } = await import("./epostak.server");
+  const { data: cakajuce, error } = await (supabaseAdmin as any)
+    .from("efaktura_deliveries")
+    .select("provider_message_id, status, sent_at, created_at, odpoved:raw_response->>invoiceResponseStatus")
+    .eq("company_id", companyId)
+    .not("provider_message_id", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) throw new Error(error.message);
+
+  let obnovenych = 0;
+  const teraz = Date.now();
+  for (const d of (cakajuce ?? []) as {
+    provider_message_id: string;
+    status: string;
+    sent_at: string | null;
+    created_at: string | null;
+    odpoved: string | null;
+  }[]) {
+    if (!trebaDotiahnut(d, teraz)) continue;
+    try {
+      await getEfakturaStatus(d.provider_message_id, firmId);
+      obnovenych += 1;
+    } catch {
+      // Jeden doklad, ktorý sa nepodarí zistiť, nesmie zhodiť zvyšok.
+    }
+  }
+  return obnovenych;
+}
+
+/**
  * Dorovná jednu firmu: stiahne doručené doklady a doplní stavy odoslaných.
  * Volá ju nočná úloha za všetky firmy a webhook ePoštáka hneď po udalosti.
  */
 export async function synchronizujFirmu(companyId: string, firmId: string): Promise<VysledokFirmy> {
   const v: VysledokFirmy = { companyId };
   try {
-    const { stiahniPrijate, getEfakturaStatus } = await import("./epostak.server");
-
+    const { stiahniPrijate } = await import("./epostak.server");
     const prijate = await stiahniPrijate(companyId, firmId);
     v.novychPrijatych = prijate.novych;
-
-    /*
-      Stav sa doťahuje len k doručeniam, ktoré ešte niekam smerujú. Hotové
-      by sa pýtali donekonečna a míňali by kvótu za nič.
-    */
-    const { data: cakajuce } = await supabaseAdmin
-      .from("efaktura_deliveries")
-      .select("provider_message_id, status")
-      .eq("company_id", companyId)
-      .not("provider_message_id", "is", null)
-      .limit(200);
-
-    let obnovenych = 0;
-    for (const d of (cakajuce ?? []) as { provider_message_id: string; status: string }[]) {
-      if (HOTOVE.has(d.status)) continue;
-      try {
-        await getEfakturaStatus(d.provider_message_id, firmId);
-        obnovenych += 1;
-      } catch {
-        // Jeden doklad, ktorý sa nepodarí zistiť, nesmie zhodiť zvyšok.
-      }
-    }
-    v.obnovenychStavov = obnovenych;
+    v.obnovenychStavov = await obnovStavyOdoslanych(companyId, firmId);
   } catch (e: any) {
     v.chyba = e?.message ?? "neznáma chyba";
   }
