@@ -7,6 +7,7 @@
   zaúčtovania, číslo faktúry dodávateľa ako `originalDocument`.
 */
 
+import { dovodBlokuEfaktury } from "./efaktura/odpoved-efaktury";
 import { jeSamozdanenie } from "./datum-prijatia";
 import { jeClenenieSPrenesenim } from "./export-varovania";
 import { krajinaDane, najblizsiaSadzba, zakladnaSadzba, zoradPodlaSadzby } from "./vat-rates";
@@ -460,6 +461,8 @@ function prijataAkoDokladZaklad(p: any, spolu: number): Record<string, unknown> 
     _zauctovane: Boolean(p.zauctovane_at),
     // Odberateľ na doklade je iná firma — do Pohody nejde, kým to človek nepotvrdí.
     _odberatelNesedi: Boolean(p.odberatel_nesedi),
+    // eFaktúra čaká na schválenie alebo je odmietnutá dodávateľovi (FAK-689) — do Pohody nejde.
+    _efakturaBlok: dovodBlokuEfaktury(p),
     // Duplicitná faktúra (doplní `oznacDuplicity`) — do Pohody nejde.
     _duplicita: p._duplicita ?? null,
   };

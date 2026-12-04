@@ -92,7 +92,7 @@ export function HromadnyPrikaz({
   */
   const [uhrady, setUhrady] = useState<Record<
     string,
-    { uhradene: number; zaloha: number; naKontrolu?: boolean; cudzia?: boolean }
+    { uhradene: number; zaloha: number; naKontrolu?: boolean; cudzia?: boolean; efakturaSchvalenie?: string | null }
   > | null>(null);
   useEffect(() => {
     void (async () => {
@@ -143,7 +143,7 @@ export function HromadnyPrikaz({
           riadkyPreIds(ids, (kus, od, po) =>
             supabase
               .from("purchase_invoices")
-              .select("id, na_kontrolu_at, na_kontrolu_dovod, odberatel_nesedi" as "id")
+              .select("id, na_kontrolu_at, na_kontrolu_dovod, odberatel_nesedi, efaktura_schvalenie" as "id")
               .eq("company_id", companyId)
               .in("id", kus)
               .order("id")
@@ -155,7 +155,13 @@ export function HromadnyPrikaz({
       const zalohove = zalohoveR.data;
       const out: Record<
         string,
-        { uhradene: number; zaloha: number; naKontrolu?: boolean; cudzia?: boolean }
+        {
+          uhradene: number;
+          zaloha: number;
+          naKontrolu?: boolean;
+          cudzia?: boolean;
+          efakturaSchvalenie?: string | null;
+        }
       > = {};
       for (const f of faktury) out[f.id] = { uhradene: 0, zaloha: 0 };
       // Aj zálohy: bez nich by išla faktúra celá, hoci časť je zaplatená zálohou.
@@ -172,6 +178,9 @@ export function HromadnyPrikaz({
         if (k.na_kontrolu_at && !k.na_kontrolu_dovod)
           out[String(k.id)] = { ...out[String(k.id)], naKontrolu: true };
         if (k.odberatel_nesedi) out[String(k.id)] = { ...out[String(k.id)], cudzia: true };
+        // eFaktúra čaká na schválenie alebo je odmietnutá dodávateľovi (FAK-689).
+        if (k.efaktura_schvalenie)
+          out[String(k.id)] = { ...out[String(k.id)], efakturaSchvalenie: k.efaktura_schvalenie };
       }
       for (const p of (pohyby ?? []) as any[]) {
         if (!(Number(p.amount) > 0)) continue;
@@ -206,6 +215,8 @@ export function HromadnyPrikaz({
         zaloha: uhrady?.[f.id]?.zaloha ?? 0,
         na_kontrolu: !!uhrady?.[f.id]?.naKontrolu,
         odberatel_nesedi: (f as any).odberatel_nesedi || uhrady?.[f.id]?.cudzia || null,
+        efaktura_schvalenie:
+          (f as any).efaktura_schvalenie || uhrady?.[f.id]?.efakturaSchvalenie || null,
       })),
     );
     return { platby: p.platby, preskocene: [...(vynechane ?? []), ...p.preskocene] };

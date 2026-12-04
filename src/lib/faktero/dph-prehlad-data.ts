@@ -61,7 +61,7 @@ export async function nacitajDokladyDph(
       sb
         .from("purchase_invoices")
         .select(
-          "id, invoice_number, issue_date, delivery_date, received_date, datum_dph, dph_rezim, reverse_charge, opravuje_cislo, supplier_name, amount_without_vat, vat_amount, amount_total, currency, amount_without_vat_eur, vat_amount_eur, vat_breakdown, samofakturacia, samofakturacia_stav",
+          "id, invoice_number, issue_date, delivery_date, received_date, datum_dph, dph_rezim, reverse_charge, opravuje_cislo, supplier_name, amount_without_vat, vat_amount, amount_total, currency, amount_without_vat_eur, vat_amount_eur, vat_breakdown, samofakturacia, samofakturacia_stav, efaktura_schvalenie",
         )
         .eq("company_id", cid)
         .or(
@@ -97,7 +97,11 @@ export async function nacitajDokladyDph(
     purchases: (purch ?? []).filter(
       // Samofaktúra sa odpočíta až po odsúhlasení dodávateľom (ako výkaz).
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (p: any) => zapocitatelna(p) && vObdobi(denOdpoctuPrijatej(p), od, doDna),
+      (p: any) =>
+        zapocitatelna(p) &&
+        // eFaktúra odmietnutá dodávateľovi (FAK-689) — ako výkaz, do odpočtu nejde.
+        p.efaktura_schvalenie !== "odmietnuta" &&
+        vObdobi(denOdpoctuPrijatej(p), od, doDna),
     ),
   };
 }

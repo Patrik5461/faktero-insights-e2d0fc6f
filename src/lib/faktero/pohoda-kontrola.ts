@@ -546,6 +546,8 @@ export function prekazkaStavuDokladu(d: Riadok): string | null {
   const cislo = d?._povodneCislo || d?.document_number || (blocek ? "bloček" : "?");
   // Faktúra inej firmy (iný odberateľ) — kým človek nepotvrdí, že patrí tejto firme.
   if (d?._odberatelNesedi) return `${cislo} — ${DOVOD_CUDZIA}`;
+  // eFaktúra čaká na schválenie alebo je odmietnutá dodávateľovi (FAK-689).
+  if (d?._efakturaBlok) return `${cislo} — ${String(d._efakturaBlok)}`;
   // Duplicitný doklad (ten istý dvakrát v evidencii) — `oznacDuplicity` v duplicita-zauctovania.server.ts.
   if (d?._duplicita) return `${cislo} — ${String(d._duplicita)}`;
   return null;

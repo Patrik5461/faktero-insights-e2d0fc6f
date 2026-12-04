@@ -113,6 +113,7 @@ import { zoradPodlaDokladu } from "@/lib/faktero/predkontacie";
 
 import { stiahniZipPrijatych } from "@/lib/faktero/zip-prijatych-lista";
 import { StavOdznak, type TonStavu } from "@/components/faktero/web/Stav";
+import { StitokSchvaleniaEfaktury } from "@/components/faktero/OdpovedEfaktury";
 import { stavPlatby, type StavPlatby } from "@/lib/faktero/stav-platby";
 import { IkonaPlatby } from "@/components/faktero/IkonaPlatby";
 import { PasNavrhovPlatieb } from "@/components/faktero/PasNavrhovPlatieb";
@@ -1352,6 +1353,7 @@ function PurchaseInvoicesPage() {
                       {t("Na kontrolu")}
                     </StavOdznak>
                   ) : null}
+                  <StitokSchvaleniaEfaktury schvalenie={(r as any).efaktura_schvalenie} />
                 </span>
               }
               subtitle={
@@ -1513,6 +1515,10 @@ function PurchaseInvoicesPage() {
                         {t("Na kontrolu")}
                       </StavOdznak>
                     ) : null}
+                    <StitokSchvaleniaEfaktury
+                      schvalenie={(r as any).efaktura_schvalenie}
+                      className="mr-1.5 align-middle"
+                    />
                     {r.supplier_name}
                     {r.stitky?.length ? (
                         <div className="mt-0.5 flex flex-wrap gap-1">

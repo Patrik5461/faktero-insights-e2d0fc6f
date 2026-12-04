@@ -27,6 +27,12 @@ import { formatujCislo, formatujMenu } from "@/lib/faktero/mena";
 import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { velkost } from "@/lib/faktero/faktura-prilohy";
 import { useZatvorNaEscape } from "@/hooks/useZatvorNaEscape";
+import {
+  AkcieOdpovedeEfaktury,
+  StitokOdpovede,
+  useOdpovedeEfaktur,
+  type OdpovedRiadok,
+} from "@/components/faktero/OdpovedEfaktury";
 import { potvrd } from "@/lib/potvrdenie";
 import {
   NalezyKontrolyEfaktury,
@@ -455,6 +461,9 @@ function ReceivedPage() {
     enabled: !!companyId,
   });
   const kontroly = new Map((kontrolyQ.data ?? []).map((k) => [k.id, k]));
+  /* Odpovede dodávateľom (Schválená / Odmietnutá / Zaplatená, FAK-689). */
+  const odpovedeQ = useOdpovedeEfaktur(companyId);
+  const odpovede = odpovedeQ.data ?? new Map<string, OdpovedRiadok>();
 
   // Hľadanie a obdobie len prechádzajú načítané eFaktúry.
   const hladane = lf.q.trim().toLowerCase();
@@ -613,7 +622,18 @@ function ReceivedPage() {
           >
             <ExternalLink className="h-3.5 w-3.5" /> {t("V Nespracovaných")}
           </Link>
-        ) : (
+        ) : null}
+        {/* Schváliť / Odmietnuť ešte pred zaevidovaním — zaevidovanú rieši detail faktúry. */}
+        {companyId && !r.matched_supplier_invoice_id && (r.channel ?? "peppol") === "peppol" ? (
+          <AkcieOdpovedeEfaktury
+            companyId={companyId}
+            receivedId={r.id}
+            odpoved={odpovede.get(r.id)}
+            maly
+            onZmena={() => void odpovedeQ.refetch()}
+          />
+        ) : null}
+        {r.matched_supplier_invoice_id || r.nespracovany_id ? null : (
           <button
             onClick={() => zaevidujDoklad(r.id)}
             disabled={evidujem === r.id}
@@ -777,7 +797,12 @@ function ReceivedPage() {
                   vyberPopis={t("Označiť {kod}", { kod: r.document_number ?? "" })}
                   title={r.document_number ?? "—"}
                   subtitle={r.sender_name ?? "—"}
-                  status={<StavDokladu stav={r.status} />}
+                  status={
+                    <span className="inline-flex flex-wrap items-center justify-end gap-1">
+                      <StavDokladu stav={r.status} />
+                      <StitokOdpovede odpoved={odpovede.get(r.id)} />
+                    </span>
+                  }
                   meta={`${r.issue_date ? datumNaDoklade(r.issue_date) : "—"} · ${t("splat.")} ${r.due_date ? datumNaDoklade(r.due_date) : "—"}`}
                   amount={suma(r.total, r.currency)}
                   actions={
@@ -877,6 +902,11 @@ function ReceivedPage() {
                     </td>
                     <td className="whitespace-nowrap px-2 py-3">
                       <StavDokladu stav={r.status} />
+                      {odpovede.get(r.id) ? (
+                        <div className="mt-1">
+                          <StitokOdpovede odpoved={odpovede.get(r.id)} />
+                        </div>
+                      ) : null}
                     </td>
                     <td className="px-2 py-3">
                       <OdznakKontrolyEfaktury

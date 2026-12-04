@@ -429,6 +429,7 @@ export const POLIA_HISTORIE: Record<string, string> = {
   sent_at: "Odoslanie",
   cancelled_at: "Storno",
   odberatel_nesedi: "Odberateľ na doklade",
+  efaktura_schvalenie: "Schválenie eFaktúry",
   kind: "Druh",
   sender: "Odosielateľ",
   subject: "Predmet",

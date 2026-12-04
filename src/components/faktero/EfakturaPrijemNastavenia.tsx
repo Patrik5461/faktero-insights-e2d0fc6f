@@ -46,6 +46,7 @@ export function EfakturaPrijemNastavenia({ companyId }: { companyId: string | nu
           stav_id: f.stavId,
           automaticky: f.automaticky,
           otvorit: f.otvorit,
+          schvalit: f.schvalit,
         },
       });
       toast.success(t("Nastavenie príjmu eFaktúr je uložené."));
@@ -157,6 +158,23 @@ export function EfakturaPrijemNastavenia({ companyId }: { companyId: string | nu
                 {t("Po zaevidovaní otvoriť doklad")}
                 <span className="block text-xs text-muted-foreground">
                   {t("Inak ostanete v zozname prijatých eFaktúr a doklad otvoríte odkazom.")}
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={f.schvalit}
+                disabled={!smie}
+                onChange={(e) => setF({ ...f, schvalit: e.target.checked })}
+              />
+              <span className="min-w-0">
+                {t("Prijaté eFaktúry najprv schváliť")}
+                <span className="block text-xs text-muted-foreground">
+                  {t(
+                    "Zaevidovaná eFaktúra sa nezaúčtuje (ani automaticky), kým ju niekto neschváli. Odmietnutú vrátite dodávateľovi cez sieť Peppol aj s dôvodom.",
+                  )}
                 </span>
               </span>
             </label>

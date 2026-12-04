@@ -413,7 +413,7 @@ export const zauctujPrijateFn = createServerFn({ method: "POST" })
     const { data: riadky, error } = await supabase
       .from("purchase_invoices")
       .select(
-        "id, invoice_number, status, exported_at, deleted_at, issue_date, opravuje_id, zauctovane_at, samofakturacia, samofakturacia_stav, type, supplier_ico, supplier_ic_dph, supplier_name, amount_total, opravuje_cislo, pohoda_predkontacia, pohoda_clenenie_dph, category, rozuctovanie, zauctovanie_zdroj, zauctovanie_istota, auto_uctovanie_navrh, odberatel_nesedi",
+        "id, invoice_number, status, exported_at, deleted_at, issue_date, opravuje_id, zauctovane_at, samofakturacia, samofakturacia_stav, type, supplier_ico, supplier_ic_dph, supplier_name, amount_total, opravuje_cislo, pohoda_predkontacia, pohoda_clenenie_dph, category, rozuctovanie, zauctovanie_zdroj, zauctovanie_istota, auto_uctovanie_navrh, odberatel_nesedi, efaktura_schvalenie",
       )
       .eq("company_id", data.company_id)
       .in("id", data.ids);
@@ -444,6 +444,13 @@ export const zauctujPrijateFn = createServerFn({ method: "POST" })
       // Odberateľ na doklade je iná firma — zaúčtovať až po potvrdení „patrí tejto firme“.
       if (!data.lenUlozit && r.odberatel_nesedi) {
         preskocene.push(`${r.invoice_number}: ${DOVOD_CUDZIA_ZAUCTOVANIE}`);
+        continue;
+      }
+      // eFaktúra čaká na schválenie alebo je odmietnutá dodávateľovi (FAK-689).
+      const { dovodBlokuEfaktury } = await import("./efaktura/odpoved-efaktury");
+      const blokEf = data.lenUlozit ? null : dovodBlokuEfaktury(r);
+      if (blokEf) {
+        preskocene.push(`${r.invoice_number}: ${blokEf}`);
         continue;
       }
       ok.push(r.id);

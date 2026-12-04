@@ -43,6 +43,8 @@ export type FakturaNaUhradu = {
   na_kontrolu?: boolean | null;
   /** Faktúra nepatrí firme (iný odberateľ) — `purchase_invoices.odberatel_nesedi`. */
   odberatel_nesedi?: unknown;
+  /** Schválenie eFaktúry (FAK-689): `caka`/`odmietnuta` sa neplatí. */
+  efaktura_schvalenie?: string | null;
 };
 
 /** Dôvod vynechania faktúry, ktorá nepatrí firme (rovnaký text ako `DOVOD_CUDZIA`). */
@@ -153,6 +155,14 @@ export function pripravPlatby(faktury: FakturaNaUhradu[]): {
     }
     if (f.odberatel_nesedi) {
       skip(DOVOD_CUDZIA_PRIKAZ);
+      continue;
+    }
+    if (f.efaktura_schvalenie === "odmietnuta") {
+      skip("eFaktúra je odmietnutá dodávateľovi — neplatí sa");
+      continue;
+    }
+    if (f.efaktura_schvalenie === "caka") {
+      skip("eFaktúra čaká na schválenie — najprv ju schváľte");
       continue;
     }
     if (f.na_kontrolu) {

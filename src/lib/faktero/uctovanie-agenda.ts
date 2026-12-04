@@ -196,6 +196,8 @@ export function prekazkaUctovania(
   const cislo = d.cislo || (d.agenda === "doklad" ? "bloček" : "?");
   // Faktúra inej firmy (iný odberateľ) — kým človek nepotvrdí, že patrí tejto firme.
   if (d.odberatelNesedi) return `${cislo} — ${DOVOD_CUDZIA}`;
+  // eFaktúra čaká na schválenie alebo je odmietnutá dodávateľovi (FAK-689).
+  if (d.efakturaBlok) return `${cislo} — ${d.efakturaBlok}`;
   const smer: SmerDokladu = d.agenda === "vystavena" ? "vydane" : "prijate";
   const clenenie = prekazkaClenenia(
     smer,

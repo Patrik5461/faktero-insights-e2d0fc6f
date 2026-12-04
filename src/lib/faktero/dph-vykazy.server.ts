@@ -160,7 +160,7 @@ export async function nacitajVstup(
       supabase
         .from("purchase_invoices")
         .select(
-          "id, type, advance_invoice_id, advance_amount, invoice_number, supplier_name, supplier_ic_dph, supplier_dic, supplier_ico, issue_date, delivery_date, received_date, datum_dph, currency, dph_rezim, reverse_charge, odpocet, opravuje_cislo, amount_without_vat, vat_amount, amount_without_vat_eur, vat_amount_eur, exchange_rate, items, vat_breakdown, samofakturacia, samofakturacia_stav, discount_total, due_date, povodna_splatnost, status, payment_date, kv_clenenie, kv_zdroj, pohoda_predkontacia, pohoda_clenenie_dph, clenenie_zdroj, category, rozuctovanie, amount_total, vehicle_id, odberatel_nesedi, na_kontrolu_at, na_kontrolu_dovod",
+          "id, type, advance_invoice_id, advance_amount, invoice_number, supplier_name, supplier_ic_dph, supplier_dic, supplier_ico, issue_date, delivery_date, received_date, datum_dph, currency, dph_rezim, reverse_charge, odpocet, opravuje_cislo, amount_without_vat, vat_amount, amount_without_vat_eur, vat_amount_eur, exchange_rate, items, vat_breakdown, samofakturacia, samofakturacia_stav, discount_total, due_date, povodna_splatnost, status, payment_date, kv_clenenie, kv_zdroj, pohoda_predkontacia, pohoda_clenenie_dph, clenenie_zdroj, category, rozuctovanie, amount_total, vehicle_id, odberatel_nesedi, na_kontrolu_at, na_kontrolu_dovod, efaktura_schvalenie",
         )
         .eq("company_id", companyId)
         /*
@@ -657,6 +657,17 @@ export async function nacitajVstup(
       vytky.push({
         doklad: p.invoice_number ?? p.supplier_name ?? "prijatá faktúra",
         text: "Faktúra nepatrí tejto firme (odberateľ na doklade je iná firma) — do výkazu sa započíta až po potvrdení, že patrí tejto firme.",
+      });
+      continue;
+    }
+    /*
+      eFaktúru odmietnutú dodávateľovi cez Peppol (FAK-689) firma neuznala —
+      odpočet z nej nepatrí do výkazu; dodávateľ ju zruší dobropisom.
+    */
+    if (p.efaktura_schvalenie === "odmietnuta") {
+      vytky.push({
+        doklad: p.invoice_number ?? p.supplier_name ?? "prijatá faktúra",
+        text: "eFaktúra je odmietnutá dodávateľovi — do výkazu sa nezapočíta. Keď príde dobropis k tejto faktúre, nezapočítajte ani ten.",
       });
       continue;
     }

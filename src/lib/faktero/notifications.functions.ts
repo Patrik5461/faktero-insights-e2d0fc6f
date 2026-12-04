@@ -329,6 +329,58 @@ async function notifikacieEfaktur(companyId: string): Promise<AppNotification[]>
 }
 
 /*
+  Prijaté eFaktúry, ktoré čakajú na schválenie (nastavenie „Prijaté eFaktúry
+  najprv schváliť“, FAK-689) — jedna položka do zvončeka, zoznam pri viacerých.
+*/
+async function notifikacieEfakturNaSchvalenie(companyId: string): Promise<AppNotification[]> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await (supabaseAdmin as any)
+    .from("purchase_invoices")
+    .select("id, invoice_number, supplier_name, created_at")
+    .eq("company_id", companyId)
+    .eq("efaktura_schvalenie", "caka")
+    .is("deleted_at", null)
+    .order("created_at", { ascending: false })
+    .limit(LIMIT);
+  const riadky = (data ?? []) as {
+    id: string;
+    invoice_number: string | null;
+    supplier_name: string | null;
+    created_at: string;
+  }[];
+  if (!riadky.length) return [];
+  const prva = riadky[0]!;
+  const datum = String(prva.created_at ?? "").slice(0, 10) || dnesBratislava();
+  if (riadky.length === 1)
+    return [
+      {
+        key: `efaktura_schvalenie:${prva.id}`,
+        severity: "warning",
+        title: "eFaktúra čaká na schválenie — {dodavatel}, {cislo}",
+        detail: "Schváľte ju alebo odmietnite — kým ju neschválite, nezaúčtuje sa.",
+        params: {
+          dodavatel: prva.supplier_name?.trim() || "neznámy dodávateľ",
+          cislo: prva.invoice_number?.trim() || "bez čísla",
+        },
+        to: `/prijate-faktury/${prva.id}`,
+        date: datum,
+      },
+    ];
+  return [
+    {
+      key: `efaktury_schvalenie:${prva.id}`,
+      severity: "warning",
+      title: "eFaktúry čakajú na schválenie ({n})",
+      detail: "Schváľte ich alebo odmietnite — kým ich neschválite, nezaúčtujú sa.",
+      params: { n: riadky.length },
+      to: "/prijate-faktury",
+      kluceClenov: riadky.map((r) => `efaktura_schvalenie:${r.id}`),
+      date: datum,
+    },
+  ];
+}
+
+/*
   eFaktúry, ktoré neodišli alebo ich odberateľ zamietol — z doručení za
   posledných 30 dní (staršie pokusy už neplatia: novší pokus je v okne).
   Logika a kľúče sú v `efaktura/upozornenie-zlyhania.ts`.
@@ -532,7 +584,7 @@ async function vsetkyNotifikacie(companyId: string, userId: string): Promise<App
     supabaseAdmin.from("companies").select("country").eq("id", companyId).maybeSingle(),
   ]);
   const zoznam = await (async () => {
-    const [signaly, zamestnanci, doklady, ponuky, podpora, komentare, schvalovanie, efaktury, dph, webhooky, efakturyZlyhane, danovyKalendar] = await Promise.all([
+    const [signaly, zamestnanci, doklady, ponuky, podpora, komentare, schvalovanie, efaktury, dph, webhooky, efakturyZlyhane, danovyKalendar, efakturyNaSchvalenie] = await Promise.all([
       zozbierajSignaly(companyId),
       notifikacieZamestnancov(companyId).catch(() => [] as AppNotification[]),
       notifikaciaNespracovanychDokladov(companyId).catch(() => [] as AppNotification[]),
@@ -545,6 +597,7 @@ async function vsetkyNotifikacie(companyId: string, userId: string): Promise<App
       notifikacieWebhookov(companyId).catch(() => [] as AppNotification[]),
       notifikacieZlyhanychEfaktur(companyId).catch(() => [] as AppNotification[]),
       notifikacieDanovehoKalendara(companyId).catch(() => [] as AppNotification[]),
+      notifikacieEfakturNaSchvalenie(companyId).catch(() => [] as AppNotification[]),
     ]);
     // Rovnaké pravidlo ako `buildNotifications`: pri oznamoch najčerstvejšie hore,
     // inak najstaršie (najdlhšie po termíne).
@@ -561,6 +614,7 @@ async function vsetkyNotifikacie(companyId: string, userId: string): Promise<App
       ...webhooky,
       ...efakturyZlyhane,
       ...danovyKalendar,
+      ...efakturyNaSchvalenie,
     ].sort(
       (a, b) => {
         const podlaZavaznosti = PORADIE_ZAVAZNOSTI[a.severity] - PORADIE_ZAVAZNOSTI[b.severity];

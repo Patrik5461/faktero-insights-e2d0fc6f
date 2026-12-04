@@ -40,7 +40,7 @@ export async function nastaveniePrijmuFirmy(
 ): Promise<NastaveniePrijmu> {
   const { data } = await supabase
     .from("efaktura_profiles")
-    .select("prijem_ciel, prijem_stav_id, prijem_automaticky, prijem_otvorit")
+    .select("prijem_ciel, prijem_stav_id, prijem_automaticky, prijem_otvorit, prijem_schvalit")
     .eq("company_id", companyId)
     .maybeSingle();
   return nastaveniePrijmu(data);
@@ -232,6 +232,9 @@ export async function zaevidujPrijatuEfakturu(
         const { prilozPdfKPrijatej } = await import("./nahlad.server");
         await prilozPdfKPrijatej(supabase, companyId, idPrijatej, xml);
       }
+      // Schválenie eFaktúry (FAK-689) — zaúčtovanú pripojenú faktúru nezmení.
+      const { oznacPoZaevidovani } = await import("./odpoved-efaktury.server");
+      await oznacPoZaevidovani(companyId, receivedId, idPrijatej);
       return { kam: "prijate", id: idPrijatej, uzExistoval: true, pripojena: true };
     };
     if (r.cislo) {
@@ -285,6 +288,15 @@ export async function zaevidujPrijatuEfakturu(
     // Odberateľ na eFaktúre je iná firma — faktúra sa zaeviduje s príznakom a nezaúčtuje.
     const { priznakPrijatej } = await import("../cudzia-faktura.server");
     const cudzia = await priznakPrijatej(supabase, companyId, r.odberatel, r.dodavatel);
+    /* Schválenie eFaktúry (FAK-689) hneď pri vložení — inak by ju automatické
+       zaúčtovanie mohlo stihnúť skôr, než sa príznak doplní. */
+    const { data: odpoved } = await supabase
+      .from("efaktura_odpovede")
+      .select("stav")
+      .eq("received_id", receivedId)
+      .maybeSingle();
+    const { schvaleniePriZaevidovani } = await import("./odpoved-efaktury");
+    const schvalenie = schvaleniePriZaevidovani(odpoved, nast.schvalit);
     const { data: faktura, error: chybaZapisu } = await supabase
       .from("purchase_invoices")
       .insert({
@@ -296,6 +308,7 @@ export async function zaevidujPrijatuEfakturu(
         source: "efaktura",
         ...(zaradenie.stavId ? { stav_id: zaradenie.stavId } : {}),
         ...(advanceInvoiceId ? { advance_invoice_id: advanceInvoiceId } : {}),
+        ...(schvalenie ? { efaktura_schvalenie: schvalenie } : {}),
         /* Zaradené bez človeka: eFaktúru môže poslať ktokoľvek z Peppolu, preto
            ide do hromadného príkazu na úhradu až po otvorení (AutomatickyZaradena). */
         ...(args.userId ? {} : { na_kontrolu_at: new Date().toISOString() }),
@@ -329,6 +342,10 @@ export async function zaevidujPrijatuEfakturu(
     } catch (e) {
       console.warn("[efaktura] schvaľovanie sa nezaložilo:", String((e as Error)?.message ?? e));
     }
+    /* „Prijaté eFaktúry najprv schváliť“ alebo odpoveď poslaná ešte zo zoznamu
+       eFaktúr (FAK-689) — príznak zapisuje len server. */
+    const { oznacPoZaevidovani } = await import("./odpoved-efaktury.server");
+    await oznacPoZaevidovani(companyId, receivedId, faktura.id);
     return { kam: "prijate", id: faktura.id, typ: zaradenie.typ, uzExistoval: false };
   } catch (e) {
     await uvolni();

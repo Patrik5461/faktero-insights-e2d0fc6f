@@ -401,6 +401,54 @@ const sections: HelpSection[] = [
     ),
   },
   {
+    id: "schvalenie",
+    title: "Schválenie a odmietnutie prijatej eFaktúry",
+    body: (
+      <>
+        <p>
+          Prijatú eFaktúru najprv skontrolujete. <strong>Schválenú</strong> Faktero pošle do
+          účtovníctva, <strong>odmietnutú</strong> vráti dodávateľovi cez sieť Peppol aj s dôvodom
+          (obchodná odpoveď Invoice Response). Tlačidlá <strong>Schváliť</strong> a{" "}
+          <strong>Odmietnuť</strong> sú v detaile prijatej faktúry v paneli „eFaktúra od
+          dodávateľa“ a pri eFaktúre, ktorú ste ešte nezaevidovali, aj v zozname{" "}
+          <Link to="/efaktura/prijate">Prijaté eFaktúry</Link>.
+        </p>
+        <ul>
+          <li>
+            <strong>Odmietnuť</strong> — vyberiete dôvod (tovar alebo služba nebola objednaná,
+            nesprávna suma, nesprávne údaje odberateľa, duplicitná faktúra) alebo napíšete vlastný.
+            Dodávateľ ho dostane cez Peppol. Odmietnutá faktúra sa nezaúčtuje (ani automaticky),
+            nepôjde do Pohody, do príkazu na úhradu ani do výkazov DPH. Opravu musí poslať dodávateľ
+            — dobropis alebo novú faktúru.
+          </li>
+          <li>
+            <strong>Schváliť</strong> — faktúra ide do účtovníctva ako zvyčajne. Potvrdenie
+            dodávateľovi cez Peppol je voliteľné; bez neho sa faktúra schváli len vo Fakteri.
+          </li>
+          <li>
+            <strong>Označiť ako zaplatenú u dodávateľa</strong> — pri uhradenej faktúre pošle
+            dodávateľovi správu, že je zaplatená.
+          </li>
+        </ul>
+        <p>
+          Odpoveď, ktorá už dodávateľovi odišla, sa nedá zmeniť — sieť Peppol to nedovolí. Zaúčtovanú
+          alebo do Pohody odovzdanú faktúru už odmietnuť nejde; vtedy požiadajte dodávateľa o
+          dobropis. Pri odpovedi vidíte, kedy odišla a či je doručená, vo fronte, alebo sa ju
+          nepodarilo odoslať (vtedy ju pošlete znova tlačidlom Skúsiť znova).
+        </p>
+        <p>
+          <strong>Prijaté eFaktúry najprv schváliť</strong> si zapnete v{" "}
+          <Link to="/efaktura" hash="prijem">
+            eFaktúra → Prehľad → Príjem eFaktúr
+          </Link>
+          . Každá novo zaevidovaná eFaktúra potom čaká na schválenie: v zozname prijatých faktúr má
+          štítok „Čaká na schválenie“, ukáže sa v zvončeku a nezaúčtuje sa, kým ju niekto neschváli.
+          Schvaľovať a odmietať môže každý, kto smie upravovať doklady.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "xml",
     title: "XML na stiahnutie a kontrola",
     body: (

@@ -17,6 +17,7 @@
 */
 
 import { jeRozpisNaKontrole } from "./rozpis-na-kontrole";
+import { blokEfaktury, dovodBlokuEfaktury } from "./efaktura/odpoved-efaktury";
 import {
   NAZVY_REZIMOV,
   blokatory,
@@ -738,6 +739,8 @@ export async function potvrdNavrh(
   if (jeUzavrety(row)) return false;
   // Faktúra inej firmy (iný odberateľ) sa nezaúčtuje — ani ručným potvrdením návrhu.
   if (typ === "prijata" && row.odberatel_nesedi) return false;
+  // eFaktúra čaká na schválenie alebo je odmietnutá dodávateľovi (FAK-689).
+  if (typ === "prijata" && blokEfaktury(row)) return false;
   // Duplicitný doklad sa nezaúčtuje — automat ho nechá Na kontrolu.
   if (typ !== "vystavena" && (await duplicitaRiadku(sb, typ, row))) return false;
   const zmena: Riadok = {
@@ -806,6 +809,11 @@ export async function potvrdNavrhyDokladov(
       .eq("company_id", companyId)
       .maybeSingle();
     const meno = row?.[m.cislo] ?? p.id.slice(0, 8);
+    const blokEf = p.typ === "prijata" ? dovodBlokuEfaktury(row) : null;
+    if (blokEf) {
+      preskocene.push(`${meno}: ${blokEf}`);
+      continue;
+    }
     if (!row || !(await smieSaZauctovat(p.typ, row, sb))) {
       preskocene.push(`${meno}: nedá sa zaúčtovať (stav dokladu)`);
       continue;
@@ -861,6 +869,8 @@ export async function smieSaZauctovat(typ: TypDokladu, row: Riadok, sb?: Klient)
     if (!["received", "paid"].includes(String(row.status))) return false;
     // Odberateľ na doklade je iná firma — čaká na rozhodnutie človeka.
     if (row.odberatel_nesedi) return false;
+    // eFaktúra čaká na schválenie alebo je odmietnutá dodávateľovi (FAK-689).
+    if (blokEfaktury(row)) return false;
     // Zálohová nie je náklad a konektor ju neberie.
     if (row.type === "proforma") return false;
     /*

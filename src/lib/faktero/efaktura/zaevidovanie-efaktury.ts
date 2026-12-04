@@ -31,6 +31,11 @@ export type NastaveniePrijmu = {
   automaticky: boolean;
   /** Po ručnom zaevidovaní otvoriť doklad; inak ostať v zozname. */
   otvorit: boolean;
+  /**
+   * Prijaté eFaktúry najprv schváliť (FAK-689): zaevidovaná faktúra sa
+   * nezaúčtuje (ani automaticky), kým ju niekto neschváli.
+   */
+  schvalit: boolean;
 };
 
 export const PREDVOLENE_NASTAVENIE_PRIJMU: NastaveniePrijmu = {
@@ -38,6 +43,7 @@ export const PREDVOLENE_NASTAVENIE_PRIJMU: NastaveniePrijmu = {
   stavId: null,
   automaticky: false,
   otvorit: true,
+  schvalit: false,
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -56,6 +62,7 @@ export function nastaveniePrijmu(
     stavId: stav,
     automaticky: profil.prijem_automaticky === true,
     otvorit: profil.prijem_otvorit !== false,
+    schvalit: profil.prijem_schvalit === true,
   };
 }
 

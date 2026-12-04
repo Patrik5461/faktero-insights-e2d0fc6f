@@ -35,7 +35,8 @@ describe("nastavenie príjmu", () => {
         prijem_otvorit: false,
         prijem_stav_id: STAV,
       }),
-    ).toEqual({ ciel: "nespracovane", stavId: STAV, automaticky: true, otvorit: false });
+    ).toEqual({ ciel: "nespracovane", stavId: STAV, automaticky: true, otvorit: false, schvalit: false });
+    expect(nastaveniePrijmu({ prijem_schvalit: true }).schvalit).toBe(true);
   });
 });
 

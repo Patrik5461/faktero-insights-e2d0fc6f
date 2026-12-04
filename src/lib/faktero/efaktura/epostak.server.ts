@@ -875,7 +875,12 @@ export async function stiahniPrijate(
               ...row,
               // Značka podania sa ukladá k rozobratým údajom — vlastný stĺpec
               // na ňu tabuľka nemá a bez nej by sa doklad natiahol znova.
-              parsed_data: { ...row.parsed_data, providerMessageId: znacka } as any,
+              parsed_data: {
+                ...row.parsed_data,
+                providerMessageId: znacka,
+                // Id dokladu u ePoštáka — naň ide odpoveď dodávateľovi (`/documents/{id}/respond`).
+                epostakDocumentId: d.id,
+              } as any,
             } as any)
             .select("id")
             .single();
@@ -930,6 +935,59 @@ export async function stiahniPrijate(
 
 /** Doklad už uložilo iné, súbežné stiahnutie — nie je to chyba príjmu. */
 class UzUlozeny extends Error {}
+
+// ─── Odpoveď dodávateľovi (Peppol Invoice Response) ─────────────────────────
+
+/** Odpoveď `POST /api/v1/documents/{id}/respond` (SDK `InvoiceRespondResponse`). */
+export type OdpovedNaPrijatu = {
+  documentId?: string;
+  responseStatus?: string;
+  respondedAt?: string;
+  peppolMessageId?: string | null;
+  /** `sent` = HTTP 200, `failed_queued` = HTTP 202 (ePošták to skúsi znova sám). */
+  dispatchStatus?: "sent" | "failed_queued";
+  dispatchError?: string;
+};
+
+/**
+ * Pošle dodávateľovi obchodnú odpoveď na prijatý doklad (UNCL4343 AP/RE/PD,
+ * poznámka max. 500 znakov). Firemné API (`X-Firm-Id`), nie Connector —
+ * Faktero prijaté doklady ťahá cez `/api/v1/inbound/documents`.
+ */
+export async function odpovedzNaPrijatuUEPostaka(
+  documentId: string,
+  firmEpostakId: string,
+  telo: { status: "AP" | "RE" | "PD"; note?: string },
+  idempotencyKey: string,
+): Promise<OdpovedNaPrijatu> {
+  return await epostakFetch<OdpovedNaPrijatu>(
+    `/api/v1/documents/${encodeURIComponent(documentId)}/respond`,
+    {
+      method: "POST",
+      firmId: firmEpostakId,
+      idempotencyKey,
+      body: telo.note ? { status: telo.status, note: telo.note } : { status: telo.status },
+    },
+  );
+}
+
+/**
+ * Id dokladu u ePoštáka pre staršie prijaté eFaktúry, ktoré ho nemajú
+ * uložené (do 12/2026 sa ukladala len značka `peppol_message_id ?? id`).
+ */
+export async function najdiIdPrijatejUEPostaka(
+  firmEpostakId: string,
+  znacka: string,
+): Promise<string | null> {
+  const odpoved = await epostakFetch<{ documents?: PrijatyDokument[] }>(
+    "/api/v1/inbound/documents",
+    { method: "GET", firmId: firmEpostakId },
+  );
+  const d = (odpoved.documents ?? []).find(
+    (x) => x.id === znacka || (x.peppol_message_id && x.peppol_message_id === znacka),
+  );
+  return d?.id ?? null;
+}
 
 // ─── White Label: registrácia firmy z webhooku Finančnej správy ─────────────
 

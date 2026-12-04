@@ -397,6 +397,10 @@ export const NADPISY_POMOCI: ClanokPomoci[] = [
         "nadpis": "Prijaté eFaktúry"
       },
       {
+        "id": "schvalenie",
+        "nadpis": "Schválenie a odmietnutie prijatej eFaktúry"
+      },
+      {
         "id": "xml",
         "nadpis": "XML na stiahnutie a kontrola"
       },

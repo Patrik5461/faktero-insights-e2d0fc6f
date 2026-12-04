@@ -28,6 +28,7 @@ import { StavOdznak as WebStav, type TonStavu } from "@/components/faktero/web/S
 import { nacitajNesedi } from "@/lib/faktero/cudzia-faktura";
 import { potvrdOdberatelaFn } from "@/lib/faktero/cudzia-faktura.functions";
 import { UpozornenieKontrolyEfaktury } from "@/components/faktero/NalezyKontrolyEfaktury";
+import { PanelOdpovedeEfaktury } from "@/components/faktero/OdpovedEfaktury";
 import { NahladPdf } from "@/components/faktero/NahladPdf";
 import {
   ObrazokSoZvyraznenim,
@@ -775,6 +776,14 @@ function PurchaseInvoiceDetail() {
                 />
                 <VazbaZalohyPrijatej row={row} />
                 <UpozornenieKontrolyEfaktury invoiceId={row.id} />
+                {!navrh && (
+                  <PanelOdpovedeEfaktury
+                    invoiceId={row.id}
+                    companyId={row.company_id}
+                    prijata={row as any}
+                    onZmena={load}
+                  />
+                )}
                 <RegistrPlatcuDph
                   companyId={row.company_id}
                   dic={row.supplier_dic}
@@ -1381,6 +1390,14 @@ function PurchaseInvoiceDetail() {
             naKontroluDovod={(row as any).na_kontrolu_dovod}
           />
           <UpozornenieKontrolyEfaktury invoiceId={row.id} />
+          {!navrh && (
+            <PanelOdpovedeEfaktury
+              invoiceId={row.id}
+              companyId={row.company_id}
+              prijata={row as any}
+              onZmena={load}
+            />
+          )}
           {/* Uložená faktúra so zlou DPH (staré dáta) — jasné upozornenie a oprava rozpisu. */}
           <UpozornenieZlejDph
             tabulka="purchase_invoices"

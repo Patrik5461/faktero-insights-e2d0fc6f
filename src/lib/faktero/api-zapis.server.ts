@@ -584,6 +584,12 @@ export async function upravPrijatu(ctx: ApiCtx, id: string): Promise<Odpoved> {
       409,
     );
   }
+  // eFaktúra čaká na schválenie alebo je odmietnutá dodávateľovi (FAK-689) — cez API sa nezaúčtuje.
+  if (riadok.zauctovane_at && !stary.zauctovane_at) {
+    const { dovodBlokuEfaktury } = await import("./efaktura/odpoved-efaktury");
+    const blok = dovodBlokuEfaktury(stary);
+    if (blok) return err("efaktura_not_approved", `${blok}.`, 409);
+  }
   // Zmena čísla, dodávateľa, sumy, dátumu či typu na už evidovanú faktúru sa neuloží.
   if (
     ["invoice_number", "supplier_ico", "supplier_name", "amount_total", "issue_date", "type"].some(

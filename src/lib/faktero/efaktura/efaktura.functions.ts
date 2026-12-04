@@ -742,7 +742,7 @@ export const listPrijateEfakturyFn = createServerFn({ method: "POST" })
       .from("efaktura_received_documents")
       .select(
         // Kontrola a druh dokladu potrebuje appka (potvrdenie pri chybách, samofaktúra sa nezaeviduje).
-        "id, sender_name, sender_participant_id, document_number, issue_date, due_date, currency, total, vat_total, status, received_at, matched_supplier_invoice_id, nespracovany_id, kontrola_chyby, kontrola_varovania, druh:parsed_data->>documentKind",
+        "id, channel, sender_name, sender_participant_id, document_number, issue_date, due_date, currency, total, vat_total, status, received_at, matched_supplier_invoice_id, nespracovany_id, kontrola_chyby, kontrola_varovania, druh:parsed_data->>documentKind",
       )
       .eq("company_id", data.company_id)
       .order("received_at", { ascending: false })
@@ -827,6 +827,7 @@ export const ulozNastaveniePrijmuEfakturFn = createServerFn({ method: "POST" })
       stav_id?: unknown;
       automaticky?: unknown;
       otvorit?: unknown;
+      schvalit?: unknown;
     };
     if (!v?.company_id) throw new Error("Chýba company_id.");
     if (v.ciel !== "prijate" && v.ciel !== "nespracovane") throw new Error("Neznáme zaradenie.");
@@ -837,6 +838,7 @@ export const ulozNastaveniePrijmuEfakturFn = createServerFn({ method: "POST" })
       stav_id: v.ciel === "prijate" ? stav : null,
       automaticky: v.automaticky === true,
       otvorit: v.otvorit !== false,
+      schvalit: v.schvalit === true,
     };
   })
   .handler(async ({ data, context }) => {
@@ -863,6 +865,7 @@ export const ulozNastaveniePrijmuEfakturFn = createServerFn({ method: "POST" })
         prijem_stav_id: data.stav_id,
         prijem_automaticky: data.automaticky,
         prijem_otvorit: data.otvorit,
+        prijem_schvalit: data.schvalit,
       } as EfakturaProfileUpdate)
       .eq("company_id", data.company_id)
       .select("id")
@@ -870,6 +873,50 @@ export const ulozNastaveniePrijmuEfakturFn = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     if (!profil) throw new Error("Firma ešte nemá profil eFaktúry — najprv ju spárujte s ePoštákom.");
     return { ok: true as const };
+  });
+
+/**
+ * Odpoveď dodávateľovi na prijatú eFaktúru (FAK-689): Schváliť / Odmietnuť
+ * s dôvodom / Zaplatená. Ide cez Peppol ako Invoice Response (ePošták
+ * `documents/{id}/respond`). Práva: oblasť Doklady s úpravou. Logika
+ * v `odpoved-efaktury.server.ts`.
+ */
+export const odpovedzNaEfakturuFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => {
+    const v = d as {
+      company_id?: unknown;
+      dokument_id?: unknown;
+      stav?: unknown;
+      dovod?: unknown;
+      odoslat?: unknown;
+    };
+    const uuid = /^[0-9a-f-]{36}$/i;
+    if (typeof v?.company_id !== "string" || !uuid.test(v.company_id)) throw new Error("Chýba firma.");
+    if (typeof v?.dokument_id !== "string" || !uuid.test(v.dokument_id)) throw new Error("Chýba eFaktúra.");
+    if (v.stav !== "accepted" && v.stav !== "rejected" && v.stav !== "paid")
+      throw new Error("Neznámy stav odpovede.");
+    return {
+      company_id: v.company_id,
+      dokument_id: v.dokument_id,
+      stav: v.stav as "accepted" | "rejected" | "paid",
+      dovod: typeof v.dovod === "string" ? v.dovod.slice(0, 2000) : null,
+      odoslat: v.odoslat !== false,
+    };
+  })
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: Sb; userId: string };
+    const { odpovedzNaEfakturu } = await import("./odpoved-efaktury.server");
+    return await odpovedzNaEfakturu(
+      { supabase, userId },
+      {
+        companyId: data.company_id,
+        dokumentId: data.dokument_id,
+        stav: data.stav,
+        dovod: data.dovod,
+        odoslat: data.odoslat,
+      },
+    );
   });
 
 /**

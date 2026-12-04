@@ -13,6 +13,7 @@
   kód druhu dokladu. Čisté funkcie bez databázy.
 */
 
+import { dovodBlokuEfaktury } from "./efaktura/odpoved-efaktury";
 import { jeSamozdanenie } from "./datum-prijatia";
 import { riadkyDokladu, rozpisBlocku, type OdpocetVozidla, type RozpisSadzby } from "./rozuctovanie";
 import { platneRozuctovanieVystavenej } from "./rozuctovanie-vystavenej";
@@ -174,6 +175,8 @@ export type DokladUctovania = {
   polozky: PolozkaUctovania[];
   /** Prijatá faktúra nepatrí firme (iný odberateľ) — do účtovníctva nejde. */
   odberatelNesedi?: boolean;
+  /** eFaktúra čaká na schválenie alebo je odmietnutá dodávateľovi (FAK-689) — text prekážky. */
+  efakturaBlok?: string | null;
 };
 
 /** Kód predkontácie s účtami (MD/Dal) z číselníka firmy. */
@@ -534,6 +537,7 @@ export function prijataNaUctovanie(p: any, nast: NastaveniaUctovania): DokladUct
   const dodanie = t(p?.delivery_date) ?? t(p?.issue_date);
   return {
     ...(p?.odberatel_nesedi ? { odberatelNesedi: true } : {}),
+    ...(dovodBlokuEfaktury(p) ? { efakturaBlok: dovodBlokuEfaktury(p) } : {}),
     id: String(p.id),
     agenda: "prijata",
     druh: dobropis ? "dobropis" : p?.type === "proforma" ? "zaloha" : "faktura",

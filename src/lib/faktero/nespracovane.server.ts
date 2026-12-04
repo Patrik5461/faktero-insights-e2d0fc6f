@@ -1010,11 +1010,18 @@ export async function vytvorDoklad(
   /* eFaktúra odložená v Nespracovaných: prijatá eFaktúra dostane väzbu na
      vytvorenú faktúru (inak by po zmazaní záznamu ponúkala Zaevidovať znova). */
   if (vysledok.agenda === "prijata") {
-    await supabase
+    const { data: efaktury } = await supabase
       .from("efaktura_received_documents")
       .update({ matched_supplier_invoice_id: vysledok.id, status: "matched", processed_at: teraz })
       .eq("company_id", r.company_id)
-      .eq("nespracovany_id", r.id);
+      .eq("nespracovany_id", r.id)
+      .select("id");
+    // Schválenie eFaktúry (FAK-689): odmietnutá ostane blokovaná, „najprv schváliť“ čaká.
+    if (efaktury?.length) {
+      const { oznacPoZaevidovani } = await import("./efaktura/odpoved-efaktury.server");
+      for (const e of efaktury as { id: string }[])
+        await oznacPoZaevidovani(r.company_id, e.id, vysledok.id);
+    }
   }
 
   await supabase.from("nespracovane_doklady").delete().eq("id", r.id);
