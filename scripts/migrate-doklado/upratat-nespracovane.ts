@@ -16,14 +16,24 @@
 
     npx jiti scripts/migrate-doklado/upratat-nespracovane.ts [--dry-run]
 */
+import { createRequire } from "node:module";
 import { createClient } from "@supabase/supabase-js";
 import { DokladoKlient } from "./doklado-klient";
 
+// Cron nemá prostredie appky — prístupy ako migrate.ts: prostredie, inak ecosystem.config.cjs.
+let eco: Record<string, string> = {};
+try {
+  eco = createRequire(import.meta.url)("/home/patrik/ecosystem.config.cjs").apps[0].env ?? {};
+} catch {
+  /* mimo servera stačí prostredie */
+}
+const z = (k: string) => process.env[k] || eco[k] || "";
+
 const dryRun = process.argv.includes("--dry-run");
-const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+const db = createClient(z("SUPABASE_URL") || z("VITE_SUPABASE_URL"), z("SUPABASE_SERVICE_ROLE_KEY"), {
   auth: { persistSession: false },
 });
-const doklado = new DokladoKlient(process.env.DOKLADO_API_KEY!, { log: () => {} });
+const doklado = new DokladoKlient(z("DOKLADO_API_KEY"), { log: () => {} });
 
 type Riadok = { id: string; company_id: string; doklado_id: string; udaje: any; file_name: string | null };
 
