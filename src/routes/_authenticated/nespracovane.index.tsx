@@ -65,7 +65,9 @@ import { menaClenovFirmy } from "@/lib/faktero/invitations.functions";
 import { nahralDokladu } from "@/lib/faktero/spracoval";
 import { casUdalosti } from "@/lib/faktero/kto-kedy";
 import { lokalJazyka } from "@/lib/i18n/jazyk";
-import { DocumentListToolbar } from "@/components/faktero/DocumentListToolbar";
+import { DocumentListToolbar, type MoznostTriedenia, type StlpecTriedenia } from "@/components/faktero/DocumentListToolbar";
+import { TriedenaHlavicka, useTriedenieZoznamu } from "@/components/faktero/TriedenaHlavicka";
+import { cisloAleboNic, type MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
 import { useListFilters, zoznamSearch } from "@/hooks/useListFilters";
 import { useStrankovanie } from "@/hooks/useStrankovanie";
 import { useKontextHlasu } from "@/lib/faktero/hlas-kontext";
@@ -89,6 +91,36 @@ const ZDROJ: Record<string, string> = {
   upload: "nahraté",
   web: "ručne zapísaný",
 };
+
+/*
+  Triedenie hlavičkou (FAK-690). Zoznam je načítaný celý (nespracované aj
+  bločky spolu), radí sa teda v prehliadači. Riadky nie sú stĺpce jednej
+  tabuľky — údaje nespracovaného dokladu ležia v `udaje` (JSON), bločka v
+  `expense_documents` — kľúče sú preto mená polí zhrnutia riadku
+  (`zhrnutieNespracovaneho` / `zhrnutieBlocku`). Predvolené poradie je
+  „naposledy pridané“ (`vytvorene`), presne ako ich zoradí zoznam.
+*/
+const TRIEDENIE_NESPRACOVANYCH: MapaTriedenia = {
+  dodavatel: {},
+  cislo: {},
+  datum: {},
+  datumDph: {},
+  suma: { hodnota: (r) => cisloAleboNic(r.suma) },
+  // Stav čítania (`stav` v databáze): bločky zo skenu sú už vyťažené.
+  stav: {},
+  vytvorene: {},
+};
+const STLPCE_TRIEDENIA_NESPRACOVANYCH: StlpecTriedenia[] = [
+  { column: "dodavatel", label: "Dodávateľ" },
+  { column: "cislo", label: "Číslo" },
+  { column: "datum", label: "Dátum" },
+  { column: "datumDph", label: "Dát. daň. povinnosti" },
+  { column: "suma", label: "Suma" },
+  { column: "stav", label: "Stav" },
+];
+const PREDVOLENE_TRIEDENIE_NESPRACOVANYCH: MoznostTriedenia[] = [
+  { label: "Naposledy pridané", column: "vytvorene" },
+];
 
 function naBase64(f: File): Promise<string> {
   return new Promise((ok, zle) => {
@@ -141,7 +173,10 @@ function Stranka() {
   // Mená kolegov pre stĺpec „Nahral“ (profily číta server po overení členstva).
   const nacitajMena = useServerFn(menaClenovFirmy);
   const [mena, setMena] = useState<Record<string, string>>({});
-  const lf = useListFilters({ pageSizeKey: "nespracovane" });
+  const lf = useListFilters({
+    pageSizeKey: "nespracovane",
+    defaultSort: { column: "vytvorene", ascending: false },
+  });
   // „Odstrániť duplicity“ — najprv zoznam v okne, po potvrdení do koša.
   const najdiDuplicity = useServerFn(duplicityNespracovanychFn);
   const odstranDuplicity = useServerFn(odstranDuplicityNespracovanychFn);
@@ -276,8 +311,10 @@ function Stranka() {
 
   const nahraliMoznosti = moznostiNahral(riadky, mena);
 
+  // Zoradí sa celý vyfiltrovaný zoznam, až potom sa krája na strany.
+  const zoradene = useTriedenieZoznamu(zobrazene, lf, TRIEDENIE_NESPRACOVANYCH);
   // Kreslí sa len jedna strana; výber všetkých a súčty berú všetky zobrazené.
-  const strankovanie = useStrankovanie(zobrazene, lf, { potrebneId: posledny.id });
+  const strankovanie = useStrankovanie(zoradene, lf, { potrebneId: posledny.id });
   // Hlasové ovládanie: doklady na tejto strane a označené (bločky zo skenu sa hlasom neúčtujú).
   useKontextHlasu({
     stranka: "nespracovane",
@@ -712,6 +749,8 @@ function Stranka() {
         <DocumentListToolbar
           lf={lf}
           searchPlaceholder="Dodávateľ, číslo, suma…"
+          sortOptions={PREDVOLENE_TRIEDENIE_NESPRACOVANYCH}
+          sortColumns={STLPCE_TRIEDENIA_NESPRACOVANYCH}
           filters={[
             // Jednotné poradie: Obdobie · Zaúčtovanie · Úhrada · vlastné (Druh, Stav čítania, Nahral).
             filterObdobia(["vystavenie", "nahratie"]),
@@ -876,13 +915,15 @@ function Stranka() {
                   <span className="sr-only">{t("Výber")}</span>
                 </th>
                 <th className="p-3">{t("Druh")}</th>
-                <th className="p-3">{t("Dodávateľ")}</th>
-                <th className="p-3">{t("Číslo")}</th>
-                <th className="p-3">{t("Dátum")}</th>
-                <th className="p-3" title={t("Dátum daňovej povinnosti")}>{t("Dát. daň. povinnosti")}</th>
-                <th className="p-3 text-right">{t("Suma")}</th>
+                <TriedenaHlavicka lf={lf} stlpec="dodavatel" className="p-3">{t("Dodávateľ")}</TriedenaHlavicka>
+                <TriedenaHlavicka lf={lf} stlpec="cislo" className="p-3">{t("Číslo")}</TriedenaHlavicka>
+                <TriedenaHlavicka lf={lf} stlpec="datum" className="p-3">{t("Dátum")}</TriedenaHlavicka>
+                <TriedenaHlavicka lf={lf} stlpec="datumDph" className="p-3" title={t("Dátum daňovej povinnosti")}>
+                  {t("Dát. daň. povinnosti")}
+                </TriedenaHlavicka>
+                <TriedenaHlavicka lf={lf} stlpec="suma" className="p-3 text-right" zarovnanie="right">{t("Suma")}</TriedenaHlavicka>
                 <th className="p-3">{t("Nahral")}</th>
-                <th className="p-3">{t("Stav")}</th>
+                <TriedenaHlavicka lf={lf} stlpec="stav" className="p-3">{t("Stav")}</TriedenaHlavicka>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">

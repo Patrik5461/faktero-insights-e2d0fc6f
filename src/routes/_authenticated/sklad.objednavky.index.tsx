@@ -12,7 +12,9 @@ import { OdkazNaRady } from "@/components/faktero/OdkazNaRady";
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
 import { useT } from "@/lib/i18n/useT";
 import { preloz } from "@/lib/i18n/jazyk";
-import { DocumentListToolbar } from "@/components/faktero/DocumentListToolbar";
+import { DocumentListToolbar, type StlpecTriedenia } from "@/components/faktero/DocumentListToolbar";
+import { TriedenaHlavicka, useTriedenieZoznamu } from "@/components/faktero/TriedenaHlavicka";
+import { cisloAleboNic, type MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
 import { useListFilters, zoznamSearch } from "@/hooks/useListFilters";
 import { useStrankovanie } from "@/hooks/useStrankovanie";
 import { StavOdznak, tonStavu, type TonStavu } from "@/components/faktero/web/Stav";
@@ -37,6 +39,29 @@ const TON_OBJEDNAVKY: Record<StavObjednavky, TonStavu> = {
   cancelled: "zruseny",
 };
 
+/**
+ * Triedenie hlavičkou (FAK-690). Zoznam sa načíta celý naraz, radí sa teda
+ * v prehliadači. „Spolu“ nemá stĺpec v databáze (sčíta ho server z položiek),
+ * ale na riadku je, takže sa podľa neho triediť dá. Počet položiek netriedime —
+ * ako poradie nič nehovorí.
+ */
+const TRIEDENIE_OBJEDNAVOK: MapaTriedenia = {
+  order_number: {},
+  supplier_name: {},
+  order_date: {},
+  expected_date: {},
+  total: { hodnota: (o) => cisloAleboNic(o.total) },
+  status: {},
+};
+const STLPCE_TRIEDENIA_OBJEDNAVOK: StlpecTriedenia[] = [
+  { column: "order_number", label: "Číslo" },
+  { column: "supplier_name", label: "Dodávateľ" },
+  { column: "order_date", label: "Vystavená" },
+  { column: "expected_date", label: "Očakávaná" },
+  { column: "total", label: "Spolu" },
+  { column: "status", label: "Stav" },
+];
+
 function suma(n: number, mena: string) {
   return formatovacMeny(mena || "EUR", "sk-SK")(n || 0);
 }
@@ -46,7 +71,11 @@ function PurchaseOrdersPage() {
   const fetchOrders = useServerFn(listPurchaseOrders);
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const lf = useListFilters({ pageSizeKey: "objednavky-dodavatelom" });
+  const lf = useListFilters({
+    pageSizeKey: "objednavky-dodavatelom",
+    // Rovnaké poradie, ako vracia `listPurchaseOrders` — šípka pri „Vystavená“.
+    defaultSort: { column: "order_date", ascending: false },
+  });
   // Predvolene len otvorené; „Všetky“ si načíta zo servera aj prijaté a zrušené.
   const filter: "vsetky" | "otvorene" = lf.filter("stav") === "vsetky" ? "vsetky" : "otvorene";
   const { od: obdobieOd, do: obdobieDo } = lf.rozsah("obdobie");
@@ -79,7 +108,9 @@ function PurchaseOrdersPage() {
       }),
     [rows, hladane, obdobieOd, obdobieDo],
   );
-  const strankovanie = useStrankovanie(zobrazene, lf);
+  // Zoradiť celý výber skôr, než ho stránkovanie rozkrája na strany.
+  const zoradene = useTriedenieZoznamu(zobrazene, lf, TRIEDENIE_OBJEDNAVOK);
+  const strankovanie = useStrankovanie(zoradene, lf);
 
   return (
     <>
@@ -114,6 +145,7 @@ function PurchaseOrdersPage() {
             },
             { key: "obdobie", label: "Obdobie", type: "dateRange" },
           ]}
+          sortColumns={STLPCE_TRIEDENIA_OBJEDNAVOK}
         />
 
         {loading ? (
@@ -146,13 +178,15 @@ function PurchaseOrdersPage() {
             <table className="w-full min-w-[720px] text-sm">
               <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
                 <tr>
-                  <th className="p-3">{t("Číslo")}</th>
-                  <th className="p-3">{t("Dodávateľ")}</th>
-                  <th className="p-3">{t("Vystavená")}</th>
-                  <th className="p-3">{t("Očakávaná")}</th>
+                  <TriedenaHlavicka lf={lf} stlpec="order_number" className="p-3">{t("Číslo")}</TriedenaHlavicka>
+                  <TriedenaHlavicka lf={lf} stlpec="supplier_name" className="p-3">{t("Dodávateľ")}</TriedenaHlavicka>
+                  <TriedenaHlavicka lf={lf} stlpec="order_date" className="p-3">{t("Vystavená")}</TriedenaHlavicka>
+                  <TriedenaHlavicka lf={lf} stlpec="expected_date" className="p-3">{t("Očakávaná")}</TriedenaHlavicka>
                   <th className="p-3 text-right">{t("Položiek")}</th>
-                  <th className="p-3 text-right">{t("Spolu")}</th>
-                  <th className="p-3">{t("Stav")}</th>
+                  <TriedenaHlavicka lf={lf} stlpec="total" className="p-3 text-right" zarovnanie="right">
+                    {t("Spolu")}
+                  </TriedenaHlavicka>
+                  <TriedenaHlavicka lf={lf} stlpec="status" className="p-3">{t("Stav")}</TriedenaHlavicka>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">

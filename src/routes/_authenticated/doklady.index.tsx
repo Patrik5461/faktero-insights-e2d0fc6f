@@ -16,7 +16,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NastaveniaZoznamu } from "@/components/faktero/NastaveniaZoznamu";
 import { useNastaveniaZoznamu } from "@/hooks/useNastaveniaZoznamu";
-import { useRadenie } from "@/hooks/useRadenie";
+import { TriedenaHlavicka, useTriedenieZoznamu } from "@/components/faktero/TriedenaHlavicka";
+import { cisloAleboNic, type MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
 import { stiahniExcel, stlpceRozpisuDph, tabulka } from "@/lib/faktero/excel-zoznamu";
 import { rozpisBlocku } from "@/lib/faktero/rozuctovanie";
 import { uhradaSlovom } from "@/lib/faktero/payment-method";
@@ -104,7 +105,11 @@ import { useStrankovanie } from "@/hooks/useStrankovanie";
 import { spracovanieDokladu, menoSpracovatela } from "@/lib/faktero/spracoval";
 import { menaClenovFirmy } from "@/lib/faktero/invitations.functions";
 import { KtoKedyBunka } from "@/components/faktero/KtoKedyDokladu";
-import { DocumentListToolbar, HlavickaViac } from "@/components/faktero/DocumentListToolbar";
+import {
+  DocumentListToolbar,
+  HlavickaViac,
+  type StlpecTriedenia,
+} from "@/components/faktero/DocumentListToolbar";
 import { useListFilters, zoznamSearch, type ListSearch } from "@/hooks/useListFilters";
 import { SuctovaListaVyberu } from "@/components/faktero/SuctovaListaVyberu";
 import { SuctovaPatickaZoznamu } from "@/components/faktero/SuctyDokladov";
@@ -184,6 +189,26 @@ const STLPCE_DOKLADOV: StlpecZoznamu[] = [
   { kluc: "uhrada", nazov: "Úhrada z účtu" },
 ];
 
+/**
+ * Stĺpce triediteľné hlavičkou (FAK-690) — aj pre rozbaľovací výber
+ * „Zoradenie“, lebo mobilné karty hlavičky nemajú. Labely ako v hlavičke.
+ * Netriedia sa vypočítané stĺpce (spracoval, nahral/zaúčtoval, úhrada z účtu).
+ */
+const STLPCE_TRIEDENIA_DOKLADOV: StlpecTriedenia[] = [
+  { column: "issue_date", label: "Dátum" },
+  { column: "supplier_name", label: "Dodávateľ" },
+  { column: "document_number", label: "Číslo" },
+  { column: "pohoda_predkontacia", label: "Účtovná položka" },
+  { column: "stav_id", label: "Stav dokladu" },
+  { column: "category", label: "Kategória" },
+  { column: "net_amount", label: "Základ" },
+  { column: "vat_amount", label: "DPH" },
+  { column: "total_amount", label: "Celkom" },
+  { column: "payment_method", label: "Spôsob úhrady" },
+  { column: "status", label: "Stav" },
+  { column: "source", label: "Zdroj" },
+];
+
 const STATUS_LABEL: Record<string, string> = STAV_DOKLADU_NAZOV;
 const ZDROJ_DOKLADU: Record<string, string> = {
   photo: "fotka",
@@ -246,7 +271,14 @@ function DokladyPage() {
   const [parujem, setParujem] = useState<string | null>(null);
   const [vsetkyRiadky, setRows] = useState<any[]>([]);
   // Hľadanie a filtre sú v adrese — odkaz sa dá poslať a prežije obnovenie stránky.
-  const lf = useListFilters({ pageSizeKey: "doklady" });
+  /*
+    Predvolené zoradenie = poradie z dotazu (issue_date zostupne), aby
+    hlavička Dátum ukázala šípku aj bez `?sort=` v adrese.
+  */
+  const lf = useListFilters({
+    pageSizeKey: "doklady",
+    defaultSort: { column: "issue_date", ascending: false },
+  });
   /** Dohľadanie a spôsob úhrady sa filtrujú v prehliadači nad načítaným výberom. */
   const hladaj = lf.q;
   const platba = lf.filter("platba");
@@ -369,18 +401,28 @@ function DokladyPage() {
     };
   }, [cis.navrhy, t]);
   const program = useExportDoProgramu();
-  const rad = useRadenie(rows, {
-    datum: (r: any) => r.issue_date,
-    dodavatel: (r: any) => r.supplier_name,
-    cislo: (r: any) => r.document_number,
-    kategoria: (r: any) => r.category,
-    zaklad: (r: any) => (r.net_amount == null ? null : Number(r.net_amount)),
-    dph: (r: any) => (r.vat_amount == null ? null : Number(r.vat_amount)),
-    celkom: (r: any) => (r.total_amount == null ? null : Number(r.total_amount)),
-    platba: (r: any) => r.payment_method,
-    stav: (r: any) => r.status,
-    zdroj: (r: any) => r.source,
-  });
+  /*
+    Triedenie hlavičkou (FAK-690) — stav je `?sort=` v adrese, ten istý ako
+    rozbaľovací výber „Zoradenie“ (mobil s kartami nemá hlavičky). Zoznam je
+    načítaný celý, radí sa teda v prehliadači celý výber a až potom sa krája
+    na strany. Vlastný stav dokladu sa radí podľa poradia v číselníku firmy,
+    nie podľa náhodného id.
+  */
+  const triedenieDokladov: MapaTriedenia<any> = {
+    issue_date: {},
+    supplier_name: {},
+    document_number: {},
+    pohoda_predkontacia: {},
+    stav_id: { hodnota: (r) => (r.stav_id ? stavPodlaId.get(r.stav_id)?.poradie : null) },
+    category: {},
+    net_amount: { hodnota: (r) => cisloAleboNic(r.net_amount) },
+    vat_amount: { hodnota: (r) => cisloAleboNic(r.vat_amount) },
+    total_amount: { hodnota: (r) => cisloAleboNic(r.total_amount) },
+    payment_method: {},
+    status: {},
+    source: {},
+  };
+  const zoradene = useTriedenieZoznamu(rows, lf, triedenieDokladov, [stavPodlaId]);
   const sch = useStavSchvalovania(
     getActiveCompanyId(),
     "doklad",
@@ -429,7 +471,7 @@ function DokladyPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mesiacZAdresy, lf.filter("mesiac")]);
   // Stránkovanie po 10/20/50/100 — súčty, výber a export pracujú so všetkými riadkami.
-  const postupne = useStrankovanie(rad.zoradene, lf, {
+  const postupne = useStrankovanie(zoradene, lf, {
     reset: [zalozka, obdobieOd, obdobieDo, podla],
     potrebneId: posledny.id,
   });
@@ -437,7 +479,7 @@ function DokladyPage() {
   const bocny = useBocnyNahlad("doklady");
   useSipkyNahladu(
     bocny.zapnuty,
-    rad.zoradene.map((r: any) => r.id),
+    zoradene.map((r: any) => r.id),
     bocny.vybrany,
     bocny.setVybrany,
   );
@@ -458,10 +500,10 @@ function DokladyPage() {
   }
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // Súčty do pätičky — vybrané a tie, čo čakajú na odovzdanie.
-  const vybrane = rad.zoradene.filter((r: any) => selected.has(r.id));
+  const vybrane = zoradene.filter((r: any) => selected.has(r.id));
   // Označené, ktoré čakajú na kontrolu (štítok „Na kontrolu“) — hromadné Skontrolované.
-  const vybraneNaKontroluIds = vybraneNaKontrolu(rad.zoradene, selected);
-  const naExport = rad.zoradene.filter((r: any) => r.status === "processed" && !r.exported_at);
+  const vybraneNaKontroluIds = vybraneNaKontrolu(zoradene, selected);
+  const naExport = zoradene.filter((r: any) => r.status === "processed" && !r.exported_at);
   async function zmenPlatbuRiadku(id: string, platbaRiadku: string) {
     const { error } = await supabase
       .from("expense_documents")
@@ -945,7 +987,7 @@ function DokladyPage() {
     // Zoznam položky nenesie (zbytočne by vážil megabajty) — dotiahnu sa teraz.
     let r: any[];
     try {
-      r = await sPolozkami("expense_documents", rad.zoradene as any[]);
+      r = await sPolozkami("expense_documents", zoradene as any[]);
     } catch (e: any) {
       toast.error(e?.message ?? t("Nepodarilo sa"));
       return;
@@ -1035,7 +1077,7 @@ function DokladyPage() {
     <>
       <NahladDokladuOkno
         okno={okno}
-        idcka={rad.zoradene.filter((r: any) => r.file_path).map((r: any) => r.id)}
+        idcka={zoradene.filter((r: any) => r.file_path).map((r: any) => r.id)}
         nacitaj={nacitajSubor}
         nazov={(id) => {
           const r: any = vsetkyRiadky.find((x: any) => x.id === id);
@@ -1164,6 +1206,10 @@ function DokladyPage() {
         <DocumentListToolbar
           lf={lf}
           previewToggle={bocny}
+          // Vlastný stav dokladu len keď ho firma používa (inak je stĺpec prázdny).
+          sortColumns={STLPCE_TRIEDENIA_DOKLADOV.filter(
+            (s) => s.column !== "stav_id" || cis.stavy.length > 0,
+          )}
           searchPlaceholder="Dodávateľ, IČO, číslo, suma…"
           filters={[
             // Jednotné poradie (filtre-dokladov.ts). Stav riešia záložky.
@@ -1704,46 +1750,75 @@ function DokladyPage() {
                         <span className="sr-only">{t("Výber")}</span>
                       </th>
                       {je("datum") && (
-                        <th className="px-3 py-2 text-left">{rad.hlavicka("datum", t("Dátum"))}</th>
+                        <TriedenaHlavicka lf={lf} stlpec="issue_date" className="px-3 py-2 text-left">
+                          {t("Dátum")}
+                        </TriedenaHlavicka>
                       )}
-                      <th className="px-3 py-2 text-left">
-                        {rad.hlavicka("dodavatel", t("Dodávateľ"))}
-                      </th>
+                      <TriedenaHlavicka lf={lf} stlpec="supplier_name" className="px-3 py-2 text-left">
+                        {t("Dodávateľ")}
+                      </TriedenaHlavicka>
                       {je("cislo") && (
-                        <th className="px-3 py-2 text-left">{rad.hlavicka("cislo", t("Číslo"))}</th>
+                        <TriedenaHlavicka lf={lf} stlpec="document_number" className="px-3 py-2 text-left">
+                          {t("Číslo")}
+                        </TriedenaHlavicka>
                       )}
                       {je("predkontacia") && (
-                        <th className="px-3 py-2 text-left">{t("Účtovná položka")}</th>
+                        <TriedenaHlavicka lf={lf} stlpec="pohoda_predkontacia" className="px-3 py-2 text-left">
+                          {t("Účtovná položka")}
+                        </TriedenaHlavicka>
                       )}
                       {stlpecStavDokladu && (
-                        <th className="px-3 py-2 text-left">{t("Stav dokladu")}</th>
+                        <TriedenaHlavicka lf={lf} stlpec="stav_id" className="px-3 py-2 text-left">
+                          {t("Stav dokladu")}
+                        </TriedenaHlavicka>
                       )}
                       {je("kategoria") && (
-                        <th className="px-3 py-2 text-left">
-                          {rad.hlavicka("kategoria", t("Kategória"))}
-                        </th>
+                        <TriedenaHlavicka lf={lf} stlpec="category" className="px-3 py-2 text-left">
+                          {t("Kategória")}
+                        </TriedenaHlavicka>
                       )}
                       {je("zaklad") && (
-                        <th className="px-3 py-2 text-right">
-                          {rad.hlavicka("zaklad", t("Základ"))}
-                        </th>
+                        <TriedenaHlavicka
+                          lf={lf}
+                          stlpec="net_amount"
+                          className="px-3 py-2 text-right"
+                          zarovnanie="right"
+                        >
+                          {t("Základ")}
+                        </TriedenaHlavicka>
                       )}
                       {je("dph") && (
-                        <th className="px-3 py-2 text-right">{rad.hlavicka("dph", t("DPH"))}</th>
+                        <TriedenaHlavicka
+                          lf={lf}
+                          stlpec="vat_amount"
+                          className="px-3 py-2 text-right"
+                          zarovnanie="right"
+                        >
+                          {t("DPH")}
+                        </TriedenaHlavicka>
                       )}
                       {je("celkom") && (
-                        <th className="px-3 py-2 text-right">
-                          {rad.hlavicka("celkom", t("Celkom"))}
-                        </th>
+                        <TriedenaHlavicka
+                          lf={lf}
+                          stlpec="total_amount"
+                          className="px-3 py-2 text-right"
+                          zarovnanie="right"
+                        >
+                          {t("Celkom")}
+                        </TriedenaHlavicka>
                       )}
                       {je("platba") && (
-                        <th className="px-3 py-2 text-left">
-                          {rad.hlavicka("platba", t("Spôsob úhrady"))}
-                        </th>
+                        <TriedenaHlavicka lf={lf} stlpec="payment_method" className="px-3 py-2 text-left">
+                          {t("Spôsob úhrady")}
+                        </TriedenaHlavicka>
                       )}
-                      <th className="px-3 py-2 text-left">{rad.hlavicka("stav", t("Stav"))}</th>
+                      <TriedenaHlavicka lf={lf} stlpec="status" className="px-3 py-2 text-left">
+                        {t("Stav")}
+                      </TriedenaHlavicka>
                       {je("zdroj") && (
-                        <th className="px-3 py-2 text-left">{rad.hlavicka("zdroj", t("Zdroj"))}</th>
+                        <TriedenaHlavicka lf={lf} stlpec="source" className="px-3 py-2 text-left">
+                          {t("Zdroj")}
+                        </TriedenaHlavicka>
                       )}
                       {je("spracoval") && (
                         <th className="hidden px-3 py-2 text-left md:table-cell">
@@ -2142,7 +2217,7 @@ function DokladyPage() {
               <SuctovaPatickaZoznamu
                 nadpis={t("Spolu:")}
                 suhrn={suhrnZPoloziek(
-                  rad.zoradene.map((r: any) => polozkaBlocku(r, !!uhrady[r.id])),
+                  zoradene.map((r: any) => polozkaBlocku(r, !!uhrady[r.id])),
                 )}
                 doplnok={
                   <span title={t("Spracované a ešte neodovzdané do účtovníctva")}>

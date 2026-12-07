@@ -3,6 +3,7 @@ import { podmienkySumy, sumaZHladania } from "@/lib/faktero/hladanie-sumy";
 import { supabase } from "@/integrations/supabase/client";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { useStoredPageSize } from "@/components/faktero/ListControls";
+import { zoradDotaz, type MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
 
 /**
  * Generic read-only paginated query for log/list tables.
@@ -36,6 +37,13 @@ export type PagedLogsOptions = {
   dateFrom?: string | null;
   dateTo?: string | null;
   orderBy?: { column: string; ascending?: boolean };
+  /**
+   * Triedenie hlavičkou (FAK-690): s mapou ide `orderBy` cez `zoradDotaz` —
+   * prázdne hodnoty na koniec a stabilné dotriedenie (`created_at`, `id`), aby
+   * sa riadky s rovnakou hodnotou neprehadzovali medzi stranami. Zmena
+   * poradia vráti zoznam na prvú stranu. Bez mapy ostáva jednoduché `order`.
+   */
+  triedenie?: MapaTriedenia;
   pageSizeKey?: string;
   /** Extra column projection. */
   select?: string;
@@ -60,6 +68,7 @@ export function usePagedLogs(opts: PagedLogsOptions) {
     dateFrom,
     dateTo,
     orderBy,
+    triedenie,
     pageSizeKey,
     select = "*",
     companyScoped = true,
@@ -84,7 +93,17 @@ export function usePagedLogs(opts: PagedLogsOptions) {
   // Reset to page 1 when filters change.
   useEffect(() => {
     setPage(1);
-  }, [search, pageSize, filterSignature, dateFrom, dateTo, scope?.value]);
+  }, [
+    search,
+    pageSize,
+    filterSignature,
+    dateFrom,
+    dateTo,
+    scope?.value,
+    // Pri triedení hlavičkou by po zmene poradia ostala zobrazená napr. 5. strana.
+    triedenie ? orderBy?.column : null,
+    triedenie ? orderBy?.ascending : null,
+  ]);
 
   useEffect(() => {
     if (!enabled) {
@@ -141,7 +160,8 @@ export function usePagedLogs(opts: PagedLogsOptions) {
         );
       }
       const ord = orderBy ?? { column: "created_at", ascending: false };
-      q = q.order(ord.column, { ascending: !!ord.ascending });
+      if (triedenie) q = zoradDotaz(q as any, ord, triedenie) as typeof q;
+      else q = q.order(ord.column, { ascending: !!ord.ascending });
       q = q.range(from, to);
       const { data, error, count } = await q;
       if (cancelled) return;

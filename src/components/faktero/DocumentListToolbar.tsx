@@ -43,6 +43,36 @@ export type FilterDef =
 
 export type MoznostTriedenia = { label: string; column: string; ascending?: boolean };
 
+/** Triediteľný stĺpec tabuľky — výber „Zoradenie“ ponúkne oba smery, ak ich ešte nemá. */
+export type StlpecTriedenia = { column: string; label: string };
+
+/**
+ * Možnosti výberu „Zoradenie“ doplnené o stĺpce, podľa ktorých sa dá triediť
+ * hlavičkou tabuľky — na mobile (karty bez hlavičiek) je výber jediná cesta
+ * a na počítači ukáže to isté, čo šípka v hlavičke.
+ */
+export function doplnMoznostiTriedenia(
+  moznosti: MoznostTriedenia[],
+  stlpce: StlpecTriedenia[] | undefined,
+  t: (k: string, p?: Record<string, string>) => string,
+): MoznostTriedenia[] {
+  if (!stlpce?.length) return moznosti;
+  const out = [...moznosti];
+  for (const s of stlpce) {
+    for (const ascending of [true, false]) {
+      if (out.some((m) => m.column === s.column && !!m.ascending === ascending)) continue;
+      out.push({
+        column: s.column,
+        ascending,
+        label: ascending
+          ? t("{stlpec}: vzostupne", { stlpec: t(s.label) })
+          : t("{stlpec}: zostupne", { stlpec: t(s.label) }),
+      });
+    }
+  }
+  return out;
+}
+
 /** Spoločná výška a štýl prvkov toolbaru — ako ostatné vstupy v appke. */
 export const PRVOK = "h-9 rounded-md border border-input bg-background text-sm";
 
@@ -66,6 +96,7 @@ export function DocumentListToolbar({
   lf,
   searchPlaceholder = "Hľadať…",
   sortOptions,
+  sortColumns,
   filters = [],
   previewToggle,
   extra,
@@ -73,6 +104,8 @@ export function DocumentListToolbar({
   lf: ListFilters;
   searchPlaceholder?: string;
   sortOptions?: MoznostTriedenia[];
+  /** Stĺpce triediteľné hlavičkou (`TriedenaHlavicka`) — doplnia sa do výberu zoradenia. */
+  sortColumns?: StlpecTriedenia[];
   filters?: FilterDef[];
   /** Prepínač „Náhľad vedľa zoznamu“ — bez neho sa nezobrazí. */
   previewToggle?: { zapnuty: boolean; prepni: (on: boolean) => void };
@@ -142,8 +175,8 @@ export function DocumentListToolbar({
             </Popover>
           ))}
 
-        {sortOptions && sortOptions.length > 0 && (
-          <TriedenieSelect moznosti={sortOptions} lf={lf} />
+        {((sortOptions && sortOptions.length > 0) || (sortColumns && sortColumns.length > 0)) && (
+          <TriedenieSelect moznosti={sortOptions ?? []} stlpce={sortColumns} lf={lf} />
         )}
 
         {extra}
@@ -177,8 +210,18 @@ export function DocumentListToolbar({
   );
 }
 
-function TriedenieSelect({ moznosti, lf }: { moznosti: MoznostTriedenia[]; lf: ListFilters }) {
+function TriedenieSelect({
+  moznosti: zakladne,
+  stlpce,
+  lf,
+}: {
+  moznosti: MoznostTriedenia[];
+  stlpce?: StlpecTriedenia[];
+  lf: ListFilters;
+}) {
   const { t } = useT();
+  const moznosti = doplnMoznostiTriedenia(zakladne, stlpce, t);
+  // Bez zoradenia v adrese ani predvoleného je to poradie z databázy — prvá možnosť.
   const aktualny = lf.sort ? zoradenieNaKluc(lf.sort) : zoradenieNaKluc(moznosti[0]!);
   const zname = moznosti.some((m) => zoradenieNaKluc(m) === aktualny);
   return (

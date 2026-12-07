@@ -62,6 +62,8 @@ import { generateInvoicePdf, getInvoicePdfSignedUrl } from "@/lib/faktero/pdf.fu
 import { toast } from "sonner";
 import { usePagedList } from "@/hooks/usePagedList";
 import { SELECT_VYSTAVENYCH } from "@/lib/faktero/stlpce-zoznamov";
+import { TriedenaHlavicka } from "@/components/faktero/TriedenaHlavicka";
+import type { MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
 import {
   ListPagination,
   type MoznostZoradenia,
@@ -78,7 +80,7 @@ import { useStavSchvalovania } from "@/hooks/useStavSchvalovania";
 import { StavOdznak, triedaStavu } from "@/components/faktero/web/Stav";
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
 import { SNahladom, useBocnyNahlad, useSipkyNahladu } from "@/components/faktero/BocnyNahlad";
-import { DocumentListToolbar, HlavickaViac } from "@/components/faktero/DocumentListToolbar";
+import { DocumentListToolbar, HlavickaViac, type StlpecTriedenia } from "@/components/faktero/DocumentListToolbar";
 import { useListFilters, zoznamSearch } from "@/hooks/useListFilters";
 import {
   posliEfakturuFn,
@@ -147,6 +149,32 @@ const ZORADENIE_FAKTUR: MoznostZoradenia[] = [
   { label: "Najvyššia suma", column: "total" },
   { label: "Najnižšia suma", column: "total", ascending: true },
   { label: "Naposledy pridané", column: "created_at" },
+];
+
+/**
+ * Stĺpce triediteľné hlavičkou tabuľky (FAK-690). Radí databáza (stránkovaný
+ * zoznam). Stav je `status` z databázy — „po splatnosti“ sa počíta z dátumu,
+ * radí sa teda medzi vystavené/odoslané podľa kódu stavu.
+ */
+const TRIEDENIE_FAKTUR: MapaTriedenia = {
+  invoice_number: {},
+  customer_name: { aj: ["issue_date"] },
+  issue_date: {},
+  delivery_date: {},
+  due_date: {},
+  total: {},
+  pohoda_predkontacia: {},
+  status: { aj: ["issue_date"] },
+};
+const STLPCE_TRIEDENIA_FAKTUR: StlpecTriedenia[] = [
+  { column: "invoice_number", label: "Číslo" },
+  { column: "customer_name", label: "Odberateľ" },
+  { column: "issue_date", label: "Vystavená" },
+  { column: "delivery_date", label: "Dodaná" },
+  { column: "due_date", label: "Splatnosť" },
+  { column: "total", label: "Suma" },
+  { column: "pohoda_predkontacia", label: "Účtovná položka" },
+  { column: "status", label: "Stav" },
 ];
 
 /**
@@ -291,6 +319,7 @@ function InvoicesPage() {
     orderBy: { column: "issue_date", ascending: false },
     upravDotaz,
     riadenie: lf,
+    triedenie: TRIEDENIE_FAKTUR,
     filterKey: `${podla}|${obdobieOd}|${obdobieDo}|${exportovane}|${stavFaktury}|${zauctovane}|${uhrada}|${stavFiltra}|${stitokFiltra}|${neuhradene ? 1 : 0}|${poSplatnosti ? 1 : 0}|${overdueNoReminder ? 1 : 0}|${today}`,
   });
   // Predkontácie, vlastné stavy, štítky a uzávierka — raz za firmu, nie za riadok.
@@ -1229,6 +1258,7 @@ function InvoicesPage() {
           lf={lf}
           searchPlaceholder="Číslo, odberateľ, IČO, suma…"
           sortOptions={ZORADENIE_FAKTUR}
+          sortColumns={STLPCE_TRIEDENIA_FAKTUR}
           filters={[
             filterStavu(STAVY_FAKTUR),
             filterObdobia(["vystavenie", "dodanie", "splatnost"]),
@@ -1464,14 +1494,14 @@ function InvoicesPage() {
                       />
                       <span className="sr-only">{t("Výber")}</span>
                     </th>
-                    <th className="px-2 py-3">{t("Číslo")}</th>
-                    <th className="px-2 py-3">{t("Odberateľ")}</th>
-                    <th className="px-2 py-3">{t("Vystavená")}</th>
-                    <th className="px-2 py-3">{t("Dodaná")}</th>
-                    <th className="px-2 py-3">{t("Splatnosť")}</th>
-                    <th className="px-2 py-3 text-right">{t("Suma")}</th>
-                    <th className="px-2 py-3">{t("Účtovná položka")}</th>
-                    <th className="px-2 py-3">{t("Stav")}</th>
+                    <TriedenaHlavicka lf={lf} stlpec="invoice_number" className="px-2 py-3">{t("Číslo")}</TriedenaHlavicka>
+                    <TriedenaHlavicka lf={lf} stlpec="customer_name" className="px-2 py-3">{t("Odberateľ")}</TriedenaHlavicka>
+                    <TriedenaHlavicka lf={lf} stlpec="issue_date" className="px-2 py-3">{t("Vystavená")}</TriedenaHlavicka>
+                    <TriedenaHlavicka lf={lf} stlpec="delivery_date" className="px-2 py-3">{t("Dodaná")}</TriedenaHlavicka>
+                    <TriedenaHlavicka lf={lf} stlpec="due_date" className="px-2 py-3">{t("Splatnosť")}</TriedenaHlavicka>
+                    <TriedenaHlavicka lf={lf} stlpec="total" className="px-2 py-3 text-right" zarovnanie="right">{t("Suma")}</TriedenaHlavicka>
+                    <TriedenaHlavicka lf={lf} stlpec="pohoda_predkontacia" className="px-2 py-3">{t("Účtovná položka")}</TriedenaHlavicka>
+                    <TriedenaHlavicka lf={lf} stlpec="status" className="px-2 py-3">{t("Stav")}</TriedenaHlavicka>
                     <th className="px-2 py-3"><span className="sr-only">{t("Akcie")}</span></th>
                   </tr>
                 </thead>

@@ -16,7 +16,9 @@ import {
 import { Plus, ClipboardList, AlertTriangle } from "lucide-react";
 import { SuctyPoMenach, useFormatMenyFirmy } from "@/components/faktero/SuctyPoMenach";
 import { OdkazNaRady } from "@/components/faktero/OdkazNaRady";
-import { DocumentListToolbar } from "@/components/faktero/DocumentListToolbar";
+import { DocumentListToolbar, type StlpecTriedenia } from "@/components/faktero/DocumentListToolbar";
+import { TriedenaHlavicka, useTriedenieZoznamu } from "@/components/faktero/TriedenaHlavicka";
+import { cisloAleboNic, type MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
 import { useListFilters, zoznamSearch } from "@/hooks/useListFilters";
 import { useStrankovanie } from "@/hooks/useStrankovanie";
 import { ResponsiveTable, MobileListCard } from "@/components/faktero/ResponsiveTable";
@@ -40,6 +42,30 @@ const TON_OBJEDNAVKY: Record<StavPrijatejObjednavky, TonStavu> = {
   cancelled: "zruseny",
 };
 
+/**
+ * Triedenie hlavičkou (FAK-690). Zoznam sa načíta celý naraz, radí sa teda
+ * v prehliadači. Odberateľ je meno z adresára, a keď objednávka nemá väzbu,
+ * meno uložené na objednávke — to isté, čo stĺpec ukazuje. Stav je ten
+ * vypočítaný z vybavenia položiek (zobrazený), nie holý `status`.
+ * „Vybavené %“ sa netriedi — počíta sa z položiek a nemá stĺpec v databáze.
+ */
+const TRIEDENIE_OBJEDNAVOK: MapaTriedenia = {
+  order_number: {},
+  customer_name: { hodnota: (o) => o.customers?.name ?? o.customer_name },
+  order_date: {},
+  requested_date: {},
+  status: { hodnota: (o) => o.stav_vypocitany ?? o.status },
+  total: { hodnota: (o) => cisloAleboNic(o.total) },
+};
+const STLPCE_TRIEDENIA_OBJEDNAVOK: StlpecTriedenia[] = [
+  { column: "order_number", label: "Číslo" },
+  { column: "customer_name", label: "Odberateľ" },
+  { column: "order_date", label: "Objednané" },
+  { column: "requested_date", label: "Termín" },
+  { column: "status", label: "Stav" },
+  { column: "total", label: "Hodnota" },
+];
+
 /** Dnešok v miestnom čase — `toISOString()` by po polnoci vrátil včerajšok. */
 function dnesLokalne(): string {
   const d = new Date();
@@ -59,7 +85,11 @@ function OrdersPage() {
   const suma = (n: unknown, mena: unknown) => menyFirmy.suma(Number(n) || 0, mena);
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const lf = useListFilters({ pageSizeKey: "prijate-objednavky" });
+  const lf = useListFilters({
+    pageSizeKey: "prijate-objednavky",
+    // Rovnaké poradie, ako vracia `listSalesOrders` — šípka pri „Objednané“.
+    defaultSort: { column: "order_date", ascending: false },
+  });
   // Predvolene len otvorené; „Všetky“ si načíta zo servera aj vybavené a zrušené.
   const filter: "otvorene" | "vsetky" = lf.filter("stav") === "vsetky" ? "vsetky" : "otvorene";
   const { od: obdobieOd, do: obdobieDo } = lf.rozsah("obdobie");
@@ -106,7 +136,9 @@ function OrdersPage() {
     }),
     [zobrazene, menyFirmy],
   );
-  const strankovanie = useStrankovanie(zobrazene, lf);
+  // Zoradiť celý výber skôr, než ho stránkovanie rozkrája na strany.
+  const zoradene = useTriedenieZoznamu(zobrazene, lf, TRIEDENIE_OBJEDNAVOK);
+  const strankovanie = useStrankovanie(zoradene, lf);
 
   return (
     <>
@@ -139,6 +171,7 @@ function OrdersPage() {
             },
             { key: "obdobie", label: "Obdobie", type: "dateRange" },
           ]}
+          sortColumns={STLPCE_TRIEDENIA_OBJEDNAVOK}
         />
         <div className="mb-4 flex flex-wrap items-center gap-2">
           {zobrazene.length > 0 && (
@@ -171,13 +204,15 @@ function OrdersPage() {
                 <table className="w-full text-sm">
                   <thead className="bg-muted/40 text-xs text-muted-foreground [&_th]:whitespace-nowrap">
                     <tr className="border-b border-border">
-                      <th className="px-4 py-2 text-left font-semibold">{t("Číslo")}</th>
-                      <th className="px-4 py-2 text-left font-semibold">{t("Odberateľ")}</th>
-                      <th className="px-4 py-2 text-left font-semibold">{t("Objednané")}</th>
-                      <th className="px-4 py-2 text-left font-semibold">{t("Termín")}</th>
-                      <th className="px-4 py-2 text-left font-semibold">{t("Stav")}</th>
+                      <TriedenaHlavicka lf={lf} stlpec="order_number" className="px-4 py-2 text-left font-semibold">{t("Číslo")}</TriedenaHlavicka>
+                      <TriedenaHlavicka lf={lf} stlpec="customer_name" className="px-4 py-2 text-left font-semibold">{t("Odberateľ")}</TriedenaHlavicka>
+                      <TriedenaHlavicka lf={lf} stlpec="order_date" className="px-4 py-2 text-left font-semibold">{t("Objednané")}</TriedenaHlavicka>
+                      <TriedenaHlavicka lf={lf} stlpec="requested_date" className="px-4 py-2 text-left font-semibold">{t("Termín")}</TriedenaHlavicka>
+                      <TriedenaHlavicka lf={lf} stlpec="status" className="px-4 py-2 text-left font-semibold">{t("Stav")}</TriedenaHlavicka>
                       <th className="px-4 py-2 text-right font-semibold">{t("Vybavené")}</th>
-                      <th className="px-4 py-2 text-right font-semibold">{t("Hodnota")}</th>
+                      <TriedenaHlavicka lf={lf} stlpec="total" className="px-4 py-2 text-right font-semibold" zarovnanie="right">
+                        {t("Hodnota")}
+                      </TriedenaHlavicka>
                     </tr>
                   </thead>
                   <tbody>

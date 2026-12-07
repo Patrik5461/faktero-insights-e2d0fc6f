@@ -36,7 +36,9 @@ import { usePagedList } from "@/hooks/usePagedList";
 import { ListPagination, ConfirmDialog } from "@/components/faktero/ListControls";
 import { ResponsiveTable, MobileListCard } from "@/components/faktero/ResponsiveTable";
 import { KlikatelnyRiadok } from "@/components/faktero/KlikatelnyRiadok";
-import { DocumentListToolbar, HlavickaViac } from "@/components/faktero/DocumentListToolbar";
+import { DocumentListToolbar, HlavickaViac, type StlpecTriedenia } from "@/components/faktero/DocumentListToolbar";
+import { TriedenaHlavicka } from "@/components/faktero/TriedenaHlavicka";
+import type { MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
 import { useListFilters, zoznamSearch } from "@/hooks/useListFilters";
 import { orHladania } from "@/lib/faktero/hladanie-zoznamu";
 import { rozoberDotaz } from "@/lib/faktero/globalne-hladanie";
@@ -98,6 +100,28 @@ export const Route = createFileRoute("/_authenticated/zalohove/")({
   validateSearch: (s: Record<string, unknown>) => ({ ...zoznamSearch(s) }),
   component: ProformaListPage,
 });
+
+/**
+ * Stĺpce triediteľné hlavičkou tabuľky (FAK-690). Radí databáza (stránkovaný
+ * zoznam). „Zúčtovaná v“ sa skladá z väzieb na vyúčtovacie faktúry, nie je to
+ * stĺpec zálohovej — podľa nej sa netriedi.
+ */
+const TRIEDENIE_ZALOHOVYCH: MapaTriedenia = {
+  invoice_number: {},
+  customer_name: { aj: ["issue_date"] },
+  issue_date: {},
+  due_date: {},
+  total: {},
+  status: { aj: ["issue_date"] },
+};
+const STLPCE_TRIEDENIA_ZALOHOVYCH: StlpecTriedenia[] = [
+  { column: "invoice_number", label: "Číslo" },
+  { column: "customer_name", label: "Odberateľ" },
+  { column: "issue_date", label: "Vystavená" },
+  { column: "due_date", label: "Splatnosť" },
+  { column: "total", label: "Suma" },
+  { column: "status", label: "Stav" },
+];
 
 function ProformaListPage() {
   const { t } = useT();
@@ -162,6 +186,7 @@ function ProformaListPage() {
     orderBy: { column: "issue_date", ascending: false },
     upravDotaz,
     riadenie: lf,
+    triedenie: TRIEDENIE_ZALOHOVYCH,
     filterKey: `${podla}|${obdobieOd}|${obdobieDo}|${stavZalohovej}|${exportovane}|${uhrada}|${platbaFilter}|${platbaFilter ? navrhIds.join(",") : ""}`,
   });
   obnovZoznam.current = () => list.reload();
@@ -613,6 +638,7 @@ function ProformaListPage() {
         <DocumentListToolbar
           lf={lf}
           searchPlaceholder="Číslo, odberateľ, IČO, suma…"
+          sortColumns={STLPCE_TRIEDENIA_ZALOHOVYCH}
           filters={[
             filterStavu(STAVY_ZALOHOVYCH),
             filterObdobia(["vystavenie", "dodanie", "splatnost"]),
@@ -790,12 +816,12 @@ function ProformaListPage() {
                         />
                       </th>
                     ) : null}
-                    <th className="p-3">{t("Číslo")}</th>
-                    <th className="p-3">{t("Odberateľ")}</th>
-                    <th className="p-3">{t("Vystavená")}</th>
-                    <th className="p-3">{t("Splatnosť")}</th>
-                    <th className="p-3 text-right">{t("Suma")}</th>
-                    <th className="p-3">{t("Stav")}</th>
+                    <TriedenaHlavicka lf={lf} stlpec="invoice_number" className="p-3">{t("Číslo")}</TriedenaHlavicka>
+                    <TriedenaHlavicka lf={lf} stlpec="customer_name" className="p-3">{t("Odberateľ")}</TriedenaHlavicka>
+                    <TriedenaHlavicka lf={lf} stlpec="issue_date" className="p-3">{t("Vystavená")}</TriedenaHlavicka>
+                    <TriedenaHlavicka lf={lf} stlpec="due_date" className="p-3">{t("Splatnosť")}</TriedenaHlavicka>
+                    <TriedenaHlavicka lf={lf} stlpec="total" className="p-3 text-right" zarovnanie="right">{t("Suma")}</TriedenaHlavicka>
+                    <TriedenaHlavicka lf={lf} stlpec="status" className="p-3">{t("Stav")}</TriedenaHlavicka>
                     <th className="p-3">{t("Zúčtovaná v")}</th>
                     <th className="p-3"><span className="sr-only">{t("Akcie")}</span></th>
                   </tr>

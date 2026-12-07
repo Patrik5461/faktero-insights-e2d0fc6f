@@ -10,7 +10,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Download, Settings, ChevronDown, ChevronRight } from "lucide-react";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import { TabulkaZoznamu } from "@/components/faktero/TabulkaZoznamu";
-import { DocumentListToolbar, HlavickaViac } from "@/components/faktero/DocumentListToolbar";
+import {
+  DocumentListToolbar,
+  HlavickaViac,
+  type StlpecTriedenia,
+} from "@/components/faktero/DocumentListToolbar";
+import { TriedenaHlavicka, useTriedenieZoznamu } from "@/components/faktero/TriedenaHlavicka";
+import type { MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
 import { useListFilters, zoznamSearch } from "@/hooks/useListFilters";
 import { useStrankovanie } from "@/hooks/useStrankovanie";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
@@ -40,6 +46,28 @@ export const Route = createFileRoute("/_authenticated/faktury/upomienky")({
   component: OdoslaneUpomienky,
 });
 
+/**
+ * Stĺpce triediteľné hlavičkou (FAK-690). Zoznam sa načítava celý, triedi sa
+ * teda v prehliadači. Klient a faktúra sú z pripojenej faktúry (klient padá na
+ * e-mail ako v bunke), stav podľa toho, čo bunka ukáže (Odoslané/Chyba).
+ * E-mail a spôsob netriedime — e-mail len opakuje klienta, spôsob je text
+ * poskladaný z dvoch stĺpcov.
+ */
+const TRIEDENIE_UPOMIENOK: MapaTriedenia<RiadokUpomienky> = {
+  sent_at: {},
+  klient: { hodnota: (r) => nazovKlienta(r) },
+  invoice_number: { hodnota: (r) => r.invoices?.invoice_number ?? null },
+  reminder_number: {},
+  status: { hodnota: (r) => (jeNeuspesna(r) ? 1 : 0) },
+};
+const STLPCE_TRIEDENIA_UPOMIENOK: StlpecTriedenia[] = [
+  { column: "sent_at", label: "Dátum a čas" },
+  { column: "klient", label: "Klient" },
+  { column: "invoice_number", label: "Faktúra" },
+  { column: "reminder_number", label: "Stupeň" },
+  { column: "status", label: "Stav" },
+];
+
 const casOdoslania = (iso: string) =>
   new Date(iso).toLocaleString("sk-SK", {
     timeZone: "Europe/Bratislava",
@@ -57,7 +85,11 @@ function OdoslaneUpomienky() {
     r.invoice_id ? { to: "/faktury/$id", params: { id: r.invoice_id } } : null;
   const [companyId, setCompanyId] = useState<string | null>(null);
   useEffect(() => setCompanyId(getActiveCompanyId()), []);
-  const lf = useListFilters({ pageSizeKey: "upomienky" });
+  // Predvolené = poradie z dotazu (najnovšie hore), aby hlavička ukázala šípku.
+  const lf = useListFilters({
+    pageSizeKey: "upomienky",
+    defaultSort: { column: "sent_at", ascending: false },
+  });
   const { od, do: doDna } = lf.rozsah("obdobie");
   const stav = lf.filter("stav") as "" | "sent" | "failed";
   const sposob = lf.filter("sposob") as "" | "auto" | "manual";
@@ -101,13 +133,15 @@ function OdoslaneUpomienky() {
     () => filtrujUpomienky(vsetky, { od, do: doDna, klient, stav, sposob, q: lf.q }),
     [vsetky, od, doDna, klient, stav, sposob, lf.q],
   );
+  // Celý vyfiltrovaný zoznam sa zoradí skôr, než ho stránkovanie nakrája.
+  const zoradene = useTriedenieZoznamu(zobrazene, lf, TRIEDENIE_UPOMIENOK);
   const suhrn = useMemo(() => suhrnUpomienok(zobrazene), [zobrazene]);
   const skupiny = useMemo(
     () => (podlaKlientov ? podlaKlienta(zobrazene) : []),
     [podlaKlientov, zobrazene],
   );
   const klienti = useMemo(() => moznostiKlientov(vsetky), [vsetky]);
-  const { viditelne, zarazkaRiadok, zarazka, stranky } = useStrankovanie(zobrazene, lf, {
+  const { viditelne, zarazkaRiadok, zarazka, stranky } = useStrankovanie(zoradene, lf, {
     reset: [od, doDna, klient, stav, sposob, lf.q],
   });
   const [rozbalene, setRozbalene] = useState<Record<string, boolean>>({});
@@ -123,7 +157,7 @@ function OdoslaneUpomienky() {
     void stiahniExcel(`odoslane-upomienky-${new Date().toISOString().slice(0, 10)}.xlsx`, [
       {
         nazov: t("Upomienky"),
-        data: tabulka(zobrazene, [
+        data: tabulka(zoradene, [
           { nazov: t("Dátum a čas"), hodnota: (r) => casOdoslania(r.sent_at) },
           { nazov: t("Klient"), hodnota: (r) => nazovKlienta(r) },
           { nazov: t("E-mail"), hodnota: (r) => r.email_to },
@@ -189,19 +223,33 @@ function OdoslaneUpomienky() {
     );
   }
 
-  const hlavicka = (sKlientom = true) => (
-    <thead className="whitespace-nowrap bg-muted/40 text-left text-xs font-semibold text-muted-foreground">
-      <tr>
-        <th className="p-3">{t("Dátum a čas")}</th>
-        {sKlientom && <th className="p-3">{t("Klient")}</th>}
-        <th className="p-3">{t("E-mail")}</th>
-        <th className="p-3">{t("Faktúra")}</th>
-        <th className="p-3">{t("Stupeň")}</th>
-        <th className="p-3">{t("Spôsob")}</th>
-        <th className="p-3">{t("Stav")}</th>
-      </tr>
-    </thead>
-  );
+  /*
+    Pohľad „Podľa klienta“ radí upomienky v skupine vždy od najnovšej
+    (`podlaKlienta`), hlavičky v skupinách teda netriedia — šípka by klamala.
+  */
+  const hlavicka = (sKlientom = true, triedena = true) => {
+    const th = (stlpec: string, text: string) =>
+      triedena ? (
+        <TriedenaHlavicka lf={lf} stlpec={stlpec} className="p-3">
+          {text}
+        </TriedenaHlavicka>
+      ) : (
+        <th className="p-3">{text}</th>
+      );
+    return (
+      <thead className="whitespace-nowrap bg-muted/40 text-left text-xs font-semibold text-muted-foreground">
+        <tr>
+          {th("sent_at", t("Dátum a čas"))}
+          {sKlientom && th("klient", t("Klient"))}
+          <th className="p-3">{t("E-mail")}</th>
+          {th("invoice_number", t("Faktúra"))}
+          {th("reminder_number", t("Stupeň"))}
+          <th className="p-3">{t("Spôsob")}</th>
+          {th("status", t("Stav"))}
+        </tr>
+      </thead>
+    );
+  };
 
   const prazdne = q.isLoading
     ? t("Načítavam…")
@@ -267,6 +315,7 @@ function OdoslaneUpomienky() {
         <DocumentListToolbar
           lf={lf}
           searchPlaceholder="Hľadať klienta, e-mail, číslo faktúry…"
+          sortColumns={STLPCE_TRIEDENIA_UPOMIENOK}
           filters={[
             { key: "obdobie", label: "Obdobie", type: "dateRange" },
             {
@@ -355,7 +404,7 @@ function OdoslaneUpomienky() {
                   {otvorena && (
                     <div className="overflow-x-auto border-t border-border">
                       <table className="w-full text-sm">
-                        {hlavicka(false)}
+                        {hlavicka(false, false)}
                         <tbody className="divide-y divide-border">
                           {s.riadky.map((r) => riadokTabulky(r, false))}
                         </tbody>

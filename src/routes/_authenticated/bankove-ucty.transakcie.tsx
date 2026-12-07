@@ -17,7 +17,11 @@ import { RefreshCw, Link2, Unlink } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { zrusParovanie } from "@/lib/faktero/parovanie.functions";
 import { usePagedLogs } from "@/hooks/usePagedLogs";
-import { EmptyState, ListFooter, LogsToolbar } from "@/components/faktero/ListControls";
+import { EmptyState, ListFooter, LogsToolbar, SortSelect } from "@/components/faktero/ListControls";
+import { useListFilters, zoznamSearch, type ListSearch } from "@/hooks/useListFilters";
+import { TriedenaHlavicka } from "@/components/faktero/TriedenaHlavicka";
+import { doplnMoznostiTriedenia, type StlpecTriedenia } from "@/components/faktero/DocumentListToolbar";
+import type { MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
 import { Landmark } from "lucide-react";
 import { formatovacMeny, formatujCislo } from "@/lib/faktero/mena";
 import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
@@ -39,11 +43,34 @@ export const Route = createFileRoute("/_authenticated/bankove-ucty/transakcie")(
   head: ({ match }) => ({
     meta: [{ title: preloz(match.context.jazyk ?? "sk", "Bankové transakcie — Faktero") }],
   }),
-  validateSearch: (s: Record<string, unknown>): { account?: string } => ({
+  validateSearch: (s: Record<string, unknown>): ListSearch & { account?: string } => ({
+    ...zoznamSearch(s),
     account: typeof s.account === "string" ? s.account : undefined,
   }),
   component: TxPage,
 });
+
+/**
+ * Stĺpce triediteľné hlavičkou (FAK-690). Pohyby sa stránkujú v databáze,
+ * poradie teda ide do dotazu (`usePagedLogs` s `triedenie`). Pri protistrane a
+ * VS sa v rámci rovnakej hodnoty dotriedi dátumom. Suma je so znamienkom —
+ * zostupne sú navrchu najväčšie príjmy, na konci najväčšie výdavky. Popis
+ * (voľný text banky), párovanie (stav poskladaný z viacerých stĺpcov) a účet
+ * (id účtu, nie to, čo bunka ukazuje) netriedime.
+ */
+const TRIEDENIE_POHYBOV: MapaTriedenia = {
+  booking_date: {},
+  counterparty: { aj: ["booking_date"] },
+  variable_symbol: { aj: ["booking_date"] },
+  amount: {},
+};
+const STLPCE_TRIEDENIA_POHYBOV: StlpecTriedenia[] = [
+  { column: "booking_date", label: "Dátum" },
+  { column: "counterparty", label: "Protistrana" },
+  { column: "variable_symbol", label: "VS" },
+  { column: "amount", label: "Suma" },
+];
+const PREDVOLENE_ZORADENIE_POHYBOV = { column: "booking_date", ascending: false };
 
 const NAZVY_BANK: Record<string, string> = {
   tatrabanka: "Tatra banky",
@@ -92,6 +119,11 @@ function TxPage() {
   const sync = useServerFn(syncBankTransactions);
   const nacitajSumy = useServerFn(sumyTransakcii);
   const zrus = useServerFn(zrusParovanie);
+  // Z adresy sa tu berie len zoradenie (`?sort=`); filtre a strana ostávajú v stave stránky.
+  const lf = useListFilters({
+    pageSizeKey: "bank_transactions",
+    defaultSort: PREDVOLENE_ZORADENIE_POHYBOV,
+  });
   const [accounts, setAccounts] = useState<any[]>([]);
   const [providers, setProviders] = useState<string[] | null>(null);
   const [selected, setSelected] = useState<string | undefined>(search.account);
@@ -142,7 +174,8 @@ function TxPage() {
     dateColumn: "booking_date",
     dateFrom: dateFrom || null,
     dateTo: dateTo || null,
-    orderBy: { column: "booking_date", ascending: false },
+    orderBy: lf.sort ?? PREDVOLENE_ZORADENIE_POHYBOV,
+    triedenie: TRIEDENIE_POHYBOV,
     pageSizeKey: "bank_transactions",
   });
 
@@ -330,7 +363,8 @@ function TxPage() {
             setVybavenie("");
             // „Vyčistiť“ zruší aj zvolený účet, vrátane ?account z karty účtu.
             setSelected(undefined);
-            if (search.account) navigate({ search: {}, replace: true });
+            // Zoradenie nie je filter — ostáva.
+            if (search.account) navigate({ search: { sort: search.sort }, replace: true });
           }}
           right={
             <div className="flex flex-wrap gap-2">
@@ -400,19 +434,39 @@ function TxPage() {
           okolo tabuľky, prázdneho stavu a stránkovania ostáva len od `sm` vyššie —
           karty majú vlastný.
         */}
+        {/* Na telefóne sú karty bez hlavičiek — zoradenie sa vyberá tu. */}
+        <SortSelect
+          className="mt-4 sm:hidden"
+          moznosti={doplnMoznostiTriedenia([], STLPCE_TRIEDENIA_POHYBOV, t)}
+          hodnota={lf.sort ?? PREDVOLENE_ZORADENIE_POHYBOV}
+          onChange={(z) => lf.setSort(z)}
+        />
         <div className="mt-4 sm:overflow-x-auto sm:rounded-xl sm:border sm:border-border sm:bg-card">
           {(() => {
             const tabulka = (
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-left text-xs font-semibold text-muted-foreground">
                   <tr>
-                    <th className="whitespace-nowrap px-3 py-2">{t("Dátum")}</th>
+                    <TriedenaHlavicka lf={lf} stlpec="booking_date" className="whitespace-nowrap px-3 py-2">
+                      {t("Dátum")}
+                    </TriedenaHlavicka>
                     {!selected && <th className="whitespace-nowrap px-3 py-2">{t("Účet")}</th>}
-                    <th className="whitespace-nowrap px-3 py-2">{t("Protistrana")}</th>
-                    <th className="whitespace-nowrap px-3 py-2">{t("VS")}</th>
+                    <TriedenaHlavicka lf={lf} stlpec="counterparty" className="whitespace-nowrap px-3 py-2">
+                      {t("Protistrana")}
+                    </TriedenaHlavicka>
+                    <TriedenaHlavicka lf={lf} stlpec="variable_symbol" className="whitespace-nowrap px-3 py-2">
+                      {t("VS")}
+                    </TriedenaHlavicka>
                     <th className="whitespace-nowrap px-3 py-2">{t("Popis")}</th>
                     <th className="whitespace-nowrap px-3 py-2">{t("Párovanie")}</th>
-                    <th className="whitespace-nowrap px-3 py-2 text-right">{t("Suma")}</th>
+                    <TriedenaHlavicka
+                      lf={lf}
+                      stlpec="amount"
+                      className="whitespace-nowrap px-3 py-2 text-right"
+                      zarovnanie="right"
+                    >
+                      {t("Suma")}
+                    </TriedenaHlavicka>
                   </tr>
                 </thead>
                 <tbody>

@@ -5,6 +5,7 @@ import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { useStoredPageSize } from "@/components/faktero/ListControls";
 import type { ListFilters } from "@/hooks/useListFilters";
 import { obnovZKosa } from "@/lib/faktero/obnova-z-kosa";
+import { zoradDotaz, type MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
 
 type SoftDeletable = "invoices" | "quotes" | "recurring_invoices" | "customers" | "products";
 
@@ -36,6 +37,11 @@ export type PagedListOptions = {
    * si tu povie, čo potrebuje (menšia stránka, rýchlejšie spracovanie).
    */
   stlpce?: string;
+  /**
+   * Triediteľné stĺpce (hlavičky tabuľky, FAK-690) — ďalšie stĺpce na
+   * dotriedenie. Radí vždy databáza, takže poradie platí naprieč stranami.
+   */
+  triedenie?: MapaTriedenia;
 };
 
 /** Zapamätané zoradenie zoznamu — nech si to klient nemusí prestavovať zakaždým. */
@@ -72,6 +78,7 @@ export function usePagedList({
   filterKey,
   riadenie,
   stlpce = "*",
+  triedenie,
 }: PagedListOptions) {
   const [pageSize, setPageSize] = useStoredPageSize(pageSizeKey ?? resource);
   const vychodzieZoradenie = orderBy ?? { column: "created_at", ascending: false };
@@ -171,10 +178,9 @@ export function usePagedList({
       const to = from + pageSizeV - 1;
       let q = zostavDotaz(cid, stlpce, true);
       // Prázdne hodnoty (napr. faktúra bez dátumu dodania) vždy na koniec.
-      q = q.order(sortV.column, { ascending: !!sortV.ascending, nullsFirst: false });
-      // Druhé kritérium drží poradie stabilné, keď má viac dokladov rovnaký
-      // dátum — pri importe majú všetky rovnaký `created_at` až na mikrosekundy.
-      if (sortV.column !== "created_at") q = q.order("created_at", { ascending: false });
+      // Dotriedenie `created_at` a `id` drží poradie stabilné, keď má viac
+      // dokladov rovnakú hodnotu — inak by riadky preskakovali medzi stranami.
+      q = zoradDotaz(q, sortV, triedenie);
       q = q.range(from, to);
       const { data, error, count } = await q;
       if (cancelled) return;

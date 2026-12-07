@@ -91,7 +91,8 @@ export function useListFilters(
   );
 
   const filters = useMemo(() => search.f ?? {}, [search.f]);
-  const sort = klucNaZoradenie(search.sort) ?? opts.defaultSort ?? null;
+  const sortZAdresy = klucNaZoradenie(search.sort);
+  const sort = sortZAdresy ?? opts.defaultSort ?? null;
   const size = search.size ?? ulozenaVelkost;
 
   const setFilter = useCallback(
@@ -121,8 +122,13 @@ export function useListFilters(
   return {
     q: search.q ?? "",
     setQ: (q: string) => zapis({ q: q || undefined }),
+    /** Platné zoradenie — z adresy, inak predvolené zoznamu (`null` = poradie z databázy). */
     sort,
-    setSort: (z: Zoradenie) => zapis({ sort: zoradenieNaKluc(z) }),
+    /** Zoradenie zvolené používateľom (hlavička alebo výber); `null` = predvolené. */
+    sortZAdresy,
+    predvoleneZoradenie: opts.defaultSort ?? null,
+    /** `null` vráti predvolené zoradenie (parameter z adresy zmizne). */
+    setSort: (z: Zoradenie | null) => zapis({ sort: z ? zoradenieNaKluc(z) : undefined }),
     page: search.page ?? 1,
     setPage: (p: number) => zapis({ page: p > 1 ? p : undefined }),
     size,

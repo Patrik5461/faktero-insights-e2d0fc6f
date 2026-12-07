@@ -45,7 +45,9 @@ import { toast } from "sonner";
 import { potvrd, zadaj } from "@/lib/potvrdenie";
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
 import { formatujMenu } from "@/lib/faktero/mena";
-import { DocumentListToolbar } from "@/components/faktero/DocumentListToolbar";
+import { DocumentListToolbar, type StlpecTriedenia } from "@/components/faktero/DocumentListToolbar";
+import { TriedenaHlavicka, useTriedenieZoznamu } from "@/components/faktero/TriedenaHlavicka";
+import { cisloAleboNic, type MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
 import { filterExportu, filterObdobia, filterPlatby } from "@/lib/faktero/filtre-dokladov";
 import { hraniceMesiacaBlockov } from "@/lib/faktero/doklad-filtre-zoznamu";
 
@@ -78,6 +80,29 @@ export const Route = createFileRoute("/_authenticated/ostatne-doklady/")({
   component: OstatneDokladyPage,
 });
 
+/*
+  Triedenie hlavičkou (FAK-690). Zoznam sa načíta celý (`zoznamOstatnychFn`),
+  radí sa v prehliadači; predvolené je poradie dotazu — doručené zostupne.
+  „Odosielateľ a predmet“ sa radí podľa odosielateľa (`sender`), „Lehota“ je
+  `due_date`, „Stav“ kód `status` (nespracovaný / spracovaný / exportovaný).
+*/
+const TRIEDENIE_OSTATNYCH: MapaTriedenia = {
+  received_date: {},
+  sender: {},
+  amount: { hodnota: (r) => cisloAleboNic(r.amount) },
+  due_date: {},
+  // Podľa priebehu (nespracovaný → spracovaný → exportovaný), nie abecedy kódov.
+  status: { hodnota: (r) => PORADIE_STAVU[r.status] ?? null },
+};
+const PORADIE_STAVU: Record<string, number> = { new: 0, processed: 1, exported: 2 };
+const STLPCE_TRIEDENIA_OSTATNYCH: StlpecTriedenia[] = [
+  { column: "received_date", label: "Doručené" },
+  { column: "sender", label: "Odosielateľ a predmet" },
+  { column: "amount", label: "Suma" },
+  { column: "due_date", label: "Lehota" },
+  { column: "status", label: "Stav" },
+];
+
 /** Tón stavového odznaku (redizajn webu) — texty ostávajú zo `STAV_DOKLADU_NAZOV`. */
 const STAV_TON: Record<string, TonStavu> = {
   new: "pozor",
@@ -102,7 +127,10 @@ function OstatneDokladyPage() {
   /** Nespracované zo všetkých mesiacov — nič nesmie ostať schované. */
   const bezMesiaca = zalozka === "nespracovane";
 
-  const lf = useListFilters({ pageSizeKey: "ostatne-doklady" });
+  const lf = useListFilters({
+    pageSizeKey: "ostatne-doklady",
+    defaultSort: { column: "received_date", ascending: false },
+  });
   /*
     Filter Obdobie (jednotný s ostatnými zoznamami) — ide priamo do dotazu,
     podľa dátumu doručenia alebo nahratia. Starý výber mesiaca (`f.mesiac`)
@@ -187,7 +215,9 @@ function OstatneDokladyPage() {
       }),
   );
   // Kreslí sa len jedna strana; výber, hromadné akcie a export pracujú so všetkými zobrazenými.
-  const strankovanie = useStrankovanie(zobrazene, lf, { reset: zalozka });
+  // Zoradí sa celý vyfiltrovaný zoznam, až potom sa krája na strany.
+  const zoradene = useTriedenieZoznamu(zobrazene, lf, TRIEDENIE_OSTATNYCH);
+  const strankovanie = useStrankovanie(zoradene, lf, { reset: zalozka });
   async function doPriecinka() {
     const nazov = await zadaj(t("Do ktorého priečinka?\nPrázdne = bez priečinka."), {
       predvolene: priecinok && priecinok !== "__bez" ? priecinok : "",
@@ -538,6 +568,7 @@ function OstatneDokladyPage() {
         <DocumentListToolbar
           lf={lf}
           searchPlaceholder="Odosielateľ, predmet, suma…"
+          sortColumns={STLPCE_TRIEDENIA_OSTATNYCH}
           filters={[
             // Jednotné poradie (filtre-dokladov.ts). Stav riešia záložky;
             // zaúčtovanie ani spôsob úhrady iné doklady nemajú.
@@ -783,12 +814,12 @@ function OstatneDokladyPage() {
                           />
                           <span className="sr-only">{t("Výber")}</span>
                         </th>
-                        <th className="px-3 py-2 text-left">{t("Doručené")}</th>
+                        <TriedenaHlavicka lf={lf} stlpec="received_date" className="px-3 py-2 text-left">{t("Doručené")}</TriedenaHlavicka>
                         <th className="px-3 py-2 text-left">{t("Druh")}</th>
-                        <th className="px-3 py-2 text-left">{t("Odosielateľ a predmet")}</th>
-                        <th className="px-3 py-2 text-right">{t("Suma")}</th>
-                        <th className="px-3 py-2 text-left">{t("Lehota")}</th>
-                        <th className="px-3 py-2 text-left">{t("Stav")}</th>
+                        <TriedenaHlavicka lf={lf} stlpec="sender" className="px-3 py-2 text-left">{t("Odosielateľ a predmet")}</TriedenaHlavicka>
+                        <TriedenaHlavicka lf={lf} stlpec="amount" className="px-3 py-2 text-right" zarovnanie="right">{t("Suma")}</TriedenaHlavicka>
+                        <TriedenaHlavicka lf={lf} stlpec="due_date" className="px-3 py-2 text-left">{t("Lehota")}</TriedenaHlavicka>
+                        <TriedenaHlavicka lf={lf} stlpec="status" className="px-3 py-2 text-left">{t("Stav")}</TriedenaHlavicka>
                         <th className="px-3 py-2"><span className="sr-only">{t("Akcie")}</span></th>
                       </tr>
                     </thead>

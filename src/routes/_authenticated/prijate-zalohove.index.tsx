@@ -32,7 +32,9 @@ import { vsetkyRiadky } from "@/lib/faktero/strankovanie";
 import { textChybyZapisu, zapisOverene } from "@/lib/faktero/over-zapis";
 import { NahratDoklad } from "@/components/faktero/NahratDoklad";
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
-import { DocumentListToolbar } from "@/components/faktero/DocumentListToolbar";
+import { DocumentListToolbar, type StlpecTriedenia } from "@/components/faktero/DocumentListToolbar";
+import { TriedenaHlavicka, useTriedenieZoznamu } from "@/components/faktero/TriedenaHlavicka";
+import { cisloAleboNic, type MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
 import { useListFilters, zoznamSearch } from "@/hooks/useListFilters";
 import { useStrankovanie } from "@/hooks/useStrankovanie";
 import { useCiselnikyDokladov } from "@/hooks/useCiselnikyDokladov";
@@ -62,6 +64,22 @@ export const Route = createFileRoute("/_authenticated/prijate-zalohove/")({
   validateSearch: (s: Record<string, unknown>) => ({ ...zoznamSearch(s) }),
   component: PrijateZalohovePage,
 });
+
+/*
+  Triedenie hlavičkou (FAK-690). Zoznam je načítaný celý, radí sa v prehliadači
+  pred stránkovaním. Stav nie je `status` z databázy, ale to, čo ukazuje odznak
+  (zúčtovaná > zaplatená > čaká) — triedi sa teda podľa neho, inak by poradie
+  nesedelo s tým, čo človek vidí.
+*/
+const PORADIE_STAVU = { caka: 0, zaplatena: 1, zuctovana: 2 } as const;
+const STLPCE_TRIEDENIA: StlpecTriedenia[] = [
+  { column: "invoice_number", label: "Číslo" },
+  { column: "supplier_name", label: "Dodávateľ" },
+  { column: "issue_date", label: "Vystavená" },
+  { column: "due_date", label: "Splatnosť" },
+  { column: "amount_total", label: "Suma" },
+  { column: "status", label: "Stav" },
+];
 
 type Riadok = {
   id: string;
@@ -104,7 +122,11 @@ function PrijateZalohovePage() {
   const [loading, setLoading] = useState(true);
   const [mazane, setMazane] = useState<Riadok | null>(null);
   // Hľadanie a filtre sú v adrese; zoznam sa načíta celý a filtruje sa tu.
-  const lf = useListFilters({ pageSizeKey: "prijate-zalohove" });
+  // Predvolené zoradenie = poradie z dotazu (šípka pri „Vystavená“).
+  const lf = useListFilters({
+    pageSizeKey: "prijate-zalohove",
+    defaultSort: { column: "issue_date", ascending: false },
+  });
   // Vymazané zálohy (deleted_at) — len na požiadanie, s tlačidlom Obnoviť.
   const ajVymazane = lf.zapnute("vymazane");
   // Obdobie, export a úhrada idú do dotazu (strop 1 000 riadkov na požiadavku);
@@ -216,8 +238,21 @@ function PrijateZalohovePage() {
     [rows, zuctovane, hladane, stav, platbaFilter, platby.uhrady, platby.podlaDokladu],
   );
 
+  const stavZalohy = (r: Riadok) =>
+    PORADIE_STAVU[zuctovane[r.id] ? "zuctovana" : r.payment_date ? "zaplatena" : "caka"];
+  const triedenie: MapaTriedenia<Riadok> = {
+    invoice_number: {},
+    supplier_name: {},
+    issue_date: {},
+    due_date: {},
+    amount_total: { hodnota: (r) => cisloAleboNic(r.amount_total) },
+    status: { hodnota: stavZalohy },
+  };
+  // Zoradí sa celý vyfiltrovaný zoznam, až potom sa krája na strany.
+  const zoradene = useTriedenieZoznamu(zobrazene, lf, triedenie, [zuctovane]);
+
   // Kreslí sa len jedna strana; súčty, výber a export pracujú so všetkými zobrazenými.
-  const strankovanie = useStrankovanie(zobrazene, lf);
+  const strankovanie = useStrankovanie(zoradene, lf);
 
   // Po menách — CZK ani USD sa k eurám nepripočítajú (AB-09); storno a
   // zúčtované zálohy nie sú dlh (AB-10).
@@ -440,7 +475,7 @@ function PrijateZalohovePage() {
     <>
       <NahladDokladuOkno
         okno={okno}
-        idcka={zobrazene.filter((r) => r.file_path).map((r) => r.id)}
+        idcka={zoradene.filter((r) => r.file_path).map((r) => r.id)}
         nacitaj={async (id) => {
           const r = rows.find((x) => x.id === id);
           if (!r?.file_path) return null;
@@ -504,6 +539,7 @@ function PrijateZalohovePage() {
               filterUhrady(),
               filterVymazanych(),
             ]}
+            sortColumns={STLPCE_TRIEDENIA}
           />
           {vybraneRiadky.length > 0 && !ajVymazane && getActiveCompanyId() ? (
             <div
@@ -597,12 +633,12 @@ function PrijateZalohovePage() {
                             />
                           </th>
                         ) : null}
-                        <th className="p-3">{t("Číslo")}</th>
-                        <th className="p-3">{t("Dodávateľ")}</th>
-                        <th className="p-3">{t("Vystavená")}</th>
-                        <th className="p-3">{t("Splatnosť")}</th>
-                        <th className="p-3 text-right">{t("Suma")}</th>
-                        <th className="p-3">{t("Stav")}</th>
+                        <TriedenaHlavicka lf={lf} stlpec="invoice_number" className="p-3">{t("Číslo")}</TriedenaHlavicka>
+                        <TriedenaHlavicka lf={lf} stlpec="supplier_name" className="p-3">{t("Dodávateľ")}</TriedenaHlavicka>
+                        <TriedenaHlavicka lf={lf} stlpec="issue_date" className="p-3">{t("Vystavená")}</TriedenaHlavicka>
+                        <TriedenaHlavicka lf={lf} stlpec="due_date" className="p-3">{t("Splatnosť")}</TriedenaHlavicka>
+                        <TriedenaHlavicka lf={lf} stlpec="amount_total" className="p-3 text-right" zarovnanie="right">{t("Suma")}</TriedenaHlavicka>
+                        <TriedenaHlavicka lf={lf} stlpec="status" className="p-3">{t("Stav")}</TriedenaHlavicka>
                         <th className="p-3"><span className="sr-only">{t("Akcie")}</span></th>
                       </tr>
                     </thead>

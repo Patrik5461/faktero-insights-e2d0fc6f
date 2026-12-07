@@ -9,7 +9,9 @@ import { Plus, Trash2, RotateCcw, Hash } from "lucide-react";
 import { toast } from "sonner";
 import { usePagedList } from "@/hooks/usePagedList";
 import { ListPagination, ConfirmDialog, BulkBar } from "@/components/faktero/ListControls";
-import { DocumentListToolbar, HlavickaViac } from "@/components/faktero/DocumentListToolbar";
+import { DocumentListToolbar, HlavickaViac, type StlpecTriedenia } from "@/components/faktero/DocumentListToolbar";
+import { TriedenaHlavicka } from "@/components/faktero/TriedenaHlavicka";
+import type { MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
 import { useListFilters, zoznamSearch } from "@/hooks/useListFilters";
 import { filtrujObdobie } from "@/lib/faktero/obdobie-filter";
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
@@ -41,6 +43,27 @@ const TON_PONUKY: Record<string, TonStavu> = {
   converted: "uspech",
 };
 
+/**
+ * Stĺpce triediteľné hlavičkou tabuľky (FAK-690). Radí databáza (stránkovaný
+ * zoznam), stav podľa kódu `status`.
+ */
+const TRIEDENIE_PONUK: MapaTriedenia = {
+  quote_number: {},
+  customer_name: { aj: ["issue_date"] },
+  issue_date: {},
+  valid_until: {},
+  total: {},
+  status: { aj: ["issue_date"] },
+};
+const STLPCE_TRIEDENIA_PONUK: StlpecTriedenia[] = [
+  { column: "quote_number", label: "Číslo" },
+  { column: "customer_name", label: "Odberateľ" },
+  { column: "issue_date", label: "Vystavená" },
+  { column: "valid_until", label: "Platnosť do" },
+  { column: "total", label: "Suma" },
+  { column: "status", label: "Stav" },
+];
+
 function QuotesPage() {
   const { t } = useT();
   // Hľadanie, filtre, strana a počet na stranu sú v adrese.
@@ -69,6 +92,7 @@ function QuotesPage() {
     orderBy: { column: "issue_date", ascending: false },
     upravDotaz,
     riadenie: lf,
+    triedenie: TRIEDENIE_PONUK,
     filterKey: `${podla}|${obdobieOd}|${obdobieDo}`,
   });
   // „Zobraziť vymazané“ je filter v adrese, kôš však prepína zoznam.
@@ -134,6 +158,7 @@ function QuotesPage() {
         <DocumentListToolbar
           lf={lf}
           searchPlaceholder="Hľadať číslo, odberateľa…"
+          sortColumns={STLPCE_TRIEDENIA_PONUK}
           filters={[
             {
               key: "obdobie",
@@ -225,12 +250,12 @@ function QuotesPage() {
                       />
                       <span className="sr-only">{t("Výber")}</span>
                     </th>
-                    <th className="p-3">{t("Číslo")}</th>
-                    <th className="p-3">{t("Odberateľ")}</th>
-                    <th className="p-3">{t("Vystavená")}</th>
-                    <th className="p-3">{t("Platnosť do")}</th>
-                    <th className="p-3 text-right">{t("Suma")}</th>
-                    <th className="p-3">{t("Stav")}</th>
+                    <TriedenaHlavicka lf={lf} stlpec="quote_number" className="p-3">{t("Číslo")}</TriedenaHlavicka>
+                    <TriedenaHlavicka lf={lf} stlpec="customer_name" className="p-3">{t("Odberateľ")}</TriedenaHlavicka>
+                    <TriedenaHlavicka lf={lf} stlpec="issue_date" className="p-3">{t("Vystavená")}</TriedenaHlavicka>
+                    <TriedenaHlavicka lf={lf} stlpec="valid_until" className="p-3">{t("Platnosť do")}</TriedenaHlavicka>
+                    <TriedenaHlavicka lf={lf} stlpec="total" className="p-3 text-right" zarovnanie="right">{t("Suma")}</TriedenaHlavicka>
+                    <TriedenaHlavicka lf={lf} stlpec="status" className="p-3">{t("Stav")}</TriedenaHlavicka>
                     <th><span className="sr-only">{t("Akcie")}</span></th>
                   </tr>
                 </thead>

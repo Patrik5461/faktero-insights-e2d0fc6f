@@ -12,7 +12,9 @@ import { FileText, ExternalLink, ScanLine, SearchX } from "lucide-react";
 import { toast } from "sonner";
 import { useT } from "@/lib/i18n/useT";
 import { preloz } from "@/lib/i18n/jazyk";
-import { DocumentListToolbar } from "@/components/faktero/DocumentListToolbar";
+import { DocumentListToolbar, type StlpecTriedenia } from "@/components/faktero/DocumentListToolbar";
+import { TriedenaHlavicka, useTriedenieZoznamu } from "@/components/faktero/TriedenaHlavicka";
+import type { MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
 import { useListFilters, zoznamSearch } from "@/hooks/useListFilters";
 import { useStrankovanie } from "@/hooks/useStrankovanie";
 import { NacitavanieStav } from "@/components/faktero/web/StavyObsahu";
@@ -32,6 +34,23 @@ export const Route = createFileRoute("/_authenticated/sklad/dodacie-listy")({
   component: DeliveryNoteHistoryPage,
 });
 
+/**
+ * Triedenie hlavičkou (FAK-690). Importy sa načítajú naraz, radí sa teda
+ * v prehliadači. Dodávateľ a číslo DL nie sú stĺpce tabuľky, ležia v `metadata`
+ * záznamu — kľúč v adrese je ich meno tam. Počty položiek a pohybov ani súbor
+ * netriedime: ako poradie nič nehovoria.
+ */
+const TRIEDENIE_DODACICH_LISTOV: MapaTriedenia = {
+  created_at: {},
+  supplier: { hodnota: (r) => r.metadata?.supplier },
+  delivery_number: { hodnota: (r) => r.metadata?.delivery_number },
+};
+const STLPCE_TRIEDENIA_DODACICH_LISTOV: StlpecTriedenia[] = [
+  { column: "created_at", label: "Dátum" },
+  { column: "supplier", label: "Dodávateľ" },
+  { column: "delivery_number", label: "Číslo DL" },
+];
+
 /** Deň importu v miestnom čase — `created_at` je v UTC a po polnoci by patril včerajšku. */
 function denImportu(ts: string): string {
   const d = new Date(ts);
@@ -44,7 +63,11 @@ function DeliveryNoteHistoryPage() {
   const signFn = useServerFn(getDeliveryNoteSignedUrlFn);
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const lf = useListFilters({ pageSizeKey: "dodacie-listy-importy" });
+  const lf = useListFilters({
+    pageSizeKey: "dodacie-listy-importy",
+    // Server vracia najnovšie importy navrchu — šípka pri „Dátum“.
+    defaultSort: { column: "created_at", ascending: false },
+  });
   const klik = useKlikNaRiadok();
   const { od: obdobieOd, do: obdobieDo } = lf.rozsah("obdobie");
 
@@ -76,7 +99,9 @@ function DeliveryNoteHistoryPage() {
       }),
     [rows, hladane, obdobieOd, obdobieDo],
   );
-  const strankovanie = useStrankovanie(zobrazene, lf);
+  // Zoradiť celý výber skôr, než ho stránkovanie rozkrája na strany.
+  const zoradene = useTriedenieZoznamu(zobrazene, lf, TRIEDENIE_DODACICH_LISTOV);
+  const strankovanie = useStrankovanie(zoradene, lf);
 
   async function openDoc(path: string) {
     /*
@@ -114,6 +139,7 @@ function DeliveryNoteHistoryPage() {
           lf={lf}
           searchPlaceholder="Hľadať dodávateľa alebo číslo"
           filters={[{ key: "obdobie", label: "Obdobie", type: "dateRange" }]}
+          sortColumns={STLPCE_TRIEDENIA_DODACICH_LISTOV}
         />
         {loading ? (
           <NacitavanieStav />
@@ -179,9 +205,9 @@ function DeliveryNoteHistoryPage() {
               <table className="w-full text-sm">
                 <thead className="bg-muted/40 text-xs text-muted-foreground">
                   <tr>
-                    <th className="p-3 text-left">{t("Dátum")}</th>
-                    <th className="p-3 text-left">{t("Dodávateľ")}</th>
-                    <th className="p-3 text-left">{t("Číslo DL")}</th>
+                    <TriedenaHlavicka lf={lf} stlpec="created_at" className="p-3 text-left">{t("Dátum")}</TriedenaHlavicka>
+                    <TriedenaHlavicka lf={lf} stlpec="supplier" className="p-3 text-left">{t("Dodávateľ")}</TriedenaHlavicka>
+                    <TriedenaHlavicka lf={lf} stlpec="delivery_number" className="p-3 text-left">{t("Číslo DL")}</TriedenaHlavicka>
                     <th className="p-3 text-right">{t("Položiek")}</th>
                     <th className="p-3 text-right">{t("sklad::Pohybov")}</th>
                     <th className="p-3 text-left">{t("Dokument")}</th>

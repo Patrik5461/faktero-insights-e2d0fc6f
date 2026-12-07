@@ -13,7 +13,9 @@ import { usePagedList } from "@/hooks/usePagedList";
 import { ListPagination, ConfirmDialog, BulkBar, EmptyState } from "@/components/faktero/ListControls";
 import { NacitavanieStav } from "@/components/faktero/web/StavyObsahu";
 import { StavOdznak, type TonStavu } from "@/components/faktero/web/Stav";
-import { DocumentListToolbar, HlavickaViac } from "@/components/faktero/DocumentListToolbar";
+import { DocumentListToolbar, HlavickaViac, type StlpecTriedenia } from "@/components/faktero/DocumentListToolbar";
+import { TriedenaHlavicka } from "@/components/faktero/TriedenaHlavicka";
+import type { MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
 import { useListFilters, zoznamSearch } from "@/hooks/useListFilters";
 import { formatujMenu } from "@/lib/faktero/mena";
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
@@ -39,6 +41,27 @@ const FREQ_LABEL: Record<string, string> = {
   yearly: "Ročne",
 };
 
+/**
+ * Stĺpce triediteľné hlavičkou tabuľky (FAK-690). Radí databáza (stránkovaný
+ * zoznam). Frekvencia sa netriedi — v databáze je kód (monthly, quarterly…),
+ * jeho abecedné poradie nezodpovedá dĺžke intervalu. Stav je `active`
+ * (vzostupne najprv pozastavené).
+ */
+const TRIEDENIE_OPAKOVANYCH: MapaTriedenia = {
+  name: {},
+  customer_name: { aj: ["next_run"] },
+  next_run: {},
+  total: {},
+  active: { aj: ["next_run"] },
+};
+const STLPCE_TRIEDENIA_OPAKOVANYCH: StlpecTriedenia[] = [
+  { column: "name", label: "Názov" },
+  { column: "customer_name", label: "Odberateľ" },
+  { column: "next_run", label: "Ďalší beh" },
+  { column: "total", label: "Suma" },
+  { column: "active", label: "Stav" },
+];
+
 function RecurringList() {
   const { t } = useT();
   // Hľadanie, filtre, strana a počet na stranu sú v adrese.
@@ -62,6 +85,7 @@ function RecurringList() {
     searchColumns: ["name", "customer_name"],
     upravDotaz,
     riadenie: lf,
+    triedenie: TRIEDENIE_OPAKOVANYCH,
     filterKey: `${behOd}|${behDo}`,
   });
   // „Zobraziť vymazané“ je filter v adrese, kôš však prepína zoznam.
@@ -157,6 +181,7 @@ function RecurringList() {
         <DocumentListToolbar
           lf={lf}
           searchPlaceholder="Hľadať názov, odberateľa…"
+          sortColumns={STLPCE_TRIEDENIA_OPAKOVANYCH}
           filters={[
             { key: "beh", label: "Ďalší beh", type: "dateRange" },
             { key: "vymazane", label: "Zobraziť vymazané", type: "checkbox" },
@@ -215,12 +240,12 @@ function RecurringList() {
                         />
                         <span className="sr-only">{t("Výber")}</span>
                       </th>
-                      <th className="p-3">{t("Názov")}</th>
-                      <th className="p-3">{t("Odberateľ")}</th>
+                      <TriedenaHlavicka lf={lf} stlpec="name" className="p-3">{t("Názov")}</TriedenaHlavicka>
+                      <TriedenaHlavicka lf={lf} stlpec="customer_name" className="p-3">{t("Odberateľ")}</TriedenaHlavicka>
                       <th className="p-3">{t("Frekvencia")}</th>
-                      <th className="p-3">{t("Ďalší beh")}</th>
-                      <th className="p-3 text-right">{t("Suma")}</th>
-                      <th className="p-3">{t("Stav")}</th>
+                      <TriedenaHlavicka lf={lf} stlpec="next_run" className="p-3">{t("Ďalší beh")}</TriedenaHlavicka>
+                      <TriedenaHlavicka lf={lf} stlpec="total" className="p-3 text-right" zarovnanie="right">{t("Suma")}</TriedenaHlavicka>
+                      <TriedenaHlavicka lf={lf} stlpec="active" className="p-3">{t("Stav")}</TriedenaHlavicka>
                       <th className="p-3"><span className="sr-only">{t("Akcie")}</span></th>
                     </tr>
                   </thead>

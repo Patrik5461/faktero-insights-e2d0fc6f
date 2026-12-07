@@ -8,6 +8,11 @@ import { useListFilters } from "@/hooks/useListFilters";
 import { useStrankovanie } from "@/hooks/useStrankovanie";
 import { ResponsiveTable, MobileListCard } from "@/components/faktero/ResponsiveTable";
 import { TabulkaZoznamu } from "@/components/faktero/TabulkaZoznamu";
+import { TriedenaHlavicka, useTriedenieZoznamu } from "@/components/faktero/TriedenaHlavicka";
+import { doplnMoznostiTriedenia, type StlpecTriedenia } from "@/components/faktero/DocumentListToolbar";
+import { SortSelect } from "@/components/faktero/ListControls";
+import { vsetkyRiadky } from "@/lib/faktero/strankovanie";
+import { cisloAleboNic, type MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
 import { KlikatelnyRiadok } from "@/components/faktero/KlikatelnyRiadok";
 import { OdovzdaneIkona } from "@/components/faktero/OdovzdaneIkona";
 import { StavOdznak, type TonStavu } from "@/components/faktero/web/Stav";
@@ -24,6 +29,33 @@ import {
 
 const STLPCE =
   "id,invoice_number,supplier_name,supplier_ico,issue_date,datum_dph,due_date,amount_total,currency,status,type,opravuje_cislo,exported_at";
+
+/*
+  Triedenie hlavičkou (FAK-690). Zoznam je načítaný celý, radí sa v prehliadači
+  pred stránkovaním. Suma podľa toho, čo sa ukazuje (dobropis kladne), nie podľa
+  zápornej hodnoty v databáze — inak by „vzostupne“ dalo najväčšie dobropisy prvé.
+  Stav podľa textu odznaku, ktorý človek vidí.
+*/
+const PREDVOLENE_ZORADENIE = { column: "issue_date", ascending: false };
+const TRIEDENIE: MapaTriedenia = {
+  invoice_number: {},
+  supplier_name: {},
+  opravuje_cislo: {},
+  issue_date: {},
+  due_date: {},
+  amount_total: { hodnota: (r) => cisloAleboNic(sumaPrijatehoDobropisu(r)) },
+  // Podľa zobrazeného názvu stavu, nie podľa kódu (booked/paid…).
+  status: { hodnota: (r) => STAV[r.status]?.[0] ?? r.status },
+};
+const STLPCE_TRIEDENIA: StlpecTriedenia[] = [
+  { column: "invoice_number", label: "Číslo" },
+  { column: "supplier_name", label: "Dodávateľ" },
+  { column: "opravuje_cislo", label: "Opravuje faktúru" },
+  { column: "issue_date", label: "Vystavená" },
+  { column: "due_date", label: "Splatnosť" },
+  { column: "amount_total", label: "Suma" },
+  { column: "status", label: "Stav" },
+];
 
 // Stavy prijatej faktúry — rovnaké texty a tóny ako v zozname Prijatých faktúr.
 const STAV: Record<string, [string, TonStavu]> = {
@@ -75,7 +107,7 @@ export function KartyDobropisov({ smer }: { smer: unknown }) {
 /** Prijaté dobropisy — len pohľad, detail je v Prijatých faktúrach. */
 export function PrijateDobropisy() {
   const { t } = useT();
-  const lf = useListFilters({ pageSizeKey: "prijate-dobropisy" });
+  const lf = useListFilters({ pageSizeKey: "prijate-dobropisy", defaultSort: PREDVOLENE_ZORADENIE });
   const [riadky, setRiadky] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [chyba, setChyba] = useState<string | null>(null);
@@ -90,19 +122,28 @@ export function PrijateDobropisy() {
     let zrusene = false;
     setLoading(true);
     void (async () => {
-      const { data, error } = await (supabase as any)
-        .from("purchase_invoices")
-        .select(STLPCE)
-        .eq("company_id", cid)
-        .is("deleted_at", null)
-        .not("type", "in", TYPY_MIMO_DOBROPISU)
-        .or(OR_PRIJATY_DOBROPIS)
-        .order("issue_date", { ascending: false })
-        .limit(1000);
+      // Celý zoznam po tisícke — triedenie hlavičkou radí v prehliadači, so
+      // stropom 1 000 by „najstaršie“ ukázalo len najstaršie z posledných tisíc.
+      let data: any[] = [];
+      try {
+        data = await vsetkyRiadky<any>((od, po) =>
+          (supabase as any)
+            .from("purchase_invoices")
+            .select(STLPCE)
+            .eq("company_id", cid)
+            .is("deleted_at", null)
+            .not("type", "in", TYPY_MIMO_DOBROPISU)
+            .or(OR_PRIJATY_DOBROPIS)
+            .order("issue_date", { ascending: false })
+            .order("id")
+            .range(od, po),
+        );
+      } catch (e: any) {
+        if (!zrusene) setChyba(e?.message ?? String(e));
+      }
       if (zrusene) return;
-      if (error) setChyba(error.message);
       // Rovnaké pravidlo aj na klientovi — „Opravuje číslo“ zo samých medzier dobropis nerobí.
-      setRiadky(((data ?? []) as any[]).filter(jePrijatyDobropis));
+      setRiadky(data.filter(jePrijatyDobropis));
       setLoading(false);
     })();
     return () => {
@@ -111,7 +152,10 @@ export function PrijateDobropisy() {
   }, []);
 
   const najdene = useMemo(() => hladajPrijateDobropisy(riadky, lf.q), [riadky, lf.q]);
-  const str = useStrankovanie(najdene, lf, { reset: lf.q });
+  const zoradene = useTriedenieZoznamu(najdene, lf, TRIEDENIE);
+  const str = useStrankovanie(zoradene, lf, { reset: lf.q });
+  // Na mobile sú karty bez hlavičiek — tie isté stĺpce v rozbaľovacom výbere.
+  const moznostiZoradenia = doplnMoznostiTriedenia([], STLPCE_TRIEDENIA, t);
 
   const ciel = (id: string) => ({ to: "/prijate-faktury/$id", params: { id } }) as any;
 
@@ -136,6 +180,12 @@ export function PrijateDobropisy() {
           />
         </label>
       </form>
+      <SortSelect
+        className="mb-3 sm:hidden"
+        moznosti={moznostiZoradenia}
+        hodnota={lf.sort ?? PREDVOLENE_ZORADENIE}
+        onChange={(z) => lf.setSort(z)}
+      />
       <p className="mb-2 text-xs text-muted-foreground">
         {t("Prijaté dobropisy ostávajú aj v Prijatých faktúrach — tu sú len pre prehľad.")}
       </p>
@@ -164,13 +214,13 @@ export function PrijateDobropisy() {
             <table className="w-full text-sm">
               <thead className="whitespace-nowrap bg-muted/40 text-left text-xs font-semibold text-muted-foreground">
                 <tr>
-                  <th className="px-2 py-3">{t("Číslo")}</th>
-                  <th className="px-2 py-3">{t("Dodávateľ")}</th>
-                  <th className="px-2 py-3">{t("Opravuje faktúru")}</th>
-                  <th className="px-2 py-3">{t("Vystavená")}</th>
-                  <th className="px-2 py-3">{t("Splatnosť")}</th>
-                  <th className="px-2 py-3 text-right">{t("Suma")}</th>
-                  <th className="px-2 py-3">{t("Stav")}</th>
+                  <TriedenaHlavicka lf={lf} stlpec="invoice_number" className="px-2 py-3">{t("Číslo")}</TriedenaHlavicka>
+                  <TriedenaHlavicka lf={lf} stlpec="supplier_name" className="px-2 py-3">{t("Dodávateľ")}</TriedenaHlavicka>
+                  <TriedenaHlavicka lf={lf} stlpec="opravuje_cislo" className="px-2 py-3">{t("Opravuje faktúru")}</TriedenaHlavicka>
+                  <TriedenaHlavicka lf={lf} stlpec="issue_date" className="px-2 py-3">{t("Vystavená")}</TriedenaHlavicka>
+                  <TriedenaHlavicka lf={lf} stlpec="due_date" className="px-2 py-3">{t("Splatnosť")}</TriedenaHlavicka>
+                  <TriedenaHlavicka lf={lf} stlpec="amount_total" className="px-2 py-3 text-right" zarovnanie="right">{t("Suma")}</TriedenaHlavicka>
+                  <TriedenaHlavicka lf={lf} stlpec="status" className="px-2 py-3">{t("Stav")}</TriedenaHlavicka>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">

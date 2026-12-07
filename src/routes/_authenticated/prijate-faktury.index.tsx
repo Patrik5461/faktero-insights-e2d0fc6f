@@ -24,7 +24,8 @@ import { NastaveniaZoznamu } from "@/components/faktero/NastaveniaZoznamu";
 import { useNastaveniaZoznamu } from "@/hooks/useNastaveniaZoznamu";
 import { useStrankovanie } from "@/hooks/useStrankovanie";
 import { useKontextHlasu } from "@/lib/faktero/hlas-kontext";
-import { useRadenie } from "@/hooks/useRadenie";
+import { TriedenaHlavicka, useTriedenieZoznamu } from "@/components/faktero/TriedenaHlavicka";
+import { cisloAleboNic, type MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
 import { rozpisPrijatej } from "@/lib/faktero/prijate-do-pohody";
 import { stiahniExcel, stlpceRozpisuDph, tabulka } from "@/lib/faktero/excel-zoznamu";
 import { sPolozkami, SELECT_PRIJATYCH } from "@/lib/faktero/stlpce-zoznamov";
@@ -91,7 +92,7 @@ import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
 import { datumDphDokladu } from "@/lib/faktero/datum-dph";
 import { SNahladom, useBocnyNahlad, useSipkyNahladu } from "@/components/faktero/BocnyNahlad";
 import { filtrujObdobie, datumDodania, type DatumObdobia } from "@/lib/faktero/obdobie-filter";
-import { DocumentListToolbar, HlavickaViac } from "@/components/faktero/DocumentListToolbar";
+import { DocumentListToolbar, HlavickaViac, type StlpecTriedenia } from "@/components/faktero/DocumentListToolbar";
 import { useListFilters, zoznamSearch } from "@/hooks/useListFilters";
 import { HromadnaAkciaDokladov } from "@/components/faktero/HromadnaAkciaDokladov";
 import { potvrdHromadneMazanie } from "@/components/faktero/HromadnyVyber";
@@ -207,6 +208,49 @@ const STLPCE_PRIJATYCH: StlpecZoznamu[] = [
   { kluc: "stav", nazov: "Stav" },
 ];
 
+/**
+ * Stĺpce triediteľné hlavičkou (FAK-690). Zoznam je načítaný celý, radí sa
+ * v prehliadači. Kľúč = stĺpec v databáze; `vs` a `datumDph` sú vypočítané
+ * (VS z platobných údajov, dátum DPH podľa typu dokladu), ostávajú pod
+ * svojím kľúčom z pôvodného triedenia. Sumy cez `cisloAleboNic` — `numeric`
+ * chodí aj ako reťazec a prázdna suma má ísť na koniec, nie medzi nuly.
+ */
+const TRIEDENIE_PRIJATYCH: MapaTriedenia = {
+  invoice_number: {},
+  supplier_name: {},
+  supplier_ico: {},
+  vs: { hodnota: (r: any) => vsPrijatej(r) },
+  issue_date: {},
+  delivery_date: {},
+  datumDph: { hodnota: (r: any) => (r.type === "proforma" ? null : datumDphDokladu(r, "prijata")) },
+  due_date: {},
+  amount_without_vat: { hodnota: (r: any) => cisloAleboNic(r.amount_without_vat) },
+  vat_amount: { hodnota: (r: any) => cisloAleboNic(r.vat_amount) },
+  amount_total: { hodnota: (r: any) => cisloAleboNic(r.amount_total) },
+  pohoda_predkontacia: {},
+  status: {},
+};
+/**
+ * To isté pre výber „Zoradenie“ v toolbare (mobil s kartami nemá hlavičky).
+ * `stlpec` = kľúč v nastavení zoznamu — ponúkajú sa len zobrazené stĺpce,
+ * nech výber ponúka presne to, čo hlavička.
+ */
+const STLPCE_TRIEDENIA_PRIJATYCH: (StlpecTriedenia & { stlpec: string })[] = [
+  { column: "invoice_number", label: "Číslo", stlpec: "cislo" },
+  { column: "supplier_name", label: "Dodávateľ", stlpec: "dodavatel" },
+  { column: "supplier_ico", label: "IČO", stlpec: "ico" },
+  { column: "vs", label: "VS", stlpec: "vs" },
+  { column: "issue_date", label: "Vystavená", stlpec: "vystavena" },
+  { column: "delivery_date", label: "DUZP", stlpec: "duzp" },
+  { column: "datumDph", label: "Dát. daň. povinnosti", stlpec: "datumDph" },
+  { column: "due_date", label: "Splatnosť", stlpec: "splatnost" },
+  { column: "amount_without_vat", label: "Základ", stlpec: "zaklad" },
+  { column: "vat_amount", label: "DPH", stlpec: "dph" },
+  { column: "amount_total", label: "Suma", stlpec: "suma" },
+  { column: "pohoda_predkontacia", label: "Účtovná položka", stlpec: "predkontacia" },
+  { column: "status", label: "Stav", stlpec: "stav" },
+];
+
 function PurchaseInvoicesPage() {
   const { t, jazyk } = useT();
   const { type: typFiltra } = Route.useSearch();
@@ -219,7 +263,11 @@ function PurchaseInvoicesPage() {
   const klik = useKlikNaRiadok();
   const [rowsVsetky, setRows] = useState<any[]>([]);
   // Filtre sú v adrese; hľadanie toolbaru je hľadanie podľa dodávateľa.
-  const lf = useListFilters({ pageSizeKey: "prijate-faktury" });
+  // Predvolené zoradenie = poradie z dotazu (vystavenie zostupne) — šípka pri „Vystavená“.
+  const lf = useListFilters({
+    pageSizeKey: "prijate-faktury",
+    defaultSort: { column: "issue_date", ascending: false },
+  });
   /* Väzba na banku: ktorý pohyb faktúru uhradil a čo sa ešte ponúka spárovať. */
   type Uhrada = { datum: string; transactionId: string; suma: number; protistrana: string | null };
   const [uhrady, setUhrady] = useState<Record<string, Uhrada>>({});
@@ -310,23 +358,12 @@ function PurchaseInvoicesPage() {
     };
   }, [cis.navrhy, t]);
   const pocetStlpcov = zobrazenie.viditelne.length + 2; // výber + ikonka platby
-  const rad = useRadenie(rows, {
-    cislo: (r: any) => r.invoice_number,
-    dodavatel: (r: any) => r.supplier_name,
-    ico: (r: any) => r.supplier_ico,
-    vs: (r: any) => vsPrijatej(r),
-    vystavena: (r: any) => r.issue_date,
-    duzp: (r: any) => r.delivery_date,
-    datumDph: (r: any) => (r.type === "proforma" ? null : datumDphDokladu(r, "prijata")),
-    splatnost: (r: any) => r.due_date,
-    zaklad: (r: any) => Number(r.amount_without_vat ?? 0),
-    dph: (r: any) => Number(r.vat_amount ?? 0),
-    suma: (r: any) => Number(r.amount_total ?? 0),
-    predkontacia: (r: any) => r.pohoda_predkontacia,
-    stav: (r: any) => r.status,
-  });
+  /* Triedenie hlavičkou je v adrese (`?sort=`), zdieľa ho aj výber „Zoradenie“
+     v toolbare (mobil s kartami hlavičky nemá). Zoznam je načítaný celý, radí
+     sa teda celý výber pred krájaním na strany. Dátum DPH závisí od typu. */
+  const zoradene = useTriedenieZoznamu(rows, lf, TRIEDENIE_PRIJATYCH);
   // Stránkovanie po 10/20/50/100 — súčty, výber a export pracujú so všetkými riadkami.
-  const postupne = useStrankovanie(rad.zoradene, lf, {
+  const postupne = useStrankovanie(zoradene, lf, {
     reset: [status, obdobieOd, obdobieDo, supplier, podla, exportovane, zauctFiltra, uhradaFiltra, stavFiltra, stitokFiltra, lfPlatba],
     potrebneId: posledny.id,
   });
@@ -341,7 +378,7 @@ function PurchaseInvoicesPage() {
   const bocny = useBocnyNahlad("prijate-faktury");
   useSipkyNahladu(
     bocny.zapnuty,
-    rad.zoradene.map((r: any) => r.id),
+    zoradene.map((r: any) => r.id),
     bocny.vybrany,
     bocny.setVybrany,
   );
@@ -355,10 +392,10 @@ function PurchaseInvoicesPage() {
     return { url: data.signedUrl, obrazok: /\.(jpe?g|png|webp|gif|heic)$/i.test(r.file_path) };
   };
   // Súčty do pätičky zoznamu — vybrané a tie, čo čakajú na odovzdanie.
-  const vybrane = rad.zoradene.filter((r: any) => selected.has(r.id));
+  const vybrane = zoradene.filter((r: any) => selected.has(r.id));
   // Označené, ktoré čakajú na kontrolu (štítok „Na kontrolu“) — hromadné Skontrolované.
-  const vybraneNaKontroluIds = vybraneNaKontrolu(rad.zoradene, selected);
-  const naExport = rad.zoradene.filter(
+  const vybraneNaKontroluIds = vybraneNaKontrolu(zoradene, selected);
+  const naExport = zoradene.filter(
     (r: any) => !r.exported_at && r.status !== "cancelled" && r.status !== "draft",
   );
   // Lišta výberu: súčty po menách, zálohová mimo súčtu, dobropis záporne.
@@ -985,7 +1022,7 @@ function PurchaseInvoicesPage() {
                     // Zoznam položky nenesie (zbytočne by vážil megabajty) — dotiahnu sa teraz.
                     let r: any[];
                     try {
-                      r = await sPolozkami("purchase_invoices", rad.zoradene as any[]);
+                      r = await sPolozkami("purchase_invoices", zoradene as any[]);
                     } catch (e: any) {
                       toast.error(e?.message ?? t("Nepodarilo sa"));
                       return;
@@ -1049,7 +1086,7 @@ function PurchaseInvoicesPage() {
       <SuctovaPatickaZoznamu
         nadpis={t("Spolu:")}
         suhrn={suhrnZPoloziek(
-          rad.zoradene.map((r: any) =>
+          zoradene.map((r: any) =>
             polozkaPrijatej(r, { zapocitatelna: zapocitatelna(r), zaplateneNaMieste: ZAPLATENE_NA_MIESTE }),
           ),
         )}
@@ -1070,7 +1107,7 @@ function PurchaseInvoicesPage() {
     <>
       <NahladDokladuOkno
         okno={okno}
-        idcka={rad.zoradene.filter((r: any) => r.file_path).map((r: any) => r.id)}
+        idcka={zoradene.filter((r: any) => r.file_path).map((r: any) => r.id)}
         nacitaj={nacitajSubor}
         nazov={(id) => rows.find((r: any) => r.id === id)?.invoice_number}
         poznamka={(id) => rows.find((r: any) => r.id === id)?.supplier_name}
@@ -1151,6 +1188,7 @@ function PurchaseInvoicesPage() {
         <div className="mt-6">
           <DocumentListToolbar
             lf={lf}
+            sortColumns={STLPCE_TRIEDENIA_PRIJATYCH.filter((c) => je(c.stlpec))}
             searchPlaceholder={t("Číslo, dodávateľ, IČO, suma…")}
             filters={[
               filterStavu([
@@ -1432,25 +1470,25 @@ function PurchaseInvoicesPage() {
                 <th data-stlpec-ikona className="w-8 px-1 py-3">
                   <span className="sr-only">{t("Platba")}</span>
                 </th>
-                <th className="p-3">{rad.hlavicka("cislo", t("Číslo"))}</th>
-                <th className="p-3">{rad.hlavicka("dodavatel", t("Dodávateľ"))}</th>
-                {je("ico") && <th className="p-3">{rad.hlavicka("ico", t("IČO"))}</th>}
-                {je("vs") && <th className="p-3">{rad.hlavicka("vs", t("VS"))}</th>}
-                {je("vystavena") && <th className="p-3">{rad.hlavicka("vystavena", t("Vystavená"))}</th>}
-                {je("duzp") && <th className="p-3">{rad.hlavicka("duzp", t("DUZP"))}</th>}
+                <TriedenaHlavicka lf={lf} stlpec="invoice_number" className="p-3">{t("Číslo")}</TriedenaHlavicka>
+                <TriedenaHlavicka lf={lf} stlpec="supplier_name" className="p-3">{t("Dodávateľ")}</TriedenaHlavicka>
+                {je("ico") && <TriedenaHlavicka lf={lf} stlpec="supplier_ico" className="p-3">{t("IČO")}</TriedenaHlavicka>}
+                {je("vs") && <TriedenaHlavicka lf={lf} stlpec="vs" className="p-3">{t("VS")}</TriedenaHlavicka>}
+                {je("vystavena") && <TriedenaHlavicka lf={lf} stlpec="issue_date" className="p-3">{t("Vystavená")}</TriedenaHlavicka>}
+                {je("duzp") && <TriedenaHlavicka lf={lf} stlpec="delivery_date" className="p-3">{t("DUZP")}</TriedenaHlavicka>}
                 {je("datumDph") && (
-                  <th className="p-3">{rad.hlavicka("datumDph", t("Dát. daň. povinnosti"))}</th>
+                  <TriedenaHlavicka lf={lf} stlpec="datumDph" className="p-3">{t("Dát. daň. povinnosti")}</TriedenaHlavicka>
                 )}
-                {je("splatnost") && <th className="p-3">{rad.hlavicka("splatnost", t("Splatnosť"))}</th>}
-                {je("zaklad") && <th className="p-3 text-right">{rad.hlavicka("zaklad", t("Základ"))}</th>}
-                {je("dph") && <th className="p-3 text-right">{rad.hlavicka("dph", t("DPH"))}</th>}
-                {je("suma") && <th className="p-3 text-right">{rad.hlavicka("suma", t("Suma"))}</th>}
-                {je("predkontacia") && <th className="p-3">{rad.hlavicka("predkontacia", t("Účtovná položka"))}</th>}
+                {je("splatnost") && <TriedenaHlavicka lf={lf} stlpec="due_date" className="p-3">{t("Splatnosť")}</TriedenaHlavicka>}
+                {je("zaklad") && <TriedenaHlavicka lf={lf} stlpec="amount_without_vat" className="p-3 text-right" zarovnanie="right">{t("Základ")}</TriedenaHlavicka>}
+                {je("dph") && <TriedenaHlavicka lf={lf} stlpec="vat_amount" className="p-3 text-right" zarovnanie="right">{t("DPH")}</TriedenaHlavicka>}
+                {je("suma") && <TriedenaHlavicka lf={lf} stlpec="amount_total" className="p-3 text-right" zarovnanie="right">{t("Suma")}</TriedenaHlavicka>}
+                {je("predkontacia") && <TriedenaHlavicka lf={lf} stlpec="pohoda_predkontacia" className="p-3">{t("Účtovná položka")}</TriedenaHlavicka>}
                 {stlpecStavDokladu && <th className="p-3">{t("Stav dokladu")}</th>}
                 {je("zapisal") && <th className="p-3">{t("Zapísal")}</th>}
                 {stlpecSpracoval && <th className="hidden p-3 md:table-cell">{t("Spracoval")}</th>}
                 {je("ktoKedy") && <th className="p-3">{t("Nahral / Zaúčtoval")}</th>}
-                {je("stav") && <th className="p-3">{rad.hlavicka("stav", t("Stav"))}</th>}
+                {je("stav") && <TriedenaHlavicka lf={lf} stlpec="status" className="p-3">{t("Stav")}</TriedenaHlavicka>}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
