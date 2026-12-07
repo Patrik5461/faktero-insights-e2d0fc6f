@@ -8,7 +8,8 @@ import { useT } from "@/lib/i18n/useT";
 import { ColneUdajePolozky } from "@/components/faktero/ColneUdajePolozky";
 import { colneUdajeNaZapis } from "@/lib/faktero/colny-kod";
 import { riadkyNaZapis, sumaFormulara, znamienkoFormulara } from "@/lib/faktero/dobropis-zobrazenie";
-import { KROK_CENY, MENY, cenaZoSumySDph } from "@/lib/faktero/mena";
+import { KROK_CENY, MENY, cenaZoSumySDph, formatujMenu } from "@/lib/faktero/mena";
+import { vsetkyRiadky } from "@/lib/faktero/strankovanie";
 import { sumyFormulara } from "@/lib/faktero/faktura-formular-sumy";
 import { skontrolujDatumy } from "@/lib/faktero/faktura-nalezitosti";
 import { useServerFn } from "@tanstack/react-start";
@@ -22,7 +23,7 @@ import { PAYMENT_METHODS } from "@/lib/faktero/payment-method";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
-import { Trash2, Plus, Loader2, Save, Send, FileDown, Mail, Truck } from "lucide-react";
+import { Trash2, Plus, Loader2, Save, Send, FileDown, Mail, Truck, Search } from "lucide-react";
 import { UctovneNastaveniaFaktury } from "@/components/faktero/UctovneNastaveniaFaktury";
 import {
   useOpravaOdovzdaneho,
@@ -142,6 +143,12 @@ function EditInvoice() {
   const [povodnyOdberatel, setPovodnyOdberatel] = useState<OdberatelFaktury | null>(null);
   const [customers, setCustomers] = useState<any[]>([]);
   const [efakturaOdoslana, setEfakturaOdoslana] = useState(false);
+  /*
+    Katalóg produktov a ich skladové karty — pri úprave chýbalo tlačidlo
+    „Z katalógu“, takže pridať položku z cenníka sa dalo len pri vystavení.
+  */
+  const [products, setProducts] = useState<any[]>([]);
+  const [skladPodlaProduktu, setSkladPodlaProduktu] = useState<Record<string, string>>({});
   const [form, setForm] = useState({
     /* Číslo dokladu sa dá opraviť — preklep v rade sa inak nedal napraviť inak než zmazaním. */
     invoice_number: "",
@@ -233,6 +240,31 @@ function EditInvoice() {
           .eq("id", i.company_id)
           .maybeSingle(),
       ]);
+      // Katalóg ako pri vystavení — celý po stránkach, v pozadí (formulár nečaká).
+      vsetkyRiadky((od, po) =>
+        supabase
+          .from("products")
+          .select("id, name, unit, unit_price, vat_rate, description, colny_kod, krajina_povodu, hmotnost_kg")
+          .eq("company_id", i.company_id)
+          .is("deleted_at", null)
+          .eq("active", true)
+          .order("name")
+          .order("id")
+          .range(od, po),
+      )
+        .then((data) => setProducts(data))
+        .catch(() => setProducts([]));
+      supabase
+        .from("stock_items")
+        .select("id, product_id")
+        .eq("company_id", i.company_id)
+        .then(({ data }) => {
+          const m: Record<string, string> = {};
+          (data ?? []).forEach((s: any) => {
+            if (s.product_id) m[s.product_id] = s.id;
+          });
+          setSkladPodlaProduktu(m);
+        });
       setFirma((fi as any) ?? null);
       setCustomers(odb ?? []);
       setEfakturaOdoslana((ef ?? []).length > 0);
@@ -900,7 +932,43 @@ function EditInvoice() {
           </section>
 
           <section className="@container min-w-0 rounded-xl border border-border bg-card p-5">
-            <h3 className="mb-4 text-sm font-semibold text-foreground">{t("Položky")}</h3>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-foreground">{t("Položky")}</h3>
+              <VyberZKatalogu
+                products={products}
+                mena={form.currency}
+                onPick={(p) =>
+                  setItems((arr) => {
+                    const next = [...arr];
+                    const last = next[next.length - 1];
+                    const novy: Item = {
+                      ...EMPTY,
+                      name: p.name,
+                      description: p.description ?? "",
+                      unit: p.unit ?? "ks",
+                      unit_price: Number(p.unit_price ?? 0),
+                      vat_rate: sadzbaNovehoRiadku(rezim, {
+                        ossKrajina: inv?.oss && inv?.oss_country ? inv.oss_country : null,
+                        sadzbaProduktu:
+                          p.vat_rate == null || p.vat_rate === "" ? null : Number(p.vat_rate),
+                        reverseCharge: Boolean(inv?.reverse_charge),
+                        den: form.delivery_date || form.issue_date,
+                      }),
+                      product_id: p.id,
+                      stock_item_id: skladPodlaProduktu[p.id] ?? null,
+                      colny_kod: p.colny_kod ?? null,
+                      krajina_povodu: p.krajina_povodu ?? null,
+                      hmotnost_kg: p.hmotnost_kg ?? null,
+                    };
+                    // Prázdny posledný riadok sa nahradí, inak sa položka pridá na koniec.
+                    if (last && !last._locked && !last.id && !last.name && !last.unit_price)
+                      next[next.length - 1] = novy;
+                    else next.push(novy);
+                    return next;
+                  })
+                }
+              />
+            </div>
             <div className="hidden @min-[860px]:block">
               <table className="w-full text-sm">
                 <thead>
@@ -1645,5 +1713,86 @@ function OdberatelSekcia({
         </ul>
       )}
     </section>
+  );
+}
+
+/** Výber položky z katalógu produktov — rovnaký ako pri vystavení faktúry. */
+function VyberZKatalogu({
+  products,
+  mena,
+  onPick,
+}: {
+  products: any[];
+  mena: string;
+  onPick: (p: any) => void;
+}) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function onDoc(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  const filtered = q
+    ? products.filter((p) => p.name?.toLowerCase().includes(q.toLowerCase())).slice(0, 8)
+    : products.slice(0, 8);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-secondary"
+      >
+        <Search className="h-3.5 w-3.5" /> {t("Z katalógu")}
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full z-20 mt-1 w-80 rounded-lg border border-border bg-card shadow-lg">
+          <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+            <Search className="h-4 w-4 text-muted-foreground" />
+            <input
+              autoFocus
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => {
+                // Enter v hľadaní nesmie odoslať formulár faktúry.
+                if (e.key === "Enter") e.preventDefault();
+              }}
+              placeholder={t("Hľadať produkt…")}
+              className="flex-1 bg-transparent text-sm outline-none"
+            />
+          </div>
+          <ul className="max-h-64 overflow-auto py-1">
+            {filtered.length === 0 && (
+              <li className="px-3 py-2 text-sm text-muted-foreground">{t("Žiadne produkty")}</li>
+            )}
+            {filtered.map((p) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onPick(p);
+                    setOpen(false);
+                    setQ("");
+                  }}
+                  className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-muted/60"
+                >
+                  <span>{p.name}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {formatujMenu(Number(p.unit_price), mena)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
