@@ -796,7 +796,8 @@ async function vykresliFakturu(
 
   // Estimate totals block height
   // Zúčtovaná záloha: zdanená je v rozpise, riadky „Spolu“ a „Zúčtovaná záloha“ nesú len nezdanenú časť.
-  const zalohaSpolu = maZuctovanuZalohu((invoice as any).advance_amount)
+  // Doklad k prijatej platbe má v advance_amount prijatú platbu, nie odpočet — nič sa neodpočítava.
+  const zalohaSpolu = (invoice as any).type !== "advance_payment" && maZuctovanuZalohu((invoice as any).advance_amount)
     ? Number((invoice as any).advance_amount)
     : 0;
   const zalohaNezdanena = Math.round(Math.max(0, zalohaSpolu - sumaZdanenych) * 100) / 100;
