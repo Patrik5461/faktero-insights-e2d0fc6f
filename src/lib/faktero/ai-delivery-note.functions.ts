@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { nazovHlavnehoSkladuFirmy } from "./hlavny-sklad";
+import { vsetkyRiadkySubezne } from "./strankovanie";
 
 export type DeliveryNoteItem = {
   name: string;
@@ -297,21 +298,25 @@ export const listDeliveryNoteImportsFn = createServerFn({ method: "POST" })
     z
       .object({
         company_id: z.string().uuid(),
-        limit: z.number().int().min(1).max(200).default(50),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase } = context;
-    const { data: rows, error } = await supabase
-      .from("stock_audit_logs")
-      .select("id, created_at, metadata, user_id")
-      .eq("company_id", data.company_id)
-      .eq("action", "ai_delivery_import")
-      .order("created_at", { ascending: false })
-      .limit(data.limit);
-    if (error) throw new Error(error.message);
-    return { rows: rows ?? [] };
+    // Celá história — triedenie hlavičkou radí v prehliadači. PostgREST vráti
+    // najviac 1 000 riadkov na dotaz, preto po stránkach;
+    // `id` na konci drží poradie medzi stranami stabilné.
+    const rows = await vsetkyRiadkySubezne<any>((od, po, spocitaj) =>
+      supabase
+        .from("stock_audit_logs")
+        .select("id, created_at, metadata, user_id", spocitaj ? { count: "exact" } : undefined)
+        .eq("company_id", data.company_id)
+        .eq("action", "ai_delivery_import")
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(od, po),
+    );
+    return { rows };
   });
 
 /**

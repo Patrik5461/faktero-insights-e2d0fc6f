@@ -77,7 +77,7 @@ function DeliveryNoteHistoryPage() {
       setLoading(false);
       return;
     }
-    listFn({ data: { company_id: cid, limit: 100 } })
+    listFn({ data: { company_id: cid } })
       .then((r) => setRows(r.rows))
       .catch((e) => toast.error(e?.message ?? t("Nepodarilo sa načítať.")))
       .finally(() => setLoading(false));

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { cisloZRadu } from "./cislo-z-radu.server";
+import { riadkyPreIds, vsetkyRiadkySubezne } from "./strankovanie";
 import {
   jeOtvorena,
   stavPodlaPrijatia,
@@ -52,26 +53,35 @@ export const listPurchaseOrders = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    let q = context.supabase
-      .from("purchase_orders")
-      .select("*")
-      .eq("company_id", data.company_id)
-      .order("order_date", { ascending: false })
-      .order("order_number", { ascending: false })
-      .limit(300);
-    if (data.status) q = q.eq("status", data.status);
-    if (data.only_open) q = q.in("status", ["sent", "partially_received"]);
-    const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
+    // Celý zoznam po stránkach (PostgREST vráti najviac 1 000 riadkov na dotaz) —
+    // triedenie hlavičkou radí v prehliadači. `id` drží poradie medzi stranami stabilné.
+    const rows = await vsetkyRiadkySubezne<any>((od, po, spocitaj) => {
+      let q = context.supabase
+        .from("purchase_orders")
+        .select("*", spocitaj ? { count: "exact" } : undefined)
+        .eq("company_id", data.company_id);
+      if (data.status) q = q.eq("status", data.status);
+      if (data.only_open) q = q.in("status", ["sent", "partially_received"]);
+      return q
+        .order("order_date", { ascending: false })
+        .order("order_number", { ascending: false })
+        .order("id")
+        .range(od, po);
+    });
 
-    const ids = (rows ?? []).map((r) => r.id);
+    // Položky po dávkach id (dlhé `.in()` server odmietne) a v dávke po stránkach.
+    const ids = rows.map((r) => r.id as string);
     const polozkyPodlaObjednavky = new Map<string, any[]>();
     if (ids.length) {
-      const { data: items } = await context.supabase
-        .from("purchase_order_items")
-        .select("purchase_order_id, quantity, received_quantity, unit_price, vat_rate")
-        .in("purchase_order_id", ids);
-      (items ?? []).forEach((it) => {
+      const items = await riadkyPreIds<any>(ids, (kus, od, po) =>
+        context.supabase
+          .from("purchase_order_items")
+          .select("id, purchase_order_id, quantity, received_quantity, unit_price, vat_rate")
+          .in("purchase_order_id", kus)
+          .order("id")
+          .range(od, po),
+      );
+      items.forEach((it) => {
         const zoznam = polozkyPodlaObjednavky.get(it.purchase_order_id) ?? [];
         zoznam.push(it);
         polozkyPodlaObjednavky.set(it.purchase_order_id, zoznam);

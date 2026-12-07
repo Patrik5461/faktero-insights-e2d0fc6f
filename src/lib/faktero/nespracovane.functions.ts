@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 import { dnesBratislava } from "@/lib/faktero/datum-vystavenia";
 import { jeNeplatitel } from "@/lib/faktero/uctovanie-agenda";
+import { vsetkyRiadkySubezne } from "@/lib/faktero/strankovanie";
 /*
   Nespracované doklady (ako v Doklado) — zoznam, nahratie, detail, uloženie
   rozpracovaného, vytvorenie dokladu a zmazanie do koša.
@@ -16,25 +17,39 @@ export const nespracovaneFn = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ company_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const supabase = context.supabase as any;
-    const [{ data: rows }, { data: blocky }] = await Promise.all([
-      supabase
-        .from("nespracovane_doklady")
-        .select(
-          "id, zdroj, stav, druh, file_name, udaje, chyba, created_at, created_by, inbox_message_id, buyer_name:ai->>buyer_name, buyer_ico:ai->>buyer_ico, buyer_dic:ai->>buyer_dic, buyer_ic_dph:ai->>buyer_ic_dph, supplier_name:ai->>supplier_name, supplier_ico:ai->>supplier_ico, supplier_dic:ai->>supplier_dic, supplier_ic_dph:ai->>supplier_ic_dph, supplier_iban:ai->>supplier_iban, invoice_number:ai->>invoice_number, amount_total:ai->>amount_total, document_type:ai->>document_type, document_subtype:ai->>document_subtype, document_title:ai->>document_title, ekasa_uid:ai->>ekasa_uid, cash_register_code:ai->>cash_register_code, document_number:ai->>document_number, paid_invoice_number:ai->>paid_invoice_number, vat_amount:ai->>vat_amount, ai_items:ai->items, ai_vat_breakdown:ai->vat_breakdown, ai_platba:ai->>payment_method",
-        )
-        .eq("company_id", data.company_id)
-        .order("created_at", { ascending: false })
-        .limit(300),
+    /*
+      Oba zoznamy celé, po stránkach — PostgREST vráti najviac 1 000 riadkov
+      na dotaz a triedenie hlavičkou radí v prehliadači (predtým strop 300 + 300,
+      VONIŽUR má v decembri 2026 vyše 1 300 nespracovaných). `id` na konci drží
+      poradie medzi stranami stabilné.
+    */
+    const [rows, blocky] = await Promise.all([
+      vsetkyRiadkySubezne<any>((od, po, spocitaj) =>
+        supabase
+          .from("nespracovane_doklady")
+          .select(
+            "id, zdroj, stav, druh, file_name, udaje, chyba, created_at, created_by, inbox_message_id, buyer_name:ai->>buyer_name, buyer_ico:ai->>buyer_ico, buyer_dic:ai->>buyer_dic, buyer_ic_dph:ai->>buyer_ic_dph, supplier_name:ai->>supplier_name, supplier_ico:ai->>supplier_ico, supplier_dic:ai->>supplier_dic, supplier_ic_dph:ai->>supplier_ic_dph, supplier_iban:ai->>supplier_iban, invoice_number:ai->>invoice_number, amount_total:ai->>amount_total, document_type:ai->>document_type, document_subtype:ai->>document_subtype, document_title:ai->>document_title, ekasa_uid:ai->>ekasa_uid, cash_register_code:ai->>cash_register_code, document_number:ai->>document_number, paid_invoice_number:ai->>paid_invoice_number, vat_amount:ai->>vat_amount, ai_items:ai->items, ai_vat_breakdown:ai->vat_breakdown, ai_platba:ai->>payment_method",
+            spocitaj ? { count: "exact" } : undefined,
+          )
+          .eq("company_id", data.company_id)
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(od, po),
+      ),
       // Bločky z appky a formulára čakajú na kontrolu v Dokladoch — patria sem tiež.
-      supabase
-        .from("expense_documents")
-        .select(
-          "id, supplier_name, supplier_ico, supplier_ic_dph, document_number, total_amount, currency, issue_date, created_at, created_by, source, qr_raw, payment_method, pohoda_predkontacia, zauctovane_at, ai_type:ai_raw->>document_type, ai_subtype:ai_raw->>document_subtype, ai_druh:ai_raw->>druh",
-        )
-        .eq("company_id", data.company_id)
-        .eq("status", "new")
-        .order("created_at", { ascending: false })
-        .limit(300),
+      vsetkyRiadkySubezne<any>((od, po, spocitaj) =>
+        supabase
+          .from("expense_documents")
+          .select(
+            "id, supplier_name, supplier_ico, supplier_ic_dph, document_number, total_amount, currency, issue_date, created_at, created_by, source, qr_raw, payment_method, pohoda_predkontacia, zauctovane_at, ai_type:ai_raw->>document_type, ai_subtype:ai_raw->>document_subtype, ai_druh:ai_raw->>druh",
+            spocitaj ? { count: "exact" } : undefined,
+          )
+          .eq("company_id", data.company_id)
+          .eq("status", "new")
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(od, po),
+      ),
     ]);
     const { zhrnutieNespracovaneho, zhrnutieBlocku } = await import("./nespracovane");
     const { jeSkutocnyBlocek } = await import("./doklad-je-blocek");

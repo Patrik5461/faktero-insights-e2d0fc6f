@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { cisloZRadu } from "./cislo-z-radu.server";
 import { domacaMena } from "./kurzy";
+import { vsetkyRiadkySubezne } from "./strankovanie";
 import {
   cislo,
   novoVybavene,
@@ -81,21 +82,24 @@ export const listSalesOrders = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    let q = context.supabase
-      .from("sales_orders")
-      .select(
-        "*, sales_order_items(quantity, invoiced_quantity, unit_price, vat_rate), customers(name)",
-      )
-      .eq("company_id", data.company_id)
-      .is("deleted_at", null)
-      .order("order_date", { ascending: false })
-      .limit(500);
-    if (data.status) q = q.eq("status", data.status);
-    // „Otvorené" je stav, nie filter dátumu — vybavené a zrušené sa vynechajú.
-    if (data.otvorene) q = q.in("status", ["draft", "confirmed", "partially_invoiced"]);
-    const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
-    return (rows ?? []).map(doplnVypocty);
+    // Celý zoznam po stránkach (PostgREST vráti najviac 1 000 riadkov na dotaz) —
+    // triedenie hlavičkou radí v prehliadači, so stropom by radilo len výrez.
+    // `id` na konci drží poradie stabilné, aby sa riadky na hraniciach strán nezdvojili.
+    const rows = await vsetkyRiadkySubezne<any>((od, po, spocitaj) => {
+      let q = context.supabase
+        .from("sales_orders")
+        .select(
+          "*, sales_order_items(quantity, invoiced_quantity, unit_price, vat_rate), customers(name)",
+          spocitaj ? { count: "exact" } : undefined,
+        )
+        .eq("company_id", data.company_id)
+        .is("deleted_at", null);
+      if (data.status) q = q.eq("status", data.status);
+      // „Otvorené" je stav, nie filter dátumu — vybavené a zrušené sa vynechajú.
+      if (data.otvorene) q = q.in("status", ["draft", "confirmed", "partially_invoiced"]);
+      return q.order("order_date", { ascending: false }).order("id").range(od, po);
+    });
+    return rows.map(doplnVypocty);
   });
 
 export const getSalesOrder = createServerFn({ method: "POST" })

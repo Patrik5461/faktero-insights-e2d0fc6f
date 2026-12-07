@@ -10,6 +10,7 @@ import {
   upravVs,
 } from "./ostatne-doklady";
 import { nazovDruhuFinancovania } from "./kontokorent";
+import { vsetkyRiadkySubezne } from "./strankovanie";
 
 import { dnesBratislava } from "@/lib/faktero/datum-vystavenia";
 /*
@@ -72,41 +73,45 @@ export const zoznamOstatnychFn = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    let q = context.supabase
-      .from("other_documents")
-      .select(
-        "*, other_document_files(id, name, mime, size, position), zamestnanec:employees(first_name, last_name), zmluva:financing_contracts(name, provider_name, contract_number)",
-      )
-      .eq("company_id", data.company_id)
-      .order("received_date", { ascending: false })
-      .order("created_at", { ascending: false })
-      .limit(1000);
-    if (data.stav !== "all") q = q.eq("status", data.stav);
-    if (data.prijate_od) q = q.gte("received_date", data.prijate_od);
-    if (data.prijate_do) q = q.lte("received_date", data.prijate_do);
-    if (data.nahrate_od || data.nahrate_do) {
-      // Staré doklady nemajú `nahrane_at` — berie sa `created_at`.
-      const casy = (stlpec: string) =>
-        [
-          data.nahrate_od ? `${stlpec}.gte.${data.nahrate_od}` : null,
-          data.nahrate_do ? `${stlpec}.lt.${data.nahrate_do}` : null,
-        ]
-          .filter(Boolean)
-          .join(",");
-      q = q.or(`and(${casy("nahrane_at")}),and(nahrane_at.is.null,${casy("created_at")})`);
-    }
-    if (data.export === "ano") q = q.not("exported_at", "is", null);
-    if (data.export === "nie") q = q.is("exported_at", null);
-    if (data.kind) q = q.eq("kind", data.kind);
-    if (data.employee_id) q = q.eq("employee_id", data.employee_id);
-    if (data.financing_contract_id) q = q.eq("financing_contract_id", data.financing_contract_id);
-    if (data.month) {
-      const { od, do_ } = vMesiaci(data.month);
-      q = q.gte("received_date", od).lt("received_date", do_);
-    }
-    const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
-    return rows ?? [];
+    // Celý zoznam po stránkach (PostgREST vráti najviac 1 000 riadkov na dotaz) —
+    // triedenie hlavičkou radí v prehliadači. `id` drží poradie medzi stranami stabilné.
+    return vsetkyRiadkySubezne<any>((od, po, spocitaj) => {
+      let q = context.supabase
+        .from("other_documents")
+        .select(
+          "*, other_document_files(id, name, mime, size, position), zamestnanec:employees(first_name, last_name), zmluva:financing_contracts(name, provider_name, contract_number)",
+          spocitaj ? { count: "exact" } : undefined,
+        )
+        .eq("company_id", data.company_id);
+      if (data.stav !== "all") q = q.eq("status", data.stav);
+      if (data.prijate_od) q = q.gte("received_date", data.prijate_od);
+      if (data.prijate_do) q = q.lte("received_date", data.prijate_do);
+      if (data.nahrate_od || data.nahrate_do) {
+        // Staré doklady nemajú `nahrane_at` — berie sa `created_at`.
+        const casy = (stlpec: string) =>
+          [
+            data.nahrate_od ? `${stlpec}.gte.${data.nahrate_od}` : null,
+            data.nahrate_do ? `${stlpec}.lt.${data.nahrate_do}` : null,
+          ]
+            .filter(Boolean)
+            .join(",");
+        q = q.or(`and(${casy("nahrane_at")}),and(nahrane_at.is.null,${casy("created_at")})`);
+      }
+      if (data.export === "ano") q = q.not("exported_at", "is", null);
+      if (data.export === "nie") q = q.is("exported_at", null);
+      if (data.kind) q = q.eq("kind", data.kind);
+      if (data.employee_id) q = q.eq("employee_id", data.employee_id);
+      if (data.financing_contract_id) q = q.eq("financing_contract_id", data.financing_contract_id);
+      if (data.month) {
+        const mesiac = vMesiaci(data.month);
+        q = q.gte("received_date", mesiac.od).lt("received_date", mesiac.do_);
+      }
+      return q
+        .order("received_date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(od, po);
+    });
   });
 
 export const detailOstatnehoFn = createServerFn({ method: "POST" })
