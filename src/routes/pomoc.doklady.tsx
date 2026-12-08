@@ -64,7 +64,7 @@ const sections: HelpSection[] = [
           <li>Kliknite na doklad — vľavo uvidíte samotný doklad, vpravo vyťažené údaje.</li>
           <li>
             Skontrolujte <strong>druh dokladu</strong>: prijatá faktúra, zálohová faktúra, daňový
-            doklad k prijatej platbe, dobropis, bloček, iný doklad (zmluva, list, predpis), vydaná
+            doklad k poskytnutej platbe, dobropis, bloček, iný doklad (zmluva, list, predpis), vydaná
             faktúra alebo doklad o úhrade. Faktero ho predvyplní samo, zmeniť ho môžete kedykoľvek.
           </li>
           <li>
@@ -108,7 +108,7 @@ const sections: HelpSection[] = [
         </p>
         <ul>
           <li>
-            <strong>Daňový doklad k prijatej platbe</strong> vám dodávateľ pošle, keď ste mu
+            <strong>Daňový doklad k poskytnutej platbe</strong> vám dodávateľ pošle, keď ste mu
             zaplatili zálohu. Neplatí sa (záloha je už zaplatená), ale odpočítate si z neho DPH.
             Pri ňom vyberiete aj <strong>Prijatú zálohovú faktúru</strong>, ku ktorej patrí. Po
             vytvorení je v <strong>Fakturácia → Prijaté daňové doklady</strong> — viac v manuáli{" "}

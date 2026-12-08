@@ -24,8 +24,18 @@
 /** `purchase_invoices.type` prijatého daňového dokladu k platbe. */
 export const TYP_PRIJATEHO_DANOVEHO = "advance_payment" as const;
 
-/** Názov dokladu v aplikácii (kľúč prekladu). */
+/**
+ * Text dokladu v exportoch (Pohoda `_text`, zaúčtovanie) — ostáva tak, ako ho
+ * dodávateľ nazval. V aplikácii sa ukazuje `NAZOV_PRIJATEHO_DANOVEHO_V_APLIKACII`.
+ */
 export const NAZOV_PRIJATEHO_DANOVEHO = "Daňový doklad k prijatej platbe";
+
+/**
+ * Názov dokladu v aplikácii (kľúč prekladu). Z pohľadu odberateľa ide
+ * o platbu poskytnutú (zálohu sme zaplatili my); „k prijatej platbe“ je
+ * pomenovanie dodávateľa na vystavených dokladoch.
+ */
+export const NAZOV_PRIJATEHO_DANOVEHO_V_APLIKACII = "Daňový doklad k poskytnutej platbe";
 
 /** `_typPohody` prijatého daňového dokladu k platbe v exporte do Pohody (interný doklad). */
 export const TYP_POHODY_PRIJATY_DANOVY = "prijatyDanovyDokladKPlatbe" as const;
@@ -126,7 +136,7 @@ export function filterTypuPrijatych(v: unknown): typeof FILTER_PRIJATYCH_DANOVYC
 /** Nadpis detailu prijatého dokladu podľa typu (kľúč prekladu). */
 export function nazovPrijatehoDokladu(p: { type?: unknown; amount_total?: unknown; opravuje_cislo?: unknown } | null | undefined): string {
   const typ = String(p?.type ?? "regular");
-  if (typ === TYP_PRIJATEHO_DANOVEHO) return NAZOV_PRIJATEHO_DANOVEHO;
+  if (typ === TYP_PRIJATEHO_DANOVEHO) return NAZOV_PRIJATEHO_DANOVEHO_V_APLIKACII;
   if (typ === "proforma") return "Prijatá zálohová faktúra";
   if (Number(p?.amount_total ?? 0) < 0 || String(p?.opravuje_cislo ?? "").trim()) return "Prijatý dobropis";
   return "Prijatá faktúra";

@@ -1122,7 +1122,7 @@ export function PrijataFakturaForm({
         >
           <option value="regular">{t("Prijatá faktúra (daňový doklad)")}</option>
           <option value="proforma">{t("Prijatá zálohová faktúra")}</option>
-          <option value="advance_payment">{t("Daňový doklad k prijatej platbe")}</option>
+          <option value="advance_payment">{t("Daňový doklad k poskytnutej platbe")}</option>
         </select>
         {form.type === "advance_payment" && (
           <span className="mt-1 block text-xs text-muted-foreground">
@@ -1516,7 +1516,7 @@ export function PrijataFakturaForm({
           form.type === "proforma"
             ? "Úprava prijatej zálohovej faktúry"
             : form.type === "advance_payment"
-              ? "Úprava daňového dokladu k prijatej platbe"
+              ? "Úprava daňového dokladu k poskytnutej platbe"
               : "Úprava prijatej faktúry",
         )}
         priloha={prilohaCesta ? { cesta: prilohaCesta, mime: prilohaMime } : null}
@@ -1566,8 +1566,8 @@ export function PrijataFakturaForm({
               : "Nová prijatá zálohová faktúra"
             : form.type === "advance_payment"
               ? upravujeme
-                ? "Úprava daňového dokladu k prijatej platbe"
-                : "Nový daňový doklad k prijatej platbe"
+                ? "Úprava daňového dokladu k poskytnutej platbe"
+                : "Nový daňový doklad k poskytnutej platbe"
             : upravujeme
               ? "Úprava prijatej faktúry"
               : "Nová prijatá faktúra",

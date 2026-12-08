@@ -376,7 +376,7 @@ const sections: HelpSection[] = [
           (pozri nižšie), položka sa volá Zaokrúhlenie a dostane túto predkontáciu.
         </p>
         <p>
-          <strong>Prijatý daňový doklad k prijatej platbe</strong> (dodávateľ vám ho pošle po
+          <strong>Prijatý daňový doklad k poskytnutej platbe</strong> (dodávateľ vám ho pošle po
           zaplatení zálohy) ide ako <strong>interný doklad</strong> s členením DPH pre prijaté
           plnenia (PD) a KV B.2, s dátumom odpočtu podľa dňa platby. Potrebuje vlastnú predkontáciu
           (napríklad 343/314) — viac v manuáli{" "}

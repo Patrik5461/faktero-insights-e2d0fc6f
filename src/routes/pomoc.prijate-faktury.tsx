@@ -304,7 +304,7 @@ const sections: HelpSection[] = [
         </p>
         <p>
           Zálohová faktúra <strong>nie je daňový doklad</strong>: zaplatíte ju, ale daň si z nej
-          neodpočítavate — tú prinesie až ostrá faktúra alebo doklad k prijatej platbe. Preto do
+          neodpočítavate — tú prinesie až ostrá faktúra alebo doklad k poskytnutej platbe. Preto do
           výkazov k DPH ani do nákladov zákazky nevstupuje.
         </p>
         <p>
@@ -325,12 +325,14 @@ const sections: HelpSection[] = [
   },
   {
     id: "prijate-danove",
-    title: "Prijaté daňové doklady k prijatej platbe",
+    title: "Prijaté daňové doklady k poskytnutej platbe",
     body: (
       <>
         <p>
           Keď zaplatíte zálohu a dodávateľ je platiteľ DPH, pošle vám{" "}
-          <strong>daňový doklad k prijatej platbe</strong>. Na rozdiel od zálohovej faktúry je to
+          <strong>daňový doklad k poskytnutej platbe</strong> (na doklade býva nadpis „Daňový doklad k
+          prijatej platbe“ — dodávateľ platbu prijal, vy ste ju poskytli). Na rozdiel od zálohovej
+          faktúry je to
           daňový doklad — DPH si z neho odpočítate už teraz, nie až z ostrej faktúry. Tieto doklady
           majú vlastný zoznam{" "}
           <Link to="/prijate-faktury" search={{ type: "danove" }}>
@@ -341,7 +343,7 @@ const sections: HelpSection[] = [
         <ul>
           <li>
             Doklad z e-mailu alebo nahratý doklad Faktero spozná podľa nadpisu a v Nespracovaných
-            dokladoch predvyplní druh <strong>Daňový doklad k prijatej platbe</strong>. Pri ňom
+            dokladoch predvyplní druh <strong>Daňový doklad k poskytnutej platbe</strong>. Pri ňom
             vyberiete <strong>Prijatú zálohovú faktúru</strong>, ku ktorej patrí (ponúknu sa
             zálohy toho istého dodávateľa).
           </li>

@@ -19,14 +19,14 @@ describe("Prijaté daňové doklady — zoznam a detail", () => {
   });
 
   it("nadpis a typ dokladu", () => {
-    expect(nazovPrijatehoDokladu({ type: "advance_payment" })).toBe("Daňový doklad k prijatej platbe");
+    expect(nazovPrijatehoDokladu({ type: "advance_payment" })).toBe("Daňový doklad k poskytnutej platbe");
     expect(nazovPrijatehoDokladu({ type: "proforma" })).toBe("Prijatá zálohová faktúra");
     expect(nazovPrijatehoDokladu({ type: "regular", amount_total: -5 })).toBe("Prijatý dobropis");
     expect(typPrijatejFaktury({ type: "advance_payment", supplier_country: "SK" })).toBe(
-      "Daňový doklad k prijatej platbe – tuzemský",
+      "Daňový doklad k poskytnutej platbe – tuzemský",
     );
     expect(typPrijatejFaktury({ type: "advance_payment", supplier_country: "CZ" })).toBe(
-      "Daňový doklad k prijatej platbe – zahraničný",
+      "Daňový doklad k poskytnutej platbe – zahraničný",
     );
   });
 

@@ -769,7 +769,7 @@ export function varovanieDokladu(
 
 /** Upozornenie pri prijatom daňovom doklade k platbe bez vlastnej predkontácie. */
 export const VAROVANIE_DANOVY_BEZ_PREDKONTACIE =
-  "Daňový doklad k prijatej platbe nemá predkontáciu (napr. 343/314) — v Pohode ho zaúčtujte ručne";
+  "Daňový doklad k poskytnutej platbe nemá predkontáciu (napr. 343/314) — v Pohode ho zaúčtujte ručne";
 
 /**
  * Prijatý daňový doklad k platbe ide do Pohody ako interný doklad len

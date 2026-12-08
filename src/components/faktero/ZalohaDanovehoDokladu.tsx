@@ -8,7 +8,7 @@ type Zaloha = { id: string; invoice_number: string | null; amount_total: number 
 
 /**
  * Výber prijatej zálohovej faktúry, ku ktorej patrí daňový doklad k prijatej
- * platbe (Nespracované → druh „Daňový doklad k prijatej platbe“). Ponúkajú sa
+ * platbe (Nespracované → druh „Daňový doklad k poskytnutej platbe“). Ponúkajú sa
  * zálohové faktúry toho istého dodávateľa (podľa IČO, bez neho podľa názvu),
  * ku ktorým ešte iný daňový doklad nie je. Prázdny výber = bez väzby; pri
  * vytvorení sa potom zálohová dohľadá podľa čísla z dokladu, ak ho vyťaženie našlo.
@@ -94,7 +94,7 @@ export function ZalohaDanovehoDokladu({
         ))}
       </select>
       <span className="mt-1 block text-xs text-muted-foreground">
-        {t("Daňový doklad k prijatej platbe sa neplatí — záloha je už zaplatená. DPH z neho sa odpočíta v období dňa platby (alebo prijatia dokladu, ak prišiel neskôr).")}
+        {t("Daňový doklad k poskytnutej platbe sa neplatí — záloha je už zaplatená. DPH z neho sa odpočíta v období dňa platby (alebo prijatia dokladu, ak prišiel neskôr).")}
       </span>
     </label>
   );

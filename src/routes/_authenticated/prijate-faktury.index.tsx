@@ -1125,7 +1125,7 @@ function PurchaseInvoicesPage() {
         title={danove ? t("Prijaté daňové doklady") : t("Prijaté faktúry")}
         description={
           danove
-            ? t("Daňové doklady k prijatej platbe od dodávateľov — k zaplatenej zálohe; DPH z nich sa odpočíta. Neplatia sa.")
+            ? t("Daňové doklady k poskytnutej platbe od dodávateľov — k zaplatenej zálohe; DPH z nich sa odpočíta. Neplatia sa.")
             : t("Evidencia nákupných faktúr od dodávateľov.")
         }
         action={
@@ -1380,7 +1380,7 @@ function PurchaseInvoicesPage() {
           loading={loading}
           emptyText={
             danove
-              ? "Žiadne prijaté daňové doklady. Vytvoríte ich v Nespracovaných dokladoch (druh „Daňový doklad k prijatej platbe“)."
+              ? "Žiadne prijaté daňové doklady. Vytvoríte ich v Nespracovaných dokladoch (druh „Daňový doklad k poskytnutej platbe“)."
               : "Žiadne prijaté faktúry. Pridajte prvú cez „Nová prijatá faktúra\"."
           }
           mobileCard={(r: any) => (

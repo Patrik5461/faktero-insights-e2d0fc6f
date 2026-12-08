@@ -576,6 +576,8 @@ export function hodnotaPola(
   }
   if (pole === "paymentStatus") return STAVY[kod] ? t(STAVY[kod]) : kod;
   if (pole === "payment_method" && SPOSOBY_UHRADY[kod]) return t(SPOSOBY_UHRADY[kod]);
+  // Na strane odberateľa je to doklad k poskytnutej (nami zaplatenej) platbe.
+  if (pole === "type" && kod === "advance_payment" && agenda === "prijata") return t("Daňový doklad k poskytnutej platbe");
   if (pole === "type" && TYPY_FAKTURY[kod]) return t(TYPY_FAKTURY[kod]);
   if (pole === "kind" && (DRUHY_KLUCE as readonly string[]).includes(kod)) return t(nazovDruhu(kod));
   if (PENIAZE.has(pole)) return cislo(v, loc);

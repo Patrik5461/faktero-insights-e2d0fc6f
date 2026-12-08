@@ -105,7 +105,7 @@ import { UpozornenieZlejDph } from "@/components/faktero/OpravaRozpisuDph";
 import { useKrajinaDane } from "@/lib/faktero/krajina-firmy";
 import { KartaUhrady, UhradyOkno, useUhradyPrijatej } from "@/components/faktero/UhradyPrijatej";
 import { VazbaZalohyPrijatej } from "@/components/faktero/VazbaZalohyPrijatej";
-import { FILTER_PRIJATYCH_DANOVYCH, jePrijatyDanovyDoklad, NAZOV_PRIJATEHO_DANOVEHO } from "@/lib/faktero/prijaty-danovy-doklad";
+import { FILTER_PRIJATYCH_DANOVYCH, jePrijatyDanovyDoklad, NAZOV_PRIJATEHO_DANOVEHO_V_APLIKACII } from "@/lib/faktero/prijaty-danovy-doklad";
 
 import { dnesBratislava } from "@/lib/faktero/datum-vystavenia";
 import { useKontextHlasu } from "@/lib/faktero/hlas-kontext";
@@ -608,7 +608,7 @@ function PurchaseInvoiceDetail() {
         ? "Dobropis (samofaktúra)"
         : "Samofaktúra"
       : danovy
-        ? NAZOV_PRIJATEHO_DANOVEHO
+        ? NAZOV_PRIJATEHO_DANOVEHO_V_APLIKACII
         : (row as any).type === "proforma"
           ? "Prijatá zálohová faktúra"
           : "Prijatá faktúra",

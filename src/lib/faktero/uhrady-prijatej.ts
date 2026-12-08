@@ -163,7 +163,7 @@ export const TYPY_PRIJATYCH = {
   proforma: ["Prijatá zálohová faktúra – tuzemská", "Prijatá zálohová faktúra – zahraničná"],
   dobropis: ["Prijatý dobropis – tuzemský", "Prijatý dobropis – zahraničný"],
   samo: ["Samofaktúra – tuzemská", "Samofaktúra – zahraničná"],
-  danovy: ["Daňový doklad k prijatej platbe – tuzemský", "Daňový doklad k prijatej platbe – zahraničný"],
+  danovy: ["Daňový doklad k poskytnutej platbe – tuzemský", "Daňový doklad k poskytnutej platbe – zahraničný"],
 } as const;
 
 const DOMACE: Record<string, string[]> = {

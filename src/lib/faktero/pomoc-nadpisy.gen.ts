@@ -1262,7 +1262,7 @@ export const NADPISY_POMOCI: ClanokPomoci[] = [
       },
       {
         "id": "prijate-danove",
-        "nadpis": "Prijaté daňové doklady k prijatej platbe"
+        "nadpis": "Prijaté daňové doklady k poskytnutej platbe"
       },
       {
         "id": "udaje-pre-dph",

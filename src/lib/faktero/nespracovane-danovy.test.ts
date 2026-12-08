@@ -34,11 +34,11 @@ function udaje(z: Partial<UdajeNespracovaneho> = {}): UdajeNespracovaneho {
   };
 }
 
-describe("druh „Daňový doklad k prijatej platbe“ v Nespracovaných", () => {
+describe("druh „Daňový doklad k poskytnutej platbe“ v Nespracovaných", () => {
   it("je v ponuke hneď za prijatou zálohovou faktúrou a vznikne z neho prijatá faktúra", () => {
     const kluce = DRUHY_NESPRACOVANYCH.map((d) => d.kluc);
     expect(kluce.indexOf("danovy")).toBe(kluce.indexOf("zalohova") + 1);
-    expect(DRUHY_NESPRACOVANYCH.find((d) => d.kluc === "danovy")?.nazov).toBe("Daňový doklad k prijatej platbe");
+    expect(DRUHY_NESPRACOVANYCH.find((d) => d.kluc === "danovy")?.nazov).toBe("Daňový doklad k poskytnutej platbe");
     expect(jeDruhPrijatej("danovy")).toBe(true);
     expect(jeDruhPrijatej("blocek")).toBe(false);
     expect(typPrijatejZDruhu("danovy")).toBe("advance_payment");

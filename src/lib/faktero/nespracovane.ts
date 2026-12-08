@@ -70,7 +70,7 @@ export const DRUHY_NESPRACOVANYCH: { kluc: DruhNespracovaneho; nazov: string }[]
     zálohe) — z neho sa odpočíta DPH; neplatí sa (záloha je zaplatená).
     Vznikne prijatý doklad typu `advance_payment` (Prijaté daňové doklady).
   */
-  { kluc: "danovy", nazov: "Daňový doklad k prijatej platbe" },
+  { kluc: "danovy", nazov: "Daňový doklad k poskytnutej platbe" },
   { kluc: "dobropis", nazov: "Prijatý dobropis" },
   { kluc: "blocek", nazov: "Bloček / pokladničný doklad" },
   { kluc: "ostatny", nazov: "Iný doklad (zmluva, list, predpis…)" },

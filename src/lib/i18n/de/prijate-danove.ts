@@ -3,8 +3,6 @@ export default {
   "— bez väzby —": "— ohne Verknüpfung —",
   "Žiadna zálohová faktúra od tohto dodávateľa": "Keine Anzahlungsrechnung von diesem Lieferanten",
   zaplatená: "bezahlt",
-  "Daňový doklad k prijatej platbe sa neplatí — záloha je už zaplatená. DPH z neho sa odpočíta v období dňa platby (alebo prijatia dokladu, ak prišiel neskôr).":
-    "Der Steuerbeleg zur Anzahlung wird nicht bezahlt — die Anzahlung ist bereits beglichen. Die Vorsteuer daraus wird im Zeitraum des Zahlungstags abgezogen (oder des Belegeingangs, falls er später kam).",
   "dátum prijatia platby (DUZP)": "Datum des Zahlungseingangs (Leistungsdatum)",
   "je daňový doklad k platbe — záloha je už zaplatená": "ist ein Steuerbeleg zur Anzahlung — die Anzahlung ist bereits bezahlt",
   "Faktúra zúčtováva zálohu, ku ktorej je zaevidovaný daňový doklad k prijatej platbe, ale zálohu odpočítala len zo sumy na úhradu — DPH zálohy je vo výkaze dvakrát (z daňového dokladu aj z tejto faktúry). Odpočet zdanenej zálohy zadajte do rozpisu DPH ako záporný riadok so základom a DPH zálohy.":
