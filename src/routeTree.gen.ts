@@ -38,6 +38,7 @@ import { Route as DotwellKnownOauthAuthorizationServerRouteImport } from './rout
 import { Route as DotwellKnownOauthProtectedResourceRouteImport } from './routes/[.]well-known.oauth-protected-resource'
 import { Route as DotwellKnownOpenidConfigurationRouteImport } from './routes/[.]well-known.openid-configuration'
 import { Route as AuthenticatedAiAsistentRouteImport } from './routes/_authenticated/ai-asistent'
+import { Route as AuthenticatedAiUctovnikRouteImport } from './routes/_authenticated/ai-uctovnik'
 import { Route as AuthenticatedApiDokumentaciaRouteImport } from './routes/_authenticated/api-dokumentacia'
 import { Route as AuthenticatedApiKluceRouteImport } from './routes/_authenticated/api-kluce'
 import { Route as AuthenticatedApiPlaygroundRouteImport } from './routes/_authenticated/api-playground'
@@ -557,6 +558,11 @@ const DotwellKnownOpenidConfigurationRoute =
 const AuthenticatedAiAsistentRoute = AuthenticatedAiAsistentRouteImport.update({
   id: '/ai-asistent',
   path: '/ai-asistent',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAiUctovnikRoute = AuthenticatedAiUctovnikRouteImport.update({
+  id: '/ai-uctovnik',
+  path: '/ai-uctovnik',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedApiDokumentaciaRoute =
@@ -2637,6 +2643,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   '/.well-known/openid-configuration': typeof DotwellKnownOpenidConfigurationRoute
   '/ai-asistent': typeof AuthenticatedAiAsistentRoute
+  '/ai-uctovnik': typeof AuthenticatedAiUctovnikRoute
   '/api-dokumentacia': typeof AuthenticatedApiDokumentaciaRoute
   '/api-kluce': typeof AuthenticatedApiKluceRoute
   '/api-playground': typeof AuthenticatedApiPlaygroundRoute
@@ -3034,6 +3041,7 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   '/.well-known/openid-configuration': typeof DotwellKnownOpenidConfigurationRoute
   '/ai-asistent': typeof AuthenticatedAiAsistentRoute
+  '/ai-uctovnik': typeof AuthenticatedAiUctovnikRoute
   '/api-dokumentacia': typeof AuthenticatedApiDokumentaciaRoute
   '/api-kluce': typeof AuthenticatedApiKluceRoute
   '/api-playground': typeof AuthenticatedApiPlaygroundRoute
@@ -3436,6 +3444,7 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   '/.well-known/openid-configuration': typeof DotwellKnownOpenidConfigurationRoute
   '/_authenticated/ai-asistent': typeof AuthenticatedAiAsistentRoute
+  '/_authenticated/ai-uctovnik': typeof AuthenticatedAiUctovnikRoute
   '/_authenticated/api-dokumentacia': typeof AuthenticatedApiDokumentaciaRoute
   '/_authenticated/api-kluce': typeof AuthenticatedApiKluceRoute
   '/_authenticated/api-playground': typeof AuthenticatedApiPlaygroundRoute
@@ -3841,6 +3850,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/.well-known/openid-configuration'
     | '/ai-asistent'
+    | '/ai-uctovnik'
     | '/api-dokumentacia'
     | '/api-kluce'
     | '/api-playground'
@@ -4238,6 +4248,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/.well-known/openid-configuration'
     | '/ai-asistent'
+    | '/ai-uctovnik'
     | '/api-dokumentacia'
     | '/api-kluce'
     | '/api-playground'
@@ -4639,6 +4650,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/.well-known/openid-configuration'
     | '/_authenticated/ai-asistent'
+    | '/_authenticated/ai-uctovnik'
     | '/_authenticated/api-dokumentacia'
     | '/_authenticated/api-kluce'
     | '/_authenticated/api-playground'
@@ -5399,6 +5411,13 @@ declare module '@tanstack/react-router' {
       path: '/ai-asistent'
       fullPath: '/ai-asistent'
       preLoaderRoute: typeof AuthenticatedAiAsistentRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/ai-uctovnik': {
+      id: '/_authenticated/ai-uctovnik'
+      path: '/ai-uctovnik'
+      fullPath: '/ai-uctovnik'
+      preLoaderRoute: typeof AuthenticatedAiUctovnikRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/api-dokumentacia': {
@@ -8118,6 +8137,7 @@ const AuthenticatedJazdyIntegracieRouteWithChildren =
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAiAsistentRoute: typeof AuthenticatedAiAsistentRoute
+  AuthenticatedAiUctovnikRoute: typeof AuthenticatedAiUctovnikRoute
   AuthenticatedApiDokumentaciaRoute: typeof AuthenticatedApiDokumentaciaRoute
   AuthenticatedApiKluceRoute: typeof AuthenticatedApiKluceRoute
   AuthenticatedApiPlaygroundRoute: typeof AuthenticatedApiPlaygroundRoute
@@ -8246,6 +8266,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAiAsistentRoute: AuthenticatedAiAsistentRoute,
+  AuthenticatedAiUctovnikRoute: AuthenticatedAiUctovnikRoute,
   AuthenticatedApiDokumentaciaRoute: AuthenticatedApiDokumentaciaRoute,
   AuthenticatedApiKluceRoute: AuthenticatedApiKluceRoute,
   AuthenticatedApiPlaygroundRoute: AuthenticatedApiPlaygroundRoute,

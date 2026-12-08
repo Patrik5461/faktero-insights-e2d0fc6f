@@ -215,6 +215,33 @@ describe("parsovanie zdrojov", () => {
     expect(out[0].nadpis).toBe("Odpočítanie dane platiteľom");
     expect(out[1].uvod).toBe("Platiteľ môže odpočítať daň, ak je daň");
   });
+  it("Slov-Lex: písmená ako súrodenci odseku patria k nemu (§ 15 ZDP)", () => {
+    const html = `<div class="paragraf Skupina " id="paragraf-15">
+        <div class="paragrafOznacenie" id="paragraf-15.oznacenie">§ 15</div>
+        <div class="paragrafNadpis NADPIS" id="paragraf-15.nadpis">Sadzba dane</div>
+        <div class="odsek Skupina " id="paragraf-15.odsek-1">
+          <div class="odsekOznacenie" id="paragraf-15.odsek-1.oznacenie"></div>
+          <div class="text" id="paragraf-15.odsek-1.text">Sadzba dane je pre</div>
+        </div>
+        <div class="pismeno Skupina " id="paragraf-15.pismeno-b">
+          <div class="pismenoOznacenie" id="paragraf-15.pismeno-b.oznacenie">b)</div>
+          <div class="text" id="paragraf-15.pismeno-b.text">daňovníka, ktorý je právnickou osobou,</div>
+          <div class="bod Skupina " id="paragraf-15.pismeno-b.bod-1">
+            <div class="bodOznacenie" id="paragraf-15.pismeno-b.bod-1.oznacenie">1.</div>
+            <div class="text" id="paragraf-15.pismeno-b.bod-1.text">10 % …</div>
+          </div>
+        </div>
+      </div>`;
+    const out = jednotkySlovLex(html);
+    expect(out.map((x) => [x.uroven, x.paragraf, x.odsek, x.pismeno])).toEqual([
+      ["odsek", "15", "1", null],
+      ["pismeno", "15", "1", "b"],
+    ]);
+    expect(out[0].text).toBe(
+      "Sadzba dane je pre\nb) daňovníka, ktorý je právnickou osobou,\n1. 10 % …",
+    );
+    expect(out[1]).toMatchObject({ uvod: "Sadzba dane je pre", kotva: "paragraf-15.pismeno-b" });
+  });
   it("Slov-Lex index.portal: znenia bez vyhláseného", () => {
     const idx = `<tr class="effectivenessHistoryItem" data-iri="/SK/ZZ/2004/222/vyhlasene_znenie" data-vyhlasene="1" data-ucinnostod="" data-ucinnostdo="">
       <tr class="effectivenessHistoryItem" data-iri="/SK/ZZ/2004/222/20250101" data-vyhlasene="0" data-ucinnostod="2025-01-01" data-ucinnostdo="2025-03-31">

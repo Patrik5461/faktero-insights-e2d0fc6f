@@ -54,6 +54,11 @@ export interface ZakonyZdroj {
     predpisId: string | null;
     limit: number;
   }): Promise<RiadokZakona[]>;
+  /**
+   * Prechodné ustanovenia predpisu (nadpis „Prechodné ustanovenie…“) pridané
+   * od dátumu `od` a platné k `datum` — tam sú najnovšie zmeny zákona.
+   */
+  prechodne?(p: { predpisId: string; od: string; datum: string }): Promise<RiadokZakona[]>;
 }
 
 export type NajdenaJednotka = RiadokZakona & {
@@ -330,6 +335,23 @@ export function predvolenyZdroj(): ZakonyZdroj {
         .eq("predpis_id", predpisId)
         .eq("paragraf", paragraf)
         .limit(1000);
+      if (error) throw new Error(`zakony_paragrafy: ${error.message}`);
+      return (data ?? []) as RiadokZakona[];
+    },
+    async prechodne({ predpisId, od, datum }) {
+      const { data, error } = await (
+        await db()
+      )
+        .from("zakony_paragrafy")
+        .select(STLPCE)
+        .eq("predpis_id", predpisId)
+        .ilike("nadpis", "%rechodn%")
+        .in("uroven", ["odsek", "paragraf"])
+        .gte("platne_od", od)
+        .lte("platne_od", datum)
+        .or(`platne_do.is.null,platne_do.gte.${datum}`)
+        .order("paragraf")
+        .limit(300);
       if (error) throw new Error(`zakony_paragrafy: ${error.message}`);
       return (data ?? []) as RiadokZakona[];
     },

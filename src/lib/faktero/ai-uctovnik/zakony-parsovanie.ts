@@ -275,10 +275,25 @@ export function jednotkySlovLex(html: string): Jednotka[] {
       if (pismenaPriamo.length) pridajPismena(p, null);
       continue;
     }
+    /*
+      Niektoré paragrafy majú písmená ako súrodencov odseku, nie v ňom (§ 15 ZDP:
+      `paragraf-15.odsek-1` „Sadzba dane je … pre“ a vedľa neho `paragraf-15.pismeno-a`,
+      `pismeno-b`). Patria k odseku, ktorý im v dokumente predchádza — bez toho
+      v báze ostala len úvodná veta bez sadzieb.
+    */
+    const pismenaZaOdsekom = new Map<Uzol, Uzol[]>();
+    let predosly: Uzol | null = null;
+    for (const d of detiUzly(p)) {
+      if (maTriedu(d, "odsek")) predosly = d;
+      else if (maTriedu(d, "pismeno") && predosly)
+        pismenaZaOdsekom.set(predosly, [...(pismenaZaOdsekom.get(predosly) ?? []), d]);
+    }
     for (const o of odseky) {
       const odsek = oznacenieZId(o.attrs.id ?? "", "odsek");
       if (!odsek) continue;
-      const text = textSkupiny(o);
+      const vlastny = textSkupiny(o);
+      const susedia = pismenaZaOdsekom.get(o) ?? [];
+      const text = [vlastny, ...susedia.map((x) => textSkupiny(x))].filter(Boolean).join("\n");
       if (!text) continue;
       out.push({
         paragraf,
@@ -291,6 +306,20 @@ export function jednotkySlovLex(html: string): Jednotka[] {
         kotva: o.attrs.id ?? "",
       });
       pridajPismena(o, odsek);
+      for (const pis of susedia) {
+        const pismeno = oznacenieZId(pis.attrs.id ?? "", "pismeno");
+        if (!pismeno) continue;
+        out.push({
+          paragraf,
+          odsek,
+          pismeno,
+          uroven: "pismeno",
+          nadpis,
+          uvod: normalizujMedzery(vlastny.replace(/^\(\d+[a-z]?\)\s*/, "")) || null,
+          text: textSkupiny(pis),
+          kotva: pis.attrs.id ?? "",
+        });
+      }
     }
   }
   // Prílohy v HTML (`prilohy.priloha-priloha_c_7_k_zakonu_…`).

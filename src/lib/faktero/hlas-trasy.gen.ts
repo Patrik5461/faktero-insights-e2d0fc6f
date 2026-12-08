@@ -2,6 +2,7 @@
 
 export const TRASY_APLIKACIE = [
   "/ai-asistent",
+  "/ai-uctovnik",
   "/api-dokumentacia",
   "/api-kluce",
   "/api-playground",

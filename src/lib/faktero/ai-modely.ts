@@ -38,3 +38,11 @@ export function modelClaudeVytazenie(): string {
 export function modelClaude(): string {
   return process.env.CLAUDE_MODEL?.trim() || "claude-haiku-5-5";
 }
+
+/**
+ * AI účtovník (FAK-691) — odpovede s citáciou zákonov. Najschopnejší model
+ * projektu; `AI_UCTOVNIK_MODEL` ho prepíše (napr. na skúšku Sonnetu).
+ */
+export function modelAiUctovnika(): string {
+  return process.env.AI_UCTOVNIK_MODEL?.trim() || "claude-opus-5-5";
+}

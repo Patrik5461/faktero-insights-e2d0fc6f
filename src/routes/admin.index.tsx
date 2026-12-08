@@ -5,6 +5,7 @@ import { AdminPageHeader, AdminPageBody } from "@/components/faktero/AdminShell"
 import { getAdminOverview } from "@/lib/faktero/admin.functions";
 import { AdminVyuzitieZdrojov } from "@/components/faktero/AdminVyuzitieZdrojov";
 import { SuhrnChyb24h } from "@/components/faktero/AdminSystemoveChyby";
+import { OdkazAiUctovnik } from "@/components/faktero/OdkazAiUctovnik";
 import {
   Building2,
   Users,
@@ -143,6 +144,7 @@ function AdminOverviewPage() {
         ) : null}
 
         <AdminVyuzitieZdrojov />
+        <OdkazAiUctovnik />
       </AdminPageBody>
     </>
   );

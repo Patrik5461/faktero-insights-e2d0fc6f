@@ -164,6 +164,7 @@ export const NAZOV_UCELU: Record<string, string> = {
   "ciselnik-obrazok": "Číselník z obrázka (Pohoda)",
   podpora: "Podpora na webe",
   hlas: "Hlasové ovládanie (test)",
+  ai_uctovnik: "AI účtovník (interné)",
   neznáme: "Neurčené",
 };
 

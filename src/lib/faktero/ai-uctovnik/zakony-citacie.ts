@@ -64,8 +64,25 @@ function najdiPredpisVTexte(chvost: string, krajina?: Krajina): Predpis | null {
  * Pri nejednoznačnej skratke (ZDPH je v SK aj CZ) rozhodne `krajina`.
  */
 export function parsujCitacie(text: string, krajina?: Krajina): Citacia[] {
+  return parsujCitacieSPolohou(text, krajina).map(({ paragraf, odsek, pismeno, predpis_id }) => ({
+    paragraf,
+    odsek,
+    pismeno,
+    predpis_id,
+  }));
+}
+
+export type CitaciaSPolohou = Citacia & {
+  /** Poloha značky § v texte (znaky, rovnaké aj po odstránení diakritiky). */
+  index: number;
+  /** Text za citáciou (do ďalšieho §, najviac 80 znakov), bez diakritiky. */
+  chvost: string;
+};
+
+/** To isté ako `parsujCitacie`, navyše s polohou a chvostom (kvôli predpisom mimo bázy). */
+export function parsujCitacieSPolohou(text: string, krajina?: Krajina): CitaciaSPolohou[] {
   const t = bezDiakritiky(text);
-  const out: Citacia[] = [];
+  const out: CitaciaSPolohou[] = [];
   const zhody = [...t.matchAll(RE_PARAGRAF)];
   zhody.forEach((m, i) => {
     const koniec = (m.index ?? 0) + m[0].length;
@@ -77,6 +94,8 @@ export function parsujCitacie(text: string, krajina?: Krajina): Citacia[] {
       odsek: m[2] ?? null,
       pismeno: m[3] ?? null,
       predpis_id: predpis?.id ?? null,
+      index: m.index ?? 0,
+      chvost,
     });
   });
   return out;
