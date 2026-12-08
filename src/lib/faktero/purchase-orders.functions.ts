@@ -13,6 +13,80 @@ import {
 
 const CompanyScoped = z.object({ company_id: z.string().uuid() });
 
+/** Mena objednávky (ISO 4217); prázdna = mena firmy. */
+const MenaVstup = z
+  .string()
+  .regex(/^[A-Za-z]{3}$/)
+  .nullable()
+  .optional();
+
+/** Krajina firmy — z nej domáca mena a banka kurzu. */
+async function krajinaFirmy(supabase: any, companyId: string): Promise<string | null> {
+  const { data } = await supabase
+    .from("companies")
+    .select("country")
+    .eq("id", companyId)
+    .maybeSingle();
+  return (data?.country as string | null) ?? null;
+}
+
+/** Mena, ktorá sa na objednávku zapíše: zadaná, inak mena firmy. */
+async function menaObjednavky(
+  supabase: any,
+  companyId: string,
+  mena: string | null | undefined,
+): Promise<string> {
+  const { normalizujMenu } = await import("./sklad-mena");
+  const { domacaMena } = await import("./kurzy");
+  return normalizujMenu(mena) ?? domacaMena(await krajinaFirmy(supabase, companyId));
+}
+
+/**
+ * Súčet objednávky v cudzej mene prepočítaný na menu firmy kurzom k dnešku —
+ * len informatívne (skutočná cena na sklade vznikne až pri prijatí kurzom
+ * k dátumu prijatia). Kurz pre každú menu sa stiahne raz.
+ */
+async function sumyVMeneFirmy(
+  supabase: any,
+  companyId: string,
+  objednavky: { currency?: string | null; total: number }[],
+): Promise<
+  Map<
+    number,
+    {
+      total_home: number;
+      home_currency: string;
+      rate: { kurz: number; den: string; zdroj: string };
+    }
+  >
+> {
+  const von = new Map<number, any>();
+  const { domacaMena } = await import("./kurzy");
+  const { normalizujMenu, sumaVDomacej } = await import("./sklad-mena");
+  const country = await krajinaFirmy(supabase, companyId);
+  const domaca = domacaMena(country);
+  const cudzie = new Set(
+    objednavky
+      .map((o) => normalizujMenu(o.currency))
+      .filter((m): m is string => Boolean(m) && m !== domaca),
+  );
+  if (cudzie.size === 0) return von;
+  const { aktualnyKurzPreMenu } = await import("./sklad-mena.server");
+  const kurzy = new Map<string, any>();
+  for (const m of cudzie) kurzy.set(m, await aktualnyKurzPreMenu(companyId, country, m));
+  objednavky.forEach((o, i) => {
+    const m = normalizujMenu(o.currency);
+    const k = m ? kurzy.get(m) : null;
+    if (!k) return;
+    von.set(i, {
+      total_home: sumaVDomacej(o.total, k.kurz, country),
+      home_currency: domaca,
+      rate: k,
+    });
+  });
+  return von;
+}
+
 /**
  * Členstvo si vynúti RLS, lebo všetko tu ide cez klienta viazaného na
  * prihláseného používateľa. Objednávky zámerne nesiahajú po `supabaseAdmin` —
@@ -88,15 +162,26 @@ export const listPurchaseOrders = createServerFn({ method: "POST" })
       });
     }
 
-    return (rows ?? []).map((o) => {
+    const vysledok = (rows ?? []).map((o) => {
       const polozky = polozkyPodlaObjednavky.get(o.id) ?? [];
       return {
         ...o,
         items_count: polozky.length,
         ...suctyObjednavky(polozky),
         zostava_prijat: polozky.reduce((s, p) => s + zostavaPrijat(p), 0),
+        total_home: null as number | null,
+        home_currency: null as string | null,
+        home_rate: null as { kurz: number; den: string; zdroj: string } | null,
       };
     });
+    // Cudzia mena: informatívny súčet v mene firmy podľa dnešného kurzu.
+    const domace = await sumyVMeneFirmy(context.supabase, data.company_id, vysledok);
+    domace.forEach((d, i) => {
+      vysledok[i].total_home = d.total_home;
+      vysledok[i].home_currency = d.home_currency;
+      vysledok[i].home_rate = d.rate;
+    });
+    return vysledok;
   });
 
 /**
@@ -144,12 +229,21 @@ export const getPurchaseOrder = createServerFn({ method: "POST" })
           .eq("id", order.job_id)
           .maybeSingle()
       : { data: null };
+    const sucty = suctyObjednavky(items);
+    const domace = await sumyVMeneFirmy(context.supabase, data.company_id, [
+      { currency: order.currency, total: sucty.total },
+    ]);
+    const d = domace.get(0) ?? null;
     return {
       order,
       items: items.map((it: any) => ({ ...it, zostava: zostavaPrijat(it) })),
       warehouse,
       job,
-      ...suctyObjednavky(items),
+      ...sucty,
+      /** Informatívne: súčet v mene firmy podľa dnešného kurzu; null pri mene firmy. */
+      total_home: d?.total_home ?? null,
+      home_currency: d?.home_currency ?? null,
+      home_rate: d?.rate ?? null,
     };
   });
 
@@ -174,6 +268,8 @@ export const createPurchaseOrder = createServerFn({ method: "POST" })
       note: z.string().trim().max(2000).nullable().optional(),
       /** Z ktorého číselného radu má objednávka dostať číslo. */
       number_series_id: z.string().uuid().nullish(),
+      /** Mena objednávky — ceny položiek sú v nej. Prázdna = mena firmy. */
+      currency: MenaVstup,
       items: z.array(PolozkaVstup).min(1),
     }).parse(d),
   )
@@ -217,6 +313,7 @@ export const createPurchaseOrder = createServerFn({ method: "POST" })
         job_id: data.job_id ?? null,
         expected_date: data.expected_date ?? null,
         note: data.note ?? null,
+        currency: await menaObjednavky(supabase, data.company_id, data.currency),
         status: "draft",
         created_by: userId,
       })
@@ -254,6 +351,7 @@ export const updatePurchaseOrder = createServerFn({ method: "POST" })
       job_id: z.string().uuid().nullable().optional(),
       expected_date: z.string().date().nullable().optional(),
       note: z.string().trim().max(2000).nullable().optional(),
+      currency: MenaVstup,
       items: z.array(PolozkaVstup).min(1),
     }).parse(d),
   )
@@ -294,6 +392,10 @@ export const updatePurchaseOrder = createServerFn({ method: "POST" })
         job_id: data.job_id ?? null,
         expected_date: data.expected_date ?? null,
         note: data.note ?? null,
+        // Bez zadanej meny ostáva tá, ktorú objednávka mala.
+        ...(data.currency
+          ? { currency: await menaObjednavky(supabase, data.company_id, data.currency) }
+          : {}),
       })
       .eq("id", data.id)
       .eq("company_id", data.company_id)
@@ -404,6 +506,15 @@ export const receivePurchaseOrder = createServerFn({ method: "POST" })
     CompanyScoped.extend({
       id: z.string().uuid(),
       warehouse_id: z.string().uuid(),
+      /**
+       * Dátum dodacieho listu (RRRR-MM-DD), ak ho človek zadá — k nemu sa berie
+       * kurz cudzej meny. Prázdny = dnes (deň prijatia).
+       */
+      delivery_date: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .nullable()
+        .optional(),
       lines: z
         .array(
           z.object({
@@ -429,6 +540,23 @@ export const receivePurchaseOrder = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!wh) throw new Error("Zvolený sklad nepatrí tejto firme.");
 
+    /*
+      Objednávka v cudzej mene: ceny položiek sú v nej, sklad sa však oceňuje
+      v mene firmy. Rovnako ako dodací list — kurz banky krajiny firmy k dátumu
+      dodacieho listu (inak k dnešku), stiahnutý; bez neho sa nenaskladní nič.
+      Kurz sa zisťuje skôr, než sa zapíše prvý pohyb.
+    */
+    const country = await krajinaFirmy(supabase, data.company_id);
+    const { kurzPrijmuNaSklad } = await import("./sklad-mena.server");
+    const { pohybPrijmuVMene } = await import("./sklad-mena");
+    const kurzPrijmu = await kurzPrijmuNaSklad({
+      companyId: data.company_id,
+      country,
+      mena: order.currency,
+      datum: data.delivery_date,
+      zdroj: "objednavka",
+    });
+
     const podlaId = new Map(items.map((it: any) => [it.id, it] as const));
     let prijatychRiadkov = 0;
 
@@ -444,14 +572,23 @@ export const receivePurchaseOrder = createServerFn({ method: "POST" })
       // naskladniť ľubovoľné množstvo.
       const mnozstvo = Math.min(line.quantity, zostatok);
 
+      const ceny = pohybPrijmuVMene({
+        cena: Number(it.unit_price ?? 0),
+        mnozstvo,
+        menaDokladu: kurzPrijmu.menaDokladu,
+        country,
+        kurz: kurzPrijmu.kurz,
+        zdroj: "objednavka",
+      });
       const { error: mErr } = await supabase.from("stock_movements").insert({
+        ...ceny.cudzia,
         company_id: data.company_id,
         warehouse_id: data.warehouse_id,
         stock_item_id: it.stock_item_id,
         type: "prijem",
         quantity: mnozstvo,
-        unit_price: Number(it.unit_price ?? 0),
-        total_value: Number(it.unit_price ?? 0) * mnozstvo,
+        unit_price: ceny.unit_price,
+        total_value: ceny.total_value,
         reference_type: "purchase_order",
         reference_id: order.id,
         reference_item_id: it.id,
@@ -479,5 +616,12 @@ export const receivePurchaseOrder = createServerFn({ method: "POST" })
       })
       .eq("id", order.id);
 
-    return { ok: true, lines: prijatychRiadkov, status: novyStav };
+    return {
+      ok: true,
+      lines: prijatychRiadkov,
+      status: novyStav,
+      currency: kurzPrijmu.menaDokladu,
+      homeCurrency: kurzPrijmu.menaFirmy,
+      kurz: kurzPrijmu.kurz,
+    };
   });

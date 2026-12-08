@@ -10,6 +10,7 @@ import { Plus, SearchX, Truck } from "lucide-react";
 import { formatovacMeny } from "@/lib/faktero/mena";
 import { OdkazNaRady } from "@/components/faktero/OdkazNaRady";
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
+import { datumKurzu } from "@/lib/faktero/sklad-mena";
 import { useT } from "@/lib/i18n/useT";
 import { preloz } from "@/lib/i18n/jazyk";
 import { DocumentListToolbar, type StlpecTriedenia } from "@/components/faktero/DocumentListToolbar";
@@ -50,7 +51,8 @@ const TRIEDENIE_OBJEDNAVOK: MapaTriedenia = {
   supplier_name: {},
   order_date: {},
   expected_date: {},
-  total: { hodnota: (o) => cisloAleboNic(o.total) },
+  /* Cudzia mena sa radí podľa sumy v mene firmy — 100 EUR nie je menej než 500 Kč. */
+  total: { hodnota: (o) => cisloAleboNic(o.total_home ?? o.total) },
   status: {},
 };
 const STLPCE_TRIEDENIA_OBJEDNAVOK: StlpecTriedenia[] = [
@@ -209,7 +211,19 @@ function PurchaseOrdersPage() {
                       {o.expected_date ? datumNaDoklade(o.expected_date) : "—"}
                     </td>
                     <td className="p-3 text-right tabular-nums">{o.items_count}</td>
-                    <td className="suma p-3 text-right">{suma(o.total, o.currency)}</td>
+                    <td className="p-3 text-right">
+                      <span className="suma">{suma(o.total, o.currency)}</span>
+                      {o.total_home != null && o.home_rate && (
+                        <span
+                          className="block whitespace-nowrap text-xs text-muted-foreground"
+                          title={t("Informatívne podľa kurzu k {datum}", {
+                            datum: datumKurzu(o.home_rate.den),
+                          })}
+                        >
+                          ≈ {suma(o.total_home, o.home_currency)}
+                        </span>
+                      )}
+                    </td>
                     <td className="p-3">
                       <StavOdznak ton={tonStavu(TON_OBJEDNAVKY, o.status)}>
                         {t(STAV_POPIS[o.status as StavObjednavky] ?? o.status)}

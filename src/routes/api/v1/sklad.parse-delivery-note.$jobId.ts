@@ -47,6 +47,8 @@ export const Route = createFileRoute("/api/v1/sklad/parse-delivery-note/$jobId")
             supplier: result.supplier ?? null,
             delivery_number: result.delivery_number ?? null,
             currency: result.currency ?? null,
+            // Staršie úlohy príznak nemajú — chýbajúca mena = treba sa opýtať.
+            currency_missing: result.currency_missing ?? !result.currency,
             delivery_date: result.delivery_date ?? null,
             error_message: job.error_message ?? null,
           });

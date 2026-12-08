@@ -49,7 +49,7 @@ POVINNÉ PRAVIDLÁ:
 - "delivery_number" je číslo dodacieho listu; keď tam nie je, daj číslo faktúry
 - Keď údaj na doklade nie je, daj null a nič si nevymýšľaj
 - "unit_price" a "total_price" ber BEZ DPH, keď doklad uvádza cenu bez DPH aj s DPH
-- "currency" je kód meny (ISO 4217: EUR, CZK, USD, PLN…), v ktorej sú ceny položiek — podľa symbolu (€, Kč, $) alebo textu na doklade; nič neprepočítavaj. Keď mena na doklade nie je, daj null
+- "currency" je kód meny (ISO 4217: EUR, CZK, USD, PLN…), v ktorej sú ceny položiek — LEN podľa symbolu (€, Kč, $), kódu alebo slova meny napísaného na doklade; nič neprepočítavaj. Menu NEODHADUJ podľa krajiny, adresy ani jazyka dodávateľa — keď na doklade nie je napísaná, daj null
 - "delivery_date" je dátum dodania alebo vystavenia dodacieho listu vo formáte RRRR-MM-DD, inak null
 
 FORMÁT ODPOVEDE - VÝHRADNE JSON objekt, žiadny iný text:
@@ -130,6 +130,9 @@ FORMÁT ODPOVEDE - VÝHRADNE JSON objekt, žiadny iný text:
       // Mena cien a dátum dodania — sklad podľa nich prepočíta cudziu menu na
       // menu firmy. Predtým sa eurový dodák zapísal do českej firmy ako koruny.
       currency: normalizujMenu(parsed && !Array.isArray(parsed) ? parsed.currency : null),
+      // Mena na doklade nie je (alebo sa nedala rozoznať) — formulár sa musí
+      // opýtať, nie potichu predvyplniť menu firmy (Patrik, 8. 12. 2026).
+      currency_missing: !normalizujMenu(parsed && !Array.isArray(parsed) ? parsed.currency : null),
       delivery_date: platnyDatum(parsed && !Array.isArray(parsed) ? parsed.delivery_date : null),
     };
     const { error: updErr } = await supabaseAdmin

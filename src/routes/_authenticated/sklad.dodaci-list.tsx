@@ -130,8 +130,15 @@ function DeliveryNoteScanPage() {
     })();
   }, []);
 
-  const menaDokladu = normalizujMenu(currency) ?? menaFirmy.kod;
-  const cudziaMena = menaDokladu !== menaFirmy.kod;
+  /*
+    Mena vybraná na doklade alebo človekom. Keď ju AI na doklade nenašla,
+    ostáva prázdna a formulár sa opýta — predvolená mena firmy by eurový
+    dodák potichu zapísala ako koruny (Patrik, 8. 12. 2026).
+  */
+  const menaVybrana = normalizujMenu(currency);
+  const bezMeny = !menaVybrana;
+  const menaDokladu = menaVybrana ?? menaFirmy.kod;
+  const cudziaMena = !bezMeny && menaDokladu !== menaFirmy.kod;
 
   /* Kurz do náhľadu — ten istý, ktorým server prepočíta ceny pri zápise. */
   useEffect(() => {
@@ -475,6 +482,8 @@ function DeliveryNoteScanPage() {
     if (!warehouseId) return toast.error(t("Vyberte sklad."));
     const valid = rows.filter((r) => r.name.trim() && r.quantity > 0);
     if (!valid.length) return toast.error(t("Žiadne platné položky."));
+    if (bezMeny)
+      return toast.error(t("Na doklade nie je uvedená mena. V akej mene sú ceny?"));
     /* Bez kurzu sa cudzia mena prepočítať nedá — server by zápis aj tak odmietol. */
     if (cudziaMena && kurzStav === "chyba")
       return toast.error(
@@ -493,7 +502,7 @@ function DeliveryNoteScanPage() {
           source_filename: fileMeta?.name ?? null,
           supplier: supplier || null,
           delivery_number: deliveryNumber || null,
-          currency: menaDokladu,
+          currency: menaVybrana,
           delivery_date: deliveryDate || null,
           ajDuplicitu,
           items: valid.map((r) => ({
@@ -755,10 +764,18 @@ function DeliveryNoteScanPage() {
                     {t("Mena cien na DL")}
                   </span>
                   <select
-                    value={menaDokladu}
+                    value={menaVybrana ?? ""}
                     onChange={(e) => setCurrency(e.target.value)}
-                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    aria-invalid={bezMeny || undefined}
+                    className={`mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm ${
+                      bezMeny ? "border-destructive ring-1 ring-destructive" : "border-input"
+                    }`}
                   >
+                    {bezMeny && (
+                      <option value="" disabled>
+                        {t("— vyberte menu —")}
+                      </option>
+                    )}
                     {Array.from(new Set([menaFirmy.kod, ...MENY_DODACIEHO, menaDokladu])).map(
                       (m) => (
                         <option key={m} value={m}>
@@ -769,6 +786,32 @@ function DeliveryNoteScanPage() {
                     )}
                   </select>
                 </label>
+                {bezMeny && (
+                  <div
+                    role="alert"
+                    className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive sm:col-span-3"
+                  >
+                    <p className="font-semibold">
+                      {t("Na doklade nie je uvedená mena. V akej mene sú ceny?")}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {Array.from(new Set([menaFirmy.kod, ...MENY_DODACIEHO])).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setCurrency(m)}
+                          className="rounded-md border border-input bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted"
+                        >
+                          {m}
+                          {m === menaFirmy.kod ? ` — ${t("mena firmy")}` : ""}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-xs">
+                      {t("Kým menu nevyberiete, dodací list sa nedá importovať.")}
+                    </p>
+                  </div>
+                )}
                 {cudziaMena && (
                   <div
                     role="status"
@@ -952,6 +995,7 @@ function DeliveryNoteScanPage() {
                     importing ||
                     rows.length === 0 ||
                     parsing ||
+                    bezMeny ||
                     (cudziaMena && kurzStav !== "ok")
                   }
                   onClick={() => doImport()}

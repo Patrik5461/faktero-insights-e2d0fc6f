@@ -270,6 +270,18 @@ const CreateStockMovementInput = z.object({
   // Že zákazka patrí tej istej firme a je otvorená, stráži trigger
   // `jobs_guard_assignment` v databáze.
   job_id: z.string().uuid().optional().nullable(),
+  /** Mena ceny pri príjme (ISO 4217); prázdna = mena firmy. Výdaj a oprava ju ignorujú. */
+  currency: z
+    .string()
+    .regex(/^[A-Za-z]{3}$/)
+    .optional()
+    .nullable(),
+  /** Dátum dokladu (RRRR-MM-DD) — k nemu sa berie kurz cudzej meny. Prázdny = dnes. */
+  document_date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional()
+    .nullable(),
 });
 
 export const createStockMovementDebug = createServerFn({ method: "POST" })
@@ -307,17 +319,62 @@ export const createStockMovementDebug = createServerFn({ method: "POST" })
     // Allocate side costs into unit_cost for receipts (single-line: full amount)
     const qty = Math.abs(data.quantity);
     const sideCosts = data.type === "prijem" ? Number(data.side_costs_total ?? 0) : 0;
-    const unitCost =
-      data.type === "prijem" ? Number(data.unit_price) + (qty > 0 ? sideCosts / qty : 0) : null; // for issues, DB trigger snapshots avg
+    let unitPrice = Number(data.unit_price);
+    let totalValue = qty * unitPrice;
+    let unitCost: number | null =
+      data.type === "prijem" ? unitPrice + (qty > 0 ? sideCosts / qty : 0) : null; // for issues, DB trigger snapshots avg
+    /*
+      Príjem v cudzej mene (faktúra dodávateľa v EUR u českej firmy…). Rovnako
+      ako dodací list: cena sa prepočíta stiahnutým kurzom k dátumu dokladu,
+      do `unit_price`/`unit_cost` ide mena firmy a pôvodná cena s kurzom ostane
+      na pohybe. Bez kurzu sa príjem neuloží.
+    */
+    let cudzia: Record<string, unknown> = {};
+    if (data.type === "prijem" && data.currency) {
+      const { data: firma } = await supabase
+        .from("companies")
+        .select("country")
+        .eq("id", data.company_id)
+        .maybeSingle();
+      const { kurzPrijmuNaSklad } = await import("./sklad-mena.server");
+      const { pohybPrijmuVMene } = await import("./sklad-mena");
+      try {
+        const k = await kurzPrijmuNaSklad({
+          companyId: data.company_id,
+          country: firma?.country,
+          mena: data.currency,
+          datum: data.document_date,
+          zdroj: "prijem",
+        });
+        const p = pohybPrijmuVMene({
+          cena: unitPrice,
+          mnozstvo: qty,
+          vedlajsieNaklady: sideCosts,
+          menaDokladu: k.menaDokladu,
+          country: firma?.country,
+          kurz: k.kurz,
+          zdroj: "prijem",
+        });
+        unitPrice = p.unit_price;
+        totalValue = p.total_value;
+        unitCost = p.unit_cost;
+        cudzia = p.cudzia;
+        debug.kurz = k;
+      } catch (e: any) {
+        debug.exact_error = { message: e?.message ?? String(e) };
+        return { ok: false, error: debug.exact_error.message, debug };
+      }
+    }
 
     const payload: any = {
+      ...cudzia,
       company_id: data.company_id,
       warehouse_id: resolvedWarehouseId,
       stock_item_id: data.stock_item_id,
       type: data.type,
       quantity: data.quantity,
-      unit_price: data.unit_price,
-      total_value: qty * data.unit_price,
+      unit_price: unitPrice,
+      total_value: totalValue,
       note: data.note || null,
       created_by: userId,
       unit_cost: unitCost,

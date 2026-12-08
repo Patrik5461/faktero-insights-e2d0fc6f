@@ -29,7 +29,7 @@ const ImportInput = z.object({
   source_filename: z.string().nullable().optional(),
   supplier: z.string().nullable().optional(),
   delivery_number: z.string().nullable().optional(),
-  /** Mena cien na dodacom liste (ISO 4217); prázdna = mena firmy. */
+  /** Mena cien na dodacom liste (ISO 4217). Povinná — bez nej server import odmietne. */
   currency: z
     .string()
     .regex(/^[A-Za-z]{3}$/)
@@ -52,6 +52,12 @@ export const importDeliveryNoteFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const cid = data.company_id;
+
+    /* Bez meny sa nenaskladní nič (ani sa nezaloží sklad) — predvolená mena
+       firmy by eurový dodák zapísala ako koruny. Keď AI menu na doklade
+       nenašla, vyberie ju človek. */
+    const { menaImportuDodacieho } = await import("./sklad-mena");
+    const menaDokladu = menaImportuDodacieho(data.currency);
 
     // Warehouse resolution
     let whId = data.warehouse_id ?? null;
@@ -131,10 +137,9 @@ export const importDeliveryNoteFn = createServerFn({ method: "POST" })
       nenaskladní nič — radšej chyba než suma v nesprávnej mene.
     */
     const { domacaMena } = await import("./kurzy");
-    const { normalizujMenu, trebaPrepocetSkladu, prepocitajCenuPolozky, ChybaKurzuSkladu } =
+    const { trebaPrepocetSkladu, prepocitajCenuPolozky, ChybaKurzuSkladu } =
       await import("./sklad-mena");
     const menaFirmy = domacaMena(firma?.country);
-    const menaDokladu = normalizujMenu(data.currency) ?? menaFirmy;
     const datumDodacieho = data.delivery_date || new Date().toISOString().slice(0, 10);
     let kurz: { kurz: number; den: string; zdroj: string } | null = null;
     if (trebaPrepocetSkladu(menaDokladu, firma?.country)) {

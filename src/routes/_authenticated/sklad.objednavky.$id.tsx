@@ -21,7 +21,9 @@ import {
 } from "@/lib/faktero/purchase-orders.functions";
 import { STAV_POPIS, type StavObjednavky } from "@/lib/faktero/objednavky-dodavatel";
 import { PackageCheck, Pencil, Send, Trash2, Truck, X } from "lucide-react";
-import { formatovacMeny, formatujCislo } from "@/lib/faktero/mena";
+import { formatovacMeny, formatujCislo, formatujJednotkovuCenu } from "@/lib/faktero/mena";
+import { InfoKurzuSkladu, useKurzSkladu } from "@/components/faktero/KurzSkladu";
+import { bankaZoZdroja, datumKurzu, popisKurzu } from "@/lib/faktero/sklad-mena";
 import { potvrd } from "@/lib/potvrdenie";
 import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
@@ -51,6 +53,12 @@ const TON_OBJEDNAVKY: Record<StavObjednavky, TonStavu> = {
   cancelled: "zruseny",
 };
 
+/** Dnešok v miestnom čase (RRRR-MM-DD) — deň prijatia. */
+function dnesIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 function suma(n: number, mena = "EUR") {
   return formatovacMeny(mena, "sk-SK")(n || 0);
 }
@@ -74,6 +82,9 @@ function PurchaseOrderDetail() {
   const [sprava, setSprava] = useState<string | null>(null);
   const [prijemSklad, setPrijemSklad] = useState("");
   const [prijem, setPrijem] = useState<Record<string, number>>({});
+  /* Dátum dodacieho listu pri prijatí — k nemu kurz cudzej meny; prázdny = dnes. */
+  const [datumDl, setDatumDl] = useState("");
+  const kurzPrijmu = useKurzSkladu(data?.order?.currency ?? null, datumDl || dnesIso());
 
   const cid = useMemo(() => getActiveCompanyId(), []);
 
@@ -149,6 +160,9 @@ function PurchaseOrderDetail() {
     !!o.expected_date &&
     new Date(o.expected_date) < new Date(new Date().toDateString());
   const riadkyNaPrijem = (data.items ?? []).filter((it: any) => it.zostava > 0);
+  /* Cudzia mena: kurz na prijatie musí byť stiahnutý, inak sa nenaskladní. */
+  const cudziaMena = kurzPrijmu.cudzia;
+  const prijemBezKurzu = cudziaMena && kurzPrijmu.stav !== "ok";
 
   return (
     <>
@@ -249,7 +263,7 @@ function PurchaseOrderDetail() {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-card p-4 text-sm sm:grid-cols-4 sm:p-5">
+          <div className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-card p-4 text-sm sm:grid-cols-3 sm:p-5 lg:grid-cols-5">
             <div>
               <div className="text-xs font-semibold text-muted-foreground">{t("Vystavená")}</div>
               <div className="mt-0.5 whitespace-nowrap">
@@ -278,9 +292,33 @@ function PurchaseOrderDetail() {
                   <span className="suma">{suma(data.total, o.currency)}</span>
                 </Kopirovatelne>
               </div>
+              {data.total_home != null && data.home_rate && (
+                <div
+                  className="mt-0.5 text-xs text-muted-foreground"
+                  title={t("Kurz {banka} k {datum}: {kurz}", {
+                    banka: bankaZoZdroja(data.home_rate.zdroj),
+                    datum: datumKurzu(data.home_rate.den),
+                    kurz: popisKurzu(o.currency, data.home_rate.kurz, kurzPrijmu.krajina),
+                  })}
+                >
+                  {t("≈ {suma} podľa kurzu k {datum}", {
+                    suma: suma(data.total_home, data.home_currency),
+                    datum: datumKurzu(data.home_rate.den),
+                  })}
+                </div>
+              )}
+            </div>
+            <div>
+              <div className="text-xs font-semibold text-muted-foreground">{t("Mena")}</div>
+              <div className="mt-0.5">
+                {o.currency}
+                {o.currency === kurzPrijmu.menaFirmy && (
+                  <span className="text-muted-foreground"> — {t("mena firmy")}</span>
+                )}
+              </div>
             </div>
             {data.job && (
-              <div className="col-span-2 sm:col-span-4">
+              <div className="col-span-2 sm:col-span-3 lg:col-span-5">
                 <div className="text-xs font-semibold text-muted-foreground">{t("Zákazka")}</div>
                 <span className="group/kop inline-flex max-w-full items-center">
                   <Link
@@ -295,7 +333,7 @@ function PurchaseOrderDetail() {
               </div>
             )}
             {o.note && (
-              <div className="col-span-2 sm:col-span-4">
+              <div className="col-span-2 sm:col-span-3 lg:col-span-5">
                 <div className="text-xs font-semibold text-muted-foreground">{t("Poznámka")}</div>
                 <div className="mt-0.5 break-words">
                   <Kopirovatelne hodnota={o.note} popis={t("Poznámka")} />
@@ -307,7 +345,7 @@ function PurchaseOrderDetail() {
           {/* Položky podľa šírky kontajnera (PolozkyResponzivne): úzko karta, široko riadok — bez vodorovného posúvania. */}
           <div className="rounded-xl border border-border bg-card px-4 py-2 sm:px-5">
             <PolozkyKontajner
-              stlpce={`minmax(0,1fr) minmax(5rem,auto) minmax(4.5rem,auto) minmax(4.5rem,auto) minmax(6rem,auto)${otvorena ? " minmax(6.5rem,auto)" : ""}`}
+              stlpce={`minmax(0,1fr) minmax(5rem,auto) minmax(4.5rem,auto) minmax(4.5rem,auto) minmax(6rem,auto)${cudziaMena && otvorena ? " minmax(6rem,auto)" : ""}${otvorena ? " minmax(6.5rem,auto)" : ""}`}
               className="text-sm"
             >
               <PolozkyHlavicka
@@ -316,7 +354,15 @@ function PurchaseOrderDetail() {
                   { text: t("Objednané"), vpravo: true },
                   { text: t("sklad::Prijaté"), vpravo: true },
                   { text: t("Zostáva"), vpravo: true },
-                  { text: t("Cena / MJ"), vpravo: true },
+                  {
+                    text: cudziaMena
+                      ? t("Cena / MJ v {mena}", { mena: o.currency })
+                      : t("Cena / MJ"),
+                    vpravo: true,
+                  },
+                  ...(cudziaMena && otvorena
+                    ? [{ text: t("Cena v {mena}", { mena: kurzPrijmu.menaFirmy }), vpravo: true }]
+                    : []),
                   ...(otvorena ? [{ text: t("Prijať teraz"), vpravo: true }] : []),
                 ]}
               />
@@ -352,6 +398,20 @@ function PurchaseOrderDetail() {
                       {suma(Number(it.unit_price), o.currency)}
                     </span>
                   </BunkaPolozky>
+                  {cudziaMena && otvorena && (
+                    <BunkaPolozky
+                      popis={t("Cena v {mena}", { mena: kurzPrijmu.menaFirmy })}
+                      uzky={6}
+                      vpravo
+                    >
+                      <span className="tabular-nums text-muted-foreground">
+                        {(() => {
+                          const c = kurzPrijmu.naDomacu(Number(it.unit_price));
+                          return c == null ? "—" : formatujJednotkovuCenu(c, kurzPrijmu.menaFirmy);
+                        })()}
+                      </span>
+                    </BunkaPolozky>
+                  )}
                   {otvorena && (
                     <BunkaPolozky popis={t("Prijať teraz")} uzky={6} vpravo ako="label">
                       {it.zostava > 0 ? (
@@ -384,7 +444,28 @@ function PurchaseOrderDetail() {
                   "Príjem vytvorí skladový pohyb s cenou z objednávky, takže sa premietne do váženej nákupnej ceny zásoby. Prijať sa dá najviac to, čo zostáva.",
                 )}
               </p>
+              {cudziaMena && (
+                <p className="mb-4 max-w-prose text-sm text-muted-foreground">
+                  {t(
+                    "Objednávka je v {mena}. Ceny sa na sklad prepočítajú na {domaca} kurzom k dátumu dodacieho listu, bez neho k dnešku.",
+                    { mena: o.currency, domaca: kurzPrijmu.menaFirmy },
+                  )}
+                </p>
+              )}
               <div className="flex flex-wrap items-end gap-3">
+                {cudziaMena && (
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-semibold text-muted-foreground">
+                      {t("Dátum dodacieho listu")}
+                    </span>
+                    <input
+                      type="date"
+                      value={datumDl}
+                      onChange={(e) => setDatumDl(e.target.value)}
+                      className="input"
+                    />
+                  </label>
+                )}
                 <label className="block">
                   <span className="mb-1 block text-xs font-semibold text-muted-foreground">
                     {t("Sklad")}
@@ -404,7 +485,7 @@ function PurchaseOrderDetail() {
                 </label>
                 <button
                   type="button"
-                  disabled={busy || !prijemSklad}
+                  disabled={busy || !prijemSklad || prijemBezKurzu}
                   onClick={() => {
                     const lines = Object.entries(prijem)
                       .map(([item_id, quantity]) => ({ item_id, quantity: Number(quantity) }))
@@ -416,7 +497,13 @@ function PurchaseOrderDetail() {
                     akcia(
                       () =>
                         doReceive({
-                          data: { company_id: cid!, id, warehouse_id: prijemSklad, lines },
+                          data: {
+                            company_id: cid!,
+                            id,
+                            warehouse_id: prijemSklad,
+                            lines,
+                            delivery_date: datumDl || null,
+                          },
                         }),
                       t("Tovar je naskladnený."),
                     );
@@ -426,6 +513,17 @@ function PurchaseOrderDetail() {
                   <PackageCheck className="h-4 w-4" /> {t("Prijať na sklad")}
                 </button>
               </div>
+              {cudziaMena && (
+                <InfoKurzuSkladu
+                  className="mt-3"
+                  mena={o.currency}
+                  den={datumDl || dnesIso()}
+                  stav={kurzPrijmu.stav}
+                  kurz={kurzPrijmu.kurz}
+                  menaFirmy={kurzPrijmu.menaFirmy}
+                  krajina={kurzPrijmu.krajina}
+                />
+              )}
             </div>
           )}
         </div>

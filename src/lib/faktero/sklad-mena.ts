@@ -116,17 +116,119 @@ export function prepocitajCenuPolozky(
   };
 }
 
+/** Odkiaľ príjem prišiel — podľa toho znie hláška o chýbajúcom kurze. */
+export type ZdrojPrijmu = "dodaci" | "prijem" | "objednavka";
+
+const HLASKA_BEZ_KURZU: Record<ZdrojPrijmu, (mena: string, domaca: string) => string> = {
+  dodaci: (mena, domaca) =>
+    `Kurz ${mena} → ${domaca} k dátumu dodacieho listu nie je k dispozícii. Dodací list sa nenaskladnil — skúste to o chvíľu znova alebo zmeňte dátum či menu.`,
+  prijem: (mena, domaca) =>
+    `Kurz ${mena} → ${domaca} k dátumu dokladu nie je k dispozícii. Príjem sa neuložil — skúste to o chvíľu znova alebo zmeňte dátum či menu.`,
+  objednavka: (mena, domaca) =>
+    `Kurz ${mena} → ${domaca} k dátumu prijatia nie je k dispozícii. Tovar sa nenaskladnil — skúste to o chvíľu znova alebo zmeňte dátum.`,
+};
+
 /** Chýbajúci kurz — sklad sa nenaskladní, aby nevznikla suma v nesprávnej mene. */
 export class ChybaKurzuSkladu extends Error {
   constructor(
     public mena: string,
     public domaca: string,
+    public zdroj: ZdrojPrijmu = "dodaci",
   ) {
-    super(
-      `Kurz ${mena} → ${domaca} k dátumu dodacieho listu nie je k dispozícii. Dodací list sa nenaskladnil — skúste to o chvíľu znova alebo zmeňte dátum či menu.`,
-    );
+    super(HLASKA_BEZ_KURZU[zdroj](mena, domaca));
     this.name = "ChybaKurzuSkladu";
   }
+}
+
+/** Hláška, keď na dodacom liste chýba mena a človek ju nevybral. */
+export const HLASKA_BEZ_MENY =
+  "Na dodacom liste nie je uvedená mena. Vyberte, v akej mene sú ceny, a importujte znova.";
+
+/** Dodací list bez meny — server ho nenaskladní s predvolenou menou firmy. */
+export class ChybaMenyDodacieho extends Error {
+  constructor() {
+    super(HLASKA_BEZ_MENY);
+    this.name = "ChybaMenyDodacieho";
+  }
+}
+
+/**
+ * Mena, v ktorej sa dodací list naskladní. Predvolená mena firmy tu zámerne
+ * nie je: keď AI menu na doklade nenašla, musí ju vybrať človek (Patrik,
+ * 8. 12. 2026) — eurový dodák sa inak potichu zapíše ako koruny.
+ */
+export function menaImportuDodacieho(mena: unknown): string {
+  const m = normalizujMenu(mena);
+  if (!m) throw new ChybaMenyDodacieho();
+  return m;
+}
+
+/** Suma (nie jednotková cena) v domácej mene — na dve desatinné miesta. */
+export function sumaVDomacej(
+  suma: number,
+  kurz: number,
+  country: string | null | undefined,
+): number {
+  return Math.round(cenaVDomacej(Number(suma) || 0, kurz, country) * 100) / 100;
+}
+
+export type PohybPrijmu = {
+  /** Jednotková cena v mene firmy. */
+  unit_price: number;
+  /** Obstarávacia cena v mene firmy vrátane vedľajších nákladov. */
+  unit_cost: number;
+  total_value: number;
+  /** Stĺpce cudzej meny — prázdny objekt pri príjme v mene firmy. */
+  cudzia: {
+    currency?: string;
+    unit_price_currency?: number;
+    exchange_rate?: number;
+    exchange_rate_date?: string;
+    exchange_rate_source?: string;
+  };
+};
+
+/**
+ * Ceny jedného príjmu na sklad (ručný príjem, prijatie objednávky). Cena je
+ * v mene dokladu, vedľajšie náklady (doprava, clo) v mene firmy — platia sa
+ * doma. Do `unit_price`/`unit_cost`/`total_value` ide mena firmy, pôvodná
+ * cena a kurz do stĺpcov cudzej meny. Bez kurzu pri cudzej mene chyba.
+ */
+export function pohybPrijmuVMene(v: {
+  cena: number;
+  mnozstvo: number;
+  vedlajsieNaklady?: number;
+  menaDokladu: string | null | undefined;
+  country: string | null | undefined;
+  kurz: KurzSkladu | null;
+  zdroj?: ZdrojPrijmu;
+}): PohybPrijmu {
+  let p: PrepocetPolozky;
+  try {
+    p = prepocitajCenuPolozky(Number(v.cena) || 0, v.menaDokladu, v.country, v.kurz);
+  } catch (e) {
+    if (e instanceof ChybaKurzuSkladu && v.zdroj)
+      throw new ChybaKurzuSkladu(e.mena, e.domaca, v.zdroj);
+    throw e;
+  }
+  const qty = Math.abs(Number(v.mnozstvo) || 0);
+  const cena = p.unit_price ?? 0;
+  const vedlajsie = Number(v.vedlajsieNaklady ?? 0) || 0;
+  const k = 10 ** MIESTA_JEDNOTKOVEJ;
+  return {
+    unit_price: cena,
+    unit_cost: Math.round((cena + (qty > 0 ? vedlajsie / qty : 0)) * k) / k,
+    total_value: Math.round(qty * cena * 100) / 100,
+    cudzia: p.currency
+      ? {
+          currency: p.currency,
+          unit_price_currency: p.unit_price_currency ?? 0,
+          exchange_rate: p.exchange_rate!,
+          exchange_rate_date: p.exchange_rate_date!,
+          exchange_rate_source: p.exchange_rate_source!,
+        }
+      : {},
+  };
 }
 
 /** Ktorá banka kurz dáva — pre popis v UI. */

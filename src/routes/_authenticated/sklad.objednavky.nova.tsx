@@ -23,6 +23,7 @@ import { formatujMenu, KROK_CENY } from "@/lib/faktero/mena";
 
 import { useKrajinaDane, useMenaFirmy } from "@/lib/faktero/krajina-firmy";
 import { useT } from "@/lib/i18n/useT";
+import { MENY_SKLADU } from "@/components/faktero/KurzSkladu";
 import { preloz } from "@/lib/i18n/jazyk";
 export const Route = createFileRoute("/_authenticated/sklad/objednavky/nova")({
   head: ({ match }) => ({
@@ -71,9 +72,15 @@ function NewPurchaseOrder() {
   /* Sadzby DPH vyplývajú z krajiny registrácie firmy, nenastavujú sa ručne. */
 
   const krajina = useKrajinaDane();
-  /* Objednávka sa vedie v domácej mene firmy — česká firma v korunách. */
+  /*
+    Objednávka sa predvolene vedie v mene firmy (česká firma v korunách), dá sa
+    však objednať aj v cudzej mene — ceny položiek sú potom v nej a na sklad sa
+    prepočítajú až pri prijatí kurzom k dátumu prijatia.
+  */
   const mena = useMenaFirmy();
-  const suma = (n: number) => formatujMenu(n || 0, mena.kod);
+  const [currency, setCurrency] = useState("");
+  const menaObjednavky = currency || mena.kod;
+  const suma = (n: number) => formatujMenu(n || 0, menaObjednavky);
 
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [warehouses, setWarehouses] = useState<any[]>([]);
@@ -132,6 +139,7 @@ function NewPurchaseOrder() {
         setJobId(o.job_id ?? "");
         setExpectedDate(o.expected_date ?? "");
         setNote(o.note ?? "");
+        setCurrency(o.currency ?? "");
         setItems(
           (d.items ?? []).map((it: any) => ({
             stock_item_id: it.stock_item_id ?? null,
@@ -185,7 +193,8 @@ function NewPurchaseOrder() {
             name: r.name,
             unit: r.unit ?? z?.unit ?? "ks",
             quantity: r.order_qty,
-            unit_price: z?.purchase_price ?? 0,
+            /* Nákupná cena karty je v mene firmy — do objednávky v cudzej mene nepatrí. */
+            unit_price: menaObjednavky === mena.kod ? (z?.purchase_price ?? 0) : 0,
             vat_rate: z?.vat_rate ?? zakladnaSadzba(krajina),
             _dph_rucne: z?.vat_rate != null,
           };
@@ -220,6 +229,7 @@ function NewPurchaseOrder() {
         job_id: jobId || null,
         expected_date: expectedDate || null,
         note: note || null,
+        currency: menaObjednavky,
         items: platne.map(({ _dph_rucne: _r, ...it }) => it),
       };
       const res: any = upravaId
@@ -297,6 +307,31 @@ function NewPurchaseOrder() {
               />
             </label>
             <label className="block">
+              <span className="mb-1 block text-xs font-semibold text-muted-foreground">
+                {t("Mena")}
+              </span>
+              <select
+                value={menaObjednavky}
+                onChange={(e) => setCurrency(e.target.value)}
+                className="input w-full"
+              >
+                {Array.from(new Set([mena.kod, ...MENY_SKLADU, menaObjednavky])).map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                    {m === mena.kod ? ` — ${t("mena firmy")}` : ""}
+                  </option>
+                ))}
+              </select>
+              {menaObjednavky !== mena.kod && (
+                <span className="mt-1 block text-xs text-muted-foreground">
+                  {t(
+                    "Ceny sú v {mena}. Na sklad sa prepočítajú na {domaca} kurzom k dátumu prijatia.",
+                    { mena: menaObjednavky, domaca: mena.kod },
+                  )}
+                </span>
+              )}
+            </label>
+            <label className="block">
               <span className="mb-1 block text-xs font-semibold text-muted-foreground">{t("Poznámka")}</span>
               <input
                 value={note}
@@ -343,7 +378,11 @@ function NewPurchaseOrder() {
                 <span>{t("Položka")}</span>
                 <span>{t("MJ")}</span>
                 <span className="text-right">{t("Množstvo")}</span>
-                <span className="text-right">{t("Cena/MJ bez DPH")}</span>
+                <span className="text-right">
+                  {menaObjednavky !== mena.kod
+                    ? t("Cena/MJ bez DPH v {mena}", { mena: menaObjednavky })
+                    : t("Cena/MJ bez DPH")}
+                </span>
                 <span>{t("DPH")}</span>
                 <span />
               </div>
@@ -369,7 +408,8 @@ function NewPurchaseOrder() {
                                 name: hodnota,
                                 stock_item_id: z.id,
                                 unit: z.unit,
-                                unit_price: z.purchase_price,
+                                unit_price:
+                                  menaObjednavky === mena.kod ? z.purchase_price : it.unit_price,
                                 vat_rate: z.vat_rate,
                               }
                             : { name: hodnota, stock_item_id: null },

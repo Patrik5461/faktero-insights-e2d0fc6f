@@ -12,6 +12,13 @@ import { potvrd } from "@/lib/potvrdenie";
 import { useMenaFirmy } from "@/lib/faktero/krajina-firmy";
 import { useT } from "@/lib/i18n/useT";
 import { EmptyState } from "@/components/faktero/ListControls";
+import {
+  InfoKurzuSkladu,
+  MENY_SKLADU,
+  dnesMiestne,
+  useKurzSkladu,
+} from "@/components/faktero/KurzSkladu";
+import { bankaKurzu, datumKurzu, popisKurzu } from "@/lib/faktero/sklad-mena";
 
 type MovementType = "prijem" | "vydaj" | "oprava";
 const SHOW_STOCK_DEBUG =
@@ -51,8 +58,14 @@ export function MovementForm({
   const [sideCosts, setSideCosts] = useState("0");
   const [note, setNote] = useState("");
   const [jobId, setJobId] = useState("");
+  /* Príjem v cudzej mene — prázdne = mena firmy. Kurz sa stiahne k dátumu dokladu. */
+  const [currency, setCurrency] = useState("");
+  const [documentDate, setDocumentDate] = useState(dnesMiestne());
   const [busy, setBusy] = useState(false);
   const [debug, setDebug] = useState<any>(null);
+  const menaPrijmu = type === "prijem" && currency ? currency : mena.kod;
+  const kurzPrijmu = useKurzSkladu(menaPrijmu, documentDate);
+  const cudziaMena = type === "prijem" && kurzPrijmu.cudzia;
   const [availability, setAvailability] = useState<{
     on_hand: number;
     reserved: number;
@@ -157,6 +170,14 @@ export function MovementForm({
       );
       if (!ok) return;
     }
+    /* Bez kurzu sa cudzia mena prepočítať nedá — server by zápis aj tak odmietol. */
+    if (cudziaMena && kurzPrijmu.stav !== "ok")
+      return toast.error(
+        t("Kurz {mena} k {datum} nie je k dispozícii. Bez kurzu sa príjem nedá uložiť.", {
+          mena: menaPrijmu,
+          datum: datumKurzu(documentDate),
+        }),
+      );
     setBusy(true);
     const unitPrice = Number(price) || 0;
     try {
@@ -171,6 +192,7 @@ export function MovementForm({
           side_costs_total: type === "prijem" ? Number(sideCosts) || 0 : 0,
           note: note || null,
           job_id: jobId || null,
+          ...(cudziaMena ? { currency: menaPrijmu, document_date: documentDate || null } : {}),
         },
       });
       console.info("[sklad-debug:movement:client-result]", result);
@@ -314,7 +336,9 @@ export function MovementForm({
                 />
               </label>
               <label className="block">
-                <span className="text-sm font-semibold">{t("Jedn. cena")}</span>
+                <span className="text-sm font-semibold">
+                  {cudziaMena ? t("Jedn. cena v {mena}", { mena: menaPrijmu }) : t("Jedn. cena")}
+                </span>
                 <input
                   type="number"
                   step={KROK_CENY}
@@ -326,9 +350,75 @@ export function MovementForm({
             </div>
             {type === "prijem" && (
               <>
+                <div className="grid grid-cols-2 gap-4">
+                  <label className="block">
+                    <span className="text-sm font-semibold">{t("Mena")}</span>
+                    <select
+                      value={menaPrijmu}
+                      onChange={(e) => setCurrency(e.target.value === mena.kod ? "" : e.target.value)}
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    >
+                      {Array.from(new Set([mena.kod, ...MENY_SKLADU])).map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                          {m === mena.kod ? ` — ${t("mena firmy")}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="text-sm font-semibold">{t("Dátum dokladu")}</span>
+                    <input
+                      type="date"
+                      value={documentDate}
+                      onChange={(e) => setDocumentDate(e.target.value)}
+                      className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    />
+                  </label>
+                </div>
+                {cudziaMena && (
+                  <>
+                    <InfoKurzuSkladu
+                      mena={menaPrijmu}
+                      den={documentDate}
+                      stav={kurzPrijmu.stav}
+                      kurz={kurzPrijmu.kurz}
+                      menaFirmy={kurzPrijmu.menaFirmy}
+                      krajina={kurzPrijmu.krajina}
+                    />
+                    <div className="rounded-md border border-border bg-muted px-3 py-2 text-sm">
+                      <span className="text-xs font-semibold text-muted-foreground">
+                        {t("Cena v {mena}", { mena: mena.kod })}
+                      </span>
+                      <div
+                        className="suma mt-0.5"
+                        title={
+                          kurzPrijmu.kurz
+                            ? t("Kurz {banka} k {datum}: {kurz}", {
+                                banka: bankaKurzu(kurzPrijmu.krajina),
+                                datum: datumKurzu(kurzPrijmu.kurz.den),
+                                kurz: popisKurzu(
+                                  menaPrijmu,
+                                  kurzPrijmu.kurz.kurz,
+                                  kurzPrijmu.krajina,
+                                ),
+                              })
+                            : undefined
+                        }
+                      >
+                        {(() => {
+                          const c = kurzPrijmu.naDomacu(Number(price) || 0);
+                          return c == null ? "—" : formatujJednotkovuCenu(c, mena.kod);
+                        })()}
+                      </div>
+                    </div>
+                  </>
+                )}
                 <label className="block">
                   <span className="text-sm font-semibold">
-                    {t("Vedľajšie náklady (doprava, clo…)")}
+                    {cudziaMena
+                      ? t("Vedľajšie náklady v {mena} (doprava, clo…)", { mena: mena.kod })
+                      : t("Vedľajšie náklady (doprava, clo…)")}
                   </span>
                   <input
                     type="number"
@@ -349,7 +439,9 @@ export function MovementForm({
                   <div className="suma mt-0.5">
                     {(() => {
                       const q = Number(quantity) || 0;
-                      const p = Number(price) || 0;
+                      /* Obstarávacia cena je vždy v mene firmy — cudzia sa prepočíta. */
+                      const p = kurzPrijmu.naDomacu(Number(price) || 0);
+                      if (p == null) return "—";
                       const s = Number(sideCosts) || 0;
                       return formatujJednotkovuCenu(p + (q > 0 ? s / q : 0), mena.kod);
                     })()}
@@ -371,7 +463,7 @@ export function MovementForm({
             </label>
             <div className="flex justify-end">
               <button
-                disabled={busy}
+                disabled={busy || (cudziaMena && kurzPrijmu.stav !== "ok")}
                 className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60"
               >
                 {busy ? t("Ukladám…") : t("Uložiť pohyb")}
