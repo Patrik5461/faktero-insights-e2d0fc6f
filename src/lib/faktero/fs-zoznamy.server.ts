@@ -36,6 +36,8 @@ export const PORADIE_IMPORTU: KodZoznamu[] = [
 ];
 
 const DAVKA = 5000;
+/** Riadkov v jednom insert() — pozri komentár pri zápise v importujZoznam. */
+const ZAPIS_KUS = 500;
 const KUS_ZIP = 256 * 1024;
 const CAKANIE_MS = 120_000;
 
@@ -168,10 +170,17 @@ export async function importujZoznam(
     verzia = Number(v);
 
     const { datum, riadkov } = await spracujZip(zip, kod, async (riadky) => {
-      const { error } = await db
-        .from("fs_zaznamy")
-        .insert(riadky.map((x) => ({ zoznam: kod, verzia, ...x })));
-      if (error) throw new Error(`Zápis ${kod}: ${error.message}`);
+      // Po menších kusoch: postgrest-js pri insert() skladá zoznam stĺpcov cez
+      // reduce+concat, čo je kvadratické — 5 000 riadkov blokovalo server na
+      // stovky ms až sekundy (8. 12. web počas importu nereagoval). 500 riadkov
+      // ≈ 2 ms; medzi kusmi sa pustia na rad požiadavky návštevníkov.
+      for (let i = 0; i < riadky.length; i += ZAPIS_KUS) {
+        const { error } = await db
+          .from("fs_zaznamy")
+          .insert(riadky.slice(i, i + ZAPIS_KUS).map((x) => ({ zoznam: kod, verzia, ...x })));
+        if (error) throw new Error(`Zápis ${kod}: ${error.message}`);
+        await new Promise((ok) => setImmediate(ok));
+      }
     });
 
     const { data: hotovo, error: e2 } = await db.rpc("fs_import_dokonci", {
