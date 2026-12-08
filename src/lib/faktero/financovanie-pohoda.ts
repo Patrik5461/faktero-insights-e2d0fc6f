@@ -28,6 +28,7 @@
  */
 import { sadzbyKuDnu, krajinaDane, type KrajinaDane } from "./vat-rates";
 import { predkontacieVXml } from "./pohoda-predkontacia";
+import { sAdresamiPartnerov, zaciatokAdresyPartnera } from "./pohoda-adresa";
 
 export type ZmluvaPreExport = {
   id: string;
@@ -577,7 +578,7 @@ export function polozkaBalikaSplatky(
           partner
             ? `
         <inv:partnerIdentity>
-          <typ:address>${partner}
+          ${zaciatokAdresyPartnera(partner)}${partner}
           </typ:address>
         </inv:partnerIdentity>`
             : ""
@@ -657,6 +658,8 @@ export function xmlSplatokDoPohody(opts: {
   chybajuceSkratky?: (kody: string[]) => string[];
   /** Predkontácia hlavičky rozúčtovaného dokladu z nastavení firmy (`pohoda_predkontacia_rozuctovat`). */
   predkontaciaRozuctovat?: string | null;
+  /** Chýbajúceho veriteľa založiť v Adresári POHODY (`pohoda-adresa.ts`). */
+  zalozitPartnerov?: boolean;
 }): VysledokExportuSplatok {
   const krajina = krajinaDane(opts.krajinaFirmy);
   const domaca = krajina === "CZ" ? "CZK" : "EUR";
@@ -733,13 +736,21 @@ export function xmlSplatokDoPohody(opts: {
       `Predkontácia ${zahodene.map((k) => `„${k}“`).join(", ")} je dvojica účtov bez skratky v Pohode — splátky s ňou pôjdu bez predkontácie (v Pohode „Neviem“). Doplňte skratku v Predkontácie → Export → Skratky predkontácií v Pohode, alebo vyberte predkontáciu z číselníka Pohody.`,
     );
   }
-  const telo = opts.prelozPredkontacie ? opts.prelozPredkontacie(polozky) : polozky;
+  // Chýbajúci veriteľ sa v Adresári POHODY založí (bez prepisovania existujúceho).
+  const prelozene = opts.prelozPredkontacie ? opts.prelozPredkontacie(polozky) : polozky;
+  const telo = opts.zalozitPartnerov ? sAdresamiPartnerov(prelozene) : prelozene;
   const xml = `<?xml version="1.0" encoding="utf-8"?>
 <dat:dataPack id="${ID_BALIKA_SPLATOK}" ico="${esc(txt(opts.ico).replace(/\s/g, ""))}" application="Faktero" version="2.0" note="${esc(
     skrat(`Splátky – ${txt(opts.zmluva.name)}`, 200),
   )}"
   xmlns:dat="http://www.stormware.cz/schema/version_2/data.xsd"
-  xmlns:inv="http://www.stormware.cz/schema/version_2/invoice.xsd"
+  xmlns:inv="http://www.stormware.cz/schema/version_2/invoice.xsd"${
+    telo.includes("<adb:addressbook")
+      ? `
+  xmlns:adb="http://www.stormware.cz/schema/version_2/addressbook.xsd"
+  xmlns:ftr="http://www.stormware.cz/schema/version_2/filter.xsd"`
+      : ""
+  }
   xmlns:typ="http://www.stormware.cz/schema/version_2/type.xsd">${telo}
 </dat:dataPack>`;
   return { xml, pocet: idSplatok.length, idSplatok, vyhrady };

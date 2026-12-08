@@ -411,6 +411,8 @@ export const detailNespracovanehoFn = createServerFn({ method: "POST" })
       polohyAi: polohyZAi(ai),
       /** Údaje z AI len na zvýraznenie v náhľade (odberateľ, SWIFT, záloha…). */
       doplnokAi: doplnokZAi(ai) ?? null,
+      /** Dátumy v cudzom tvare („Na doklade: 11/1/2026 (americký formát…)“) — kľúč = pole údajov. */
+      poznamkyDatumov: (await import("./datum-dokladu")).poznamkyDatumovZAi(ai),
       povinne: (firma?.povinne_polia_dokladu ?? []) as string[],
       varovania,
       id: r.id as string,

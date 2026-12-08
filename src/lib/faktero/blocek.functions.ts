@@ -335,7 +335,8 @@ export const nacitajBlocekFn = createServerFn({ method: "POST" })
     const vysledok: BlocekVysledok = {
       zdroj: "foto",
       overeny: false,
-      poznamka,
+      // Dátum v nejednoznačnom tvare (11/1/2026) — veta na kontrolu ide k poznámke.
+      poznamka: [poznamka, ocr.kontrola_datumu].filter(Boolean).join(" ") || poznamka,
       qr_raw: data.qr?.trim() || undefined,
       supplier: ocr.supplier ?? undefined,
       supplier_ico: ocr.ico ?? undefined,

@@ -1305,7 +1305,10 @@ export async function spracujOdpoved(
   */
   const { jeIdLikvidacie, rozoberLikvidaciu, hlaskyLikvidacie } = await import("./banka-pohoda");
   const { jeIdUhrad } = await import("./pohoda-uhrady");
-  const mimoDokladov = (id: string) => jeIdCiselnika(id) || jeIdLikvidacie(id) || jeIdUhrad(id);
+  const { jeIdAdresyPartnera } = await import("./pohoda-adresa");
+  // Založenie chýbajúceho partnera v Adresári je pomocná položka — doklad sa importuje aj bez nej.
+  const mimoDokladov = (id: string) =>
+    jeIdCiselnika(id) || jeIdLikvidacie(id) || jeIdUhrad(id) || jeIdAdresyPartnera(id);
   const hlaskyParovania = hlaskyLikvidacie(rozoberLikvidaciu(vstup.xml));
   const lenCiselniky = balik.polozky.length > 0 && balik.polozky.every((v) => mimoDokladov(v.id));
   const r = lenCiselniky

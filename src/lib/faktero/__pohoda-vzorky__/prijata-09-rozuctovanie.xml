@@ -23,7 +23,7 @@
         <inv:accounting><typ:ids>1Fp</typ:ids></inv:accounting>
         <inv:classificationKVDPH><typ:ids>B2</typ:ids></inv:classificationKVDPH>
         <inv:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>Dodávateľ s.r.o.</typ:company>
             <typ:city>Žilina</typ:city>
             <typ:street>Priemyselná 3</typ:street>

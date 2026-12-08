@@ -20,7 +20,13 @@ import { xmlRegisterFsInputProviders } from "libxml2-wasm/lib/nodejs.mjs";
 import { buildPohodaExpensesXml } from "./export.server";
 import { prijataAkoDoklad } from "./prijate-do-pohody";
 import { prekazkaDokladu, varovanieKvPrijatej } from "./pohoda-kontrola";
-import { cleneniaSamozdania, druhSamozdania, riadkySamozdania, textySamozdania } from "./samozdanenie-pohoda";
+import {
+  cleneniaSamozdania,
+  druhSamozdania,
+  poznamkaVazbySamozdania,
+  riadkySamozdania,
+  textySamozdania,
+} from "./samozdanenie-pohoda";
 import { polozkyZDavky } from "./pohoda-konektor-davka";
 
 xmlRegisterFsInputProviders();
@@ -329,6 +335,12 @@ describe("Pohoda SK: prijatá faktúra so samozdanením — faktúra + Priznanie
     expect(kod(hd, "int:number")).toBe("26sam");
     expect(hodnota(hd, "int:symVar")).toBe("2610057");
     expect(hodnota(hd, "int:originalDocumentNumber")).toBe("S2610057");
+    // Väzba na faktúru: rovnaký párovací symbol ako faktúra + poznámka s jej číslom a dodávateľom.
+    expect(hodnota(hd, "int:symPar")).toBe(hodnota(hf, "inv:symPar"));
+    expect(hodnota(hd, "int:symPar")).toBe("2610057");
+    expect(hodnota(hd, "int:intNote")).toBe("K prijatej faktúre č. S2610057 (JD Stav s.r.o.), VS 2610057");
+    expect(hodnota(hlavicka(odp, "int:intDoc"), "int:symPar")).toBe("2610057");
+    expect(hodnota(hlavicka(odp, "int:intDoc"), "int:intNote")).toBe(hodnota(hd, "int:intNote"));
     for (const el of ["int:date", "int:dateTax", "int:dateAccounting", "int:dateKVDPH", "int:dateDelivery"])
       expect(hodnota(hd, el)).toBe("2026-10-31");
     expect(hodnota(hd, "int:text")).toBe("Priznanie DPH z nadobudnutia tovaru a služby, var.sym. 2610057");
@@ -588,6 +600,10 @@ describe("Pohoda SK: prijatý dobropis so samozdanením — dobropis + Oprava pr
     );
     expect(hodnota(hd, "int:originalDocumentNumber")).toBe(dobropisTuzemske.invoice_number);
     expect(hodnota(hd, "int:symVar")).toBe(dobropisTuzemske.variable_symbol);
+    expect(hodnota(hd, "int:symPar")).toBe(dobropisTuzemske.variable_symbol);
+    expect(hodnota(hd, "int:intNote")).toBe(
+      `K prijatému dobropisu č. ${dobropisTuzemske.invoice_number} (JD Stav s.r.o.), VS ${dobropisTuzemske.variable_symbol}`,
+    );
     // Oprava v období prijatia dobropisu (ako jeho dateApplicationVAT a výkazy Faktera).
     for (const el of ["int:date", "int:dateTax", "int:dateKVDPH"]) expect(hodnota(hd, el)).toBe("2026-11-12");
     expect([kod(hd, "int:accounting"), kod(hd, "int:classificationVAT"), kod(hd, "int:classificationKVDPH")]).toEqual([
@@ -657,5 +673,58 @@ describe("Pohoda SK: prijatý dobropis so samozdanením — dobropis + Oprava pr
     const xml = xmlZ({ ...dobropisTuzemske, currency: "CZK" }, {}, { ...paliera, country: "CZ", ico: "27123456" });
     expect(casti(xml).ids).toHaveLength(1);
     expect(xml).toContain("<inv:invoiceType>receivedCorrectiveTax</inv:invoiceType>");
+  });
+});
+
+/* ------------------------------------- väzba interného dokladu na faktúru */
+
+describe("Pohoda SK: interné doklady samozdanenia odkazujú na faktúru", () => {
+  it("párovací symbol podľa nastavenia firmy ide na faktúru aj na oba interné doklady", async () => {
+    const xml = xmlZ(tuzemske, { ...nastavenia, parovaciSymbol: "cislo" });
+    await overVsetko("S20-vazba-parovaci-symbol", xml);
+    const { faktura, dan, odp } = casti(xml);
+    const par = hodnota(hlavicka(faktura, "inv:invoice"), "inv:symPar");
+    expect(par).toBeTruthy();
+    expect(hodnota(hlavicka(dan, "int:intDoc"), "int:symPar")).toBe(par);
+    expect(hodnota(hlavicka(odp, "int:intDoc"), "int:symPar")).toBe(par);
+    if (par !== "2610057")
+      expect(hodnota(hlavicka(dan, "int:intDoc"), "int:intNote")).toBe(
+        `K prijatej faktúre č. S2610057 (JD Stav s.r.o.), VS 2610057, párovací symbol ${par}`,
+      );
+  });
+
+  it("poznámka bez čísla či dodávateľa vynechá prázdne časti", () => {
+    expect(poznamkaVazbySamozdania({ cislo: "", dodavatel: null, vs: "123" })).toBe("K prijatej faktúre, VS 123");
+    expect(poznamkaVazbySamozdania({ cislo: "F1", dodavatel: "A s.r.o.", vs: "1", symPar: "1" })).toBe(
+      "K prijatej faktúre č. F1 (A s.r.o.), VS 1",
+    );
+  });
+
+  /*
+    Dokumentácia Stormware (XSD version_2): skutočnú väzbu importom vytvoriť
+    nejde. Keby Stormware schémy zmenil, test na to upozorní.
+  */
+  it("schémy POHODY: interný doklad väzbu neimportuje, ručné väzby faktúry len výdajka a prijatá objednávka", () => {
+    // Schémy Stormware sú vo windows-1250 s CRLF.
+    const schema = (n: string) =>
+      new TextDecoder("windows-1250")
+        .decode(readFileSync(new URL(`./schemy/pohoda/${n}`, import.meta.url)))
+        .replace(/\r/g, "");
+    const intDoc = schema("intDoc.xsd");
+    expect(intDoc).not.toMatch(/name="links"/);
+    expect(intDoc).toMatch(/name="linkedDocuments"[\s\S]{0,200}pouze pro export/);
+    const invoice = schema("invoice.xsd");
+    const rucne = /Povolené ruční vazby:([\s\S]*?)<\/xsd:documentation>/.exec(invoice)?.[1] ?? "";
+    expect(rucne.split("\n").map((r) => r.trim()).filter(Boolean)).toEqual([
+      "- Výdejky (do agendy Vydané faktury)",
+      "- Přijatá objednávka (do agendy Vydané zálohové faktury)",
+    ]);
+    // A interný doklad s blokom väzieb schéma odmietne.
+    const xml = xmlZ(tuzemske);
+    const pokazeny = xml.replace(
+      /(<int:intDoc version="2.0">)/,
+      "$1<int:links><typ:manualLink><typ:sourceAgenda>receivedInvoice</typ:sourceAgenda><typ:sourceDocument><typ:number>1</typ:number></typ:sourceDocument></typ:manualLink></int:links>",
+    );
+    expect(chybySchemy(pokazeny).length).toBeGreaterThan(0);
   });
 });

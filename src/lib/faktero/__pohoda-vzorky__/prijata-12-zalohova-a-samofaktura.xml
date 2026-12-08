@@ -20,7 +20,7 @@
         <inv:dateDue>2026-10-19</inv:dateDue>
         <inv:text>Záloha na dodávku</inv:text>
         <inv:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>Dodávateľ s.r.o.</typ:company>
             <typ:city>Žilina</typ:city>
             <typ:street>Priemyselná 3</typ:street>
@@ -70,7 +70,7 @@
         <inv:classificationVAT><typ:ids>PD</typ:ids></inv:classificationVAT>
         <inv:classificationKVDPH><typ:ids>B2</typ:ids></inv:classificationKVDPH>
         <inv:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>Dodávateľ s.r.o.</typ:company>
             <typ:city>Žilina</typ:city>
             <typ:street>Priemyselná 3</typ:street>

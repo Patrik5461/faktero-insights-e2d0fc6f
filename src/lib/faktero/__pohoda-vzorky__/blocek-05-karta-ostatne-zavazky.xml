@@ -20,7 +20,7 @@
         <inv:classificationVAT><typ:ids>PD</typ:ids></inv:classificationVAT>
         <inv:classificationKVDPH><typ:ids>B3</typ:ids></inv:classificationKVDPH>
         <inv:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>Kaufland Slovenská republika v.o.s.</typ:company>
             <typ:city>Bratislava</typ:city>
             <typ:street>Trnavská cesta 41/A</typ:street>

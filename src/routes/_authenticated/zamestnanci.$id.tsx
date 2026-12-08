@@ -65,6 +65,7 @@ import { useT } from "@/lib/i18n/useT";
 import { citliveNaUlozenie } from "@/lib/faktero/zamestnanci-citlive";
 import { NacitavanieStav } from "@/components/faktero/web/StavyObsahu";
 import { preloz } from "@/lib/i18n/jazyk";
+import { KartaZamestnancaSp } from "@/components/faktero/socpoist/odoslanie/KartaZamestnancaSp";
 
 export const Route = createFileRoute("/_authenticated/zamestnanci/$id")({
   head: ({ match }) => ({ meta: [{ title: preloz(match.context.jazyk, "Zamestnanec — Faktero") }] }),
@@ -158,6 +159,7 @@ function KartaZamestnanca() {
             </div>
 
             {zalozka === "udaje" && <Udaje cid={cid} detail={detail} obnov={nacitaj} />}
+            {zalozka === "udaje" && <KartaZamestnancaSp companyId={cid} employeeId={detail.zamestnanec.id} />}
             {zalozka === "zmluvy" && <Zmluvy cid={cid} detail={detail} obnov={nacitaj} />}
             {zalozka === "dokumenty" && <Dokumenty cid={cid} detail={detail} obnov={nacitaj} />}
             {zalozka === "nepritomnosti" && <Nepritomnosti cid={cid} detail={detail} obnov={nacitaj} />}

@@ -1,0 +1,53 @@
+XSD schémy Sociálnej poisťovne (SR) pre elektronickú komunikáciu zamestnávateľa
+================================================================================
+
+Stiahnuté: 2026-12-08
+Zoznam schém: https://www.socpoist.sk/eservices.php?content=6042
+  (odkaz naň je aj na https://esluzby.socpoist.sk/moj-portal/pre-vyvojarov, časť „Rozhranie (XML schémy) OP“)
+Schémy nemajú žiadne xs:include ani xs:import, každá je samostatná. Súbory sú v UTF-8, tak ako ich SP zverejnila
+(okrem premenovania ELDP sú nezmenené, SHA-256 nižšie).
+
+rlfo/RLZEC-v2026.xsd
+  Registračný list FO, hromadné podanie (RLZEC), verzia 2026. PLATNÁ, zmeny platné od 01.11.2025
+  (podľa SP sa od 29.10.2025 prijíma RLFO v XML už len vo verzii 2026).
+  URL: https://www.socpoist.sk/www/sites/default/files/2025-08/RLZEC-v2026.xsd
+  Koreň: spRegListZec, namespace http://socpoist.sk/xsd/rlzec2026, version="2026"
+  SHA-256: 72d12312a64b7e136778eca48f6134f555dba495b36a25c71be4a6cc2498313a
+
+rlfo/RLZEC-v2027.xsd
+  RLZEC verzia 2027. PRIPRAVOVANÁ, zmeny platné od 01.01.2027 (zecZmena/datSkonceniaMdOdRd,
+  uplatnOopMdOdRd v IdentifikaciaFODoplnok aj IdentifikaciaFODoplnokZmena).
+  URL: https://www.socpoist.sk/sites/default/files/2026-11/RLZEC-v2027.xsd
+  Koreň: spRegListZec, namespace http://socpoist.sk/xsd/rlzec2027, version="2027"
+  SHA-256: 19539fd6f42548d721e60b1939ecafb96d3a7519e384e2e98bd58bb815e130b0
+
+mv/MVPP-v2026.xsd
+  Mesačný výkaz poistného a príspevkov (MV), verzia 2026, pre obdobie >= 01/2026. PLATNÁ.
+  URL: https://www.socpoist.sk/www/sites/default/files/2025-08/MVPP-v2026.xsd
+  Koreň: mvpp, namespace http://socpoist.sk/xsd/mvpp2026, version="2026", typDoc MVP00001
+  SHA-256: 39b03c603ad1883cc1f3647f4e6afbbd7e15057a035d29cc6aedfebcb4a4d132
+
+vpp/VPP-v2026.xsd
+  Výkaz poistného a príspevkov (VPP), verzia 2026, pre obdobie >= 01/2026. PLATNÁ.
+  URL: https://www.socpoist.sk/www/sites/default/files/2025-08/VPP-v2026.xsd
+  Koreň: vpp, namespace http://socpoist.sk/xsd/vpp2026, version="2026", typDoc VPP00001
+  SHA-256: 3cc5383740d01bb9b4d9a6a4918e691d9a73939f515d33e002d478bb5eebf628
+
+eldp/ELDP-v2015_1.3.xsd
+  Evidenčný list dôchodkového poistenia, hromadné podanie, verzia 2015 (interne 1.1),
+  platná od 04.01.2016. Je to stále jediná platná verzia.
+  URL: https://www.socpoist.sk/www/sites/default/files/2022-11/20022018-ELDP-v2015_1.3.xsd
+  (pôvodný názov 20022018-ELDP-v2015_1.3.xsd)
+  Koreň: spELDPZec, namespace http://socpoist.sk/xsd/eldpzec, version="1.1"
+  SHA-256: b2cb252fce5ff8b42fdfe18530482717f55dcd3724cff6d8f1b06d925d34d34e
+
+NEZVEREJNENÉ (B2B API ich prijíma, ale verejná XSD neexistuje):
+  UP   = dokumenty agendy úrazového poistenia (Oznámenie poistnej udalosti), POST /b2b/ekp/odv/uploadDokumentUp/{vs}
+  PDGP = Potvrdenie zamestnávateľa na účely nároku na dávku garančného poistenia, POST .../uploadDokumentPdgp/{vs}
+  OPLN = Oznámenie zamestnávateľa o vzniku platobnej neschopnosti, POST .../uploadDokumentOpln/{vs}
+  Zdroj: OpenAPI https://esluzby.socpoist.sk/portal/v3/api-docs/Odvádzateľ poistného (tagy „Dokumenty agendy
+  úrazového poistenia“ a „Dokumenty agendy garančného poistenia“). Význam PDGP a OPLN vychádza z oznamu SP
+  https://socpoist.sk/news/zamestnavatelia-spravcovia-konkurznej-podstaty-oznamenia-k-platobnej-neschopnosti-udaje-ku
+
+Oficiálne vzorové XML: SP ich dnes nezverejňuje. Odkazy „Vzory 2014 (ZIP)“ a „Vzor ELDP (ZIP)“ na stránke
+validátora (https://esluzby.socpoist.sk/validator) vracajú 404. Priečinky vzor/ preto nie sú.

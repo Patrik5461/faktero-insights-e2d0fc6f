@@ -253,6 +253,7 @@ export const exportSplatokDoPohodyFn = createServerFn({ method: "POST" })
       predkontaciaRozuctovat: (firma as any)?.pohoda_predkontacia_rozuctovat ?? null,
       prelozPredkontacie: (xml) => predkontacieNaSkratky(xml, doplnky?.mapaPredkontacii),
       chybajuceSkratky: (kody) => chybajuceSkratky(kody, doplnky?.mapaPredkontacii),
+      zalozitPartnerov: doplnky?.zalozitPartnerov ?? true,
     });
     if (!vysledok.xml) {
       throw new Error(vysledok.vyhrady[0] ?? "Nie je čo exportovať.");

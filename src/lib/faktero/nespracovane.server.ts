@@ -424,7 +424,12 @@ export async function vytazNespracovany(id: string): Promise<void> {
       bajty.toString("base64"),
       r.file_mime ?? "application/pdf",
       r.company_id ? await volbyCitaniaFirmy(supabaseAdmin, r.company_id) : null,
-      { ucel: "nespracovane", firma: r.company_id ?? null },
+      {
+        ucel: "nespracovane",
+        firma: r.company_id ?? null,
+        // Deň prijatia — podľa neho sa posúdi dátum v nejednoznačnom tvare (11/1/2026).
+        prijate: nacitajUdaje(r.udaje).datumPrijatia || (r.created_at ? String(r.created_at).slice(0, 10) : null),
+      },
     );
     const dnes = dnesBratislava();
     const povodne = nacitajUdaje(r.udaje);

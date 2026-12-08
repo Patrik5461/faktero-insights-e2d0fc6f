@@ -16,6 +16,7 @@ const SCHEMY: Record<string, string> = {
   inv: "invoice.xsd",
   vch: "voucher.xsd",
   int: "intDoc.xsd",
+  adb: "addressbook.xsd",
 };
 const validatory = new Map<string, XsdValidator>();
 function validator(prefix: string): XsdValidator {

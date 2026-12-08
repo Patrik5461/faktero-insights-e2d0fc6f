@@ -1,0 +1,546 @@
+{
+  "openapi" : "3.0.1",
+  "info" : {
+    "title" : "Sociálna Poisťovňa B2B API",
+    "description" : "B2B API pre zasielanie požiadaviek bez potreby UI.\n\nPre B2B prístup sa používa OFFLINE token, vydaný na základe prístupov a oprávnení používateľa na portáli elektronických služieb SP v časti B2B služby – Správa subjektu.\n\nExterný systém si zabezpečí bezpečné uloženie vydaného tokenu spolu s client_id (hodnota 'b2b'). Tieto identifikátory sú potrebné na získanie ACCESS a REFRESH tokenu volaním voči IDM na začiatku komunikácie. Získané ACCESS a REFRESH tokeny sa používajú na naväzujúcu komunikáciu. Po vypršaní REFRESH tokenu je nutné znova použiť OFFLINE token pre získanie nového REFRESH tokenu. Životnosti tokenov sa líšia a typicky sú nastavené nasledovne:\n\n  •\tOFFLINE token – platnosť 360 dní od vydania a zároveň 30 dní od posledného použitia\n\n  •\tACCESS token – platnosť 5 minút od vydania\n\n  •\tREFRESH token – platnosť 10 hodín od vydania a zároveň 30 minút od posledného použitia\n\nPri každom volaní B2B API je potrebné na autentifikáciu použiť ACCESS token. Po jeho vypršaní je možné použiť REFRESH token na získanie nového ACCESS tokenu, pokiaľ je REFRESH token platný. OFFLINE token je v podstate špeciálnou formou REFRESH tokenu s dlhšou platnosťou ako štandardný refresh token.\n\nAdresa autorizačného servera: https://esluzby.socpoist.sk/idm/auth/realms/b2b/protocol/openid-connect/token\n\nPríklad získania access tokenu:\n```shell\n  curl --location --request POST 'https://esluzby.socpoist.sk/idm/auth/realms/b2b/protocol/openid-connect/token' \\\n  --header 'Content-Type: application/x-www-form-urlencoded' \\\n  --data-urlencode 'client_id=b2b' \\\n  --data-urlencode 'grant_type=refresh_token' \\\n  --data-urlencode 'refresh_token=<Sem vložíte váš OFFLINE token>'\n```\n",
+    "termsOfService" : "",
+    "version" : "1.0.0"
+  },
+  "servers" : [ {
+    "url" : "https://esluzby.socpoist.sk/portal",
+    "description" : "Generated server url"
+  } ],
+  "tags" : [ {
+    "name" : "Register SZČO",
+    "description" : "Restová služba pre službu Register SZČO"
+  } ],
+  "paths" : {
+    "/b2b/ekp/regszco/upload/szco/{kodReg}" : {
+      "post" : {
+        "tags" : [ "Register SZČO" ],
+        "summary" : "upload XML pre SZCO register",
+        "description" : "Odoslanie XML súboru pre SZČO",
+        "operationId" : "getFileSZCOUpload",
+        "parameters" : [ {
+          "name" : "kodReg",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "description" : "file detail",
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/B2bStringRequest"
+              },
+              "example" : {
+                "requestData" : "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPCEtLSBYTUwgZXhhbXBsZSBjYW5ub3QgYmUgZ2VuZXJhdGVkOyByb290IGVsZW1lbnQgbmFtZSBpcyB1bmRlZmluZWQgLS0+"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json;charset&#x3D;UTF-8" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/XmlImportResponseDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/regszco/prehlad/szco/{kodReg}" : {
+      "get" : {
+        "tags" : [ "Register SZČO" ],
+        "summary" : "zoznam registracie SZCO",
+        "description" : "Vráti zoznam SZČO pre kód registra",
+        "operationId" : "getRegSZCO",
+        "parameters" : [ {
+          "name" : "kodReg",
+          "in" : "path",
+          "description" : "Kód registra",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json;charset&#x3D;UTF-8" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PrehladSzcoDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/regszco/detail/szco/{kodReg}" : {
+      "get" : {
+        "tags" : [ "Register SZČO" ],
+        "summary" : "detail registracie SZCO",
+        "description" : "Vráti detail registrácie SZČO pre dané Číslo dokumentu (EZU)",
+        "operationId" : "getRegSZCODetail",
+        "parameters" : [ {
+          "name" : "kodReg",
+          "in" : "path",
+          "description" : "Kód registra",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "cisloDokumentu",
+          "in" : "query",
+          "description" : "Číslo dokumentu (EZU)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json;charset&#x3D;UTF-8" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SzcoRegDokumentDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "B2bStringRequest" : {
+        "type" : "object",
+        "properties" : {
+          "requestData" : {
+            "type" : "string"
+          }
+        }
+      },
+      "XmlImportResponseDTO" : {
+        "type" : "object",
+        "properties" : {
+          "chyby" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "varovania" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "pocetChyb" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "imported" : {
+            "type" : "boolean"
+          },
+          "cisloDokumentuEzu" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PrehladSzcoDTO" : {
+        "type" : "object",
+        "properties" : {
+          "cislo_dokumentu_ezu" : {
+            "type" : "string"
+          },
+          "cas_prijatia_ezu" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "stav" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vstup" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "owner" : {
+            "type" : "string"
+          },
+          "pocet_reg" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "SzcoRegDokumentDTO" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lastUpdated" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastUpdatedBy" : {
+            "type" : "string"
+          },
+          "createdDate" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "cisloDokumentuEzu" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "type" : "string"
+          },
+          "stav" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vstup" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "casPrijatiaEzu" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "casStornovania" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "pocetRiadkov" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gridCardSerialnumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gridPosition" : {
+            "type" : "string"
+          },
+          "errorsBlobAsByte" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "type" : "string",
+                "format" : "byte"
+              }
+            }
+          },
+          "warningsBlobAsByte" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "type" : "string",
+                "format" : "byte"
+              }
+            }
+          },
+          "errorsBlob" : {
+            "$ref" : "#/components/schemas/SzcoRegDokumentErrorsBlobDTO"
+          },
+          "warningsBlob" : {
+            "$ref" : "#/components/schemas/SzcoRegDokumentErrorsBlobDTO"
+          },
+          "szcoRegRiadokList" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SzcoRegRiadokDTO"
+            }
+          },
+          "ssn" : {
+            "type" : "string"
+          },
+          "uuid" : {
+            "type" : "string"
+          },
+          "eokKlienta" : {
+            "type" : "string"
+          },
+          "eokSp" : {
+            "type" : "string"
+          },
+          "kodRegisterOrg" : {
+            "type" : "string"
+          },
+          "typInterne" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "typDokumentu" : {
+            "type" : "string"
+          },
+          "stavView" : {
+            "type" : "string"
+          },
+          "typVstupu" : {
+            "type" : "string"
+          },
+          "itemsForEok" : {
+            "$ref" : "#/components/schemas/SzcoRegDokumentItemsForEokDTO"
+          },
+          "formattedCasPrijatiaEzu" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SzcoRegDokumentErrorsBlobDTO" : {
+        "type" : "object",
+        "properties" : {
+          "binaryStream" : {
+            "type" : "object"
+          }
+        }
+      },
+      "SzcoRegDokumentItemsForEokDTO" : {
+        "type" : "object",
+        "properties" : {
+          "length" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "empty" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "SzcoRegRiadokDTO" : {
+        "type" : "object",
+        "properties" : {
+          "opravaPozastavenia" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "rodneCislo" : {
+            "type" : "string"
+          },
+          "meno" : {
+            "type" : "string"
+          },
+          "priezvisko" : {
+            "type" : "string"
+          },
+          "cisloOpr" : {
+            "type" : "string"
+          },
+          "datumNarodenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dic" : {
+            "type" : "string"
+          },
+          "ico" : {
+            "type" : "string"
+          },
+          "druhOpravnenia" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "typRegistracie" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "datumVznikuOpravnenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumZanikuOpravnenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumZaciatkuPozastavenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumUkonceniaPozastavenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumVznikuZmeny" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumStorna" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumVydaniaOpr" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumEvidencie" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "titulPred" : {
+            "type" : "string"
+          },
+          "titulZa" : {
+            "type" : "string"
+          },
+          "rodnePriezvisko" : {
+            "type" : "string"
+          },
+          "predchadzajucePriezvisko" : {
+            "type" : "string"
+          },
+          "cisloPovNaPobyt" : {
+            "type" : "string"
+          },
+          "statnaPrislusnost" : {
+            "type" : "string"
+          },
+          "pobytUlica" : {
+            "type" : "string"
+          },
+          "pobytOrientacneCislo" : {
+            "type" : "string"
+          },
+          "pobytSupisneCislo" : {
+            "type" : "string"
+          },
+          "pobytObec" : {
+            "type" : "string"
+          },
+          "pobytPsc" : {
+            "type" : "string"
+          },
+          "pobytStat" : {
+            "type" : "string"
+          },
+          "podnikanieUlica" : {
+            "type" : "string"
+          },
+          "podnikanieCislo" : {
+            "type" : "string"
+          },
+          "podnikanieObec" : {
+            "type" : "string"
+          },
+          "podnikaniePsc" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "telefon" : {
+            "type" : "string"
+          },
+          "cisloDokumentuEzu" : {
+            "type" : "string"
+          },
+          "cisloDokumentuEzuReg" : {
+            "type" : "string"
+          },
+          "casPrijatia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "user" : {
+            "type" : "string"
+          },
+          "vlastnik" : {
+            "type" : "string"
+          },
+          "vstup" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "typInterne" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ssn" : {
+            "type" : "string"
+          },
+          "stavEzu" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "poradoveCislo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "szcoRegDokument" : {
+            "$ref" : "#/components/schemas/SzcoRegDokumentDTO"
+          },
+          "kodRegisterOrg" : {
+            "type" : "string"
+          },
+          "lastUpdated" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastUpdatedBy" : {
+            "type" : "string"
+          },
+          "createdDate" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "uuid" : {
+            "type" : "string"
+          },
+          "datumZaciatkuPozastaveniaPred" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumUkonceniaPozastaveniaPred" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "rserrlog" : {
+            "type" : "string"
+          },
+          "stavReg" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stavEzuRSRLIST" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stavRegText" : {
+            "type" : "string"
+          }
+        }
+      }
+    }
+  }
+}

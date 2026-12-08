@@ -11,6 +11,8 @@
  * Čistá logika bez I/O.
  */
 
+import { kontrolaDatumuZAi } from "./datum-dokladu";
+
 const cislice = (v: unknown) => String(v ?? "").replace(/\s/g, "");
 
 /**
@@ -69,6 +71,16 @@ export function upozorneniaUdajov(
     out.push(
       "Doklad prečítal náhradný model (hlavný model AI nebol dostupný) — údaje majú nižšiu istotu, skontrolujte ich podľa dokladu.",
     );
+  /*
+    Dátum v nejednoznačnom tvare (11/1/2026), ktorého poradie sa nedalo určiť
+    z krajiny dodávateľa ani zo zmyslu — kým ho človek nezmení, ostáva veta.
+  */
+  const vetaDatumu = kontrolaDatumuZAi(kontext.ai);
+  if (vetaDatumu) {
+    const aiVystavenie = typeof kontext.ai?.issue_date === "string" ? kontext.ai.issue_date.slice(0, 10) : null;
+    const zmenene = Boolean(aiVystavenie && u.datumVystavenia && u.datumVystavenia.slice(0, 10) !== aiVystavenie);
+    if (!zmenene) out.push(vetaDatumu);
+  }
   const d = u.dodavatel ?? {};
   const domaci = !d.krajina || /^(SK|CZ)$/i.test(String(d.krajina));
   if (domaci && d.ico && icoMaPlatnuKontrolnuCislicu(d.ico) === false)

@@ -20,6 +20,8 @@ export type DoplnkyExportu = {
   /** Popis predkontácie pre text hlavičky vydanej faktúry (`popisyVydanych`). */
   popisyPredkontaciiVydanych?: Record<string, string>;
   partneriVPohode?: string[];
+  /** Chýbajúceho partnera dokladu založiť v Adresári POHODY (bez prepisovania existujúceho). */
+  zalozitPartnerov?: boolean;
   bankaPodlaUctu?: Record<string, string>;
   /** Preklad predkontácií (dvojíc účtov) na skratky Pohody. */
   mapaPredkontacii?: MapaPredkontaciiPohody;
@@ -60,7 +62,8 @@ async function nacitajDoplnky(
     un = data?.uctovanie_nastavenia ?? null;
   }
   const ex = nastaveniaExportu(un);
-  const out: DoplnkyExportu = { export: ex };
+  // Požiadavka 8. 12. 2026: partner, ktorého POHODA podľa IČO nenájde, sa v Adresári založí.
+  const out: DoplnkyExportu = { export: ex, zalozitPartnerov: true };
   if (!company?.id) return out;
 
   const [popisy, partneri, ucty, clenenia] = await Promise.all([

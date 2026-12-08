@@ -5,6 +5,7 @@ import { bezZakazanychXml } from "@/lib/bezpecny-text";
 import { intNoteSEfakturou } from "./efaktura-odoslana";
 import { vsVystavenej } from "@/lib/faktero/variabilny-symbol";
 import { icoPrePohodu } from "./ico-z-mena";
+import { sAdresamiPartnerov, zaciatokAdresyPartnera } from "./pohoda-adresa";
 import { kodStatu } from "./company-autofill";
 import { VETA_25A_POHODA } from "./pohoda-citanie";
 
@@ -83,6 +84,7 @@ import {
   jeSamozdanenyRiadok,
   riadkySamozdania,
   textySamozdania,
+  poznamkaVazbySamozdania,
   type DruhSamozdania,
   type RiadokSamozdania,
 } from "./samozdanenie-pohoda";
@@ -406,6 +408,12 @@ export type PohodaNastavenia = {
    * v tej istej dávke — doklad sa s nimi spáruje cez `extId`.
    */
   partneriVPohode?: string[];
+  /**
+   * Partnera dokladu, ktorý v Adresári POHODY podľa IČO (inak DIČ) nie je,
+   * tam založiť — existujúcu adresu neprepisovať (`pohoda-adresa.ts`).
+   * Produkcia ho má vždy zapnuté (`doplnkyExportu`).
+   */
+  zalozitPartnerov?: boolean;
   /** Skratka bankového účtu v Pohode podľa id účtu firmy alebo IBAN-u (bez medzier). */
   bankaPodlaUctu?: Record<string, string>;
   /** Adresa dodávateľa hotovostného bločku podľa IČO (`blocek-pohoda.server.ts`). */
@@ -490,9 +498,17 @@ function obalka(opts: {
   entries: string;
   /** Nastavenia s mapou predkontácií — dvojice účtov sa preložia na skratky Pohody. */
   nastavenia?: PohodaNastavenia | null;
+  /** Prebije `nastavenia.zalozitPartnerov` (obálka bez nastavení). */
+  zalozitPartnerov?: boolean;
 }): string {
-  const entries = predkontacieNaSkratky(opts.entries, opts.nastavenia?.mapaPredkontacii);
-  const xmlns = opts.prefixy
+  const prelozene = predkontacieNaSkratky(opts.entries, opts.nastavenia?.mapaPredkontacii);
+  // Chýbajúci partner dokladu sa v Adresári POHODY založí (bez prepisovania existujúceho).
+  const entries =
+    (opts.zalozitPartnerov ?? opts.nastavenia?.zalozitPartnerov) ? sAdresamiPartnerov(prelozene) : prelozene;
+  const prefixy = entries.includes("<adb:addressbook")
+    ? [...new Set([...opts.prefixy, "adb", "ftr"])]
+    : opts.prefixy;
+  const xmlns = prefixy
     .map((p) => `\n  xmlns:${p}="http://www.stormware.cz/schema/version_2/${SCHEMY[p]}"`)
     .join("");
   return `<?xml version="1.0" encoding="utf-8"?>
@@ -1476,7 +1492,7 @@ export function polozkyFaktur(opts: {
             : ""
         }${statOss ? `\n        <inv:MOSS><typ:ids>${esc(statOss.kod)}</typ:ids></inv:MOSS>` : ""}
         <inv:partnerIdentity>${extIdPartnera(ex, nastavenia, (invoice as any).customer_id)}
-          <typ:address>${adresa}
+          ${zaciatokAdresyPartnera(adresa)}${adresa}
           </typ:address>
         </inv:partnerIdentity>
         <inv:paymentType><typ:paymentType>${forma}</typ:paymentType></inv:paymentType>${
@@ -2109,7 +2125,11 @@ function internyDokladSamozdania(o: {
   id: string;
   rad: string | null | undefined;
   symVar: string;
+  /** Párovací symbol faktúry — ten istý ako na faktúre, nech sa doklady v POHODE spárujú. */
+  symPar: string;
   povodne: string;
+  /** Interná poznámka s odkazom na faktúru (väzbu importom vytvoriť nejde). */
+  poznamka: string;
   /** Deň vzniku daňovej povinnosti (dateTax prijatej faktúry). */
   den: string;
   datumUctovania: string;
@@ -2173,6 +2193,10 @@ function internyDokladSamozdania(o: {
   <dat:dataPackItem id="${esc(o.id)}" version="2.0">
     <int:intDoc version="2.0">
       <int:intDocHeader>${rad ? `\n        <int:number><typ:ids>${esc(rad)}</typ:ids></int:number>` : ""}${el("int:symVar", o.symVar, "        ")}${el(
+        "int:symPar",
+        o.symPar,
+        "        ",
+      )}${el(
         "int:originalDocumentNumber",
         o.povodne,
         "        ",
@@ -2186,13 +2210,17 @@ function internyDokladSamozdania(o: {
           o.adresa
             ? `
         <int:partnerIdentity>${o.partnerExt}
-          <typ:address>${o.adresa}
+          ${zaciatokAdresyPartnera(o.adresa)}${o.adresa}
           </typ:address>
         </int:partnerIdentity>`
             : ""
         }${odkazIds("int:centre", o.stredisko, "        ")}${pk ? `\n        <int:accounting><typ:ids>${esc(pk)}</typ:ids></int:accounting>` : ""}
         <int:classificationVAT><typ:ids>${esc(o.clenenie)}</typ:ids></int:classificationVAT>
-        <int:classificationKVDPH><typ:ids>${kv}</typ:ids></int:classificationKVDPH>
+        <int:classificationKVDPH><typ:ids>${kv}</typ:ids></int:classificationKVDPH>${el(
+          "int:intNote",
+          skrat(o.poznamka, 240),
+          "        ",
+        )}
       </int:intDocHeader>
       <int:intDocDetail>${polozky}
       </int:intDocDetail>
@@ -3208,7 +3236,21 @@ export function polozkyDokladov(opts: {
               const spolocne = {
                 rad: nastavenia?.radSamozdanenie,
                 symVar,
+                /*
+                  Väzbu na faktúru (záložka „Väzby“) POHODA importom nevytvorí
+                  (samozdanenie-pohoda.ts, poznamkaVazbySamozdania) — interný
+                  doklad preto nesie párovací symbol faktúry a poznámku s jej
+                  číslom a dodávateľom.
+                */
+                symPar: symPar || symVar,
                 povodne,
+                poznamka: poznamkaVazbySamozdania({
+                  cislo: povodne,
+                  dodavatel: d?.supplier_name,
+                  vs: symVar,
+                  symPar,
+                  dobropis: dobropisPrijaty,
+                }),
                 den,
                 datumUctovania: zamknutieZ(den) || den,
                 datumDodania: datumDodania || den,
@@ -3286,7 +3328,7 @@ export function polozkyDokladov(opts: {
           adresa
             ? `
         <${p}:partnerIdentity>${extIdPartnera(ex, nastavenia, d?.customer_id)}
-          <typ:address>${adresa}
+          ${zaciatokAdresyPartnera(adresa)}${adresa}
           </typ:address>
         </${p}:partnerIdentity>`
             : ""
@@ -3809,6 +3851,7 @@ export function buildPohodaDavkaXml(opts: {
   return obalka({
     ico: opts.company?.ico,
     note: "Dávka z Faktero",
+    zalozitPartnerov: opts.nastavenia?.zalozitPartnerov,
     prefixy: [...prefixy, "bnk", ...(opts.likvidacia ? ["lqd"] : [])],
     entries:
       predkontacieNaSkratky(entries, opts.nastavenia?.mapaPredkontacii) +

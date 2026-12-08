@@ -29,9 +29,11 @@ import { UpozornenieBanka } from "@/components/faktero/UpozornenieBanka";
 import { PrenosFakturyZadarmo } from "@/components/faktero/PrenosFakturyZadarmo";
 import { BankWidget } from "@/components/faktero/BankWidget";
 import { AutoUctovanieWidget } from "@/components/faktero/AutoUctovanieWidget";
+import { SocpoistWidget } from "@/components/faktero/socpoist/SocpoistWidget";
 import { VynosyNakladyPanel } from "@/components/faktero/VynosyNakladyPanel";
 import { MojeUlohyPanel, MojeUlohyPas, useMojeUlohy } from "@/components/faktero/MojeUlohyPanel";
 import { NajblizsieTerminy } from "@/components/faktero/NajblizsieTerminy";
+import { FsKartaFirmy } from "@/components/faktero/FsKartaFirmy";
 import { SumaVDomacejMene } from "@/components/faktero/SuctyPoMenach";
 import { formatujMenu } from "@/lib/faktero/mena";
 import { useKrajinaDane } from "@/lib/faktero/krajina-firmy";
@@ -378,6 +380,8 @@ function Dashboard() {
         <PrenosFakturyZadarmo />
         {/* Daňové termíny firmy (FAK-667) — aby kalendár nebol schovaný v Účtovníctve. */}
         <NajblizsieTerminy companyId={getActiveCompanyId()} />
+        {/* Finančná správa: zverejnené účty (§ 52 ods. 16 DP), index spoľahlivosti, dlžníci. */}
+        <FsKartaFirmy companyId={getActiveCompanyId()} />
         {isEmpty ? (
           <EmptyDashboard />
         ) : (
@@ -639,6 +643,8 @@ function Dashboard() {
         {/* ACTIVITY FEED */}
         <div className="mt-6">
           {getActiveCompanyId() && <AutoUctovanieWidget companyId={getActiveCompanyId()!} />}
+          {/* Sociálna poisťovňa: nedoplatok, chyby, token — len pripojenej firme (inak sa nevykreslí). */}
+          {getActiveCompanyId() && <SocpoistWidget companyId={getActiveCompanyId()!} />}
           <div className="mb-6">
             <Link
               to="/sklad/produkty"

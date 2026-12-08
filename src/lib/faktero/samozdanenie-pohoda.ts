@@ -147,6 +147,44 @@ export function textySamozdania(
   return { priznanie: `Priznanie DPH ${coho}${k}`, odpocet: `Odpočet DPH ${coho}${k}` };
 }
 
+/*
+  Väzba interného dokladu na prijatú faktúru v POHODE.
+
+  Skutočnú väzbu (záložka „Väzby“) importom vytvoriť nejde — overené
+  v dokumentácii Stormware (XSD version_2, platné k 8. 12. 2026):
+   - intDoc.xsd: `int:linkedDocuments` je „pouze pro export“, iný blok
+     väzieb interný doklad nemá;
+   - invoice.xsd: `inv:links` s `typ:manualLink` povoľuje ručné väzby len
+     „Výdejky (do agendy Vydané faktury)“ a „Přijatá objednávka (do agendy
+     Vydané zálohové faktury)“ — interný doklad ani prijatá faktúra medzi
+     nimi nie sú; `inv:linkedDocuments` je tiež len pre export.
+  Interný doklad preto nesie všetko, podľa čoho sa k faktúre dá v POHODE
+  dostať: rovnaký VS aj párovací symbol ako faktúra, číslo dokladu
+  dodávateľa (`originalDocumentNumber`) a internú poznámku s odkazom.
+*/
+export function poznamkaVazbySamozdania(o: {
+  cislo: string | null | undefined;
+  dodavatel: string | null | undefined;
+  vs: string | null | undefined;
+  /** Párovací symbol faktúry, keď sa líši od VS. */
+  symPar?: string | null;
+  dobropis?: boolean;
+}): string {
+  const t = (v: unknown) => String(v ?? "").trim();
+  const cislo = t(o.cislo);
+  const dod = t(o.dodavatel);
+  const vs = t(o.vs);
+  const par = t(o.symPar);
+  const doklad = o.dobropis ? "prijatému dobropisu" : "prijatej faktúre";
+  return [
+    `K ${doklad}${cislo ? ` č. ${cislo}` : ""}${dod ? ` (${dod})` : ""}`,
+    vs ? `VS ${vs}` : "",
+    par && par !== vs ? `párovací symbol ${par}` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
 /** Riadok interného dokladu — základ a daň v mene faktúry. */
 export type RiadokSamozdania = { sadzba: number; zaklad: number; dph: number };
 

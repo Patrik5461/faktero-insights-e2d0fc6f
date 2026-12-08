@@ -235,7 +235,7 @@ describe("veriteľ, KV, dátum dodania a variabilný symbol", () => {
   it("partnerIdentity nesie plné údaje veriteľa v poradí addressType a prejde schémou", () => {
     const r = xmlSplatokDoPohody({ ico: "1", krajinaFirmy: "SK", zmluva: sVeritelom, splatky: [sDph] });
     expect(chybySchemy(r.xml)).toEqual([]);
-    const adresa = r.xml.match(/<typ:address>([\s\S]*?)<\/typ:address>/)?.[1] ?? "";
+    const adresa = r.xml.match(/<typ:address linkToAddress="true">([\s\S]*?)<\/typ:address>/)?.[1] ?? "";
     expect([...adresa.matchAll(/<typ:(\w+)>/g)].map((m) => m[1]).filter((x) => x !== "ids")).toEqual([
       "company",
       "city",

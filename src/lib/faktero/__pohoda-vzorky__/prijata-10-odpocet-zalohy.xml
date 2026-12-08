@@ -24,7 +24,7 @@
         <inv:classificationVAT><typ:ids>PD</typ:ids></inv:classificationVAT>
         <inv:classificationKVDPH><typ:ids>B2</typ:ids></inv:classificationKVDPH>
         <inv:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>JŠ servis s.r.o.</typ:company>
             <typ:city>Žilina</typ:city>
             <typ:street>Priemyselná 3</typ:street>

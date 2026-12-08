@@ -43,6 +43,7 @@ import {
 } from "@/lib/faktero/nespracovane";
 import { DRUHY_OSTATNYCH } from "@/lib/faktero/ostatne-doklady";
 import { upravIban } from "@/lib/faktero/platobny-ucet";
+import { FsKontrolaDodavatela } from "./FsKontrolaDodavatela";
 import { useT } from "@/lib/i18n/useT";
 import { DatumPrijatiaInfo, DatumPrijatiaOtaznik } from "./DatumPrijatiaInfo";
 import { DatumDphOtaznik, DatumDphRozdiel } from "./DatumDphInfo";
@@ -72,6 +73,7 @@ export function NespracovanyKompaktny({
   chybaCitania,
   odomknutie,
   varovania = [],
+  poznamkyDatumov,
   druh,
   setDruh,
   u,
@@ -102,6 +104,8 @@ export function NespracovanyKompaktny({
   /** Zaheslované PDF — namiesto textu chyby sa ukáže zadanie hesla. */
   odomknutie?: ReactNode;
   varovania?: string[];
+  /** Dátumy v cudzom tvare na doklade („Na doklade: 11/1/2026 (americký…)“), kľúč = pole údajov. */
+  poznamkyDatumov?: Record<string, string>;
   druh: DruhNespracovaneho | "";
   setDruh: (d: DruhNespracovaneho) => void;
   u: UdajeNespracovaneho;
@@ -394,6 +398,7 @@ export function NespracovanyKompaktny({
                     onChange={(e) => setDatum({ datumVystavenia: e.target.value })}
                     className={ram("datumVystavenia")}
                   />
+                  {poznamkyDatumov?.datumVystavenia ? <span className="mt-0.5 block text-[11px] text-muted-foreground">{poznamkyDatumov.datumVystavenia}</span> : null}
                 </Pole>
                 {danovy ? (
                   <Pole popis="Dátum prijatia platby (DUZP)" chyba={zle("datumPlatby")}>
@@ -414,6 +419,7 @@ export function NespracovanyKompaktny({
                       onChange={(e) => set({ splatnost: e.target.value })}
                       className={ram("splatnost")}
                     />
+                    {poznamkyDatumov?.splatnost ? <span className="mt-0.5 block text-[11px] text-muted-foreground">{poznamkyDatumov.splatnost}</span> : null}
                   </Pole>
                 ) : (
                   <Pole popis="Spôsob úhrady" chyba={zle("platba")}>
@@ -450,6 +456,7 @@ export function NespracovanyKompaktny({
                       onChange={(e) => setDatum({ datumDodania: e.target.value })}
                       className={ram("")}
                     />
+                    {poznamkyDatumov?.datumDodania ? <span className="mt-0.5 block text-[11px] text-muted-foreground">{poznamkyDatumov.datumDodania}</span> : null}
                   </Pole>
                   {poleDatumDph}
                 </div>
@@ -812,6 +819,19 @@ export function NespracovanyKompaktny({
                 className={ram("")}
               />
             </Pole>
+            {/* Zoznamy FS: účet nezverejnený (§ 69 ods. 14 ZDPH), rizikový dodávateľ. */}
+            <FsKontrolaDodavatela
+              dodavatel={{
+                supplier_ico: u.dodavatel.ico,
+                supplier_dic: u.dodavatel.dic,
+                supplier_ic_dph: u.dodavatel.icDph,
+                supplier_name: u.dodavatel.nazov,
+                supplier_zip: u.dodavatel.psc,
+                supplier_country: u.dodavatel.krajina,
+              }}
+              iban={u.dodavatel.iban}
+              datum={u.datumDodania || u.datumVystavenia}
+            />
             <Pole popis="Spôsob úhrady">
               <select
                 value={u.platba}

@@ -78,6 +78,7 @@ import type { MoznostKodu } from "@/lib/faktero/predkontacie";
 import type { PolozkaK } from "@/components/faktero/DetailDokladuKompaktny";
 
 import { dnesBratislava, posunDni } from "@/lib/faktero/datum-vystavenia";
+import { FsKontrolaDodavatela } from "@/components/faktero/FsKontrolaDodavatela";
 function today() {
   return dnesBratislava();
 }
@@ -1082,6 +1083,20 @@ export function PrijataFakturaForm({
         dic={form.supplier_dic}
         icDph={form.supplier_ic_dph}
         iban={form.supplier_iban}
+      />
+      {/* Zoznamy FS: účet nezverejnený (§ 69 ods. 14 ZDPH), rizikový dodávateľ. */}
+      <FsKontrolaDodavatela
+        className="sm:col-span-2"
+        dodavatel={{
+          supplier_ico: form.supplier_ico,
+          supplier_dic: form.supplier_dic,
+          supplier_ic_dph: form.supplier_ic_dph,
+          supplier_name: form.supplier_name,
+          supplier_zip: adresaDodavatela?.supplier_zip ?? null,
+          supplier_country: adresaDodavatela?.supplier_country ?? krajinaDodavatelaUlozena,
+        }}
+        iban={form.supplier_iban}
+        datum={form.delivery_date || form.issue_date}
       />
       {!upravujeme && !znamyDodavatel && form.supplier_name.trim() && (
         <label className="flex items-start gap-2 text-sm sm:col-span-2">

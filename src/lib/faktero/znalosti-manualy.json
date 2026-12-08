@@ -580,6 +580,28 @@
    ]
   },
   {
+   "cesta": "/pomoc/financna-sprava",
+   "titulok": "Kontrola partnerov vo Finančnej správe",
+   "sekcie": [
+    {
+     "nadpis": "Ktoré zoznamy Faktero sleduje",
+     "text": "<>\nFinančná správa SR každý deň zverejňuje zoznamy daňových subjektov. Faktero si ich v noci\nstiahne a porovnáva s vašimi kontaktmi a doklady:\n-\nBankové účty platiteľov DPH , ktoré používajú na podnikanie (§ 52 ods. 16\ndaňového poriadku).\n-\nDaňoví dlžníci (§ 52 ods. 1 písm. a) daňového poriadku).\n-\nIndex daňovej spoľahlivosti — vysoko spoľahlivý, spoľahlivý, menej\nspoľahlivý (§ 52 ods. 18 daňového poriadku).\n-\nPlatitelia, u ktorých nastali dôvody na zrušenie registrácie pre DPH, a\nvymazaní platitelia.\nZoznamy sa týkajú len slovenských subjektov — zahraničný partner bez slovenského IČ DPH sa\nnekontroluje."
+    },
+    {
+     "nadpis": "Účet dodávateľa a ručenie za DPH",
+     "text": "<>\nKeď ste platiteľ DPH a zaplatíte dodávateľovi — platiteľovi DPH na účet, ktorý\nnie je v zozname Finančnej správy, ručíte za DPH z jeho faktúry, ak ju\non sám nezaplatí (§ 69 ods. 14 zákona o DPH).\nFaktero preto pri prijatej faktúre (detail, formulár, Nespracované), v hromadnom príkaze\nna úhradu aj pri platbe z banky porovná IBAN dodávateľa so zverejnenými účtami a upozorní,\nkeď v zozname nie je alebo keď dodávateľ nezverejnil žiadny účet. Platbu nijako\nneblokuje — rozhodnutie je na vás. Účty sa porovnávajú bez medzier a bez ohľadu na veľké\na malé písmená."
+    },
+    {
+     "nadpis": "Rizikový partner",
+     "text": "<>\nPartner je rizikový, keď je v zozname dlžníkov, má index „menej spoľahlivý“ alebo je v\nzozname platiteľov s dôvodmi na zrušenie registrácie. V zoznamoch kontaktov a faktúr ho\noznačí malá ikonka štítu — po prejdení myšou ukáže dôvod. V detaile kontaktu a faktúry je\ncelé vysvetlenie.\nZoznam dlžníkov neobsahuje IČO, len názov a adresu. Faktero ho preto páruje podľa názvu a\nPSČ; keď kontakt PSČ nemá, len podľa názvu — vtedy si adresu overte.\nV Adresári (/odberatelia) je pri kontakte štítok indexu spoľahlivosti a\nkontakty sa dajú filtrovať podľa indexu alebo len na rizikových."
+    },
+    {
+     "nadpis": "Vaša firma v zoznamoch",
+     "text": "<>\nNa Prehľade (/dashboard) je karta Finančná správa : či sú\nbankové účty vašej firmy zverejnené, aký index spoľahlivosti máte a či nie ste v zozname\ndlžníkov. Nezverejnený účet ohlási aj zvonček — odberatelia, ktorí naň platia, za vašu DPH\nručia.\nÚčet zverejníte tlačivom Oznámenie o čísle bankového účtu , ktoré sa\npodáva elektronicky cez osobnú internetovú zónu na portáli Finančnej správy. Do zoznamu sa\ndostane spravidla na druhý deň."
+    }
+   ]
+  },
+  {
    "cesta": "/pomoc/financovanie",
    "titulok": "Leasingy a úvery",
    "sekcie": [
@@ -1372,6 +1394,48 @@
     {
      "nadpis": "Skladové karty do Pohody",
      "text": "<>\nAk účtovníčka vedie sklad v Pohode, karty jej vieme posielať priamo — zapína sa to v\nÚčtovníctvo → Predkontácie a členenie DPH/KV\n(/uctovnictvo/predkontacie)\n, sekcia Nastavenia exportu, a treba k tomu vyplniť členenie skladu v\nPrepojení s Pohodou (/uctovnictvo/pohoda).\nPosiela sa číselník zásob, nie stav skladu . Množstvá v Pohode vznikajú\npríjemkami a výdajkami, takže dosadené číslo by sa s dokladmi rozišlo. Viac v\nmanuáli k Pohode (/pomoc/pohoda)."
+    }
+   ]
+  },
+  {
+   "cesta": "/pomoc/socialna-poistovna",
+   "titulok": "Sociálna poisťovňa",
+   "sekcie": [
+    {
+     "nadpis": "Čo prepojenie robí",
+     "text": "<>\nFaktero sa pripojí na B2B službu Sociálnej poisťovne ako zamestnávateľ\n(odvádzateľ poistného). Údaje, ktoré inak hľadáte na portáli SP, uvidíte priamo vo\nFakteri:\n-\nSaldokonto — nedoplatok alebo preplatok. Súhrn je odhad zo saldokonta;\nrozhoduje stav na portáli Sociálnej poisťovne.\n- Registrácia zamestnávateľa a register zamestnancov.\n- Chyby na podaných dokumentoch.\n- Mesačné výkazy (MV) a výkazy poistného (VPP).\n- ELDP (evidenčné listy dôchodkového poistenia).\n-\nElektronické PN (ePN) a nemocenské dávky — ošetrovné, materské, tehotenské — aj\noznámenia k nim.\nFaktero mzdy nepočíta. Výkazy z mzdového programu doň môžete nahrať ako\nhotové XML.\nČeská a nemecká firma túto časť nemá."
+    },
+    {
+     "nadpis": "Pripojenie",
+     "text": "<>\nPripojenie nastaví len majiteľ, administrátor alebo účtovník firmy.\nPotrebujete OFFLINE token z portálu Sociálnej poisťovne a variabilný symbol\nzamestnávateľa.\n-\nPrihláste sa na\nesluzby.socpoist.sk\n(https://esluzby.socpoist.sk)\na otvorte časť B2B služby – Správa subjektu .\n- Vydajte OFFLINE token a skopírujte ho.\n-\nVo Fakteri otvorte Nastavenia (menu pod avatarom) →\nSociálna poisťovňa .\n-\nVložte token a variabilný symbol zamestnávateľa (10 číslic) a uložte. Faktero pripojenie\nhneď overí.\nToken je uložený šifrovane a po uložení sa už nikomu nezobrazí. Čo Faktero v Sociálnej\npoisťovni uvidí a smie, určujú oprávnenia používateľa SP, ktorý token vydal."
+    },
+    {
+     "nadpis": "Platnosť tokenu",
+     "text": "<>\nToken platí 360 dní od vydania a 30 dní od posledného použitia. Faktero\nho používa každý deň pri aktualizácii, takže 30-dňová lehota neprepadne.\n30 dní pred koncom platnosti a vtedy, keď token prestane fungovať, príde upozornenie do\nzvončeka aj e-mailom. Nový token vydáte na portáli SP rovnako ako prvý a vložíte ho v\nnastaveniach."
+    },
+    {
+     "nadpis": "Aktualizácia údajov",
+     "text": "<>\nÚdaje zo Sociálnej poisťovne sa aktualizujú každý deň ráno . Ak\npotrebujete čerstvý stav hneď, stlačte na stránke Aktualizovať ."
+    },
+    {
+     "nadpis": "Kto čo smie",
+     "text": "<>\n-\nČítať smie každý, kto má prístup k Zamestnancom (pri\nvlastnom prístupe (/pomoc/role) aspoň „čítať“).\n-\nOdosielať smie majiteľ, administrátor, účtovník alebo vlastný prístup s\nprávom „Upravovať“ v Zamestnancoch.\n- Rola Používateľ odosielať nesmie."
+    },
+    {
+     "nadpis": "Čo sa dá odoslať",
+     "text": "<>\n-\nRegistračné listy — prihláška, odhláška, zmena, prerušenie a zrušenie\nprihlásenia — z karty zamestnanca (/pomoc/zamestnanci).\n-\nVýkazy MV a VPP — ručným zadaním vymeriavacích základov (Faktero\nvypočíta poistné podľa sadzieb 2026) alebo nahratím hotového XML z mzdového programu.\n-\nELDP .\n-\nOznámenie poistnej udalosti (UP), potvrdenie na dávku garančného poistenia (PDGP) a\noznámenie o platobnej neschopnosti (OPLN) — tieto tri len ako hotové XML."
+    },
+    {
+     "nadpis": "Ako prebieha odoslanie",
+     "text": "<>\n-\nNáhľad — dokument uvidíte v čitateľnej podobe aj ako XML.\n-\nKontrola — podľa schém Sociálnej poisťovne (XSD) a jej kontrol: miesto\nvýkonu práce ako kód obce, druh práce podľa SK ISCO, týždenný rozsah a IBAN.\n-\nPotvrdenie — nič neodíde, kým odoslanie nepotvrdíte.\n-\nVýsledok — prijaté s číslom dokumentu, zamietnuté s chybami, alebo\nneisté.\nVýsledok je neistý , keď Sociálna poisťovňa odpovie chybou servera — vtedy\nnevedno, či dokument prijala. Faktero ho naslepo nezopakuje; najprv skontrolujte zoznam\npodaní a až potom ho prípadne odošlite znova.\nTen istý dokument sa dvakrát neodošle. Všetko odoslané nájdete v záložke\nOdoslané — kto a kedy dokument odoslal a čo Sociálna poisťovňa\nodpovedala."
+    },
+    {
+     "nadpis": "Sadzby poistného 2026",
+     "text": "<>\nPodľa tabuľky sadzieb Sociálnej poisťovne:\n-\nZamestnanec — nemocenské 1,4 %, starobné 4 %, invalidné 3 %, poistenie\nv nezamestnanosti 1 %; spolu 9,4 %.\n-\nZamestnávateľ — nemocenské 1,4 %, starobné 14 %, invalidné 3 %,\npoistenie v nezamestnanosti 0,5 % (1 %, ak neplatí PFP), financovanie podpory v čase\nskrátenej práce (PFP) 0,5 %, garančné 0,25 %, úrazové 0,8 %, rezervný fond solidarity\n4,75 %; spolu 25,2 % a úrazové.\n-\nMaximálny vymeriavací základ je 16 764 € ; úrazové poistenie strop nemá.\n- Poistné sa zaokrúhľuje na eurocent nadol, každý fond samostatne."
+    },
+    {
+     "nadpis": "Lehoty",
+     "text": "<>\n-\nMesačný výkaz (MV) — najneskôr v deň splatnosti poistného, teda v deň\nvýplaty.\n-\nVýkaz poistného (VPP) — do 8. dňa nasledujúceho mesiaca.\n-\nPrihláška — najneskôr deň pred nástupom zamestnanca."
     }
    ]
   },

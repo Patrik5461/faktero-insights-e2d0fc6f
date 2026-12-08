@@ -19,7 +19,7 @@
         <inv:accounting><typ:ids>5PHM</typ:ids></inv:accounting>
         <inv:classificationKVDPH><typ:ids>B3</typ:ids></inv:classificationKVDPH>
         <inv:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>OMV Slovensko, s.r.o.</typ:company>
             <typ:ico>31322832</typ:ico>
             <typ:icDph>SK2020372640</typ:icDph>

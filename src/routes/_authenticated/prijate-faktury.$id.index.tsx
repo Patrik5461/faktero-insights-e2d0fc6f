@@ -38,6 +38,7 @@ import {
 import { udajeZPrijatej, type UdajeNespracovaneho } from "@/lib/faktero/nespracovane";
 import { SamofakturaPanel } from "@/components/faktero/SamofakturaPanel";
 import { RegistrPlatcuDph } from "@/components/faktero/RegistrPlatcuDph";
+import { FsKontrolaDodavatela } from "@/components/faktero/FsKontrolaDodavatela";
 import { PredlzitSplatnost } from "@/components/faktero/PredlzitSplatnost";
 import { ZauctovaniePanel } from "@/components/faktero/ZauctovaniePanel";
 import { hintBlokuEfaktury } from "@/lib/faktero/efaktura/odpoved-efaktury";
@@ -101,6 +102,7 @@ import { rozpisPrijatej } from "@/lib/faktero/prijate-do-pohody";
 import { useDizajn } from "@/hooks/useDizajn";
 import { AutomatickyZaradena } from "@/components/faktero/AutomatickyZaradena";
 import { PrijataDetailKompaktna } from "@/components/faktero/PrijataDetailKompaktna";
+import { FsIbanUpozornenie } from "@/components/faktero/FsZoznamy";
 import { UpozornenieZlejDph } from "@/components/faktero/OpravaRozpisuDph";
 import { PoznamkaRucnejDph } from "@/components/faktero/RucnaDph";
 import { useKrajinaDane } from "@/lib/faktero/krajina-firmy";
@@ -798,6 +800,11 @@ function PurchaseInvoiceDetail() {
                   icDph={row.supplier_ic_dph}
                   iban={row.supplier_iban}
                 />
+                <FsKontrolaDodavatela
+                  dodavatel={row}
+                  iban={row.supplier_iban}
+                  datum={row.delivery_date || row.issue_date}
+                />
                 {!navrh && (
                   <SchvalovaniePanel
                     companyId={row.company_id}
@@ -866,6 +873,12 @@ function PurchaseInvoiceDetail() {
                         </option>
                       ))}
                     </select>
+                    {/* Platba cez TB PIS: účet nezverejnený vo FS = ručenie § 69 ods. 14 ZDPH. */}
+                    <FsIbanUpozornenie
+                      partner={{ ico: row.supplier_ico, dic: row.supplier_dic, ic_dph: row.supplier_ic_dph, nazov: row.supplier_name, psc: row.supplier_zip, krajina: row.supplier_country }}
+                      iban={row.supplier_iban}
+                      datum={row.delivery_date ?? row.issue_date}
+                    />
                     <button
                       onClick={payViaBank}
                       disabled={paying}
@@ -1125,6 +1138,11 @@ function PurchaseInvoiceDetail() {
         icDph={row.supplier_ic_dph}
         iban={row.supplier_iban}
       />
+      <FsKontrolaDodavatela
+        dodavatel={row}
+        iban={row.supplier_iban}
+        datum={row.delivery_date || row.issue_date}
+      />
     </>
   );
   const kartaPrilohy = (
@@ -1272,6 +1290,12 @@ function PurchaseInvoiceDetail() {
                 </select>
               </label>
 
+              <FsIbanUpozornenie
+                className="mt-3"
+                partner={{ ico: row.supplier_ico, dic: row.supplier_dic, ic_dph: row.supplier_ic_dph, nazov: row.supplier_name, psc: row.supplier_zip, krajina: row.supplier_country }}
+                iban={row.supplier_iban}
+                datum={row.delivery_date ?? row.issue_date}
+              />
               <button
                 onClick={payViaBank}
                 disabled={paying}

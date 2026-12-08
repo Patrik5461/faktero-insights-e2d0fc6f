@@ -62,6 +62,7 @@ import { generateInvoicePdf, getInvoicePdfSignedUrl } from "@/lib/faktero/pdf.fu
 import { toast } from "sonner";
 import { usePagedList } from "@/hooks/usePagedList";
 import { SELECT_VYSTAVENYCH } from "@/lib/faktero/stlpce-zoznamov";
+import { FsRizikoIkona } from "@/components/faktero/FsZoznamy";
 import { TriedenaHlavicka } from "@/components/faktero/TriedenaHlavicka";
 import type { MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
 import {
@@ -1421,7 +1422,12 @@ function InvoicesPage() {
                   ))}
                 </span>
               }
-              subtitle={i.customer_name ?? "—"}
+              subtitle={
+                <span className="inline-flex min-w-0 items-center gap-1">
+                  <span className="min-w-0 break-words">{i.customer_name ?? "—"}</span>
+                  <FsRizikoIkona partner={fsOdberatel(i)} />
+                </span>
+              }
               status={
                 <span className="flex flex-col items-end gap-1">
                   <StatusBadge status={jeFakturaPoSplatnosti(i, today) ? "overdue" : i.status} />
@@ -1586,11 +1592,14 @@ function InvoicesPage() {
 
                       <td className="px-2 py-3">
                         {/* Jeden riadok; plné meno v tooltipe. */}
-                        <span
-                          className="block max-w-[9rem] truncate 2xl:max-w-[20rem]"
-                          title={i.customer_name ?? undefined}
-                        >
-                          {i.customer_name ?? "—"}
+                        <span className="flex items-center gap-1">
+                          <span
+                            className="block max-w-[9rem] truncate 2xl:max-w-[20rem]"
+                            title={i.customer_name ?? undefined}
+                          >
+                            {i.customer_name ?? "—"}
+                          </span>
+                          <FsRizikoIkona partner={fsOdberatel(i)} />
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-2 py-3">{datumNaDoklade(i.issue_date)}</td>
@@ -1828,4 +1837,16 @@ function textSchvalovania(stav: string | undefined): string {
       : stav === "vrateny"
         ? "fk-text-info"
         : "fk-text-pozor";
+}
+
+/** Odberateľ faktúry → partner pre kontrolu v zoznamoch FS (ikonka rizika). */
+function fsOdberatel(i: any) {
+  return {
+    nazov: i.customer_name ?? null,
+    ico: i.customer_ico ?? null,
+    dic: i.customer_dic ?? null,
+    ic_dph: i.customer_ic_dph ?? null,
+    psc: i.customer_zip ?? null,
+    krajina: i.customer_country ?? null,
+  };
 }

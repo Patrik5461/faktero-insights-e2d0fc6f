@@ -114,6 +114,7 @@ import { Route as PomocDphRouteImport } from './routes/pomoc.dph'
 import { Route as PomocEfakturaRouteImport } from './routes/pomoc.efaktura'
 import { Route as PomocExportyRouteImport } from './routes/pomoc.exporty'
 import { Route as PomocFakturyRouteImport } from './routes/pomoc.faktury'
+import { Route as PomocFinancnaSpravaRouteImport } from './routes/pomoc.financna-sprava'
 import { Route as PomocFinancovanieRouteImport } from './routes/pomoc.financovanie'
 import { Route as PomocJazdyRouteImport } from './routes/pomoc.jazdy'
 import { Route as PomocNastaveniaRouteImport } from './routes/pomoc.nastavenia'
@@ -133,6 +134,7 @@ import { Route as PomocPrepojeniaRouteImport } from './routes/pomoc.prepojenia'
 import { Route as PomocPrijateFakturyRouteImport } from './routes/pomoc.prijate-faktury'
 import { Route as PomocRoleRouteImport } from './routes/pomoc.role'
 import { Route as PomocSkladRouteImport } from './routes/pomoc.sklad'
+import { Route as PomocSocialnaPoistovnaRouteImport } from './routes/pomoc.socialna-poistovna'
 import { Route as PomocUzavierkaRouteImport } from './routes/pomoc.uzavierka'
 import { Route as PomocVideaRouteImport } from './routes/pomoc.videa'
 import { Route as PomocVozovyParkRouteImport } from './routes/pomoc.vozovy-park'
@@ -211,6 +213,7 @@ import { Route as AuthenticatedNastaveniaOnlinePlatbyRouteImport } from './route
 import { Route as AuthenticatedNastaveniaPoznamkyRouteImport } from './routes/_authenticated/nastavenia.poznamky'
 import { Route as AuthenticatedNastaveniaPrihlasitAppkuRouteImport } from './routes/_authenticated/nastavenia.prihlasit-appku'
 import { Route as AuthenticatedNastaveniaSchvalovanieRouteImport } from './routes/_authenticated/nastavenia.schvalovanie'
+import { Route as AuthenticatedNastaveniaSocialnaPoistovnaRouteImport } from './routes/_authenticated/nastavenia.socialna-poistovna'
 import { Route as AuthenticatedNastaveniaTranseuRouteImport } from './routes/_authenticated/nastavenia.transeu'
 import { Route as AuthenticatedNastaveniaVzhladFakturyRouteImport } from './routes/_authenticated/nastavenia.vzhlad-faktury'
 import { Route as AuthenticatedNastaveniaZabezpecenieRouteImport } from './routes/_authenticated/nastavenia.zabezpecenie'
@@ -245,6 +248,9 @@ import { Route as AuthenticatedSkladMinimumRouteImport } from './routes/_authent
 import { Route as AuthenticatedSkladNastaveniaRouteImport } from './routes/_authenticated/sklad.nastavenia'
 import { Route as AuthenticatedSkladPrijemRouteImport } from './routes/_authenticated/sklad.prijem'
 import { Route as AuthenticatedSkladVydajRouteImport } from './routes/_authenticated/sklad.vydaj'
+import { Route as AuthenticatedSocialnaPoistovnaIndexRouteImport } from './routes/_authenticated/socialna-poistovna.index'
+import { Route as AuthenticatedSocialnaPoistovnaRlfoRouteImport } from './routes/_authenticated/socialna-poistovna.rlfo'
+import { Route as AuthenticatedSocialnaPoistovnaVykazRouteImport } from './routes/_authenticated/socialna-poistovna.vykaz'
 import { Route as AuthenticatedUctovnictvoDanovyKalendarRouteImport } from './routes/_authenticated/uctovnictvo.danovy-kalendar'
 import { Route as AuthenticatedUctovnictvoDphRouteImport } from './routes/_authenticated/uctovnictvo.dph'
 import { Route as AuthenticatedUctovnictvoKonvertorRouteImport } from './routes/_authenticated/uctovnictvo.konvertor'
@@ -345,6 +351,7 @@ import { Route as ApiPublicHooksCommanderSyncRouteImport } from './routes/api/pu
 import { Route as ApiPublicHooksDennySuhrnRouteImport } from './routes/api/public/hooks/denny-suhrn'
 import { Route as ApiPublicHooksEfakturaRegistracieRouteImport } from './routes/api/public/hooks/efaktura-registracie'
 import { Route as ApiPublicHooksEfakturaSyncRouteImport } from './routes/api/public/hooks/efaktura-sync'
+import { Route as ApiPublicHooksFsZoznamyRouteImport } from './routes/api/public/hooks/fs-zoznamy'
 import { Route as ApiPublicHooksGpsSyncRouteImport } from './routes/api/public/hooks/gps-sync'
 import { Route as ApiPublicHooksJazdyDoplnenieRouteImport } from './routes/api/public/hooks/jazdy-doplnenie'
 import { Route as ApiPublicHooksKurzyEcbRouteImport } from './routes/api/public/hooks/kurzy-ecb'
@@ -359,6 +366,7 @@ import { Route as ApiPublicHooksPushOverdueRouteImport } from './routes/api/publ
 import { Route as ApiPublicHooksRecurringRunRouteImport } from './routes/api/public/hooks/recurring-run'
 import { Route as ApiPublicHooksRemindersRouteImport } from './routes/api/public/hooks/reminders'
 import { Route as ApiPublicHooksShoptetImportRouteImport } from './routes/api/public/hooks/shoptet-import'
+import { Route as ApiPublicHooksSocpoistSyncRouteImport } from './routes/api/public/hooks/socpoist-sync'
 import { Route as ApiPublicHooksStockAlertsRouteImport } from './routes/api/public/hooks/stock-alerts'
 import { Route as ApiPublicHooksTranseuSyncRouteImport } from './routes/api/public/hooks/transeu-sync'
 import { Route as ApiPublicHooksTrialLifecycleRouteImport } from './routes/api/public/hooks/trial-lifecycle'
@@ -949,6 +957,11 @@ const PomocFakturyRoute = PomocFakturyRouteImport.update({
   path: '/pomoc/faktury',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PomocFinancnaSpravaRoute = PomocFinancnaSpravaRouteImport.update({
+  id: '/pomoc/financna-sprava',
+  path: '/pomoc/financna-sprava',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PomocFinancovanieRoute = PomocFinancovanieRouteImport.update({
   id: '/pomoc/financovanie',
   path: '/pomoc/financovanie',
@@ -1043,6 +1056,11 @@ const PomocRoleRoute = PomocRoleRouteImport.update({
 const PomocSkladRoute = PomocSkladRouteImport.update({
   id: '/pomoc/sklad',
   path: '/pomoc/sklad',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PomocSocialnaPoistovnaRoute = PomocSocialnaPoistovnaRouteImport.update({
+  id: '/pomoc/socialna-poistovna',
+  path: '/pomoc/socialna-poistovna',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PomocUzavierkaRoute = PomocUzavierkaRouteImport.update({
@@ -1484,6 +1502,12 @@ const AuthenticatedNastaveniaSchvalovanieRoute =
     path: '/nastavenia/schvalovanie',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedNastaveniaSocialnaPoistovnaRoute =
+  AuthenticatedNastaveniaSocialnaPoistovnaRouteImport.update({
+    id: '/nastavenia/socialna-poistovna',
+    path: '/nastavenia/socialna-poistovna',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedNastaveniaTranseuRoute =
   AuthenticatedNastaveniaTranseuRouteImport.update({
     id: '/nastavenia/transeu',
@@ -1683,6 +1707,24 @@ const AuthenticatedSkladVydajRoute = AuthenticatedSkladVydajRouteImport.update({
   path: '/vydaj',
   getParentRoute: () => AuthenticatedSkladRoute,
 } as any)
+const AuthenticatedSocialnaPoistovnaIndexRoute =
+  AuthenticatedSocialnaPoistovnaIndexRouteImport.update({
+    id: '/socialna-poistovna/',
+    path: '/socialna-poistovna/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedSocialnaPoistovnaRlfoRoute =
+  AuthenticatedSocialnaPoistovnaRlfoRouteImport.update({
+    id: '/socialna-poistovna/rlfo',
+    path: '/socialna-poistovna/rlfo',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedSocialnaPoistovnaVykazRoute =
+  AuthenticatedSocialnaPoistovnaVykazRouteImport.update({
+    id: '/socialna-poistovna/vykaz',
+    path: '/socialna-poistovna/vykaz',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedUctovnictvoDanovyKalendarRoute =
   AuthenticatedUctovnictvoDanovyKalendarRouteImport.update({
     id: '/uctovnictvo/danovy-kalendar',
@@ -2242,6 +2284,11 @@ const ApiPublicHooksEfakturaSyncRoute =
     path: '/api/public/hooks/efaktura-sync',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksFsZoznamyRoute = ApiPublicHooksFsZoznamyRouteImport.update({
+  id: '/api/public/hooks/fs-zoznamy',
+  path: '/api/public/hooks/fs-zoznamy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksGpsSyncRoute = ApiPublicHooksGpsSyncRouteImport.update({
   id: '/api/public/hooks/gps-sync',
   path: '/api/public/hooks/gps-sync',
@@ -2320,6 +2367,12 @@ const ApiPublicHooksShoptetImportRoute =
   ApiPublicHooksShoptetImportRouteImport.update({
     id: '/api/public/hooks/shoptet-import',
     path: '/api/public/hooks/shoptet-import',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksSocpoistSyncRoute =
+  ApiPublicHooksSocpoistSyncRouteImport.update({
+    id: '/api/public/hooks/socpoist-sync',
+    path: '/api/public/hooks/socpoist-sync',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksStockAlertsRoute =
@@ -2714,6 +2767,7 @@ export interface FileRoutesByFullPath {
   '/pomoc/efaktura': typeof PomocEfakturaRoute
   '/pomoc/exporty': typeof PomocExportyRoute
   '/pomoc/faktury': typeof PomocFakturyRoute
+  '/pomoc/financna-sprava': typeof PomocFinancnaSpravaRoute
   '/pomoc/financovanie': typeof PomocFinancovanieRoute
   '/pomoc/jazdy': typeof PomocJazdyRoute
   '/pomoc/nastavenia': typeof PomocNastaveniaRoute
@@ -2733,6 +2787,7 @@ export interface FileRoutesByFullPath {
   '/pomoc/prijate-faktury': typeof PomocPrijateFakturyRoute
   '/pomoc/role': typeof PomocRoleRoute
   '/pomoc/sklad': typeof PomocSkladRoute
+  '/pomoc/socialna-poistovna': typeof PomocSocialnaPoistovnaRoute
   '/pomoc/uzavierka': typeof PomocUzavierkaRoute
   '/pomoc/videa': typeof PomocVideaRoute
   '/pomoc/vozovy-park': typeof PomocVozovyParkRoute
@@ -2806,6 +2861,7 @@ export interface FileRoutesByFullPath {
   '/nastavenia/poznamky': typeof AuthenticatedNastaveniaPoznamkyRoute
   '/nastavenia/prihlasit-appku': typeof AuthenticatedNastaveniaPrihlasitAppkuRoute
   '/nastavenia/schvalovanie': typeof AuthenticatedNastaveniaSchvalovanieRoute
+  '/nastavenia/socialna-poistovna': typeof AuthenticatedNastaveniaSocialnaPoistovnaRoute
   '/nastavenia/transeu': typeof AuthenticatedNastaveniaTranseuRoute
   '/nastavenia/vzhlad-faktury': typeof AuthenticatedNastaveniaVzhladFakturyRoute
   '/nastavenia/zabezpecenie': typeof AuthenticatedNastaveniaZabezpecenieRoute
@@ -2831,6 +2887,8 @@ export interface FileRoutesByFullPath {
   '/sklad/nastavenia': typeof AuthenticatedSkladNastaveniaRoute
   '/sklad/prijem': typeof AuthenticatedSkladPrijemRoute
   '/sklad/vydaj': typeof AuthenticatedSkladVydajRoute
+  '/socialna-poistovna/rlfo': typeof AuthenticatedSocialnaPoistovnaRlfoRoute
+  '/socialna-poistovna/vykaz': typeof AuthenticatedSocialnaPoistovnaVykazRoute
   '/uctovnictvo/danovy-kalendar': typeof AuthenticatedUctovnictvoDanovyKalendarRoute
   '/uctovnictvo/dph': typeof AuthenticatedUctovnictvoDphRoute
   '/uctovnictvo/konvertor': typeof AuthenticatedUctovnictvoKonvertorRoute
@@ -2908,6 +2966,7 @@ export interface FileRoutesByFullPath {
   '/prijate-faktury/': typeof AuthenticatedPrijateFakturyIndexRoute
   '/prijate-zalohove/': typeof AuthenticatedPrijateZalohoveIndexRoute
   '/sklad/': typeof AuthenticatedSkladIndexRoute
+  '/socialna-poistovna/': typeof AuthenticatedSocialnaPoistovnaIndexRoute
   '/vozovy-park/': typeof AuthenticatedVozovyParkIndexRoute
   '/zakazky/': typeof AuthenticatedZakazkyIndexRoute
   '/zalohove/': typeof AuthenticatedZalohoveIndexRoute
@@ -2942,6 +3001,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/denny-suhrn': typeof ApiPublicHooksDennySuhrnRoute
   '/api/public/hooks/efaktura-registracie': typeof ApiPublicHooksEfakturaRegistracieRoute
   '/api/public/hooks/efaktura-sync': typeof ApiPublicHooksEfakturaSyncRoute
+  '/api/public/hooks/fs-zoznamy': typeof ApiPublicHooksFsZoznamyRoute
   '/api/public/hooks/gps-sync': typeof ApiPublicHooksGpsSyncRoute
   '/api/public/hooks/jazdy-doplnenie': typeof ApiPublicHooksJazdyDoplnenieRoute
   '/api/public/hooks/kurzy-ecb': typeof ApiPublicHooksKurzyEcbRoute
@@ -2956,6 +3016,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/recurring-run': typeof ApiPublicHooksRecurringRunRoute
   '/api/public/hooks/reminders': typeof ApiPublicHooksRemindersRoute
   '/api/public/hooks/shoptet-import': typeof ApiPublicHooksShoptetImportRoute
+  '/api/public/hooks/socpoist-sync': typeof ApiPublicHooksSocpoistSyncRoute
   '/api/public/hooks/stock-alerts': typeof ApiPublicHooksStockAlertsRoute
   '/api/public/hooks/transeu-sync': typeof ApiPublicHooksTranseuSyncRoute
   '/api/public/hooks/trial-lifecycle': typeof ApiPublicHooksTrialLifecycleRoute
@@ -3110,6 +3171,7 @@ export interface FileRoutesByTo {
   '/pomoc/efaktura': typeof PomocEfakturaRoute
   '/pomoc/exporty': typeof PomocExportyRoute
   '/pomoc/faktury': typeof PomocFakturyRoute
+  '/pomoc/financna-sprava': typeof PomocFinancnaSpravaRoute
   '/pomoc/financovanie': typeof PomocFinancovanieRoute
   '/pomoc/jazdy': typeof PomocJazdyRoute
   '/pomoc/nastavenia': typeof PomocNastaveniaRoute
@@ -3129,6 +3191,7 @@ export interface FileRoutesByTo {
   '/pomoc/prijate-faktury': typeof PomocPrijateFakturyRoute
   '/pomoc/role': typeof PomocRoleRoute
   '/pomoc/sklad': typeof PomocSkladRoute
+  '/pomoc/socialna-poistovna': typeof PomocSocialnaPoistovnaRoute
   '/pomoc/uzavierka': typeof PomocUzavierkaRoute
   '/pomoc/videa': typeof PomocVideaRoute
   '/pomoc/vozovy-park': typeof PomocVozovyParkRoute
@@ -3201,6 +3264,7 @@ export interface FileRoutesByTo {
   '/nastavenia/poznamky': typeof AuthenticatedNastaveniaPoznamkyRoute
   '/nastavenia/prihlasit-appku': typeof AuthenticatedNastaveniaPrihlasitAppkuRoute
   '/nastavenia/schvalovanie': typeof AuthenticatedNastaveniaSchvalovanieRoute
+  '/nastavenia/socialna-poistovna': typeof AuthenticatedNastaveniaSocialnaPoistovnaRoute
   '/nastavenia/transeu': typeof AuthenticatedNastaveniaTranseuRoute
   '/nastavenia/vzhlad-faktury': typeof AuthenticatedNastaveniaVzhladFakturyRoute
   '/nastavenia/zabezpecenie': typeof AuthenticatedNastaveniaZabezpecenieRoute
@@ -3226,6 +3290,8 @@ export interface FileRoutesByTo {
   '/sklad/nastavenia': typeof AuthenticatedSkladNastaveniaRoute
   '/sklad/prijem': typeof AuthenticatedSkladPrijemRoute
   '/sklad/vydaj': typeof AuthenticatedSkladVydajRoute
+  '/socialna-poistovna/rlfo': typeof AuthenticatedSocialnaPoistovnaRlfoRoute
+  '/socialna-poistovna/vykaz': typeof AuthenticatedSocialnaPoistovnaVykazRoute
   '/uctovnictvo/danovy-kalendar': typeof AuthenticatedUctovnictvoDanovyKalendarRoute
   '/uctovnictvo/dph': typeof AuthenticatedUctovnictvoDphRoute
   '/uctovnictvo/konvertor': typeof AuthenticatedUctovnictvoKonvertorRoute
@@ -3303,6 +3369,7 @@ export interface FileRoutesByTo {
   '/prijate-faktury': typeof AuthenticatedPrijateFakturyIndexRoute
   '/prijate-zalohove': typeof AuthenticatedPrijateZalohoveIndexRoute
   '/sklad': typeof AuthenticatedSkladIndexRoute
+  '/socialna-poistovna': typeof AuthenticatedSocialnaPoistovnaIndexRoute
   '/vozovy-park': typeof AuthenticatedVozovyParkIndexRoute
   '/zakazky': typeof AuthenticatedZakazkyIndexRoute
   '/zalohove': typeof AuthenticatedZalohoveIndexRoute
@@ -3337,6 +3404,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/denny-suhrn': typeof ApiPublicHooksDennySuhrnRoute
   '/api/public/hooks/efaktura-registracie': typeof ApiPublicHooksEfakturaRegistracieRoute
   '/api/public/hooks/efaktura-sync': typeof ApiPublicHooksEfakturaSyncRoute
+  '/api/public/hooks/fs-zoznamy': typeof ApiPublicHooksFsZoznamyRoute
   '/api/public/hooks/gps-sync': typeof ApiPublicHooksGpsSyncRoute
   '/api/public/hooks/jazdy-doplnenie': typeof ApiPublicHooksJazdyDoplnenieRoute
   '/api/public/hooks/kurzy-ecb': typeof ApiPublicHooksKurzyEcbRoute
@@ -3351,6 +3419,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/recurring-run': typeof ApiPublicHooksRecurringRunRoute
   '/api/public/hooks/reminders': typeof ApiPublicHooksRemindersRoute
   '/api/public/hooks/shoptet-import': typeof ApiPublicHooksShoptetImportRoute
+  '/api/public/hooks/socpoist-sync': typeof ApiPublicHooksSocpoistSyncRoute
   '/api/public/hooks/stock-alerts': typeof ApiPublicHooksStockAlertsRoute
   '/api/public/hooks/transeu-sync': typeof ApiPublicHooksTranseuSyncRoute
   '/api/public/hooks/trial-lifecycle': typeof ApiPublicHooksTrialLifecycleRoute
@@ -3515,6 +3584,7 @@ export interface FileRoutesById {
   '/pomoc/efaktura': typeof PomocEfakturaRoute
   '/pomoc/exporty': typeof PomocExportyRoute
   '/pomoc/faktury': typeof PomocFakturyRoute
+  '/pomoc/financna-sprava': typeof PomocFinancnaSpravaRoute
   '/pomoc/financovanie': typeof PomocFinancovanieRoute
   '/pomoc/jazdy': typeof PomocJazdyRoute
   '/pomoc/nastavenia': typeof PomocNastaveniaRoute
@@ -3534,6 +3604,7 @@ export interface FileRoutesById {
   '/pomoc/prijate-faktury': typeof PomocPrijateFakturyRoute
   '/pomoc/role': typeof PomocRoleRoute
   '/pomoc/sklad': typeof PomocSkladRoute
+  '/pomoc/socialna-poistovna': typeof PomocSocialnaPoistovnaRoute
   '/pomoc/uzavierka': typeof PomocUzavierkaRoute
   '/pomoc/videa': typeof PomocVideaRoute
   '/pomoc/vozovy-park': typeof PomocVozovyParkRoute
@@ -3607,6 +3678,7 @@ export interface FileRoutesById {
   '/_authenticated/nastavenia/poznamky': typeof AuthenticatedNastaveniaPoznamkyRoute
   '/_authenticated/nastavenia/prihlasit-appku': typeof AuthenticatedNastaveniaPrihlasitAppkuRoute
   '/_authenticated/nastavenia/schvalovanie': typeof AuthenticatedNastaveniaSchvalovanieRoute
+  '/_authenticated/nastavenia/socialna-poistovna': typeof AuthenticatedNastaveniaSocialnaPoistovnaRoute
   '/_authenticated/nastavenia/transeu': typeof AuthenticatedNastaveniaTranseuRoute
   '/_authenticated/nastavenia/vzhlad-faktury': typeof AuthenticatedNastaveniaVzhladFakturyRoute
   '/_authenticated/nastavenia/zabezpecenie': typeof AuthenticatedNastaveniaZabezpecenieRoute
@@ -3632,6 +3704,8 @@ export interface FileRoutesById {
   '/_authenticated/sklad/nastavenia': typeof AuthenticatedSkladNastaveniaRoute
   '/_authenticated/sklad/prijem': typeof AuthenticatedSkladPrijemRoute
   '/_authenticated/sklad/vydaj': typeof AuthenticatedSkladVydajRoute
+  '/_authenticated/socialna-poistovna/rlfo': typeof AuthenticatedSocialnaPoistovnaRlfoRoute
+  '/_authenticated/socialna-poistovna/vykaz': typeof AuthenticatedSocialnaPoistovnaVykazRoute
   '/_authenticated/uctovnictvo/danovy-kalendar': typeof AuthenticatedUctovnictvoDanovyKalendarRoute
   '/_authenticated/uctovnictvo/dph': typeof AuthenticatedUctovnictvoDphRoute
   '/_authenticated/uctovnictvo/konvertor': typeof AuthenticatedUctovnictvoKonvertorRoute
@@ -3709,6 +3783,7 @@ export interface FileRoutesById {
   '/_authenticated/prijate-faktury/': typeof AuthenticatedPrijateFakturyIndexRoute
   '/_authenticated/prijate-zalohove/': typeof AuthenticatedPrijateZalohoveIndexRoute
   '/_authenticated/sklad/': typeof AuthenticatedSkladIndexRoute
+  '/_authenticated/socialna-poistovna/': typeof AuthenticatedSocialnaPoistovnaIndexRoute
   '/_authenticated/vozovy-park/': typeof AuthenticatedVozovyParkIndexRoute
   '/_authenticated/zakazky/': typeof AuthenticatedZakazkyIndexRoute
   '/_authenticated/zalohove/': typeof AuthenticatedZalohoveIndexRoute
@@ -3743,6 +3818,7 @@ export interface FileRoutesById {
   '/api/public/hooks/denny-suhrn': typeof ApiPublicHooksDennySuhrnRoute
   '/api/public/hooks/efaktura-registracie': typeof ApiPublicHooksEfakturaRegistracieRoute
   '/api/public/hooks/efaktura-sync': typeof ApiPublicHooksEfakturaSyncRoute
+  '/api/public/hooks/fs-zoznamy': typeof ApiPublicHooksFsZoznamyRoute
   '/api/public/hooks/gps-sync': typeof ApiPublicHooksGpsSyncRoute
   '/api/public/hooks/jazdy-doplnenie': typeof ApiPublicHooksJazdyDoplnenieRoute
   '/api/public/hooks/kurzy-ecb': typeof ApiPublicHooksKurzyEcbRoute
@@ -3757,6 +3833,7 @@ export interface FileRoutesById {
   '/api/public/hooks/recurring-run': typeof ApiPublicHooksRecurringRunRoute
   '/api/public/hooks/reminders': typeof ApiPublicHooksRemindersRoute
   '/api/public/hooks/shoptet-import': typeof ApiPublicHooksShoptetImportRoute
+  '/api/public/hooks/socpoist-sync': typeof ApiPublicHooksSocpoistSyncRoute
   '/api/public/hooks/stock-alerts': typeof ApiPublicHooksStockAlertsRoute
   '/api/public/hooks/transeu-sync': typeof ApiPublicHooksTranseuSyncRoute
   '/api/public/hooks/trial-lifecycle': typeof ApiPublicHooksTrialLifecycleRoute
@@ -3921,6 +3998,7 @@ export interface FileRouteTypes {
     | '/pomoc/efaktura'
     | '/pomoc/exporty'
     | '/pomoc/faktury'
+    | '/pomoc/financna-sprava'
     | '/pomoc/financovanie'
     | '/pomoc/jazdy'
     | '/pomoc/nastavenia'
@@ -3940,6 +4018,7 @@ export interface FileRouteTypes {
     | '/pomoc/prijate-faktury'
     | '/pomoc/role'
     | '/pomoc/sklad'
+    | '/pomoc/socialna-poistovna'
     | '/pomoc/uzavierka'
     | '/pomoc/videa'
     | '/pomoc/vozovy-park'
@@ -4013,6 +4092,7 @@ export interface FileRouteTypes {
     | '/nastavenia/poznamky'
     | '/nastavenia/prihlasit-appku'
     | '/nastavenia/schvalovanie'
+    | '/nastavenia/socialna-poistovna'
     | '/nastavenia/transeu'
     | '/nastavenia/vzhlad-faktury'
     | '/nastavenia/zabezpecenie'
@@ -4038,6 +4118,8 @@ export interface FileRouteTypes {
     | '/sklad/nastavenia'
     | '/sklad/prijem'
     | '/sklad/vydaj'
+    | '/socialna-poistovna/rlfo'
+    | '/socialna-poistovna/vykaz'
     | '/uctovnictvo/danovy-kalendar'
     | '/uctovnictvo/dph'
     | '/uctovnictvo/konvertor'
@@ -4115,6 +4197,7 @@ export interface FileRouteTypes {
     | '/prijate-faktury/'
     | '/prijate-zalohove/'
     | '/sklad/'
+    | '/socialna-poistovna/'
     | '/vozovy-park/'
     | '/zakazky/'
     | '/zalohove/'
@@ -4149,6 +4232,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/denny-suhrn'
     | '/api/public/hooks/efaktura-registracie'
     | '/api/public/hooks/efaktura-sync'
+    | '/api/public/hooks/fs-zoznamy'
     | '/api/public/hooks/gps-sync'
     | '/api/public/hooks/jazdy-doplnenie'
     | '/api/public/hooks/kurzy-ecb'
@@ -4163,6 +4247,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/recurring-run'
     | '/api/public/hooks/reminders'
     | '/api/public/hooks/shoptet-import'
+    | '/api/public/hooks/socpoist-sync'
     | '/api/public/hooks/stock-alerts'
     | '/api/public/hooks/transeu-sync'
     | '/api/public/hooks/trial-lifecycle'
@@ -4317,6 +4402,7 @@ export interface FileRouteTypes {
     | '/pomoc/efaktura'
     | '/pomoc/exporty'
     | '/pomoc/faktury'
+    | '/pomoc/financna-sprava'
     | '/pomoc/financovanie'
     | '/pomoc/jazdy'
     | '/pomoc/nastavenia'
@@ -4336,6 +4422,7 @@ export interface FileRouteTypes {
     | '/pomoc/prijate-faktury'
     | '/pomoc/role'
     | '/pomoc/sklad'
+    | '/pomoc/socialna-poistovna'
     | '/pomoc/uzavierka'
     | '/pomoc/videa'
     | '/pomoc/vozovy-park'
@@ -4408,6 +4495,7 @@ export interface FileRouteTypes {
     | '/nastavenia/poznamky'
     | '/nastavenia/prihlasit-appku'
     | '/nastavenia/schvalovanie'
+    | '/nastavenia/socialna-poistovna'
     | '/nastavenia/transeu'
     | '/nastavenia/vzhlad-faktury'
     | '/nastavenia/zabezpecenie'
@@ -4433,6 +4521,8 @@ export interface FileRouteTypes {
     | '/sklad/nastavenia'
     | '/sklad/prijem'
     | '/sklad/vydaj'
+    | '/socialna-poistovna/rlfo'
+    | '/socialna-poistovna/vykaz'
     | '/uctovnictvo/danovy-kalendar'
     | '/uctovnictvo/dph'
     | '/uctovnictvo/konvertor'
@@ -4510,6 +4600,7 @@ export interface FileRouteTypes {
     | '/prijate-faktury'
     | '/prijate-zalohove'
     | '/sklad'
+    | '/socialna-poistovna'
     | '/vozovy-park'
     | '/zakazky'
     | '/zalohove'
@@ -4544,6 +4635,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/denny-suhrn'
     | '/api/public/hooks/efaktura-registracie'
     | '/api/public/hooks/efaktura-sync'
+    | '/api/public/hooks/fs-zoznamy'
     | '/api/public/hooks/gps-sync'
     | '/api/public/hooks/jazdy-doplnenie'
     | '/api/public/hooks/kurzy-ecb'
@@ -4558,6 +4650,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/recurring-run'
     | '/api/public/hooks/reminders'
     | '/api/public/hooks/shoptet-import'
+    | '/api/public/hooks/socpoist-sync'
     | '/api/public/hooks/stock-alerts'
     | '/api/public/hooks/transeu-sync'
     | '/api/public/hooks/trial-lifecycle'
@@ -4721,6 +4814,7 @@ export interface FileRouteTypes {
     | '/pomoc/efaktura'
     | '/pomoc/exporty'
     | '/pomoc/faktury'
+    | '/pomoc/financna-sprava'
     | '/pomoc/financovanie'
     | '/pomoc/jazdy'
     | '/pomoc/nastavenia'
@@ -4740,6 +4834,7 @@ export interface FileRouteTypes {
     | '/pomoc/prijate-faktury'
     | '/pomoc/role'
     | '/pomoc/sklad'
+    | '/pomoc/socialna-poistovna'
     | '/pomoc/uzavierka'
     | '/pomoc/videa'
     | '/pomoc/vozovy-park'
@@ -4813,6 +4908,7 @@ export interface FileRouteTypes {
     | '/_authenticated/nastavenia/poznamky'
     | '/_authenticated/nastavenia/prihlasit-appku'
     | '/_authenticated/nastavenia/schvalovanie'
+    | '/_authenticated/nastavenia/socialna-poistovna'
     | '/_authenticated/nastavenia/transeu'
     | '/_authenticated/nastavenia/vzhlad-faktury'
     | '/_authenticated/nastavenia/zabezpecenie'
@@ -4838,6 +4934,8 @@ export interface FileRouteTypes {
     | '/_authenticated/sklad/nastavenia'
     | '/_authenticated/sklad/prijem'
     | '/_authenticated/sklad/vydaj'
+    | '/_authenticated/socialna-poistovna/rlfo'
+    | '/_authenticated/socialna-poistovna/vykaz'
     | '/_authenticated/uctovnictvo/danovy-kalendar'
     | '/_authenticated/uctovnictvo/dph'
     | '/_authenticated/uctovnictvo/konvertor'
@@ -4915,6 +5013,7 @@ export interface FileRouteTypes {
     | '/_authenticated/prijate-faktury/'
     | '/_authenticated/prijate-zalohove/'
     | '/_authenticated/sklad/'
+    | '/_authenticated/socialna-poistovna/'
     | '/_authenticated/vozovy-park/'
     | '/_authenticated/zakazky/'
     | '/_authenticated/zalohove/'
@@ -4949,6 +5048,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/denny-suhrn'
     | '/api/public/hooks/efaktura-registracie'
     | '/api/public/hooks/efaktura-sync'
+    | '/api/public/hooks/fs-zoznamy'
     | '/api/public/hooks/gps-sync'
     | '/api/public/hooks/jazdy-doplnenie'
     | '/api/public/hooks/kurzy-ecb'
@@ -4963,6 +5063,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/recurring-run'
     | '/api/public/hooks/reminders'
     | '/api/public/hooks/shoptet-import'
+    | '/api/public/hooks/socpoist-sync'
     | '/api/public/hooks/stock-alerts'
     | '/api/public/hooks/transeu-sync'
     | '/api/public/hooks/trial-lifecycle'
@@ -5079,6 +5180,7 @@ export interface RootRouteChildren {
   PomocEfakturaRoute: typeof PomocEfakturaRoute
   PomocExportyRoute: typeof PomocExportyRoute
   PomocFakturyRoute: typeof PomocFakturyRoute
+  PomocFinancnaSpravaRoute: typeof PomocFinancnaSpravaRoute
   PomocFinancovanieRoute: typeof PomocFinancovanieRoute
   PomocJazdyRoute: typeof PomocJazdyRoute
   PomocNastaveniaRoute: typeof PomocNastaveniaRoute
@@ -5098,6 +5200,7 @@ export interface RootRouteChildren {
   PomocPrijateFakturyRoute: typeof PomocPrijateFakturyRoute
   PomocRoleRoute: typeof PomocRoleRoute
   PomocSkladRoute: typeof PomocSkladRoute
+  PomocSocialnaPoistovnaRoute: typeof PomocSocialnaPoistovnaRoute
   PomocUzavierkaRoute: typeof PomocUzavierkaRoute
   PomocVideaRoute: typeof PomocVideaRoute
   PomocVozovyParkRoute: typeof PomocVozovyParkRoute
@@ -5166,6 +5269,7 @@ export interface RootRouteChildren {
   ApiPublicHooksDennySuhrnRoute: typeof ApiPublicHooksDennySuhrnRoute
   ApiPublicHooksEfakturaRegistracieRoute: typeof ApiPublicHooksEfakturaRegistracieRoute
   ApiPublicHooksEfakturaSyncRoute: typeof ApiPublicHooksEfakturaSyncRoute
+  ApiPublicHooksFsZoznamyRoute: typeof ApiPublicHooksFsZoznamyRoute
   ApiPublicHooksGpsSyncRoute: typeof ApiPublicHooksGpsSyncRoute
   ApiPublicHooksJazdyDoplnenieRoute: typeof ApiPublicHooksJazdyDoplnenieRoute
   ApiPublicHooksKurzyEcbRoute: typeof ApiPublicHooksKurzyEcbRoute
@@ -5180,6 +5284,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRecurringRunRoute: typeof ApiPublicHooksRecurringRunRoute
   ApiPublicHooksRemindersRoute: typeof ApiPublicHooksRemindersRoute
   ApiPublicHooksShoptetImportRoute: typeof ApiPublicHooksShoptetImportRoute
+  ApiPublicHooksSocpoistSyncRoute: typeof ApiPublicHooksSocpoistSyncRoute
   ApiPublicHooksStockAlertsRoute: typeof ApiPublicHooksStockAlertsRoute
   ApiPublicHooksTranseuSyncRoute: typeof ApiPublicHooksTranseuSyncRoute
   ApiPublicHooksTrialLifecycleRoute: typeof ApiPublicHooksTrialLifecycleRoute
@@ -5945,6 +6050,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PomocFakturyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pomoc/financna-sprava': {
+      id: '/pomoc/financna-sprava'
+      path: '/pomoc/financna-sprava'
+      fullPath: '/pomoc/financna-sprava'
+      preLoaderRoute: typeof PomocFinancnaSpravaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pomoc/financovanie': {
       id: '/pomoc/financovanie'
       path: '/pomoc/financovanie'
@@ -6076,6 +6188,13 @@ declare module '@tanstack/react-router' {
       path: '/pomoc/sklad'
       fullPath: '/pomoc/sklad'
       preLoaderRoute: typeof PomocSkladRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pomoc/socialna-poistovna': {
+      id: '/pomoc/socialna-poistovna'
+      path: '/pomoc/socialna-poistovna'
+      fullPath: '/pomoc/socialna-poistovna'
+      preLoaderRoute: typeof PomocSocialnaPoistovnaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pomoc/uzavierka': {
@@ -6624,6 +6743,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedNastaveniaSchvalovanieRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/nastavenia/socialna-poistovna': {
+      id: '/_authenticated/nastavenia/socialna-poistovna'
+      path: '/nastavenia/socialna-poistovna'
+      fullPath: '/nastavenia/socialna-poistovna'
+      preLoaderRoute: typeof AuthenticatedNastaveniaSocialnaPoistovnaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/nastavenia/transeu': {
       id: '/_authenticated/nastavenia/transeu'
       path: '/nastavenia/transeu'
@@ -6861,6 +6987,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/sklad/vydaj'
       preLoaderRoute: typeof AuthenticatedSkladVydajRouteImport
       parentRoute: typeof AuthenticatedSkladRoute
+    }
+    '/_authenticated/socialna-poistovna/': {
+      id: '/_authenticated/socialna-poistovna/'
+      path: '/socialna-poistovna'
+      fullPath: '/socialna-poistovna/'
+      preLoaderRoute: typeof AuthenticatedSocialnaPoistovnaIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/socialna-poistovna/rlfo': {
+      id: '/_authenticated/socialna-poistovna/rlfo'
+      path: '/socialna-poistovna/rlfo'
+      fullPath: '/socialna-poistovna/rlfo'
+      preLoaderRoute: typeof AuthenticatedSocialnaPoistovnaRlfoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/socialna-poistovna/vykaz': {
+      id: '/_authenticated/socialna-poistovna/vykaz'
+      path: '/socialna-poistovna/vykaz'
+      fullPath: '/socialna-poistovna/vykaz'
+      preLoaderRoute: typeof AuthenticatedSocialnaPoistovnaVykazRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/uctovnictvo/danovy-kalendar': {
       id: '/_authenticated/uctovnictvo/danovy-kalendar'
@@ -7562,6 +7709,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksEfakturaSyncRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/fs-zoznamy': {
+      id: '/api/public/hooks/fs-zoznamy'
+      path: '/api/public/hooks/fs-zoznamy'
+      fullPath: '/api/public/hooks/fs-zoznamy'
+      preLoaderRoute: typeof ApiPublicHooksFsZoznamyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/gps-sync': {
       id: '/api/public/hooks/gps-sync'
       path: '/api/public/hooks/gps-sync'
@@ -7658,6 +7812,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/shoptet-import'
       fullPath: '/api/public/hooks/shoptet-import'
       preLoaderRoute: typeof ApiPublicHooksShoptetImportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/socpoist-sync': {
+      id: '/api/public/hooks/socpoist-sync'
+      path: '/api/public/hooks/socpoist-sync'
+      fullPath: '/api/public/hooks/socpoist-sync'
+      preLoaderRoute: typeof ApiPublicHooksSocpoistSyncRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/stock-alerts': {
@@ -8197,6 +8358,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedNastaveniaPoznamkyRoute: typeof AuthenticatedNastaveniaPoznamkyRoute
   AuthenticatedNastaveniaPrihlasitAppkuRoute: typeof AuthenticatedNastaveniaPrihlasitAppkuRoute
   AuthenticatedNastaveniaSchvalovanieRoute: typeof AuthenticatedNastaveniaSchvalovanieRoute
+  AuthenticatedNastaveniaSocialnaPoistovnaRoute: typeof AuthenticatedNastaveniaSocialnaPoistovnaRoute
   AuthenticatedNastaveniaTranseuRoute: typeof AuthenticatedNastaveniaTranseuRoute
   AuthenticatedNastaveniaVzhladFakturyRoute: typeof AuthenticatedNastaveniaVzhladFakturyRoute
   AuthenticatedNastaveniaZabezpecenieRoute: typeof AuthenticatedNastaveniaZabezpecenieRoute
@@ -8212,6 +8374,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPonukyNovaRoute: typeof AuthenticatedPonukyNovaRoute
   AuthenticatedPrijateFakturyNovaRoute: typeof AuthenticatedPrijateFakturyNovaRoute
   AuthenticatedPrijateFakturySamofakturaRoute: typeof AuthenticatedPrijateFakturySamofakturaRoute
+  AuthenticatedSocialnaPoistovnaRlfoRoute: typeof AuthenticatedSocialnaPoistovnaRlfoRoute
+  AuthenticatedSocialnaPoistovnaVykazRoute: typeof AuthenticatedSocialnaPoistovnaVykazRoute
   AuthenticatedUctovnictvoDanovyKalendarRoute: typeof AuthenticatedUctovnictvoDanovyKalendarRoute
   AuthenticatedUctovnictvoDphRoute: typeof AuthenticatedUctovnictvoDphRoute
   AuthenticatedUctovnictvoKonvertorRoute: typeof AuthenticatedUctovnictvoKonvertorRoute
@@ -8252,6 +8416,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPonukyIndexRoute: typeof AuthenticatedPonukyIndexRoute
   AuthenticatedPrijateFakturyIndexRoute: typeof AuthenticatedPrijateFakturyIndexRoute
   AuthenticatedPrijateZalohoveIndexRoute: typeof AuthenticatedPrijateZalohoveIndexRoute
+  AuthenticatedSocialnaPoistovnaIndexRoute: typeof AuthenticatedSocialnaPoistovnaIndexRoute
   AuthenticatedVozovyParkIndexRoute: typeof AuthenticatedVozovyParkIndexRoute
   AuthenticatedZakazkyIndexRoute: typeof AuthenticatedZakazkyIndexRoute
   AuthenticatedZalohoveIndexRoute: typeof AuthenticatedZalohoveIndexRoute
@@ -8334,6 +8499,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedNastaveniaPrihlasitAppkuRoute,
   AuthenticatedNastaveniaSchvalovanieRoute:
     AuthenticatedNastaveniaSchvalovanieRoute,
+  AuthenticatedNastaveniaSocialnaPoistovnaRoute:
+    AuthenticatedNastaveniaSocialnaPoistovnaRoute,
   AuthenticatedNastaveniaTranseuRoute: AuthenticatedNastaveniaTranseuRoute,
   AuthenticatedNastaveniaVzhladFakturyRoute:
     AuthenticatedNastaveniaVzhladFakturyRoute,
@@ -8352,6 +8519,10 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPrijateFakturyNovaRoute: AuthenticatedPrijateFakturyNovaRoute,
   AuthenticatedPrijateFakturySamofakturaRoute:
     AuthenticatedPrijateFakturySamofakturaRoute,
+  AuthenticatedSocialnaPoistovnaRlfoRoute:
+    AuthenticatedSocialnaPoistovnaRlfoRoute,
+  AuthenticatedSocialnaPoistovnaVykazRoute:
+    AuthenticatedSocialnaPoistovnaVykazRoute,
   AuthenticatedUctovnictvoDanovyKalendarRoute:
     AuthenticatedUctovnictvoDanovyKalendarRoute,
   AuthenticatedUctovnictvoDphRoute: AuthenticatedUctovnictvoDphRoute,
@@ -8402,6 +8573,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPrijateFakturyIndexRoute: AuthenticatedPrijateFakturyIndexRoute,
   AuthenticatedPrijateZalohoveIndexRoute:
     AuthenticatedPrijateZalohoveIndexRoute,
+  AuthenticatedSocialnaPoistovnaIndexRoute:
+    AuthenticatedSocialnaPoistovnaIndexRoute,
   AuthenticatedVozovyParkIndexRoute: AuthenticatedVozovyParkIndexRoute,
   AuthenticatedZakazkyIndexRoute: AuthenticatedZakazkyIndexRoute,
   AuthenticatedZalohoveIndexRoute: AuthenticatedZalohoveIndexRoute,
@@ -8892,6 +9065,7 @@ const rootRouteChildren: RootRouteChildren = {
   PomocEfakturaRoute: PomocEfakturaRoute,
   PomocExportyRoute: PomocExportyRoute,
   PomocFakturyRoute: PomocFakturyRoute,
+  PomocFinancnaSpravaRoute: PomocFinancnaSpravaRoute,
   PomocFinancovanieRoute: PomocFinancovanieRoute,
   PomocJazdyRoute: PomocJazdyRoute,
   PomocNastaveniaRoute: PomocNastaveniaRoute,
@@ -8911,6 +9085,7 @@ const rootRouteChildren: RootRouteChildren = {
   PomocPrijateFakturyRoute: PomocPrijateFakturyRoute,
   PomocRoleRoute: PomocRoleRoute,
   PomocSkladRoute: PomocSkladRoute,
+  PomocSocialnaPoistovnaRoute: PomocSocialnaPoistovnaRoute,
   PomocUzavierkaRoute: PomocUzavierkaRoute,
   PomocVideaRoute: PomocVideaRoute,
   PomocVozovyParkRoute: PomocVozovyParkRoute,
@@ -8981,6 +9156,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksEfakturaRegistracieRoute:
     ApiPublicHooksEfakturaRegistracieRoute,
   ApiPublicHooksEfakturaSyncRoute: ApiPublicHooksEfakturaSyncRoute,
+  ApiPublicHooksFsZoznamyRoute: ApiPublicHooksFsZoznamyRoute,
   ApiPublicHooksGpsSyncRoute: ApiPublicHooksGpsSyncRoute,
   ApiPublicHooksJazdyDoplnenieRoute: ApiPublicHooksJazdyDoplnenieRoute,
   ApiPublicHooksKurzyEcbRoute: ApiPublicHooksKurzyEcbRoute,
@@ -8995,6 +9171,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRecurringRunRoute: ApiPublicHooksRecurringRunRoute,
   ApiPublicHooksRemindersRoute: ApiPublicHooksRemindersRoute,
   ApiPublicHooksShoptetImportRoute: ApiPublicHooksShoptetImportRoute,
+  ApiPublicHooksSocpoistSyncRoute: ApiPublicHooksSocpoistSyncRoute,
   ApiPublicHooksStockAlertsRoute: ApiPublicHooksStockAlertsRoute,
   ApiPublicHooksTranseuSyncRoute: ApiPublicHooksTranseuSyncRoute,
   ApiPublicHooksTrialLifecycleRoute: ApiPublicHooksTrialLifecycleRoute,

@@ -85,6 +85,7 @@ import { zapamatajOtvoreny } from "@/lib/faktero/posledny-otvoreny";
 import { obnovPoctyMenu } from "@/lib/faktero/pocty-menu";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { smerPodlaIban } from "@/lib/faktero/nespracovane-iban";
+import { FsKontrolaDodavatela } from "@/components/faktero/FsKontrolaDodavatela";
 import {
   PrijataPodlaIbanPoznamka,
   VlastnaFakturaUpozornenie,
@@ -736,6 +737,7 @@ function Detail() {
               ) : null
             }
             varovania={d.varovania}
+            poznamkyDatumov={d.poznamkyDatumov}
             druh={druh}
             setDruh={setDruh}
             u={u}
@@ -1064,6 +1066,7 @@ function Detail() {
                     <label className="block text-sm">
                       <span className="text-xs text-muted-foreground">{t("Dátum vystavenia")}</span>
                       <input type="date" aria-label={t("Dátum vystavenia")} value={u.datumVystavenia} onChange={(e) => set(zmenaDatumovUdajov(u, { datumVystavenia: e.target.value }, druh))} className={`${vstup} ${ram("datumVystavenia")}`} />
+                      {d.poznamkyDatumov?.datumVystavenia ? <span className="mt-0.5 block text-[11px] text-muted-foreground">{d.poznamkyDatumov.datumVystavenia}</span> : null}
                     </label>
                     {faktura && (
                       <>
@@ -1078,6 +1081,7 @@ function Detail() {
                             onChange={(e) => set(zmenaDatumovUdajov(u, { datumDodania: e.target.value }, druh))}
                             className={`${vstup} ${danovy ? ram("datumPlatby") : "border-input"}`}
                           />
+                          {d.poznamkyDatumov?.datumDodania ? <span className="mt-0.5 block text-[11px] text-muted-foreground">{d.poznamkyDatumov.datumDodania}</span> : null}
                         </label>
                         {/* Dátum daňovej povinnosti — predvyplnený z DUZP, ide s ním, kým ho človek nezmení. */}
                         {maDatumDph(druh) ? (
@@ -1123,6 +1127,7 @@ function Detail() {
                           <label className="block text-sm">
                             <span className="text-xs text-muted-foreground">{t("Splatnosť")}</span>
                             <input type="date" aria-label={t("Splatnosť")} value={u.splatnost} onChange={(e) => set({ splatnost: e.target.value })} className={`${vstup} ${ram("splatnost")}`} />
+                            {d.poznamkyDatumov?.splatnost ? <span className="mt-0.5 block text-[11px] text-muted-foreground">{d.poznamkyDatumov.splatnost}</span> : null}
                           </label>
                         )}
                       </>
@@ -1253,6 +1258,21 @@ function Detail() {
                             <span className="text-xs text-muted-foreground">{t("IBAN")}</span>
                             <input value={u.dodavatel.iban} onChange={(e) => setDod({ iban: e.target.value })} className={`${vstup} border-input`} />
                           </label>
+                      )}
+                      {faktura && (
+                        <FsKontrolaDodavatela
+                          className="sm:col-span-2"
+                          dodavatel={{
+                            supplier_ico: u.dodavatel.ico,
+                            supplier_dic: u.dodavatel.dic,
+                            supplier_ic_dph: u.dodavatel.icDph,
+                            supplier_name: u.dodavatel.nazov,
+                            supplier_zip: u.dodavatel.psc,
+                            supplier_country: u.dodavatel.krajina,
+                          }}
+                          iban={u.dodavatel.iban}
+                          datum={u.datumDodania || u.datumVystavenia}
+                        />
                       )}
                       {faktura && (
                         <label className="block text-sm">

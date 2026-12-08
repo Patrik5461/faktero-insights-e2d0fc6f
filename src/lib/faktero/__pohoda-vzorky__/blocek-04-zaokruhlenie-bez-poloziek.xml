@@ -19,7 +19,7 @@
         <vch:classificationVAT><typ:ids>PD</typ:ids></vch:classificationVAT>
         <vch:classificationKVDPH><typ:ids>B3</typ:ids></vch:classificationKVDPH>
         <vch:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>Potraviny Jednota</typ:company>
             <typ:ico>31411801</typ:ico>
           </typ:address>

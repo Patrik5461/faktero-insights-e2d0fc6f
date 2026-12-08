@@ -7,6 +7,8 @@
  */
 import { odpovedNaJson } from "./json-odpoved";
 import { sadzbyKrajiny, type KrajinaDane } from "./vat-rates";
+import { opravDatumyVAi, pokynDatumov, kontrolaDatumuZAi } from "./datum-dokladu";
+import { dnesBratislava } from "./datum-vystavenia";
 
 export type OcrBlocek = {
   supplier?: string | null;
@@ -21,6 +23,12 @@ export type OcrBlocek = {
   vat_rate?: number | null;
   currency?: string | null;
   date?: string | null;
+  /** Dátum doslovne z dokladu („11/1/2026“) — podľa neho sa určí poradie dňa a mesiaca. */
+  date_text?: string | null;
+  /** Odhad AI, ako predajca píše dátumy (MDY/DMY/YMD/text). */
+  date_format?: string | null;
+  /** Veta na kontrolu, keď dátum v nejednoznačnom tvare nevyšiel s istotou. */
+  kontrola_datumu?: string | null;
   document_number?: string | null;
   /** Nadpis dokladu tak, ako je vytlačený („ZÁLOHOVÁ FAKTÚRA“). */
   document_title?: string | null;
@@ -73,7 +81,8 @@ ktorá len odpočítava zaplatenú zálohu, je "ostra".
 každú sadzbu vrátane 0 %; keď tabuľka chýba, zrátaj ho z položiek podľa ich sadzby. "vat_rate" vyplň
 len vtedy, keď je na doklade jediná sadzba, inak null. Sadzbu ber vždy z dokladu — nikdy nedopĺňaj
 predvolenú a nikdy nedávaj celý základ jednej sadzbe, keď doklad má viac sadzieb.
-"unit_price" položky je cena za kus S DPH, tak ako je vytlačená.`
+"unit_price" položky je cena za kus S DPH, tak ako je vytlačená.
+Do JSON pridaj aj "date_text" a "date_format".${pokynDatumov(["date"])}`
 }
 
 export async function ocrBlocek(
@@ -147,6 +156,20 @@ export async function ocrBlocek(
     (parsed.supplier ?? "").trim() !== "" ||
     (Array.isArray(parsed.items) && parsed.items.length > 0);
   if (!maNieco) return null;
+  /*
+    Dátum v cudzom formáte (účtenka z USA „11/1/2026“ = 1. 11.) — z doslovného
+    textu a krajiny predajcu (`datum-dokladu.ts`), pred bránou sadzieb.
+  */
+  {
+    const d = opravDatumyVAi(parsed as unknown as Record<string, unknown>, {
+      prijate: dnesBratislava(),
+      polia: [["date", true]],
+      kluce: { icDph: "ic_dph", adresa: "supplier_address" },
+    });
+    if (d.zmeny.length) console.warn("[blocek-ocr] dátum podľa formátu predajcu:", d.zmeny.join("; "));
+    parsed.date = (d.ai.date as string | null | undefined) ?? parsed.date;
+    parsed.kontrola_datumu = kontrolaDatumuZAi(d.ai);
+  }
   /*
     Brána zákonných sadzieb (Patrik 16. 11.) — bloček z fotky nesmie niesť
     sadzbu mimo zákonných pre krajinu predajcu a deň dokladu.

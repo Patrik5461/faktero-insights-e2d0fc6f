@@ -116,7 +116,7 @@ const PRED_REGRESIOU = `<?xml version="1.0" encoding="utf-8"?>
         <inv:dateDue>2026-11-16</inv:dateDue>
         <inv:text>Fakturujeme Vám</inv:text>
         <inv:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>SFC, s.r.o.</typ:company>
             <typ:street>Račianska 17</typ:street>
             <typ:city>Bratislava - mestská časť Nové Mesto</typ:city>

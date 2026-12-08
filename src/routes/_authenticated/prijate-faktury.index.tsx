@@ -122,6 +122,7 @@ import { PasNavrhovPlatieb } from "@/components/faktero/PasNavrhovPlatieb";
 import { NahladDokladuOkno, TlacidloNahladu, useNahladOkna } from "@/components/faktero/NahladDokladuOkno";
 import { SkontrolovaneHromadne } from "@/components/faktero/SkontrolovaneHromadne";
 import { vybraneNaKontrolu } from "@/lib/faktero/hromadne-skontrolovane";
+import { FsIkonaDodavatela } from "@/components/faktero/FsKontrolaDodavatela";
 export const Route = createFileRoute("/_authenticated/prijate-faktury/")({
   head: ({ match }) => ({
     meta: [
@@ -1418,6 +1419,7 @@ function PurchaseInvoicesPage() {
                     <CudziaFakturaZnak nesedi={nacitajNesedi(r.odberatel_nesedi)} className="mr-1.5 align-middle" />
                   ) : null}
                   {r.supplier_name ?? "—"}
+                  <FsIkonaDodavatela dodavatel={r} className="ml-1" />
                 </>
               }
               status={
@@ -1576,6 +1578,7 @@ function PurchaseInvoicesPage() {
                       className="mr-1.5 align-middle"
                     />
                     {r.supplier_name}
+                    <FsIkonaDodavatela dodavatel={r} className="ml-1" />
                     {r.stitky?.length ? (
                         <div className="mt-0.5 flex flex-wrap gap-1">
                           {r.stitky.map((stitok: string) => (

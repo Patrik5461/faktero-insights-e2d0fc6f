@@ -58,6 +58,8 @@ export const NAZVY_MIMO_MENU: Record<string, string> = {
   "/objednavky/nova": "Nová objednávka",
   "/opakovane/$id": "Detail opakovanej faktúry",
   "/zakazky/$id": "Detail zákazky",
+  "/socialna-poistovna/rlfo": "Prihláška a odhláška zamestnanca do Sociálnej poisťovne",
+  "/socialna-poistovna/vykaz": "Mesačný výkaz do Sociálnej poisťovne",
   "/financovanie/$id": "Detail leasingu alebo úveru",
   "/vozovy-park/$id": "Detail vozidla",
   "/zamestnanci/$id": "Detail zamestnanca",

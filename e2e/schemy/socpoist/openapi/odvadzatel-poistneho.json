@@ -1,0 +1,6488 @@
+{
+  "openapi" : "3.0.1",
+  "info" : {
+    "title" : "Sociálna Poisťovňa B2B API",
+    "description" : "B2B API pre zasielanie požiadaviek bez potreby UI.\n\nPre B2B prístup sa používa OFFLINE token, vydaný na základe prístupov a oprávnení používateľa na portáli elektronických služieb SP v časti B2B služby – Správa subjektu.\n\nExterný systém si zabezpečí bezpečné uloženie vydaného tokenu spolu s client_id (hodnota 'b2b'). Tieto identifikátory sú potrebné na získanie ACCESS a REFRESH tokenu volaním voči IDM na začiatku komunikácie. Získané ACCESS a REFRESH tokeny sa používajú na naväzujúcu komunikáciu. Po vypršaní REFRESH tokenu je nutné znova použiť OFFLINE token pre získanie nového REFRESH tokenu. Životnosti tokenov sa líšia a typicky sú nastavené nasledovne:\n\n  •\tOFFLINE token – platnosť 360 dní od vydania a zároveň 30 dní od posledného použitia\n\n  •\tACCESS token – platnosť 5 minút od vydania\n\n  •\tREFRESH token – platnosť 10 hodín od vydania a zároveň 30 minút od posledného použitia\n\nPri každom volaní B2B API je potrebné na autentifikáciu použiť ACCESS token. Po jeho vypršaní je možné použiť REFRESH token na získanie nového ACCESS tokenu, pokiaľ je REFRESH token platný. OFFLINE token je v podstate špeciálnou formou REFRESH tokenu s dlhšou platnosťou ako štandardný refresh token.\n\nAdresa autorizačného servera: https://esluzby.socpoist.sk/idm/auth/realms/b2b/protocol/openid-connect/token\n\nPríklad získania access tokenu:\n```shell\n  curl --location --request POST 'https://esluzby.socpoist.sk/idm/auth/realms/b2b/protocol/openid-connect/token' \\\n  --header 'Content-Type: application/x-www-form-urlencoded' \\\n  --data-urlencode 'client_id=b2b' \\\n  --data-urlencode 'grant_type=refresh_token' \\\n  --data-urlencode 'refresh_token=<Sem vložíte váš OFFLINE token>'\n```\n",
+    "termsOfService" : "",
+    "version" : "1.0.0"
+  },
+  "servers" : [ {
+    "url" : "https://esluzby.socpoist.sk/portal",
+    "description" : "Generated server url"
+  } ],
+  "tags" : [ {
+    "name" : "Registračne listy(FO a ZEL)"
+  }, {
+    "name" : "Ping",
+    "description" : "Restová služba na overenie prepojenia na B2B služby"
+  }, {
+    "name" : "Nemocenské dávky",
+    "description" : "Nemocenské dávky - ošetrovné, materské, tehotenské"
+  }, {
+    "name" : "Výkazy poistného (MVP,VPP) & Saldokonto (ZEL)"
+  }, {
+    "name" : "Evidenčné listy dôchodkového poistenia (ELDP)"
+  }, {
+    "name" : "Dokumenty agendy úrazového poistenia"
+  }, {
+    "name" : "Dokumenty agendy garančného poistenia"
+  }, {
+    "name" : "Elektronická PN"
+  } ],
+  "paths" : {
+    "/b2b/nd/{typ}/oznamenia" : {
+      "get" : {
+        "tags" : [ "Nemocenské dávky" ],
+        "summary" : "Zoznam oznámení ND",
+        "description" : "Zoznam oznámení k nemocenským dávkam podaných v daný deň",
+        "operationId" : "listOznamenia",
+        "parameters" : [ {
+          "name" : "typ",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "OS", "MAT", "TEH" ]
+          }
+        }, {
+          "name" : "date",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "authValue",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "401" : {
+            "description" : "Neautorizovaný prístup",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "data" : null,
+                  "info" : {
+                    "statusKod" : 401,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.unauthorized",
+                    "errorSprava" : "Neauthorizovaný prístup na službu [{0}], privilégium [{1}] a hodnotu [{2}] subjektom [{3}]"
+                  }
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Interná serverová chyba",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "data" : null,
+                  "info" : {
+                    "statusKod" : 500,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.extcallfail",
+                    "errorSprava" : "Chyba pri komunikácií s treťou stranou"
+                  }
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "Úspešné volanie",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseListOznamenieNdDTO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Nemocenské dávky" ],
+        "summary" : "Založenie oznámenia ND",
+        "description" : "Podanie nového oznámenia k nemocenskej dávke",
+        "operationId" : "zalozOznamenie",
+        "parameters" : [ {
+          "name" : "typ",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "OS", "MAT", "TEH" ]
+          }
+        }, {
+          "name" : "authValue",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "oneOf" : [ {
+                  "$ref" : "#/components/schemas/OznamenieNdDTO"
+                }, {
+                  "$ref" : "#/components/schemas/OznamenieNdSpatvzatieZiadostiDTO"
+                }, {
+                  "$ref" : "#/components/schemas/OznamenieVzPocasDavkyDTO"
+                } ]
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "401" : {
+            "description" : "Neautorizovaný prístup",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "data" : null,
+                  "info" : {
+                    "statusKod" : 401,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.unauthorized",
+                    "errorSprava" : "Neauthorizovaný prístup na službu [{0}], privilégium [{1}] a hodnotu [{2}] subjektom [{3}]"
+                  }
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Interná serverová chyba",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "data" : null,
+                  "info" : {
+                    "statusKod" : 500,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.extcallfail",
+                    "errorSprava" : "Chyba pri komunikácií s treťou stranou"
+                  }
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "Úspešné volanie",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/epn/oznamenia" : {
+      "get" : {
+        "tags" : [ "Elektronická PN" ],
+        "operationId" : "listOznamenia_1",
+        "parameters" : [ {
+          "name" : "date",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "authValue",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "401" : {
+            "description" : "Neautorizovaný prístup",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "data" : null,
+                  "info" : {
+                    "statusKod" : 401,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.unauthorized",
+                    "errorSprava" : "Neauthorizovaný prístup na službu [{0}], privilégium [{1}] a hodnotu [{2}] subjektom [{3}]"
+                  }
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Interná serverová chyba",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "data" : null,
+                  "info" : {
+                    "statusKod" : 500,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.extcallfail",
+                    "errorSprava" : "Chyba pri komunikácií s treťou stranou"
+                  }
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "Úspešné volanie",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseListOznamenieKratkeDTO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Elektronická PN" ],
+        "operationId" : "zalozOznamenie_1",
+        "parameters" : [ {
+          "name" : "authValue",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "oneOf" : [ {
+                  "$ref" : "#/components/schemas/OznamenieDTO"
+                }, {
+                  "$ref" : "#/components/schemas/OznamenieNahradnyPrijemDTO"
+                }, {
+                  "$ref" : "#/components/schemas/OznameniePozVykKdlrDTO"
+                }, {
+                  "$ref" : "#/components/schemas/OznamenieVznikDpnDTO"
+                } ]
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "401" : {
+            "description" : "Neautorizovaný prístup",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "code" : null,
+                  "info" : {
+                    "statusKod" : 401,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.unauthorized",
+                    "errorSprava" : "Neauthorizovaný prístup na službu [{0}], privilégium [{1}] a hodnotu [{2}] subjektom [{3}]"
+                  }
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "Úspešné volanie",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseEpnOznamenieDTO"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Interná serverová chyba",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "code" : null,
+                  "info" : {
+                    "statusKod" : 500,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.extcallfail",
+                    "errorSprava" : "Chyba pri komunikácií s treťou stranou"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/uploadDokumentUp/{vs}" : {
+      "post" : {
+        "tags" : [ "Dokumenty agendy úrazového poistenia" ],
+        "summary" : "upload UP dokumentov",
+        "description" : "Odoslanie XML súboru pre UP",
+        "operationId" : "getFileUploadUp",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "required" : [ "file" ],
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  },
+                  "attachmentList" : {
+                    "type" : "array",
+                    "items" : {
+                      "type" : "string",
+                      "format" : "binary"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseXmlImportResponseDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/uploadDokumentRlfo/{vs}" : {
+      "post" : {
+        "tags" : [ "Registračne listy(FO a ZEL)" ],
+        "summary" : "upload RLZEC dokumentov",
+        "description" : "Odoslanie XML súboru pre MV, VPP, RLZEC a ELDP",
+        "operationId" : "getFileUploadRlfo",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "description" : "file detail",
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/B2bStringRequest"
+              },
+              "example" : {
+                "requestData" : "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPCEtLSBYTUwgZXhhbXBsZSBjYW5ub3QgYmUgZ2VuZXJhdGVkOyByb290IGVsZW1lbnQgbmFtZSBpcyB1bmRlZmluZWQgLS0+"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseXmlImportResponseDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/uploadDokumentPdgp/{vs}" : {
+      "post" : {
+        "tags" : [ "Dokumenty agendy garančného poistenia" ],
+        "summary" : "upload PDGP dokumentov",
+        "description" : "Odoslanie XML súboru pre PDGP",
+        "operationId" : "getFileUploadPdgp",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "required" : [ "file" ],
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseXmlImportResponseDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/uploadDokumentOpln/{vs}" : {
+      "post" : {
+        "tags" : [ "Dokumenty agendy garančného poistenia" ],
+        "summary" : "upload OPLN dokumentov",
+        "description" : "Odoslanie XML súboru pre OPLN",
+        "operationId" : "getFileUploadOpln",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "required" : [ "file" ],
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseXmlImportResponseDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/uploadDokumentMvVpp/{vs}" : {
+      "post" : {
+        "tags" : [ "Výkazy poistného (MVP,VPP) & Saldokonto (ZEL)" ],
+        "summary" : "upload MV, VPP dokumentov",
+        "description" : "Odoslanie XML súboru pre MV, VPP, RLZEC a ELDP",
+        "operationId" : "getFileUploadMvVpp",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "description" : "file detail",
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/B2bStringRequest"
+              },
+              "example" : {
+                "requestData" : "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPCEtLSBYTUwgZXhhbXBsZSBjYW5ub3QgYmUgZ2VuZXJhdGVkOyByb290IGVsZW1lbnQgbmFtZSBpcyB1bmRlZmluZWQgLS0+"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseXmlImportResponseDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/uploadDokumentEldp/{vs}" : {
+      "post" : {
+        "tags" : [ "Evidenčné listy dôchodkového poistenia (ELDP)" ],
+        "summary" : "upload ELDP dokumentov",
+        "description" : "Odoslanie XML súboru pre MV, VPP, RLZEC a ELDP",
+        "operationId" : "getFileUploadEldp",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "description" : "file detail",
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/B2bStringRequest"
+              },
+              "example" : {
+                "requestData" : "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPCEtLSBYTUwgZXhhbXBsZSBjYW5ub3QgYmUgZ2VuZXJhdGVkOyByb290IGVsZW1lbnQgbmFtZSBpcyB1bmRlZmluZWQgLS0+"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseXmlImportResponseDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ping" : {
+      "get" : {
+        "tags" : [ "Ping" ],
+        "summary" : "ping",
+        "description" : "Overenie prepojenia na B2B API",
+        "operationId" : "ping",
+        "responses" : {
+          "401" : {
+            "description" : "Neautorizovaný prístup"
+          },
+          "200" : {
+            "description" : "Úspešné volanie",
+            "content" : {
+              "text/plain" : {
+                "example" : "OK at 2022-04-23T12:33:23.691561"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/nd/{typ}" : {
+      "get" : {
+        "tags" : [ "Nemocenské dávky" ],
+        "summary" : "Zoznam ND",
+        "description" : "Zoznam identifikátorov dokladov ND za daný deň",
+        "operationId" : "listNd",
+        "parameters" : [ {
+          "name" : "typ",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "OS", "MAT", "TEH" ]
+          }
+        }, {
+          "name" : "date",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "authValue",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "401" : {
+            "description" : "Neautorizovaný prístup",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "data" : null,
+                  "info" : {
+                    "statusKod" : 401,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.unauthorized",
+                    "errorSprava" : "Neauthorizovaný prístup na službu [{0}], privilégium [{1}] a hodnotu [{2}] subjektom [{3}]"
+                  }
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Interná serverová chyba",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "data" : null,
+                  "info" : {
+                    "statusKod" : 500,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.extcallfail",
+                    "errorSprava" : "Chyba pri komunikácií s treťou stranou"
+                  }
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "Úspešné volanie",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseListString"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/nd/{typ}/{idDokladuND}" : {
+      "get" : {
+        "tags" : [ "Nemocenské dávky" ],
+        "summary" : "Detail ND",
+        "description" : "Detail dokladu nemocenskej dávky podľa identifikátora dokladu",
+        "operationId" : "getNd",
+        "parameters" : [ {
+          "name" : "typ",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "OS", "MAT", "TEH" ]
+          }
+        }, {
+          "name" : "idDokladuND",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "authValue",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "401" : {
+            "description" : "Neautorizovaný prístup",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "data" : null,
+                  "info" : {
+                    "statusKod" : 401,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.unauthorized",
+                    "errorSprava" : "Neauthorizovaný prístup na službu [{0}], privilégium [{1}] a hodnotu [{2}] subjektom [{3}]"
+                  }
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Interná serverová chyba",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "data" : null,
+                  "info" : {
+                    "statusKod" : 500,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.extcallfail",
+                    "errorSprava" : "Chyba pri komunikácií s treťou stranou"
+                  }
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "Úspešné volanie",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseObject"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Neexistujúci zdroj",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "responseData" : {
+                    "code" : "NOT_FOUND_ERROR",
+                    "message" : "ND with idDokladuND #404 not found",
+                    "severity" : "ERROR"
+                  },
+                  "info" : {
+                    "statusKod" : 404,
+                    "trvanieMs" : 25,
+                    "errorKod" : "b2b.error.extcallfail",
+                    "errorSprava" : "Chyba pri komunikácií s treťou stranou"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/nd/oznamenia/{typ}/{identifikatorOznamenia}" : {
+      "get" : {
+        "tags" : [ "Nemocenské dávky" ],
+        "summary" : "Detail oznámenia ND",
+        "description" : "Detail oznámenia k nemocenskej dávke podľa identifikátora oznámenia",
+        "operationId" : "getOznamenie",
+        "parameters" : [ {
+          "name" : "typ",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "OS", "MAT", "TEH" ]
+          }
+        }, {
+          "name" : "identifikatorOznamenia",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "authValue",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "401" : {
+            "description" : "Neautorizovaný prístup",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "data" : null,
+                  "info" : {
+                    "statusKod" : 401,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.unauthorized",
+                    "errorSprava" : "Neauthorizovaný prístup na službu [{0}], privilégium [{1}] a hodnotu [{2}] subjektom [{3}]"
+                  }
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Interná serverová chyba",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "data" : null,
+                  "info" : {
+                    "statusKod" : 500,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.extcallfail",
+                    "errorSprava" : "Chyba pri komunikácií s treťou stranou"
+                  }
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "Úspešné volanie",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseOznamenieNdDTO"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Neexistujúci zdroj",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "responseData" : {
+                    "code" : "NOT_FOUND_ERROR",
+                    "message" : "ND with idDokladuND #404 not found",
+                    "severity" : "ERROR"
+                  },
+                  "info" : {
+                    "statusKod" : 404,
+                    "trvanieMs" : 25,
+                    "errorKod" : "b2b.error.extcallfail",
+                    "errorSprava" : "Chyba pri komunikácií s treťou stranou"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/nd/ndInRange/{typ}" : {
+      "get" : {
+        "tags" : [ "Nemocenské dávky" ],
+        "summary" : "Zoznam ND za obdobie",
+        "description" : "Zoznam identifikátorov dokladov ND za zadané obdobie",
+        "operationId" : "ndInRange",
+        "parameters" : [ {
+          "name" : "typ",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "OS", "MAT", "TEH" ]
+          }
+        }, {
+          "name" : "dateFrom",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "dateTo",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "authValue",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "401" : {
+            "description" : "Neautorizovaný prístup",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "data" : null,
+                  "info" : {
+                    "statusKod" : 401,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.unauthorized",
+                    "errorSprava" : "Neauthorizovaný prístup na službu [{0}], privilégium [{1}] a hodnotu [{2}] subjektom [{3}]"
+                  }
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Interná serverová chyba",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "data" : null,
+                  "info" : {
+                    "statusKod" : 500,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.extcallfail",
+                    "errorSprava" : "Chyba pri komunikácií s treťou stranou"
+                  }
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "Úspešné volanie",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseListString"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/nd/extended/{typ}/{idDokladuND}" : {
+      "get" : {
+        "tags" : [ "Nemocenské dávky" ],
+        "summary" : "Rozšírený detail ND",
+        "description" : "Rozšírený detail dokladu nemocenskej dávky podľa identifikátora dokladu",
+        "operationId" : "getNdExtended",
+        "parameters" : [ {
+          "name" : "typ",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "OS", "MAT", "TEH" ]
+          }
+        }, {
+          "name" : "idDokladuND",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "authValue",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "401" : {
+            "description" : "Neautorizovaný prístup",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "data" : null,
+                  "info" : {
+                    "statusKod" : 401,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.unauthorized",
+                    "errorSprava" : "Neauthorizovaný prístup na službu [{0}], privilégium [{1}] a hodnotu [{2}] subjektom [{3}]"
+                  }
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Interná serverová chyba",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "data" : null,
+                  "info" : {
+                    "statusKod" : 500,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.extcallfail",
+                    "errorSprava" : "Chyba pri komunikácií s treťou stranou"
+                  }
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "Úspešné volanie",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseObject"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Neexistujúci zdroj",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "responseData" : {
+                    "code" : "NOT_FOUND_ERROR",
+                    "message" : "ND with idDokladuND #404 not found",
+                    "severity" : "ERROR"
+                  },
+                  "info" : {
+                    "statusKod" : 404,
+                    "trvanieMs" : 25,
+                    "errorKod" : "b2b.error.extcallfail",
+                    "errorSprava" : "Chyba pri komunikácií s treťou stranou"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/epn/oznamenia/{identifikatorOznamenia}" : {
+      "get" : {
+        "tags" : [ "Elektronická PN" ],
+        "operationId" : "getOznamenie_1",
+        "parameters" : [ {
+          "name" : "identifikatorOznamenia",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "authValue",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Úspešné volanie",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseOznamenieResponseDTO"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Interná serverová chyba",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "info" : {
+                    "statusKod" : 500,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.extcallfail",
+                    "errorSprava" : "Chyba pri komunikácií s treťou stranou"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Neautorizovaný prístup",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "info" : {
+                    "statusKod" : 401,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.unauthorized",
+                    "errorSprava" : "Neauthorizovaný prístup na službu [{0}], privilégium [{1}] a hodnotu [{2}] subjektom [{3}]"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/epn/epn" : {
+      "get" : {
+        "tags" : [ "Elektronická PN" ],
+        "operationId" : "listEpn",
+        "parameters" : [ {
+          "name" : "date",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "authValue",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "401" : {
+            "description" : "Neautorizovaný prístup",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "data" : null,
+                  "info" : {
+                    "statusKod" : 401,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.unauthorized",
+                    "errorSprava" : "Neauthorizovaný prístup na službu [{0}], privilégium [{1}] a hodnotu [{2}] subjektom [{3}]"
+                  }
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Interná serverová chyba",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "data" : null,
+                  "info" : {
+                    "statusKod" : 500,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.extcallfail",
+                    "errorSprava" : "Chyba pri komunikácií s treťou stranou"
+                  }
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "Úspešné volanie",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseListString"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/epn/epnInRange" : {
+      "get" : {
+        "tags" : [ "Elektronická PN" ],
+        "operationId" : "epnInRange",
+        "parameters" : [ {
+          "name" : "dateFrom",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "dateTo",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "authValue",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "401" : {
+            "description" : "Neautorizovaný prístup",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "data" : null,
+                  "info" : {
+                    "statusKod" : 401,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.unauthorized",
+                    "errorSprava" : "Neauthorizovaný prístup na službu [{0}], privilégium [{1}] a hodnotu [{2}] subjektom [{3}]"
+                  }
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Interná serverová chyba",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "data" : null,
+                  "info" : {
+                    "statusKod" : 500,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.extcallfail",
+                    "errorSprava" : "Chyba pri komunikácií s treťou stranou"
+                  }
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "Úspešné volanie",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseListString"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/epn/epn/{identifikatorPn}" : {
+      "get" : {
+        "tags" : [ "Elektronická PN" ],
+        "operationId" : "getEpn",
+        "parameters" : [ {
+          "name" : "identifikatorPn",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "authValue",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Úspešné volanie",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseEpnDetailDTO"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Neexistujúci zdroj",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "responseData" : {
+                    "code" : "NOT_FOUND_ERROR",
+                    "message" : "ePN with identifikatorPn #404 not found",
+                    "severity" : "ERROR"
+                  },
+                  "info" : {
+                    "statusKod" : 404,
+                    "trvanieMs" : 25,
+                    "errorKod" : "b2b.error.extcallfail",
+                    "errorSprava" : "Chyba pri komunikácií s treťou stranou"
+                  }
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Interná serverová chyba",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "info" : {
+                    "statusKod" : 500,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.extcallfail",
+                    "errorSprava" : "Chyba pri komunikácií s treťou stranou"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Neautorizovaný prístup",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "info" : {
+                    "statusKod" : 401,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.unauthorized",
+                    "errorSprava" : "Neauthorizovaný prístup na službu [{0}], privilégium [{1}] a hodnotu [{2}] subjektom [{3}]"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/epn/epn/extended/{identifikatorPn}" : {
+      "get" : {
+        "tags" : [ "Elektronická PN" ],
+        "operationId" : "getEpnExtended",
+        "parameters" : [ {
+          "name" : "identifikatorPn",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "authValue",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Úspešné volanie",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseExtendedEpnDetailResponseDTO"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Neexistujúci zdroj",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "responseData" : {
+                    "code" : "NOT_FOUND_ERROR",
+                    "message" : "ePN with identifikatorPn #404 not found",
+                    "severity" : "ERROR"
+                  },
+                  "info" : {
+                    "statusKod" : 404,
+                    "trvanieMs" : 25,
+                    "errorKod" : "b2b.error.extcallfail",
+                    "errorSprava" : "Chyba pri komunikácií s treťou stranou"
+                  }
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Interná serverová chyba",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "info" : {
+                    "statusKod" : 500,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.extcallfail",
+                    "errorSprava" : "Chyba pri komunikácií s treťou stranou"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Neautorizovaný prístup",
+            "content" : {
+              "application/json" : {
+                "example" : {
+                  "info" : {
+                    "statusKod" : 401,
+                    "trvanieMs" : 1000,
+                    "errorKod" : "b2b.error.unauthorized",
+                    "errorSprava" : "Neauthorizovaný prístup na službu [{0}], privilégium [{1}] a hodnotu [{2}] subjektom [{3}]"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/prehlad/vykazpoistnehoaprispevkov/{vs}" : {
+      "get" : {
+        "tags" : [ "Výkazy poistného (MVP,VPP) & Saldokonto (ZEL)" ],
+        "summary" : "zoznam VPP",
+        "description" : "Vráti zoznam VPP pre dané SSN a Obdobie",
+        "operationId" : "getVppListSsnObdobie",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "description" : "Odvádzateľ (IČZ)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "obdobie",
+          "in" : "query",
+          "description" : "Obdobie vo formáte RRRRMM",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseListPrehladMvVppDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/prehlad/regzamestnavatel/{vs}" : {
+      "get" : {
+        "tags" : [ "Registračne listy(FO a ZEL)" ],
+        "summary" : "Registracie zamestnavatela",
+        "description" : "Prehlad registrácie zamestnávateľa",
+        "operationId" : "getRegisterZamestnancovDetail",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "description" : "Odvádzateľ (IČZ)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseListLightCrRolaDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/prehlad/regzamestnanec/{vs}" : {
+      "get" : {
+        "tags" : [ "Registračne listy(FO a ZEL)", "Výkazy poistného (MVP,VPP) & Saldokonto (ZEL)" ],
+        "summary" : "Register zamestnancov",
+        "description" : "Prehlad počtov registrácie zamestnancov",
+        "operationId" : "getRegisterZamestnancovPrehlad",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "description" : "Odvádzateľ (IČZ)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseListRegisterSearchPeriodInfoObjectDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/prehlad/reglistfo/{vs}" : {
+      "get" : {
+        "tags" : [ "Registračne listy(FO a ZEL)" ],
+        "summary" : "zoznam RLFO",
+        "description" : "Vráti zoznam RLFO pre dané SSN a Rodné číslo",
+        "operationId" : "getRlfoListSsnRc",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "description" : "Odvádzateľ (IČZ)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "rc",
+          "in" : "query",
+          "description" : "Rodné číslo",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseListPrehladRlfoDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/prehlad/mesacnyvykaz/{vs}" : {
+      "get" : {
+        "tags" : [ "Výkazy poistného (MVP,VPP) & Saldokonto (ZEL)" ],
+        "summary" : "zoznam MV",
+        "description" : "Vráti zoznam MV pre dané SSN a Obdobie",
+        "operationId" : "getMvSsnObdobie",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "description" : "Odvádzateľ (IČZ)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "obdobie",
+          "in" : "query",
+          "description" : "Obdobie vo formáte RRRRMM",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseListPrehladMvVppDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/prehlad/icpvRc/{vs}" : {
+      "get" : {
+        "tags" : [ "Registračne listy(FO a ZEL)", "Výkazy poistného (MVP,VPP) & Saldokonto (ZEL)" ],
+        "summary" : "prehlad ICPV pre RC",
+        "description" : "IČPV zoznam pre Rodné číslo ",
+        "operationId" : "getICPVRcPrehlad",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "description" : "Odvádzateľ (IČZ)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "rc",
+          "in" : "query",
+          "description" : "Obdobie vo formáte RRRRMM",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseListIcpvItemDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/prehlad/icpvObdobie/{vs}" : {
+      "get" : {
+        "tags" : [ "Registračne listy(FO a ZEL)", "Výkazy poistného (MVP,VPP) & Saldokonto (ZEL)" ],
+        "summary" : "prehlad ICPV pre obdobie vo formate MMRRRR",
+        "description" : "IČPV zoznam pre Obdobie",
+        "operationId" : "getICPVObdobiePrehlad",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "description" : "Odvádzateľ (IČZ)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "obdobie",
+          "in" : "query",
+          "description" : "Obdobie vo formáte MMRRRR",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseListIcpvItemDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/prehlad/eldp/{vs}" : {
+      "get" : {
+        "tags" : [ "Evidenčné listy dôchodkového poistenia (ELDP)" ],
+        "summary" : "zoznam ELDP",
+        "description" : "Vráti zoznam ELDP pre dané SSN, nepovinné parametre: Dátum vzniku, Dátum zániku, Stav spracovania",
+        "operationId" : "getEldpListSsn",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "description" : "Odvádzateľ (IČZ)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "rc",
+          "in" : "query",
+          "description" : "Rodné číslo",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "datumVzniku",
+          "in" : "query",
+          "description" : "Dátum vzniku vo formáte dd.MM.RRRR",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "datumZaniku",
+          "in" : "query",
+          "description" : "Dátum zániku vo formáte dd.MM.RRRR",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "stavSpracovania",
+          "in" : "query",
+          "description" : "Stav spracovania",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseListPrehladEldpDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/prehlad/chybyRegistracie/{vs}" : {
+      "get" : {
+        "tags" : [ "Výkazy poistného (MVP,VPP) & Saldokonto (ZEL)" ],
+        "summary" : "chyby registracie",
+        "description" : "Prehľad chýb registrácie",
+        "operationId" : "getChybRegistracie",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "description" : "Odvádzateľ (IČZ)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Strana je nepovinný parameter. Záznamy sú vrátené z požadovanej strany. Keď hodnota nie je zadaná, tak vrátených je prvých 30 záznamov.",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseListLightAbstractSPDocDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/detail/vykazpoistnehoaprispevkov/{vs}" : {
+      "get" : {
+        "tags" : [ "Výkazy poistného (MVP,VPP) & Saldokonto (ZEL)" ],
+        "summary" : "detail VPP",
+        "description" : "Vráti detail VPP pre dané Číslo dokumentu (EZU)",
+        "operationId" : "getVppDetail",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "description" : "Odvádzateľ (IČZ)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "cisloDokumentu",
+          "in" : "query",
+          "description" : "Číslo dokumentu (EZU)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseVykazPoistnehoPrispevkovDBDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/detail/saldokonto/{vs}" : {
+      "get" : {
+        "tags" : [ "Výkazy poistného (MVP,VPP) & Saldokonto (ZEL)" ],
+        "summary" : "saldokonto ",
+        "description" : "Prehlad saldokonto záznamov",
+        "operationId" : "getSaldokontoDetail",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "description" : "Odvádzateľ (IČZ)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseListPolozkaSaldokontaNGPolozkaDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/detail/regzamestnanec/{vs}" : {
+      "get" : {
+        "tags" : [ "Registračne listy(FO a ZEL)", "Výkazy poistného (MVP,VPP) & Saldokonto (ZEL)" ],
+        "summary" : "Register zamestnancov",
+        "description" : "Prehlad registrácie zamestnancov",
+        "operationId" : "getRegisterZamestnancovDetail1",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "description" : "Odvádzateľ (IČZ)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "obdobie",
+          "in" : "query",
+          "description" : "Obdobie vo formáte RRRRMM",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "Strana je nepovinný parameter. Záznamy sú vrátené z požadovanej strany. Keď hodnota nie je zadaná, tak vrátených je prvých 50 záznamov.",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseListZamestnanecRegisterDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/detail/reglistfo/{vs}" : {
+      "get" : {
+        "tags" : [ "Registračne listy(FO a ZEL)" ],
+        "summary" : "detail RLFO",
+        "description" : "Vráti detail RLFO pre dané Číslo dokumentu (EZU)",
+        "operationId" : "getRlfoDetail",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "description" : "Odvádzateľ (IČZ)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "cisloDokumentu",
+          "in" : "query",
+          "description" : "Číslo dokumentu (EZU)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseListRegistracnyListFoDBDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/detail/mesacnyvykaz/{vs}" : {
+      "get" : {
+        "tags" : [ "Výkazy poistného (MVP,VPP) & Saldokonto (ZEL)" ],
+        "summary" : "detail MV",
+        "description" : "Vráti detail MV pre dané Číslo dokumentu (EZU) ",
+        "operationId" : "getMvDetail",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "description" : "Odvádzateľ (IČZ)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "cisloDokumentu",
+          "in" : "query",
+          "description" : "Číslo dokumentu (EZU)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseMesacnyVykazDBDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/detail/eldp/{vs}" : {
+      "get" : {
+        "tags" : [ "Evidenčné listy dôchodkového poistenia (ELDP)" ],
+        "summary" : "detail ELDP",
+        "description" : "Vráti detail ELDP pre dané Číslo dokumentu (EZU)",
+        "operationId" : "getEldpDetail",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "description" : "Odvádzateľ (IČZ)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "cisloDokumentu",
+          "in" : "query",
+          "description" : "Číslo dokumentu (EZU)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseEvidListDochodPoisteniaDBDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/detail/chybyKNR/{vs}" : {
+      "get" : {
+        "tags" : [ "Výkazy poistného (MVP,VPP) & Saldokonto (ZEL)" ],
+        "summary" : "chyby KNR",
+        "description" : "Prehľad chýb dokumentu z kontroly na register KNR",
+        "operationId" : "getChybyKNRDetail",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "description" : "Odvádzateľ (IČZ)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "cisloDokumentu",
+          "in" : "query",
+          "description" : "Číslo dokumentu (EZU)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseListKnrErrItemDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b2b/ekp/odv/detail/chyby/{vs}" : {
+      "get" : {
+        "tags" : [ "Výkazy poistného (MVP,VPP) & Saldokonto (ZEL)" ],
+        "summary" : "chyby na dokumentoch",
+        "description" : "Prehľad chýb a varovaní dokumentu ",
+        "operationId" : "getChybyDetail",
+        "parameters" : [ {
+          "name" : "vs",
+          "in" : "path",
+          "description" : "Odvádzateľ (IČZ)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "cisloDokumentu",
+          "in" : "query",
+          "description" : "Číslo dokumentu (EZU)",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/B2bGenericResponseChybyResponseDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "ObdobieDTO" : {
+        "type" : "object",
+        "properties" : {
+          "obdobieOd" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "obdobieDo" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "jePrijemZaPracu" : {
+            "type" : "boolean"
+          },
+          "akyPrijem" : {
+            "type" : "string"
+          },
+          "oznamenie" : {
+            "$ref" : "#/components/schemas/OznamenieVzPocasDavkyDTO"
+          }
+        }
+      },
+      "OznamenieNdDTO" : {
+        "required" : [ "typNd" ],
+        "type" : "object",
+        "properties" : {
+          "idDavkySp" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "identifikatorOznamenia" : {
+            "type" : "string"
+          },
+          "icz" : {
+            "type" : "string"
+          },
+          "nazovOdvadzatela" : {
+            "type" : "string"
+          },
+          "icpv" : {
+            "type" : "string"
+          },
+          "idDokladuND" : {
+            "type" : "string"
+          },
+          "idPripadu" : {
+            "type" : "string"
+          },
+          "druhDavky" : {
+            "type" : "string"
+          },
+          "meno" : {
+            "type" : "string"
+          },
+          "priezvisko" : {
+            "type" : "string"
+          },
+          "rodneCislo" : {
+            "type" : "string"
+          },
+          "datumPodania" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "typNd" : {
+            "type" : "string"
+          }
+        },
+        "discriminator" : {
+          "propertyName" : "typNd"
+        }
+      },
+      "OznamenieNdSpatvzatieZiadostiDTO" : {
+        "required" : [ "typNd" ],
+        "type" : "object",
+        "discriminator" : {
+          "propertyName" : "typNd"
+        },
+        "allOf" : [ {
+          "$ref" : "#/components/schemas/OznamenieNdDTO"
+        }, {
+          "type" : "object",
+          "properties" : {
+            "poistenieCisloPoistenia" : {
+              "type" : "string"
+            },
+            "poistenieNazovOdvadzatela" : {
+              "type" : "string"
+            },
+            "poistenieTyp" : {
+              "type" : "string"
+            },
+            "potvrdenieSpatvzatia" : {
+              "type" : "boolean"
+            },
+            "poznamkaSpatvzatia" : {
+              "type" : "string"
+            },
+            "typNd" : {
+              "type" : "string"
+            }
+          }
+        } ]
+      },
+      "OznamenieVzPocasDavkyDTO" : {
+        "required" : [ "typNd" ],
+        "type" : "object",
+        "discriminator" : {
+          "propertyName" : "typNd"
+        },
+        "allOf" : [ {
+          "$ref" : "#/components/schemas/OznamenieNdDTO"
+        }, {
+          "type" : "object",
+          "properties" : {
+            "mesiacRok" : {
+              "type" : "integer",
+              "format" : "int32"
+            },
+            "typOznamenia" : {
+              "type" : "string",
+              "enum" : [ "RIADNY", "OPRAVNY" ]
+            },
+            "obdobia" : {
+              "type" : "array",
+              "items" : {
+                "$ref" : "#/components/schemas/ObdobieDTO"
+              }
+            },
+            "typNd" : {
+              "type" : "string"
+            }
+          }
+        } ]
+      },
+      "B2bGenericResponseObject" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "type" : "object"
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "InfoDTO" : {
+        "required" : [ "statusKod" ],
+        "type" : "object",
+        "properties" : {
+          "statusKod" : {
+            "type" : "integer",
+            "description" : "Http status kód",
+            "format" : "int32",
+            "example" : 200
+          },
+          "trvanieMs" : {
+            "type" : "integer",
+            "description" : "Trvanie požiadavky v milisekundách",
+            "format" : "int64",
+            "example" : 1000
+          },
+          "errorKod" : {
+            "maxLength" : 50,
+            "minLength" : 0,
+            "type" : "string",
+            "description" : "Prázdne v prípade úspešnej odpovede, v prípade chyby chybový error kód",
+            "example" : ""
+          },
+          "errorSprava" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string",
+            "description" : "Prázdne v prípade úspešnej odpovede, v prípade chyby chybový hláška",
+            "example" : ""
+          }
+        },
+        "readOnly" : true
+      },
+      "OznamenieDTO" : {
+        "required" : [ "typOznamenia" ],
+        "type" : "object",
+        "properties" : {
+          "potvrdenieDpn" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "druhDavky" : {
+            "type" : "string"
+          },
+          "typOznamenia" : {
+            "type" : "string"
+          }
+        },
+        "discriminator" : {
+          "propertyName" : "typOznamenia"
+        }
+      },
+      "OznamenieNahradnyPrijemDTO" : {
+        "required" : [ "typOznamenia" ],
+        "type" : "object",
+        "discriminator" : {
+          "propertyName" : "typOznamenia"
+        },
+        "allOf" : [ {
+          "$ref" : "#/components/schemas/OznamenieDTO"
+        }, {
+          "type" : "object",
+          "properties" : {
+            "obdobieOd" : {
+              "type" : "string",
+              "format" : "date"
+            },
+            "obdobieDo" : {
+              "type" : "string",
+              "format" : "date"
+            },
+            "vyplatenaNahradaPrijmu" : {
+              "type" : "boolean"
+            },
+            "typOznamenia" : {
+              "type" : "string"
+            }
+          }
+        } ]
+      },
+      "OznameniePozVykKdlrDTO" : {
+        "required" : [ "typOznamenia" ],
+        "type" : "object",
+        "discriminator" : {
+          "propertyName" : "typOznamenia"
+        },
+        "allOf" : [ {
+          "$ref" : "#/components/schemas/OznamenieDTO"
+        }, {
+          "type" : "object",
+          "properties" : {
+            "pozadujemeVykonat" : {
+              "type" : "boolean"
+            },
+            "zdovodneniePodnetu" : {
+              "type" : "string"
+            },
+            "typOznamenia" : {
+              "type" : "string"
+            }
+          }
+        } ]
+      },
+      "OznamenieVznikDpnDTO" : {
+        "required" : [ "typOznamenia" ],
+        "type" : "object",
+        "discriminator" : {
+          "propertyName" : "typOznamenia"
+        },
+        "allOf" : [ {
+          "$ref" : "#/components/schemas/OznamenieDTO"
+        }, {
+          "type" : "object",
+          "properties" : {
+            "ucetVyplaty" : {
+              "type" : "string"
+            },
+            "ulicaVyplaty" : {
+              "type" : "string"
+            },
+            "popisneCisloVyplaty" : {
+              "type" : "string"
+            },
+            "orientacneCisloVyplaty" : {
+              "type" : "string"
+            },
+            "mestoVyplaty" : {
+              "type" : "string"
+            },
+            "pscVyplaty" : {
+              "type" : "string"
+            },
+            "poznamkaVyplaty" : {
+              "type" : "string"
+            },
+            "statVyplaty" : {
+              "type" : "string"
+            },
+            "swiftKodBankyVyplaty" : {
+              "type" : "string"
+            },
+            "nazovBankyVyplaty" : {
+              "type" : "string"
+            },
+            "ulicaBankyVyplaty" : {
+              "type" : "string"
+            },
+            "cisloBankyVyplaty" : {
+              "type" : "string"
+            },
+            "pscBankyVyplaty" : {
+              "type" : "string"
+            },
+            "obecBankyVyplaty" : {
+              "type" : "string"
+            },
+            "statBankyVyplaty" : {
+              "type" : "string"
+            },
+            "poslednyDenPrace" : {
+              "type" : "string",
+              "format" : "date"
+            },
+            "sposobVyplatyMzdy" : {
+              "type" : "string",
+              "enum" : [ "HOTOVOST", "UCET", "ZAHR_BANKOVY_UCET" ]
+            },
+            "typOznamenia" : {
+              "type" : "string"
+            }
+          }
+        } ]
+      },
+      "B2bGenericResponseEpnOznamenieDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "$ref" : "#/components/schemas/EpnOznamenieDTO"
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "EpnOznamenieDTO" : {
+        "type" : "object",
+        "properties" : {
+          "datumPodania" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "identifikatorOznamenia" : {
+            "type" : "string"
+          }
+        }
+      },
+      "B2bGenericResponseXmlImportResponseDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "$ref" : "#/components/schemas/XmlImportResponseDTO"
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "XmlImportResponseDTO" : {
+        "type" : "object",
+        "properties" : {
+          "chyby" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "varovania" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "pocetChyb" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "imported" : {
+            "type" : "boolean"
+          },
+          "cisloDokumentuEzu" : {
+            "type" : "string"
+          }
+        }
+      },
+      "B2bStringRequest" : {
+        "type" : "object",
+        "properties" : {
+          "requestData" : {
+            "type" : "string"
+          }
+        }
+      },
+      "B2bGenericResponseListString" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "B2bGenericResponseListOznamenieNdDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "type" : "array",
+            "items" : {
+              "oneOf" : [ {
+                "$ref" : "#/components/schemas/OznamenieNdDTO"
+              }, {
+                "$ref" : "#/components/schemas/OznamenieNdSpatvzatieZiadostiDTO"
+              }, {
+                "$ref" : "#/components/schemas/OznamenieVzPocasDavkyDTO"
+              } ]
+            }
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "B2bGenericResponseOznamenieNdDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/OznamenieNdDTO"
+            }, {
+              "$ref" : "#/components/schemas/OznamenieNdSpatvzatieZiadostiDTO"
+            }, {
+              "$ref" : "#/components/schemas/OznamenieVzPocasDavkyDTO"
+            } ]
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "B2bGenericResponseListOznamenieKratkeDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OznamenieKratkeDTO"
+            }
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "OznamenieKratkeDTO" : {
+        "type" : "object",
+        "properties" : {
+          "identifikatorOznamenia" : {
+            "type" : "string"
+          },
+          "datumPodania" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "identifikatorPn" : {
+            "type" : "string"
+          },
+          "meno" : {
+            "type" : "string"
+          },
+          "priezvisko" : {
+            "type" : "string"
+          },
+          "rodneCislo" : {
+            "type" : "string"
+          },
+          "typOznamenia" : {
+            "type" : "string",
+            "enum" : [ "POZ_VYK_KDLR", "POTVR_VZNIK_DPN", "POTVR_NAHR_PRIJMU" ]
+          }
+        }
+      },
+      "B2bGenericResponseOznamenieResponseDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/OznamenieResponseDTO"
+            }, {
+              "$ref" : "#/components/schemas/OznamenieNahradnyPrijemResponseDTO"
+            }, {
+              "$ref" : "#/components/schemas/OznameniePozVykKdlrResponseDTO"
+            }, {
+              "$ref" : "#/components/schemas/OznamenieVznikDpnResponseDTO"
+            } ]
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "OznamenieNahradnyPrijemResponseDTO" : {
+        "type" : "object",
+        "discriminator" : {
+          "propertyName" : "typOznamenia"
+        },
+        "allOf" : [ {
+          "$ref" : "#/components/schemas/OznamenieResponseDTO"
+        }, {
+          "type" : "object",
+          "properties" : {
+            "obdobieOd" : {
+              "type" : "string",
+              "format" : "date"
+            },
+            "obdobieDo" : {
+              "type" : "string",
+              "format" : "date"
+            },
+            "vyplatenaNahradaPrijmu" : {
+              "type" : "boolean"
+            }
+          }
+        } ]
+      },
+      "OznameniePozVykKdlrResponseDTO" : {
+        "required" : [ "typOznamenia" ],
+        "type" : "object",
+        "discriminator" : {
+          "propertyName" : "typOznamenia"
+        },
+        "allOf" : [ {
+          "$ref" : "#/components/schemas/OznamenieResponseDTO"
+        }, {
+          "type" : "object",
+          "properties" : {
+            "pozadujemeVykonat" : {
+              "type" : "boolean"
+            },
+            "zdovodneniePodnetu" : {
+              "type" : "string"
+            },
+            "typOznamenia" : {
+              "type" : "string"
+            }
+          }
+        } ]
+      },
+      "OznamenieResponseDTO" : {
+        "type" : "object",
+        "properties" : {
+          "identifikatorOznamenia" : {
+            "type" : "string"
+          },
+          "datumPodania" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "potvrdenieDpn" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "identifikatorPn" : {
+            "type" : "string"
+          },
+          "druhDavky" : {
+            "type" : "string"
+          },
+          "typOznamenia" : {
+            "type" : "string",
+            "enum" : [ "POZ_VYK_KDLR", "POTVR_VZNIK_DPN", "POTVR_NAHR_PRIJMU" ]
+          }
+        },
+        "discriminator" : {
+          "propertyName" : "typOznamenia"
+        }
+      },
+      "OznamenieVznikDpnResponseDTO" : {
+        "type" : "object",
+        "discriminator" : {
+          "propertyName" : "typOznamenia"
+        },
+        "allOf" : [ {
+          "$ref" : "#/components/schemas/OznamenieResponseDTO"
+        }, {
+          "type" : "object",
+          "properties" : {
+            "ucetVyplaty" : {
+              "type" : "string"
+            },
+            "ulicaVyplaty" : {
+              "type" : "string"
+            },
+            "popisneCisloVyplaty" : {
+              "type" : "string"
+            },
+            "orientacneCisloVyplaty" : {
+              "type" : "string"
+            },
+            "mestoVyplaty" : {
+              "type" : "string"
+            },
+            "pscVyplaty" : {
+              "type" : "string"
+            },
+            "poznamkaVyplaty" : {
+              "type" : "string"
+            },
+            "statVyplaty" : {
+              "type" : "string"
+            },
+            "swiftKodBankyVyplaty" : {
+              "type" : "string"
+            },
+            "nazovBankyVyplaty" : {
+              "type" : "string"
+            },
+            "ulicaBankyVyplaty" : {
+              "type" : "string"
+            },
+            "cisloBankyVyplaty" : {
+              "type" : "string"
+            },
+            "pscBankyVyplaty" : {
+              "type" : "string"
+            },
+            "obecBankyVyplaty" : {
+              "type" : "string"
+            },
+            "statBankyVyplaty" : {
+              "type" : "string"
+            },
+            "poslednyDenPrace" : {
+              "type" : "string",
+              "format" : "date"
+            },
+            "sposobVyplatyMzdy" : {
+              "type" : "string",
+              "enum" : [ "HOTOVOST", "UCET", "ZAHR_BANKOVY_UCET" ]
+            }
+          }
+        } ]
+      },
+      "B2bGenericResponseEpnDetailDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "$ref" : "#/components/schemas/EpnDetailDTO"
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "EpnAdresaDTO" : {
+        "type" : "object",
+        "properties" : {
+          "krajina" : {
+            "type" : "string"
+          },
+          "mesto" : {
+            "type" : "string"
+          },
+          "ulica" : {
+            "type" : "string"
+          },
+          "popisneCislo" : {
+            "type" : "string"
+          },
+          "orientacneCislo" : {
+            "type" : "string"
+          },
+          "psc" : {
+            "type" : "string"
+          },
+          "telefon" : {
+            "type" : "string"
+          },
+          "poschodie" : {
+            "type" : "string"
+          },
+          "cisloBytu" : {
+            "type" : "string"
+          },
+          "poznamka" : {
+            "type" : "string"
+          }
+        }
+      },
+      "EpnDetailDTO" : {
+        "type" : "object",
+        "properties" : {
+          "identifikatorPn" : {
+            "type" : "string"
+          },
+          "meno" : {
+            "type" : "string"
+          },
+          "priezvisko" : {
+            "type" : "string"
+          },
+          "rodneCislo" : {
+            "type" : "string"
+          },
+          "icpv" : {
+            "type" : "string"
+          },
+          "typRoly" : {
+            "type" : "string"
+          },
+          "dovodPn" : {
+            "type" : "string"
+          },
+          "pozitieAlkoholu" : {
+            "type" : "boolean"
+          },
+          "neschopnyPraceOd" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "predpokladaneTrvanieDo" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "schopnyPraceOd" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "datumStorna" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "pokracujucaEpn" : {
+            "type" : "boolean"
+          },
+          "stav" : {
+            "type" : "string",
+            "enum" : [ "Aktivna", "Stornovana", "Ukoncena" ]
+          },
+          "pobytNaPn" : {
+            "$ref" : "#/components/schemas/EpnAdresaDTO"
+          },
+          "kontrolaLiecebnehoRezimu" : {
+            "uniqueItems" : true,
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KontrolaLiecbyDetailResponseDTO"
+            }
+          },
+          "udajeHistory" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HistoryResponseDTO"
+            }
+          }
+        }
+      },
+      "HistoryResponseDTO" : {
+        "type" : "object",
+        "properties" : {
+          "udajNazov" : {
+            "type" : "string"
+          },
+          "datumZmeny" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "povodnaHodnota" : {
+            "type" : "string"
+          },
+          "novaHodnota" : {
+            "type" : "string"
+          }
+        }
+      },
+      "KontrolaLiecbyDetailResponseDTO" : {
+        "type" : "object",
+        "properties" : {
+          "datumPorusenia" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "porusenie" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "B2bGenericResponseExtendedEpnDetailResponseDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "$ref" : "#/components/schemas/ExtendedEpnDetailResponseDTO"
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "ExtendedEpnDetailResponseDTO" : {
+        "type" : "object",
+        "properties" : {
+          "identifikatorPn" : {
+            "type" : "string"
+          },
+          "meno" : {
+            "type" : "string"
+          },
+          "priezvisko" : {
+            "type" : "string"
+          },
+          "rodneCislo" : {
+            "type" : "string"
+          },
+          "icpv" : {
+            "type" : "string"
+          },
+          "typRoly" : {
+            "type" : "string"
+          },
+          "dovodPn" : {
+            "type" : "string"
+          },
+          "pozitieAlkoholu" : {
+            "type" : "boolean"
+          },
+          "neschopnyPraceOd" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "predpokladaneTrvanieDo" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "schopnyPraceOd" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "datumStorna" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "pokracujucaEpn" : {
+            "type" : "boolean"
+          },
+          "stav" : {
+            "type" : "string",
+            "enum" : [ "Aktivna", "Stornovana", "Ukoncena" ]
+          },
+          "pobytNaPn" : {
+            "$ref" : "#/components/schemas/EpnAdresaDTO"
+          },
+          "kontrolaLiecebnehoRezimu" : {
+            "uniqueItems" : true,
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KontrolaLiecbyDetailResponseDTO"
+            }
+          },
+          "udajeHistory" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HistoryResponseDTO"
+            }
+          },
+          "oznamenia" : {
+            "type" : "array",
+            "items" : {
+              "oneOf" : [ {
+                "$ref" : "#/components/schemas/OznamenieResponseDTO"
+              }, {
+                "$ref" : "#/components/schemas/OznamenieNahradnyPrijemResponseDTO"
+              }, {
+                "$ref" : "#/components/schemas/OznameniePozVykKdlrResponseDTO"
+              }, {
+                "$ref" : "#/components/schemas/OznamenieVznikDpnResponseDTO"
+              } ]
+            }
+          }
+        }
+      },
+      "B2bGenericResponseListPrehladMvVppDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PrehladMvVppDTO"
+            }
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "PrehladMvVppDTO" : {
+        "type" : "object",
+        "properties" : {
+          "cislo_dokumentu_ezu" : {
+            "type" : "string"
+          },
+          "stav_akceptovania" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stav_spracovania" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vstup" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "typ" : {
+            "type" : "string"
+          },
+          "datum_prijatia_ezu" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datum_akceptovania" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "B2bGenericResponseListLightCrRolaDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LightCrRolaDTO"
+            }
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "LightCrRolaDTO" : {
+        "type" : "object",
+        "properties" : {
+          "icpIcz" : {
+            "type" : "string"
+          },
+          "ico" : {
+            "type" : "string"
+          },
+          "nazov" : {
+            "type" : "string"
+          },
+          "pobocka" : {
+            "type" : "string"
+          },
+          "class_name" : {
+            "type" : "string"
+          },
+          "typ_roly" : {
+            "type" : "string"
+          },
+          "datum_ukoncenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dovod_automat_ukonc" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "forma_zamestnavatela" : {
+            "type" : "string"
+          },
+          "forma_zamestnavatela_txt" : {
+            "type" : "string"
+          },
+          "datum_zaciatku" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "formattedDatumZaciatku" : {
+            "type" : "string"
+          },
+          "datum_ukonceniaStr" : {
+            "type" : "string"
+          },
+          "formattedDatumUkoncenia" : {
+            "type" : "string"
+          }
+        }
+      },
+      "B2bGenericResponseListRegisterSearchPeriodInfoObjectDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RegisterSearchPeriodInfoObjectDTO"
+            }
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "RegisterSearchPeriodInfoObjectDTO" : {
+        "type" : "object",
+        "properties" : {
+          "period" : {
+            "type" : "string"
+          },
+          "numberPP" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "numberNP" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "numberD" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "B2bGenericResponseListPrehladRlfoDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PrehladRlfoDTO"
+            }
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "PrehladRlfoDTO" : {
+        "type" : "object",
+        "properties" : {
+          "cislo_dokumentu_ezu" : {
+            "type" : "string"
+          },
+          "cas_prijatia_ezu" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "stav_akceptovania" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stav_spracovania" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "user_prijatia_ezu" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "type" : "string"
+          }
+        }
+      },
+      "B2bGenericResponseListIcpvItemDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/IcpvItemDTO"
+            }
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "IcpvItemDTO" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "typ_roly" : {
+            "type" : "string"
+          },
+          "datum_ukoncenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datum_zaciatku" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "icz_rola_suvis" : {
+            "type" : "string"
+          },
+          "kurzarbeit" : {
+            "type" : "boolean"
+          },
+          "rodne_cislo" : {
+            "type" : "string"
+          },
+          "icpv" : {
+            "type" : "string"
+          }
+        }
+      },
+      "B2bGenericResponseListPrehladEldpDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PrehladEldpDTO"
+            }
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "PrehladEldpDTO" : {
+        "type" : "object",
+        "properties" : {
+          "cislo_dokumentu_ezu" : {
+            "type" : "string"
+          },
+          "datum_vzniku_pp" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datum_zaniku_pp" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "typ_eldp" : {
+            "type" : "string"
+          },
+          "rodne_cislo" : {
+            "type" : "string"
+          },
+          "datum_prijatia_ezu" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "vstup" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stav_akceptovania" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stav_spracovania" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "datum_spracovania" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "owner" : {
+            "type" : "string"
+          }
+        }
+      },
+      "B2bGenericResponseListLightAbstractSPDocDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LightAbstractSPDocDTO"
+            }
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "LightAbstractSPDocDTO" : {
+        "type" : "object",
+        "properties" : {
+          "cisloDokumentuEzu" : {
+            "type" : "string"
+          },
+          "typVykazu" : {
+            "type" : "string"
+          },
+          "vykazObdobie" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stavAkceptovania" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stavSpracovania" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "verifyRegisterNumErrors" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "B2bGenericResponseVykazPoistnehoPrispevkovDBDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "$ref" : "#/components/schemas/VykazPoistnehoPrispevkovDBDTO"
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "LightEzuDokumentStatDTO" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cislo_dokumentu_ezu" : {
+            "type" : "string"
+          },
+          "typ_dokumentu" : {
+            "type" : "string"
+          },
+          "kategoria" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "typ_stat" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocet" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "popis" : {
+            "type" : "string"
+          },
+          "ssn" : {
+            "type" : "string"
+          },
+          "pobocka" : {
+            "type" : "string"
+          },
+          "datum_vytvorenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "PJCPobockaDTO" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kod2" : {
+            "type" : "string"
+          },
+          "kod3" : {
+            "type" : "string"
+          },
+          "nazov" : {
+            "type" : "string"
+          },
+          "nazovUn" : {
+            "type" : "string"
+          },
+          "obec" : {
+            "type" : "string"
+          },
+          "orCislo" : {
+            "type" : "string"
+          },
+          "psc" : {
+            "type" : "string"
+          },
+          "supCislo" : {
+            "type" : "string"
+          },
+          "ucetVub" : {
+            "type" : "string"
+          },
+          "ucetSp" : {
+            "type" : "string"
+          },
+          "idVoj" : {
+            "type" : "string"
+          },
+          "xmlAdresar" : {
+            "type" : "string"
+          },
+          "ulica" : {
+            "type" : "string"
+          },
+          "nadradenaOrgZlozka" : {
+            "$ref" : "#/components/schemas/PJCPobockaDTO"
+          },
+          "orgZlozkaSet" : {
+            "uniqueItems" : true,
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PJCPobockaDTO"
+            }
+          },
+          "key" : {
+            "type" : "object"
+          }
+        }
+      },
+      "PobockaDTO" : {
+        "type" : "object",
+        "properties" : {
+          "kodPobocky" : {
+            "type" : "string"
+          },
+          "pjcPobocka" : {
+            "$ref" : "#/components/schemas/PJCPobockaDTO"
+          },
+          "enumerations" : {
+            "type" : "array",
+            "items" : {
+              "type" : "object"
+            }
+          },
+          "pobockaPscObec" : {
+            "type" : "string"
+          },
+          "pobockaKod3" : {
+            "type" : "string"
+          },
+          "pobockaOrCislo" : {
+            "type" : "string"
+          },
+          "pobockaUlica" : {
+            "type" : "string"
+          },
+          "pobockaKod2" : {
+            "type" : "string"
+          },
+          "pobockaNazov" : {
+            "type" : "string"
+          },
+          "pobockaObec" : {
+            "type" : "string"
+          },
+          "pobockaSupCislo" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RiadokPrilohyVppDBDTO" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ipNeplatiDB" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ipZec" : {
+            "type" : "number"
+          },
+          "ipZel" : {
+            "type" : "number"
+          },
+          "npZec" : {
+            "type" : "number"
+          },
+          "npZel" : {
+            "type" : "number"
+          },
+          "pocetDeti" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetKalDni" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "poradoveCislo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pvnZec" : {
+            "type" : "number"
+          },
+          "pvnZel" : {
+            "type" : "number"
+          },
+          "rodneCislo" : {
+            "type" : "string"
+          },
+          "rozsahSp" : {
+            "type" : "string"
+          },
+          "spZec" : {
+            "type" : "number"
+          },
+          "spZel" : {
+            "type" : "number"
+          },
+          "upZel" : {
+            "type" : "number"
+          },
+          "vynimkaVz" : {
+            "type" : "string"
+          },
+          "vzNp" : {
+            "type" : "number"
+          },
+          "vzSpIpPvn" : {
+            "type" : "number"
+          },
+          "vzUp" : {
+            "type" : "number"
+          },
+          "vzIp" : {
+            "type" : "number"
+          },
+          "vzPvn" : {
+            "type" : "number"
+          },
+          "vzGp" : {
+            "type" : "number"
+          },
+          "vzRfs" : {
+            "type" : "number"
+          },
+          "gpZl" : {
+            "type" : "number"
+          },
+          "rfsZl" : {
+            "type" : "number"
+          },
+          "typZamestnanca" : {
+            "type" : "string"
+          },
+          "subeh" : {
+            "type" : "string"
+          },
+          "uuid" : {
+            "type" : "string"
+          },
+          "createdDate" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "lastUpdated" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastUpdatedBy" : {
+            "type" : "string"
+          },
+          "obdobie" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "typPrijmu" : {
+            "type" : "string"
+          },
+          "vzZecNp" : {
+            "type" : "number"
+          },
+          "vzZecSp" : {
+            "type" : "number"
+          },
+          "vzZecUp" : {
+            "type" : "number"
+          },
+          "vzZecIp" : {
+            "type" : "number"
+          },
+          "vzZecPvn" : {
+            "type" : "number"
+          },
+          "vzZecGp" : {
+            "type" : "number"
+          },
+          "vzZecRfs" : {
+            "type" : "number"
+          },
+          "typRole" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "typRoleExt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "poSkonceni" : {
+            "type" : "boolean"
+          },
+          "pocDniStrajku" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetDniObdobia" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vylucDobyOd" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "vylucDobyDo" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "vylucDobyTrva" : {
+            "type" : "boolean"
+          },
+          "vpp" : {
+            "$ref" : "#/components/schemas/VykazPoistnehoPrispevkovDBDTO"
+          },
+          "vzZecOsp" : {
+            "type" : "number"
+          },
+          "ospZec" : {
+            "type" : "number"
+          },
+          "icpv" : {
+            "type" : "string"
+          },
+          "podporaSkrPrac" : {
+            "type" : "number"
+          },
+          "vzPodporaSkrPrac" : {
+            "type" : "number"
+          },
+          "pocetHodin" : {
+            "type" : "number"
+          },
+          "rcName" : {
+            "type" : "string"
+          },
+          "nepravidelnyPrijem" : {
+            "type" : "boolean"
+          },
+          "pravidelnyPrijem" : {
+            "type" : "boolean"
+          },
+          "neplatneSkoncenyPracPomer" : {
+            "type" : "boolean"
+          },
+          "obdobieStr" : {
+            "type" : "string"
+          },
+          "typPrijmuOverriden" : {
+            "type" : "string"
+          },
+          "upZec" : {
+            "type" : "number"
+          },
+          "gpZec" : {
+            "type" : "number"
+          },
+          "rfsZec" : {
+            "type" : "number"
+          },
+          "npSubehHidden" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "actualNpNeplati" : {
+            "type" : "boolean"
+          },
+          "actualNpOprava" : {
+            "type" : "boolean"
+          },
+          "actualSpNeplati" : {
+            "type" : "boolean"
+          },
+          "actualSpOprava" : {
+            "type" : "boolean"
+          },
+          "actualIpNeplati" : {
+            "type" : "boolean"
+          },
+          "actualIpOprava" : {
+            "type" : "boolean"
+          },
+          "actualPvnNeplati" : {
+            "type" : "boolean"
+          },
+          "actualPvnOprava" : {
+            "type" : "boolean"
+          },
+          "actualUpNeplati" : {
+            "type" : "boolean"
+          },
+          "actualUpOprava" : {
+            "type" : "boolean"
+          },
+          "actualGpNeplati" : {
+            "type" : "boolean"
+          },
+          "actualGpOprava" : {
+            "type" : "boolean"
+          },
+          "actualRfsNeplati" : {
+            "type" : "boolean"
+          },
+          "actualRfsOprava" : {
+            "type" : "boolean"
+          },
+          "npOprava" : {
+            "type" : "boolean"
+          },
+          "upNeplati" : {
+            "type" : "boolean"
+          },
+          "gpOprava" : {
+            "type" : "boolean"
+          },
+          "upOprava" : {
+            "type" : "boolean"
+          },
+          "gpNeplati" : {
+            "type" : "boolean"
+          },
+          "rfsOprava" : {
+            "type" : "boolean"
+          },
+          "ipOprava" : {
+            "type" : "boolean"
+          },
+          "rfsNeplati" : {
+            "type" : "boolean"
+          },
+          "pvnOprava" : {
+            "type" : "boolean"
+          },
+          "spOprava" : {
+            "type" : "boolean"
+          },
+          "dohoda" : {
+            "type" : "boolean"
+          },
+          "spNeplati" : {
+            "type" : "boolean"
+          },
+          "npNeplati" : {
+            "type" : "boolean"
+          },
+          "pvnNeplati" : {
+            "type" : "boolean"
+          },
+          "ipNeplati" : {
+            "type" : "boolean"
+          },
+          "vzZecOspView" : {
+            "type" : "string"
+          },
+          "ospZecView" : {
+            "type" : "string"
+          },
+          "vylucDobyDoView" : {
+            "type" : "string"
+          },
+          "vylucDobyOdView" : {
+            "type" : "string"
+          },
+          "podporaSkrPracView" : {
+            "type" : "string"
+          },
+          "vzPodporaSkrPracView" : {
+            "type" : "string"
+          },
+          "poradoveCisloView" : {
+            "type" : "string"
+          },
+          "rozsahSpView" : {
+            "type" : "string"
+          },
+          "spippvnSubeh" : {
+            "type" : "boolean"
+          },
+          "plati" : {
+            "type" : "string",
+            "enum" : [ "NP", "SP", "IP", "PVN", "UP", "GP", "RFS" ]
+          },
+          "npSubeh" : {
+            "type" : "boolean"
+          },
+          "oprava" : {
+            "type" : "string",
+            "enum" : [ "NP", "SP", "IP", "PVN", "UP", "GP", "RFS" ]
+          },
+          "neplati" : {
+            "type" : "string",
+            "enum" : [ "NP", "SP", "IP", "PVN", "UP", "GP", "RFS" ]
+          },
+          "subehAno" : {
+            "type" : "string",
+            "enum" : [ "NP", "SPIPPVN" ]
+          },
+          "subehNie" : {
+            "type" : "string",
+            "enum" : [ "NP", "SPIPPVN" ]
+          },
+          "rfsZelRound" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "rfsZel" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "gpZelRound" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "key" : {
+            "type" : "object"
+          }
+        }
+      },
+      "VykazPoistnehoPrispevkovDBDTO" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cisloDokumentuEzu" : {
+            "type" : "string"
+          },
+          "datumVyplnenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "typDoc" : {
+            "type" : "string"
+          },
+          "mail" : {
+            "type" : "string"
+          },
+          "fax" : {
+            "type" : "string"
+          },
+          "nazovZamestnavatela" : {
+            "type" : "string"
+          },
+          "nazovZamestnavatelaUn" : {
+            "type" : "string"
+          },
+          "ssn" : {
+            "type" : "string"
+          },
+          "telefon" : {
+            "type" : "string"
+          },
+          "typVykazu" : {
+            "type" : "string"
+          },
+          "formularVyplnil" : {
+            "type" : "string"
+          },
+          "psc" : {
+            "type" : "string"
+          },
+          "orientacneCislo" : {
+            "type" : "string"
+          },
+          "obec" : {
+            "type" : "string"
+          },
+          "ulica" : {
+            "type" : "string"
+          },
+          "supisneCislo" : {
+            "type" : "string"
+          },
+          "stat" : {
+            "type" : "string"
+          },
+          "nazovBanky" : {
+            "type" : "string"
+          },
+          "kodBanky" : {
+            "type" : "string"
+          },
+          "cisloUctu" : {
+            "type" : "string"
+          },
+          "typIdentifikatora" : {
+            "type" : "string"
+          },
+          "identifikator" : {
+            "type" : "string"
+          },
+          "obdobie" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetZamNp" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "npZamestnanec" : {
+            "type" : "number"
+          },
+          "npZamestnavatel" : {
+            "type" : "number"
+          },
+          "pocetZamSp" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "spZamestnanec" : {
+            "type" : "number"
+          },
+          "spZamestnavatel" : {
+            "type" : "number"
+          },
+          "pocetZamIp" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ipZamestnanec" : {
+            "type" : "number"
+          },
+          "ipZamestnavatel" : {
+            "type" : "number"
+          },
+          "pocetZamPvn" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pvnZamestnanec" : {
+            "type" : "number"
+          },
+          "pvnZamestnavatel" : {
+            "type" : "number"
+          },
+          "pocetZamUp" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "upZamestnavatel" : {
+            "type" : "number"
+          },
+          "pocetZamGp" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gpZamestnavatel" : {
+            "type" : "number"
+          },
+          "pocetZamRfs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rfsZamestnavatel" : {
+            "type" : "number"
+          },
+          "ospZamestnanec" : {
+            "type" : "number"
+          },
+          "pocetZamOsp" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetZamPsp" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pspZamestnavatel" : {
+            "type" : "number"
+          },
+          "poistneSpolu" : {
+            "type" : "number"
+          },
+          "pocetZamNemocenske" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetDniNemocenske" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetPripadovNemocenske" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "davkyNemocenske" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetZamOsetrovne" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetDniOsetrovne" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetPripadovOsetrovne" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "davkyOsetrovne" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetZamMaterske" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetDniMaterske" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetPripadovMaterske" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "davkyMaterske" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetZamVyrovnavaciaDavka" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetDniVyrovnavaciaDavka" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetPripadovVyrovnavaciaDavka" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "davkyVyrovnavaciaDavka" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "davkyNpSpolu" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "rozdiel" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "uuid" : {
+            "type" : "string"
+          },
+          "createdDate" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "lastUpdated" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastUpdatedBy" : {
+            "type" : "string"
+          },
+          "pobocka" : {
+            "$ref" : "#/components/schemas/PobockaDTO"
+          },
+          "zipKod" : {
+            "type" : "string"
+          },
+          "cisloVykazu" : {
+            "type" : "string"
+          },
+          "riadokPrilohyVppList" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RiadokPrilohyVppDBDTO"
+            }
+          },
+          "datumPrijatiaSp" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "denVyplaty" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "foMeno" : {
+            "type" : "string"
+          },
+          "foPriezvisko" : {
+            "type" : "string"
+          },
+          "foTel" : {
+            "type" : "string"
+          },
+          "foMail" : {
+            "type" : "string"
+          },
+          "schema" : {
+            "type" : "string"
+          },
+          "stats" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LightEzuDokumentStatDTO"
+            }
+          },
+          "upZamestnanec" : {
+            "type" : "number"
+          },
+          "gpZamestnanec" : {
+            "type" : "number"
+          },
+          "rfsZamestnanec" : {
+            "type" : "number"
+          },
+          "typIdentifikatoraView" : {
+            "type" : "string"
+          },
+          "ospZamestnanecView" : {
+            "type" : "number"
+          },
+          "pspZamestnavatelView" : {
+            "type" : "number"
+          },
+          "kodPobocky" : {
+            "type" : "string"
+          },
+          "calculator" : {
+            "type" : "object"
+          },
+          "obdobieView" : {
+            "type" : "string"
+          },
+          "cisloUctuAKod" : {
+            "type" : "string"
+          },
+          "key" : {
+            "type" : "object"
+          }
+        }
+      },
+      "B2bGenericResponseListPolozkaSaldokontaNGPolozkaDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PolozkaSaldokontaNGPolozkaDTO"
+            }
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "PolozkaSaldokontaNGPolozkaDTO" : {
+        "type" : "object",
+        "properties" : {
+          "typPolozky" : {
+            "type" : "string"
+          },
+          "doklad" : {
+            "type" : "string"
+          },
+          "druh" : {
+            "type" : "string"
+          },
+          "priznak" : {
+            "type" : "string"
+          },
+          "datumSplatnostiUhrady" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "suma" : {
+            "type" : "number"
+          },
+          "obdobieStr" : {
+            "type" : "string"
+          }
+        }
+      },
+      "B2bGenericResponseListZamestnanecRegisterDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ZamestnanecRegisterDTO"
+            }
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "ZamestnanecRegisterDTO" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "rc" : {
+            "type" : "string"
+          },
+          "validFrom" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "validTo" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "typPrijmu" : {
+            "type" : "string"
+          },
+          "meno" : {
+            "type" : "string"
+          },
+          "priezvisko" : {
+            "type" : "string"
+          },
+          "ulica" : {
+            "type" : "string"
+          },
+          "ulicaCislo" : {
+            "type" : "string"
+          },
+          "obec" : {
+            "type" : "string"
+          },
+          "psc" : {
+            "type" : "string"
+          },
+          "typRoly" : {
+            "type" : "string"
+          },
+          "priznakUkonceniaDohody" : {
+            "type" : "string"
+          },
+          "idRolaSuvis" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "rolaId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "childRoles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ZamestnanecRegisterDTO"
+            }
+          },
+          "obecnyPolicajt" : {
+            "type" : "boolean"
+          },
+          "icpv" : {
+            "type" : "string"
+          },
+          "kurzarbeit" : {
+            "type" : "boolean"
+          },
+          "pracovnyPomer" : {
+            "type" : "boolean"
+          },
+          "statnozamestnaneckyPomer" : {
+            "type" : "boolean"
+          },
+          "inyVztah" : {
+            "type" : "boolean"
+          },
+          "kurzSavedDate" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "validFromBefore01072018" : {
+            "type" : "boolean"
+          },
+          "obecnyPolicajtView" : {
+            "type" : "string"
+          },
+          "isKurzarbeitTrue" : {
+            "type" : "boolean"
+          },
+          "formattedValidFrom" : {
+            "type" : "string"
+          },
+          "formattedKurzSavedDate" : {
+            "type" : "string"
+          },
+          "formattedValidTo" : {
+            "type" : "string"
+          },
+          "adresa" : {
+            "type" : "string"
+          },
+          "icpvObmedzene" : {
+            "type" : "string"
+          },
+          "kurzarbeitView" : {
+            "type" : "string"
+          },
+          "zmenitRolu" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "B2bGenericResponseListRegistracnyListFoDBDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RegistracnyListFoDBDTO"
+            }
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "LightFyzickaOsobaDTO" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ick" : {
+            "type" : "string"
+          },
+          "rodneCislo" : {
+            "type" : "string"
+          },
+          "meno" : {
+            "type" : "string"
+          },
+          "prievisko" : {
+            "type" : "string"
+          },
+          "titul" : {
+            "type" : "string"
+          },
+          "rodnePriezvisko" : {
+            "type" : "string"
+          },
+          "miestoNarodenia" : {
+            "type" : "string"
+          },
+          "datumNarodenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "LightPrerusenieDTO" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "datumZaciatku" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumUkoncenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dovodPrerusenia" : {
+            "type" : "string"
+          }
+        }
+      },
+      "LightRolaDTO" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "className" : {
+            "type" : "string"
+          },
+          "typRoly" : {
+            "type" : "string"
+          },
+          "kodPobocky" : {
+            "type" : "string"
+          },
+          "datumZaciatku" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumUkoncenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "priznakZrusenia" : {
+            "type" : "string"
+          },
+          "dohoda" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "foId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "rodneCislo" : {
+            "type" : "string"
+          },
+          "meno" : {
+            "type" : "string"
+          },
+          "priezvisko" : {
+            "type" : "string"
+          },
+          "period" : {
+            "type" : "string"
+          }
+        }
+      },
+      "LightVylucenieDTO" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "datumZaciatku" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumUkoncenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dovodVylucenia" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RegistracnyListFoDBDTO" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "casSpracovania" : {
+            "type" : "string"
+          },
+          "cisloDavkyAis" : {
+            "type" : "string"
+          },
+          "cisloDokumentuAis" : {
+            "type" : "string"
+          },
+          "cisloDokumentuEzu" : {
+            "type" : "string"
+          },
+          "datumNarodeniaDietata" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumPrijatia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumUkonceniaPodnikania" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumUplatneniaZmeny" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumVystavenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumVznikuPoistenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumVznikuPrerusenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumZaciatkuPodnikania" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumZanikuPoistenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumZruseniaPrihlasenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumZanikuPrerusenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dovodPrerusenia" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "datumZaciatkuMdRd" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumUkonceniaMdRd" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumZaciatkuMd" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumUkonceniaMd" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumZaciatkuRd" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumUkonceniaRd" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "vykonPraceVState" : {
+            "type" : "string"
+          },
+          "identifikatorSzco" : {
+            "type" : "string"
+          },
+          "identifikatorSzco2" : {
+            "type" : "string"
+          },
+          "kodCinnosti" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pracovnyPomer" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ssnOdosielatela" : {
+            "type" : "string"
+          },
+          "typFo" : {
+            "type" : "string"
+          },
+          "typIdentifikatoraFo" : {
+            "type" : "string"
+          },
+          "typFoStat" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "typIdentifikatoraSzco" : {
+            "type" : "string"
+          },
+          "typIdentifikatoraSzco2" : {
+            "type" : "string"
+          },
+          "typRl" : {
+            "type" : "string"
+          },
+          "typZamestnanca" : {
+            "type" : "string"
+          },
+          "vystavil" : {
+            "type" : "string"
+          },
+          "nazovBanky" : {
+            "type" : "string"
+          },
+          "cisloUctu" : {
+            "type" : "string"
+          },
+          "kodBanky" : {
+            "type" : "string"
+          },
+          "okec" : {
+            "type" : "string"
+          },
+          "dpVyskaVz" : {
+            "type" : "number"
+          },
+          "dpDatumVzniku" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dpDatumZaniku" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "npVyskaVz" : {
+            "type" : "number"
+          },
+          "npDatumVzniku" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "npDatumZaniku" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "pvnVyskaVz" : {
+            "type" : "number"
+          },
+          "pvnDatumVzniku" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "pvnDatumZaniku" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "rodnePriezvisko" : {
+            "type" : "string"
+          },
+          "meno" : {
+            "type" : "string"
+          },
+          "menoUn" : {
+            "type" : "string"
+          },
+          "titulPred" : {
+            "type" : "string"
+          },
+          "titulZa" : {
+            "type" : "string"
+          },
+          "datumNarodenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ssnFo" : {
+            "type" : "string"
+          },
+          "rodinnyStav" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "miestoNarodenia" : {
+            "type" : "string"
+          },
+          "identifikatorFo" : {
+            "type" : "string"
+          },
+          "priezvisko" : {
+            "type" : "string"
+          },
+          "priezviskoUn" : {
+            "type" : "string"
+          },
+          "pohlavie" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ssnStatPrisl" : {
+            "type" : "string"
+          },
+          "statnaPrislusnost" : {
+            "type" : "string"
+          },
+          "typDochodku" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ipNeplatiOd" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "npNeplatiOd" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "trvalyPobytUlica" : {
+            "type" : "string"
+          },
+          "trvalyPobytOrientacneCislo" : {
+            "type" : "string"
+          },
+          "trvalyPobytSupisneCislo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "trvalyPobytObec" : {
+            "type" : "string"
+          },
+          "trvalyPobytPsc" : {
+            "type" : "string"
+          },
+          "trvalyPobytStat" : {
+            "type" : "string"
+          },
+          "korespAdresaUlica" : {
+            "type" : "string"
+          },
+          "korespAdresaOrientacneCislo" : {
+            "type" : "string"
+          },
+          "korespAdresaSupisneCislo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "korespAdresaObec" : {
+            "type" : "string"
+          },
+          "korespAdresaPsc" : {
+            "type" : "string"
+          },
+          "korespAdresaStat" : {
+            "type" : "string"
+          },
+          "korespAdresaTelefon" : {
+            "type" : "string"
+          },
+          "korespAdresaFax" : {
+            "type" : "string"
+          },
+          "korespAdresaEmail" : {
+            "type" : "string"
+          },
+          "zelSsn" : {
+            "type" : "string"
+          },
+          "zelIdentifikator" : {
+            "type" : "string"
+          },
+          "zelTypIdentifikatora" : {
+            "type" : "string"
+          },
+          "zelNazov" : {
+            "type" : "string"
+          },
+          "zelIdentifikatorFo" : {
+            "type" : "string"
+          },
+          "zelTypIdentifikatoraFo" : {
+            "type" : "string"
+          },
+          "zelPriezvisko" : {
+            "type" : "string"
+          },
+          "zelMeno" : {
+            "type" : "string"
+          },
+          "zelTitulPred" : {
+            "type" : "string"
+          },
+          "zelTitulZa" : {
+            "type" : "string"
+          },
+          "zelUlica" : {
+            "type" : "string"
+          },
+          "zelOrientacneCislo" : {
+            "type" : "string"
+          },
+          "zelSupisneCislo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "zelObec" : {
+            "type" : "string"
+          },
+          "zelPsc" : {
+            "type" : "string"
+          },
+          "zelStat" : {
+            "type" : "string"
+          },
+          "zelTelefon" : {
+            "type" : "string"
+          },
+          "zelFax" : {
+            "type" : "string"
+          },
+          "zelEmail" : {
+            "type" : "string"
+          },
+          "uuid" : {
+            "type" : "string"
+          },
+          "createdDate" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "lastUpdated" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastUpdatedBy" : {
+            "type" : "string"
+          },
+          "pobocka" : {
+            "$ref" : "#/components/schemas/PobockaDTO"
+          },
+          "predchadzajucePriezvisko" : {
+            "type" : "string"
+          },
+          "typVdIvdDochodok" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vdIvdZaciatok" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumVznikDp" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumZanikDp" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dovodZmenyDP" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "datumVznikPV" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "stavSpracovania" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "casSpracovaniaJvp" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumVznikZanikDp" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "zecPomer" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stavAkceptovania" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vystavilTelCislo" : {
+            "type" : "string"
+          },
+          "vystavilEMail" : {
+            "type" : "string"
+          },
+          "zam50ucast" : {
+            "type" : "boolean"
+          },
+          "par7ods2" : {
+            "type" : "boolean"
+          },
+          "obecPolicajt" : {
+            "type" : "boolean"
+          },
+          "idStruktReg" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cisloRegistracieEzu" : {
+            "type" : "string"
+          },
+          "datumPredReg" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "typZamestnancaExt" : {
+            "type" : "string"
+          },
+          "wsRFO" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "wsRFORetVal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "cudzinecFo" : {
+            "type" : "boolean"
+          },
+          "emailFo" : {
+            "type" : "string"
+          },
+          "telefonFo" : {
+            "type" : "string"
+          },
+          "statNarodenia" : {
+            "type" : "string"
+          },
+          "icpv" : {
+            "type" : "string"
+          },
+          "rcDietata" : {
+            "type" : "string"
+          },
+          "menoDietata" : {
+            "type" : "string"
+          },
+          "priezviskoDietata" : {
+            "type" : "string"
+          },
+          "schema" : {
+            "type" : "string"
+          },
+          "datumOznUplatnOop" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumOznUkoncUplatnOop" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "miestoVykonuPrace" : {
+            "type" : "string"
+          },
+          "druhVykonavanejPrace" : {
+            "type" : "string"
+          },
+          "rozsahPracovnehoCasu" : {
+            "type" : "number"
+          },
+          "zam50ucastInt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "par7ods2Int" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "obecPolicajtInt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "cudzinecFoInt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stats" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LightEzuDokumentStatDTO"
+            }
+          },
+          "fos" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "array",
+              "items" : {
+                "$ref" : "#/components/schemas/LightFyzickaOsobaDTO"
+              }
+            }
+          },
+          "foRoles" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "array",
+              "items" : {
+                "$ref" : "#/components/schemas/LightRolaDTO"
+              }
+            }
+          },
+          "roleInterrupts" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "array",
+              "items" : {
+                "$ref" : "#/components/schemas/LightPrerusenieDTO"
+              }
+            }
+          },
+          "roleExclusions" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "array",
+              "items" : {
+                "$ref" : "#/components/schemas/LightVylucenieDTO"
+              }
+            }
+          },
+          "stavAkceptovaniaView" : {
+            "type" : "string"
+          },
+          "casSpracovaniaJvpView" : {
+            "type" : "string"
+          },
+          "stavSpracovaniaView" : {
+            "type" : "string"
+          },
+          "datumZaciatkuMdRdView" : {
+            "type" : "string"
+          },
+          "datumZanikuPoisteniaView" : {
+            "type" : "string"
+          },
+          "pobockaEnumerations" : {
+            "type" : "array",
+            "items" : {
+              "type" : "object"
+            }
+          },
+          "typIdentifikatoraFoKod" : {
+            "type" : "string"
+          },
+          "rodinnyStavViewPdf" : {
+            "type" : "string"
+          },
+          "typDochodkuViewPdf" : {
+            "type" : "string"
+          },
+          "pracovnyPomerView" : {
+            "type" : "string"
+          },
+          "pracovnyPomerViewPdf" : {
+            "type" : "string"
+          },
+          "datumNarodeniaDietataView" : {
+            "type" : "string"
+          },
+          "typZamestnancaKod" : {
+            "type" : "string"
+          },
+          "dpDatumVznikuView" : {
+            "type" : "string"
+          },
+          "datumVznikuPoisteniaView" : {
+            "type" : "string"
+          },
+          "datumZruseniaPrihlaseniaView" : {
+            "type" : "string"
+          },
+          "datumUkonceniaMdRdView" : {
+            "type" : "string"
+          },
+          "dovodPreruseniaView" : {
+            "type" : "string"
+          },
+          "datumVznikuPreruseniaView" : {
+            "type" : "string"
+          },
+          "pvnDatumVznikuView" : {
+            "type" : "string"
+          },
+          "zruseniePrihlasenia" : {
+            "type" : "boolean"
+          },
+          "datumNarodeniaView" : {
+            "type" : "string"
+          },
+          "datumZanikuPreruseniaView" : {
+            "type" : "string"
+          },
+          "npDatumVznikuView" : {
+            "type" : "string"
+          },
+          "datumPrijatiaView" : {
+            "type" : "string"
+          },
+          "datumZaciatkuPodnikaniaView" : {
+            "type" : "string"
+          },
+          "pvnDatumZanikuView" : {
+            "type" : "string"
+          },
+          "datumUkonceniaPodnikaniaView" : {
+            "type" : "string"
+          },
+          "datumUplatneniaZmenyView" : {
+            "type" : "string"
+          },
+          "npDatumZanikuView" : {
+            "type" : "string"
+          },
+          "datumVystaveniaView" : {
+            "type" : "string"
+          },
+          "dpDatumZanikuView" : {
+            "type" : "string"
+          },
+          "typIdentifikatoraFoView" : {
+            "type" : "string"
+          },
+          "dovodZmenyDPViewPdf" : {
+            "type" : "string"
+          },
+          "typVdIvdDochodokView" : {
+            "type" : "string"
+          },
+          "datumOznUplatnOopView" : {
+            "type" : "string"
+          },
+          "formattedCreatedDate" : {
+            "type" : "string"
+          },
+          "datumZaciatkuRdView" : {
+            "type" : "string"
+          },
+          "formattedDatPredReg" : {
+            "type" : "string"
+          },
+          "icpvPrehladDetail" : {
+            "type" : "string"
+          },
+          "dovodZmenyDPView" : {
+            "type" : "string"
+          },
+          "datumUkonceniaMdView" : {
+            "type" : "string"
+          },
+          "typVdIvdDochodokViewPdf" : {
+            "type" : "string"
+          },
+          "datumVznikPVView" : {
+            "type" : "string"
+          },
+          "datumUkonceniaRdView" : {
+            "type" : "string"
+          },
+          "formattedDatumCasPredReg" : {
+            "type" : "string"
+          },
+          "datumOznUkoncUplatnOopView" : {
+            "type" : "string"
+          },
+          "formattedDatumPredReg" : {
+            "type" : "string"
+          },
+          "vdIvdZaciatokView" : {
+            "type" : "string"
+          },
+          "datumZaciatkuMdView" : {
+            "type" : "string"
+          },
+          "typZamestnancaKodView" : {
+            "type" : "string"
+          },
+          "zelTypIdentifikatoraView" : {
+            "type" : "string"
+          },
+          "obdobie" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "kodPobocky" : {
+            "type" : "string"
+          },
+          "cisloUctuAKod" : {
+            "type" : "string"
+          },
+          "npVyskaVzView" : {
+            "type" : "string"
+          },
+          "prerusenie" : {
+            "type" : "boolean"
+          },
+          "rlZamestnanca" : {
+            "type" : "boolean"
+          },
+          "rlSzco" : {
+            "type" : "boolean"
+          },
+          "odhlaska" : {
+            "type" : "boolean"
+          },
+          "zmena" : {
+            "type" : "boolean"
+          },
+          "rlDpo" : {
+            "type" : "boolean"
+          },
+          "rlFoStat" : {
+            "type" : "boolean"
+          },
+          "prihlaska" : {
+            "type" : "boolean"
+          },
+          "npNeplatiOdView" : {
+            "type" : "string"
+          },
+          "dpVyskaVzView" : {
+            "type" : "string"
+          },
+          "dp" : {
+            "type" : "boolean"
+          },
+          "ipNeplatiOdView" : {
+            "type" : "string"
+          },
+          "dohoda" : {
+            "type" : "boolean"
+          },
+          "pvnVyskaVzView" : {
+            "type" : "string"
+          },
+          "pohlavieView" : {
+            "type" : "string"
+          },
+          "typDochodkuView" : {
+            "type" : "string"
+          },
+          "rodinnyStavView" : {
+            "type" : "string"
+          },
+          "icpvDoplnene" : {
+            "type" : "string"
+          },
+          "key" : {
+            "type" : "object"
+          }
+        }
+      },
+      "B2bGenericResponseMesacnyVykazDBDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "$ref" : "#/components/schemas/MesacnyVykazDBDTO"
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "MesacnyVykazDBDTO" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cisloDokumentuEzu" : {
+            "type" : "string"
+          },
+          "datumVyplnenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "typDoc" : {
+            "type" : "string"
+          },
+          "mail" : {
+            "type" : "string"
+          },
+          "fax" : {
+            "type" : "string"
+          },
+          "nazovZamestnavatela" : {
+            "type" : "string"
+          },
+          "nazovZamestnavatelaUn" : {
+            "type" : "string"
+          },
+          "ssn" : {
+            "type" : "string"
+          },
+          "telefon" : {
+            "type" : "string"
+          },
+          "typVykazu" : {
+            "type" : "string"
+          },
+          "formularVyplnil" : {
+            "type" : "string"
+          },
+          "psc" : {
+            "type" : "string"
+          },
+          "orientacneCislo" : {
+            "type" : "string"
+          },
+          "obec" : {
+            "type" : "string"
+          },
+          "ulica" : {
+            "type" : "string"
+          },
+          "supisneCislo" : {
+            "type" : "string"
+          },
+          "stat" : {
+            "type" : "string"
+          },
+          "nazovBanky" : {
+            "type" : "string"
+          },
+          "kodBanky" : {
+            "type" : "string"
+          },
+          "cisloUctu" : {
+            "type" : "string"
+          },
+          "typIdentifikatora" : {
+            "type" : "string"
+          },
+          "identifikator" : {
+            "type" : "string"
+          },
+          "obdobie" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetZamNp" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "npZamestnanec" : {
+            "type" : "number"
+          },
+          "npZamestnavatel" : {
+            "type" : "number"
+          },
+          "pocetZamSp" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "spZamestnanec" : {
+            "type" : "number"
+          },
+          "spZamestnavatel" : {
+            "type" : "number"
+          },
+          "pocetZamIp" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ipZamestnanec" : {
+            "type" : "number"
+          },
+          "ipZamestnavatel" : {
+            "type" : "number"
+          },
+          "pocetZamPvn" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pvnZamestnanec" : {
+            "type" : "number"
+          },
+          "pvnZamestnavatel" : {
+            "type" : "number"
+          },
+          "pocetZamUp" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "upZamestnavatel" : {
+            "type" : "number"
+          },
+          "pocetZamGp" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gpZamestnavatel" : {
+            "type" : "number"
+          },
+          "pocetZamRfs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rfsZamestnavatel" : {
+            "type" : "number"
+          },
+          "pocetZamOsp" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ospZamestnanec" : {
+            "type" : "number"
+          },
+          "pocetZamPsp" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pspZamestnavatel" : {
+            "type" : "number"
+          },
+          "poistneSpolu" : {
+            "type" : "number"
+          },
+          "pocetZamNemocenske" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetDniNemocenske" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetPripadovNemocenske" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "davkyNemocenske" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetZamOsetrovne" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetDniOsetrovne" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetPripadovOsetrovne" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "davkyOsetrovne" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetZamMaterske" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetDniMaterske" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetPripadovMaterske" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "davkyMaterske" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetZamVyrovnavaciaDavka" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetDniVyrovnavaciaDavka" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetPripadovVyrovnavaciaDavka" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "davkyVyrovnavaciaDavka" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "davkyNpSpolu" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "rozdiel" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "uuid" : {
+            "type" : "string"
+          },
+          "createdDate" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "lastUpdated" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastUpdatedBy" : {
+            "type" : "string"
+          },
+          "pobocka" : {
+            "$ref" : "#/components/schemas/PobockaDTO"
+          },
+          "zipKod" : {
+            "type" : "string"
+          },
+          "riadokPrilohyMvList" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RiadokPrilohyMvDBDTO"
+            }
+          },
+          "datumPrijatiaSp" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "denVyplaty" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "foMeno" : {
+            "type" : "string"
+          },
+          "foPriezvisko" : {
+            "type" : "string"
+          },
+          "foTel" : {
+            "type" : "string"
+          },
+          "foMail" : {
+            "type" : "string"
+          },
+          "schema" : {
+            "type" : "string"
+          },
+          "casAkceptovania" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumAkceptovania" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "knrType" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "verifyRegisterDate" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "registerCheckErrors" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "type" : "string",
+                "format" : "byte"
+              }
+            }
+          },
+          "verifyRegisterNumErrors" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "verifyRegisterNumErrorsPrimary" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stats" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LightEzuDokumentStatDTO"
+            }
+          },
+          "upZamestnanec" : {
+            "type" : "number"
+          },
+          "gpZamestnanec" : {
+            "type" : "number"
+          },
+          "rfsZamestnanec" : {
+            "type" : "number"
+          },
+          "typIdentifikatoraView" : {
+            "type" : "string"
+          },
+          "ospZamestnanecView" : {
+            "type" : "number"
+          },
+          "pspZamestnavatelView" : {
+            "type" : "number"
+          },
+          "kodPobocky" : {
+            "type" : "string"
+          },
+          "calculator" : {
+            "type" : "object"
+          },
+          "obdobieView" : {
+            "type" : "string"
+          },
+          "cisloUctuAKod" : {
+            "type" : "string"
+          },
+          "key" : {
+            "type" : "object"
+          }
+        }
+      },
+      "RiadokPrilohyMvDBDTO" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ipNeplatiDB" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ipZec" : {
+            "type" : "number"
+          },
+          "ipZel" : {
+            "type" : "number"
+          },
+          "npZec" : {
+            "type" : "number"
+          },
+          "npZel" : {
+            "type" : "number"
+          },
+          "pocetDeti" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetKalDni" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetDniStrajku" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "poradoveCislo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pvnZec" : {
+            "type" : "number"
+          },
+          "pvnZel" : {
+            "type" : "number"
+          },
+          "rodneCislo" : {
+            "type" : "string"
+          },
+          "rozsahSp" : {
+            "type" : "string"
+          },
+          "spZec" : {
+            "type" : "number"
+          },
+          "spZel" : {
+            "type" : "number"
+          },
+          "upZel" : {
+            "type" : "number"
+          },
+          "vynimkaVz" : {
+            "type" : "string"
+          },
+          "vzNp" : {
+            "type" : "number"
+          },
+          "vzSpIpPvn" : {
+            "type" : "number"
+          },
+          "vzUp" : {
+            "type" : "number"
+          },
+          "vzIp" : {
+            "type" : "number"
+          },
+          "vzPvn" : {
+            "type" : "number"
+          },
+          "vzGp" : {
+            "type" : "number"
+          },
+          "vzRfs" : {
+            "type" : "number"
+          },
+          "gpZl" : {
+            "type" : "number"
+          },
+          "rfsZl" : {
+            "type" : "number"
+          },
+          "typZamestnanca" : {
+            "type" : "string"
+          },
+          "subeh" : {
+            "type" : "string"
+          },
+          "uuid" : {
+            "type" : "string"
+          },
+          "createdDate" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "lastUpdated" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastUpdatedBy" : {
+            "type" : "string"
+          },
+          "vzZecNp" : {
+            "type" : "number"
+          },
+          "vzZecSp" : {
+            "type" : "number"
+          },
+          "vzZecUp" : {
+            "type" : "number"
+          },
+          "vzZecIp" : {
+            "type" : "number"
+          },
+          "vzZecPvn" : {
+            "type" : "number"
+          },
+          "vzZecGp" : {
+            "type" : "number"
+          },
+          "vzZecRfs" : {
+            "type" : "number"
+          },
+          "typRole" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "typRoleExt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pocetDniObdobia" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vylucDobyOd" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "vylucDobyDo" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "vylucDobyTrva" : {
+            "type" : "boolean"
+          },
+          "mv" : {
+            "$ref" : "#/components/schemas/MesacnyVykazDBDTO"
+          },
+          "vzZecOsp" : {
+            "type" : "number"
+          },
+          "ospZec" : {
+            "type" : "number"
+          },
+          "icpv" : {
+            "type" : "string"
+          },
+          "podporaSkrPrac" : {
+            "type" : "number"
+          },
+          "vzPodporaSkrPrac" : {
+            "type" : "number"
+          },
+          "pocetHodin" : {
+            "type" : "number"
+          },
+          "rcName" : {
+            "type" : "string"
+          },
+          "upZec" : {
+            "type" : "number"
+          },
+          "gpZec" : {
+            "type" : "number"
+          },
+          "rfsZec" : {
+            "type" : "number"
+          },
+          "npSubehHidden" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "actualNpNeplati" : {
+            "type" : "boolean"
+          },
+          "actualNpOprava" : {
+            "type" : "boolean"
+          },
+          "actualSpNeplati" : {
+            "type" : "boolean"
+          },
+          "actualSpOprava" : {
+            "type" : "boolean"
+          },
+          "actualIpNeplati" : {
+            "type" : "boolean"
+          },
+          "actualIpOprava" : {
+            "type" : "boolean"
+          },
+          "actualPvnNeplati" : {
+            "type" : "boolean"
+          },
+          "actualPvnOprava" : {
+            "type" : "boolean"
+          },
+          "actualUpNeplati" : {
+            "type" : "boolean"
+          },
+          "actualUpOprava" : {
+            "type" : "boolean"
+          },
+          "actualGpNeplati" : {
+            "type" : "boolean"
+          },
+          "actualGpOprava" : {
+            "type" : "boolean"
+          },
+          "actualRfsNeplati" : {
+            "type" : "boolean"
+          },
+          "actualRfsOprava" : {
+            "type" : "boolean"
+          },
+          "npOprava" : {
+            "type" : "boolean"
+          },
+          "upNeplati" : {
+            "type" : "boolean"
+          },
+          "gpOprava" : {
+            "type" : "boolean"
+          },
+          "upOprava" : {
+            "type" : "boolean"
+          },
+          "gpNeplati" : {
+            "type" : "boolean"
+          },
+          "rfsOprava" : {
+            "type" : "boolean"
+          },
+          "ipOprava" : {
+            "type" : "boolean"
+          },
+          "rfsNeplati" : {
+            "type" : "boolean"
+          },
+          "pvnOprava" : {
+            "type" : "boolean"
+          },
+          "spOprava" : {
+            "type" : "boolean"
+          },
+          "dohoda" : {
+            "type" : "boolean"
+          },
+          "spNeplati" : {
+            "type" : "boolean"
+          },
+          "npNeplati" : {
+            "type" : "boolean"
+          },
+          "pvnNeplati" : {
+            "type" : "boolean"
+          },
+          "ipNeplati" : {
+            "type" : "boolean"
+          },
+          "vzZecOspView" : {
+            "type" : "string"
+          },
+          "ospZecView" : {
+            "type" : "string"
+          },
+          "vylucDobyDoView" : {
+            "type" : "string"
+          },
+          "vylucDobyOdView" : {
+            "type" : "string"
+          },
+          "podporaSkrPracView" : {
+            "type" : "string"
+          },
+          "vzPodporaSkrPracView" : {
+            "type" : "string"
+          },
+          "poradoveCisloView" : {
+            "type" : "string"
+          },
+          "rozsahSpView" : {
+            "type" : "string"
+          },
+          "spippvnSubeh" : {
+            "type" : "boolean"
+          },
+          "plati" : {
+            "type" : "string",
+            "enum" : [ "NP", "SP", "IP", "PVN", "UP", "GP", "RFS" ]
+          },
+          "npSubeh" : {
+            "type" : "boolean"
+          },
+          "oprava" : {
+            "type" : "string",
+            "enum" : [ "NP", "SP", "IP", "PVN", "UP", "GP", "RFS" ]
+          },
+          "neplati" : {
+            "type" : "string",
+            "enum" : [ "NP", "SP", "IP", "PVN", "UP", "GP", "RFS" ]
+          },
+          "subehAno" : {
+            "type" : "string",
+            "enum" : [ "NP", "SPIPPVN" ]
+          },
+          "subehNie" : {
+            "type" : "string",
+            "enum" : [ "NP", "SPIPPVN" ]
+          },
+          "rfsZelRound" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "rfsZel" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "gpZelRound" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "key" : {
+            "type" : "object"
+          }
+        }
+      },
+      "B2bGenericResponseEvidListDochodPoisteniaDBDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "$ref" : "#/components/schemas/EvidListDochodPoisteniaDBDTO"
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "EvidListDochodPoisteniaDBDTO" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lastUpdated" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastUpdatedBy" : {
+            "type" : "string"
+          },
+          "createdDate" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "uuid" : {
+            "type" : "string"
+          },
+          "typELDP" : {
+            "type" : "string"
+          },
+          "stavAkceptovania" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stavSpracovania" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vstupDocSP" : {
+            "$ref" : "#/components/schemas/VstupDocSPDTO"
+          },
+          "gridCardSerialnumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gridPosition" : {
+            "type" : "string"
+          },
+          "cisloDokumentuEzu" : {
+            "type" : "string"
+          },
+          "datumPrijatia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "casPrijatia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumUlozenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "eokZamestnavatel" : {
+            "type" : "string"
+          },
+          "priezvisko" : {
+            "type" : "string"
+          },
+          "meno" : {
+            "type" : "string"
+          },
+          "titul" : {
+            "type" : "string"
+          },
+          "rodnePriezvisko" : {
+            "type" : "string"
+          },
+          "predoslePriezvisko" : {
+            "type" : "string"
+          },
+          "miestoNarodenia" : {
+            "type" : "string"
+          },
+          "datumNarodenia" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "rodneCislo" : {
+            "type" : "string"
+          },
+          "ulica" : {
+            "type" : "string"
+          },
+          "orientacneCislo" : {
+            "type" : "string"
+          },
+          "supisneCislo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "obec" : {
+            "type" : "string"
+          },
+          "psc" : {
+            "type" : "string"
+          },
+          "stat" : {
+            "type" : "string"
+          },
+          "datumVznikuPP" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "datumZanikuPP" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "riadkyEldp" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RiadokEvidListDochodPoisteniaDBDTO"
+            }
+          },
+          "nazovZel" : {
+            "type" : "string"
+          },
+          "identifikaciaTyp" : {
+            "type" : "string"
+          },
+          "identifikacia" : {
+            "type" : "string"
+          },
+          "ulicaZel" : {
+            "type" : "string"
+          },
+          "orientacneCisloZel" : {
+            "type" : "string"
+          },
+          "supisneCisloZel" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "obecZel" : {
+            "type" : "string"
+          },
+          "pscZel" : {
+            "type" : "string"
+          },
+          "pobocka" : {
+            "$ref" : "#/components/schemas/PobockaDTO"
+          },
+          "formularVyplnil" : {
+            "type" : "string"
+          },
+          "datumOdoslania" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "menoKontaktOsoba" : {
+            "type" : "string"
+          },
+          "priezviskoKontaktOsoba" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "telefon" : {
+            "type" : "string"
+          },
+          "datumPrenosu" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "prenos" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "eokSP" : {
+            "type" : "string"
+          },
+          "errorsBlob" : {
+            "$ref" : "#/components/schemas/EvidListDochodPoisteniaDBErrorsBlobDTO"
+          },
+          "warningsBlob" : {
+            "$ref" : "#/components/schemas/EvidListDochodPoisteniaDBErrorsBlobDTO"
+          },
+          "errorsBlobAsByte" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "type" : "string",
+                "format" : "byte"
+              }
+            }
+          },
+          "warningsBlobAsByte" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "type" : "string",
+                "format" : "byte"
+              }
+            }
+          },
+          "ssn" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "type" : "string"
+          },
+          "kontrolaNesuladBlob" : {
+            "$ref" : "#/components/schemas/EvidListDochodPoisteniaDBErrorsBlobDTO"
+          },
+          "kontrolaNesuladBlobAsByte" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "type" : "string",
+                "format" : "byte"
+              }
+            }
+          },
+          "stavEeldpPopis" : {
+            "type" : "string"
+          },
+          "stavEeldpErr" : {
+            "type" : "string"
+          },
+          "datumZanikuPPTrva" : {
+            "type" : "boolean"
+          },
+          "ukoncPopisZel" : {
+            "type" : "string"
+          },
+          "uploadDataSet" : {
+            "uniqueItems" : true,
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EvidListDochodPoisteniaUploadDataDTO"
+            }
+          },
+          "datumSpracovania" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "hromadnaVazbaId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "refCisloDokumentuEzuRiadneho" : {
+            "type" : "string"
+          },
+          "zelStat" : {
+            "type" : "string"
+          },
+          "stavAkceptovaniaView" : {
+            "type" : "string"
+          },
+          "stavSpracovaniaView" : {
+            "type" : "string"
+          },
+          "typIdentifikatoraView" : {
+            "type" : "string"
+          },
+          "formattedDatumPrijatia" : {
+            "type" : "string"
+          },
+          "formattedDatumSpracovania" : {
+            "type" : "string"
+          },
+          "formattedDatumVzniku" : {
+            "type" : "string"
+          },
+          "formattedDatumZaniku" : {
+            "type" : "string"
+          },
+          "formattedDatumOdoslania" : {
+            "type" : "string"
+          },
+          "kodPobocky" : {
+            "type" : "string"
+          },
+          "opravny" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "EvidListDochodPoisteniaDBErrorsBlobDTO" : {
+        "type" : "object",
+        "properties" : {
+          "binaryStream" : {
+            "type" : "object"
+          }
+        }
+      },
+      "EvidListDochodPoisteniaUploadDataDTO" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lastUpdated" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastUpdatedBy" : {
+            "type" : "string"
+          },
+          "createdDate" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "uuid" : {
+            "type" : "string"
+          },
+          "nazov" : {
+            "type" : "string"
+          },
+          "typ" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/EvidListDochodPoisteniaDBErrorsBlobDTO"
+          },
+          "eldp" : {
+            "$ref" : "#/components/schemas/EvidListDochodPoisteniaDBDTO"
+          },
+          "xmlContent" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "type" : "string",
+                "format" : "byte"
+              }
+            }
+          }
+        }
+      },
+      "RiadokEvidListDochodPoisteniaDBDTO" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lastUpdated" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastUpdatedBy" : {
+            "type" : "string"
+          },
+          "createdDate" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "uuid" : {
+            "type" : "string"
+          },
+          "rok" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "znakPoistenia" : {
+            "type" : "string"
+          },
+          "mesiacOd" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "denOd" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "mesiacDo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "denDo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vz" : {
+            "type" : "number"
+          },
+          "vzVylucDob" : {
+            "type" : "number"
+          },
+          "dniVylucDob" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "eldp" : {
+            "$ref" : "#/components/schemas/EvidListDochodPoisteniaDBDTO"
+          },
+          "poradCisloRiadok" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rokOd" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rokDo" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "VstupDocSPDTO" : {
+        "type" : "object",
+        "properties" : {
+          "nazovAPV" : {
+            "type" : "string"
+          },
+          "vstup" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "verziaAPV" : {
+            "type" : "string"
+          },
+          "zhotovitelAPV" : {
+            "type" : "string"
+          },
+          "typVstupu" : {
+            "type" : "string"
+          }
+        }
+      },
+      "B2bGenericResponseListKnrErrItemDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KnrErrItemDTO"
+            }
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "KnrErrItemDTO" : {
+        "type" : "object",
+        "properties" : {
+          "v" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "r" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rc" : {
+            "type" : "string"
+          },
+          "typZec" : {
+            "type" : "string"
+          },
+          "obdobie" : {
+            "type" : "string"
+          },
+          "poskoncenipart1" : {
+            "type" : "string"
+          },
+          "poskoncenipart2" : {
+            "type" : "string"
+          }
+        }
+      },
+      "B2bGenericResponseChybyResponseDTO" : {
+        "required" : [ "info" ],
+        "type" : "object",
+        "properties" : {
+          "responseData" : {
+            "$ref" : "#/components/schemas/ChybyResponseDTO"
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/InfoDTO"
+          }
+        }
+      },
+      "ChybyResponseDTO" : {
+        "type" : "object",
+        "properties" : {
+          "chyby" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "varovania" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

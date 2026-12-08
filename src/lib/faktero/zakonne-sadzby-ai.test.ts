@@ -154,7 +154,8 @@ describe("všetky cesty výsledku AI idú cez bránu sadzieb", () => {
 
   it("precitajDoklad a ocrBlocek bránu naozaj volajú", () => {
     const mail = readFileSync(join(koren, "lib/faktero/mail-prijem.server.ts"), "utf8");
-    expect(mail).toMatch(/zakonneSadzbyZAi\(surove/);
+    // Pred bránou ide oprava dátumov z cudzieho formátu (`datum-dokladu.ts`).
+    expect(mail).toMatch(/zakonneSadzbyZAi\((surove|datumy\.ai)/);
     const blocek = readFileSync(join(koren, "lib/faktero/blocek-ocr.server.ts"), "utf8");
     expect(blocek).toMatch(/zakonneSadzbyZAi\(/);
   });

@@ -214,12 +214,14 @@ export const NAV: NavGroup[] = [
     key: "zamestnanci",
     label: "Zamestnanci",
     icon: IdCard,
-    match: ["/zamestnanci"],
+    match: ["/zamestnanci", "/socialna-poistovna"],
     children: [
       { to: "/zamestnanci", label: "Prehľad zamestnancov" },
       { to: "/zamestnanci/novy", label: "Nový zamestnanec" },
       { to: "/zamestnanci/sablony", label: "Šablóny dokumentov" },
       { to: "/zamestnanci/export", label: "Export dochádzky" },
+      // B2B API Sociálnej poisťovne — saldokonto, registrácie, výkazy, ePN, odosielanie (len SK, LEN_SK).
+      { to: "/socialna-poistovna", label: "Sociálna poisťovňa" },
     ],
   },
   {
@@ -392,6 +394,8 @@ export const ACCOUNT_SETTINGS_LINKS: NavChild[] = [
   { to: "/nastavenia/zalohy", label: "Zálohy dokladov", companyAdminOnly: true },
   { to: "/nastavenia/eshop", label: "E-shop a doprava" },
   { to: "/nastavenia/transeu", label: "Trans.eu" },
+  // OFFLINE token SP a VS zamestnávateľa — server pustí len správcu firmy.
+  { to: "/nastavenia/socialna-poistovna", label: "Sociálna poisťovňa", companyAdminOnly: true },
   { to: "/nastavenia/zabezpecenie", label: "Zabezpečenie účtu" },
   { to: "/nastavenia/prihlasit-appku", label: "Prihlásiť appku v telefóne" },
   { to: "/nastavenia", label: "Nastavenia systému" },
@@ -459,7 +463,7 @@ export type ProductMode = "invoicing" | "logbook" | "both";
   Česku EET zrušili) a eFaktúra ide cez slovenskú Peppol schému — českej firme
   by ani jedno nefungovalo. Ponúkať jej ich by bola pasca: klikla by a narazila.
 */
-const LEN_SK = ["/pokladna", "/efaktura"];
+const LEN_SK = ["/pokladna", "/efaktura", "/socialna-poistovna", "/nastavenia/socialna-poistovna"];
 
 // Agendy, ktoré nemecká firma nedostane — zdieľané s nástenkou, zvončekom a e-mailom.
 export { NIE_PRE_DE, nedostupneAgendy, agendaPreKrajinu } from "@/lib/faktero/agendy-krajiny";
@@ -624,6 +628,8 @@ export const MANUALY: { prefix: string; to: string }[] = [
   { prefix: "/nastavenia/poznamky", to: "/pomoc/doklady" },
   { prefix: "/nastavenia/transeu", to: "/pomoc/prepojenia" },
   { prefix: "/zamestnanci", to: "/pomoc/zamestnanci" },
+  { prefix: "/socialna-poistovna", to: "/pomoc/socialna-poistovna" },
+  { prefix: "/nastavenia/socialna-poistovna", to: "/pomoc/socialna-poistovna" },
   { prefix: "/uctovnictvo/dph", to: "/pomoc/dph" },
   { prefix: "/uctovnictvo/uzavierka", to: "/pomoc/uzavierka" },
   { prefix: "/uctovnictvo/pohoda", to: "/pomoc/pohoda" },

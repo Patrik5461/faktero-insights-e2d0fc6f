@@ -1576,3 +1576,57 @@ describe("zlaté vzorky — balíček konektora (text)", () => {
     await textVzorka("konektor-nastav-ulohu.cmd", nastavenieUlohy());
   });
 });
+
+/* ------------------------------------- partner v Adresári POHODY (8. 12. 2026) */
+
+describe("zlaté vzorky — partner prepojený s Adresárom POHODY (linkToAddress, založenie chýbajúceho)", () => {
+  it("vydaná a prijatá: pred doklad ide založenie partnera podľa IČO (add bez update), adresa dokladu s linkToAddress", async () => {
+    const n = { ...nastavenia, zalozitPartnerov: true };
+    const x = buildPohodaDavkaXml({
+      company: firmaSK,
+      nastavenia: n,
+      invoices: [{ invoice: faktura(), items: [polozka()] }],
+      doklady: [
+        prijataAkoDoklad(prijata()) as any,
+        // Zahraničný dodávateľ bez IČO: založí sa podľa DIČ.
+        prijataAkoDoklad(
+          prijata({ id: "pi-2", supplier_ico: null, supplier_dic: "CZ12345678", supplier_ic_dph: null, supplier_country: "CZ" }),
+        ) as any,
+        // Len názov: nezakladá sa ani neprepája (podľa názvu by vznikali duplicity).
+        prijataAkoDoklad(prijata({ id: "pi-3", supplier_ico: null, supplier_dic: null, supplier_ic_dph: null })) as any,
+      ],
+      pohyby: [],
+    });
+    expect(x.match(/<adb:addressbook /g)?.length).toBe(3);
+    expect(x).toContain("<ftr:ico>35999888</ftr:ico>");
+    expect(x).toContain("<ftr:ico>44111222</ftr:ico>");
+    expect(x).toContain("<ftr:dic>CZ12345678</ftr:dic>");
+    expect(x).not.toContain('<adb:add add="true" update="true">');
+    await vzorka("partner-01-zalozenie-a-vazba", x);
+  });
+
+  it("samozdanenie: partner sa zakladá raz, faktúra aj interné doklady sa naň prepoja", async () => {
+    const x = prijateXml([tuzemske], { ...nastSam, zalozitPartnerov: true }, paliera);
+    expect(x.match(/<adb:addressbook /g)?.length).toBe(1);
+    expect(x.match(/<typ:address linkToAddress="true">/g)?.length).toBe(3);
+    await vzorka("partner-02-samozdanenie", x);
+  });
+
+  it("splátky leasingu: veriteľ sa založí podľa IČO", async () => {
+    const r = xmlSplatokDoPohody({
+      ico: "36123456",
+      krajinaFirmy: "SK",
+      zmluva: { ...leasing, provider_ico: "35704713", provider_city: "Bratislava" },
+      splatky: [s1],
+      zalozitPartnerov: true,
+    });
+    expect(r.xml).toContain("<adb:addressbook ");
+    await vzorka("partner-03-splatky", r.xml);
+  });
+
+  it("bez zapnutia (ručný test, starý súbor) ide len väzba, nič sa nezakladá", () => {
+    const x = buildPohodaInvoiceXml({ company: firmaSK, nastavenia, invoices: [{ invoice: faktura(), items: [polozka()] }] });
+    expect(x).not.toContain("<adb:addressbook");
+    expect(x).toContain('<typ:address linkToAddress="true">');
+  });
+});

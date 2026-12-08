@@ -23,7 +23,7 @@
         <int:classificationVAT><typ:ids>UD</typ:ids></int:classificationVAT>
         <int:classificationKVDPH><typ:ids>A1</typ:ids></int:classificationKVDPH>
         <int:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>Odberateľ a.s.</typ:company>
             <typ:city>Bratislava</typ:city>
             <typ:street>Obchodná 5</typ:street>

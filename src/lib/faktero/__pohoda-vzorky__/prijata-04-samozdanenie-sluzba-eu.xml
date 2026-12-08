@@ -21,7 +21,7 @@
         <inv:classificationVAT><typ:ids>PDsluz</typ:ids></inv:classificationVAT>
         <inv:classificationKVDPH><typ:ids>KN</typ:ids></inv:classificationKVDPH>
         <inv:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>Google Ireland Limited</typ:company>
             <typ:city>Dublin 4</typ:city>
             <typ:street>Gordon House, Barrow Street</typ:street>
@@ -70,6 +70,7 @@
       <int:intDocHeader>
         <int:number><typ:ids>26sam</typ:ids></int:number>
         <int:symVar>5268411923</int:symVar>
+        <int:symPar>5268411923</int:symPar>
         <int:originalDocumentNumber>S5268411923</int:originalDocumentNumber>
         <int:date>2026-10-31</int:date>
         <int:dateTax>2026-10-31</int:dateTax>
@@ -78,7 +79,7 @@
         <int:dateKVDPH>2026-10-31</int:dateKVDPH>
         <int:text>Priznanie DPH z nadobudnutia tovaru a služby, var.sym. 5268411923</int:text>
         <int:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>Google Ireland Limited</typ:company>
             <typ:city>Dublin 4</typ:city>
             <typ:street>Gordon House, Barrow Street</typ:street>
@@ -90,6 +91,7 @@
         <int:accounting><typ:ids>aInt</typ:ids></int:accounting>
         <int:classificationVAT><typ:ids>DDsl§69</typ:ids></int:classificationVAT>
         <int:classificationKVDPH><typ:ids>B1</typ:ids></int:classificationKVDPH>
+        <int:intNote>K prijatej faktúre č. S5268411923 (Google Ireland Limited), VS 5268411923</int:intNote>
       </int:intDocHeader>
       <int:intDocDetail>
         <int:intDocItem>
@@ -128,6 +130,7 @@
       <int:intDocHeader>
         <int:number><typ:ids>26sam</typ:ids></int:number>
         <int:symVar>5268411923</int:symVar>
+        <int:symPar>5268411923</int:symPar>
         <int:originalDocumentNumber>S5268411923</int:originalDocumentNumber>
         <int:date>2026-10-31</int:date>
         <int:dateTax>2026-10-31</int:dateTax>
@@ -136,7 +139,7 @@
         <int:dateKVDPH>2026-10-31</int:dateKVDPH>
         <int:text>Odpočet DPH z nadobudnutia tovaru a služby, var.sym. 5268411923</int:text>
         <int:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>Google Ireland Limited</typ:company>
             <typ:city>Dublin 4</typ:city>
             <typ:street>Gordon House, Barrow Street</typ:street>
@@ -148,6 +151,7 @@
         <int:accounting><typ:ids>bInt</typ:ids></int:accounting>
         <int:classificationVAT><typ:ids>PDsluz</typ:ids></int:classificationVAT>
         <int:classificationKVDPH><typ:ids>B1</typ:ids></int:classificationKVDPH>
+        <int:intNote>K prijatej faktúre č. S5268411923 (Google Ireland Limited), VS 5268411923</int:intNote>
       </int:intDocHeader>
       <int:intDocDetail>
         <int:intDocItem>

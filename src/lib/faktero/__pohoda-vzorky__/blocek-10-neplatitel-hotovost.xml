@@ -19,7 +19,7 @@
         <vch:accounting><typ:ids>1Pv</typ:ids></vch:accounting>
         <vch:classificationVAT><typ:ids>PN</typ:ids></vch:classificationVAT>
         <vch:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>Kaufland Slovenská republika v.o.s.</typ:company>
             <typ:city>Bratislava</typ:city>
             <typ:street>Trnavská cesta 41/A</typ:street>

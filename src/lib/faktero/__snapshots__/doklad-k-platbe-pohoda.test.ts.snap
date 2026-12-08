@@ -23,7 +23,7 @@ exports[`XML 260800002 — interný doklad v Pohode > snímka XML 1`] = `
         <int:classificationVAT><typ:ids>UD</typ:ids></int:classificationVAT>
         <int:classificationKVDPH><typ:ids>A1</typ:ids></int:classificationKVDPH>
         <int:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>SFC, s.r.o.</typ:company>
             <typ:city>Bratislava - mestská časť Nové Mesto</typ:city>
             <typ:street>Račianska 17</typ:street>

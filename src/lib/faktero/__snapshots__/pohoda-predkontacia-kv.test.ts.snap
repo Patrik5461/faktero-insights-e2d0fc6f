@@ -23,7 +23,7 @@ exports[`A) 13721 — bloček kartou do Ostatných záväzkov > snímka XML 1`] 
         <inv:classificationVAT><typ:ids>PD</typ:ids></inv:classificationVAT>
         <inv:classificationKVDPH><typ:ids>B3</typ:ids></inv:classificationKVDPH>
         <inv:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>Slovenský potravinársky priemysel a.s .</typ:company>
             <typ:ico>47793155</typ:ico>
             <typ:icDph>SK2024133650</typ:icDph>
@@ -268,7 +268,7 @@ exports[`B) 11665 — PHM v hotovosti pomerom 50/30/20 % > snímka XML 1`] = `
         <vch:accounting><typ:ids>1PHM</typ:ids></vch:accounting>
         <vch:classificationKVDPH><typ:ids>B3</typ:ids></vch:classificationKVDPH>
         <vch:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>OMV Slovensko, s.r.o.</typ:company>
             <typ:ico>00604381</typ:ico>
             <typ:icDph>SK2020491407</typ:icDph>

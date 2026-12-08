@@ -173,6 +173,32 @@ async function notifikacieZamestnancov(companyId: string): Promise<AppNotificati
 }
 
 /**
+ * Sociálna poisťovňa — token (koniec platnosti, nefunguje), nedoplatok zo
+ * saldokonta a chyby na dokumentoch. Tá istá funkcia ako denný e-mail
+ * (`socpoist/upozornenia.ts`). Firma bez pripojenia (alebo bez aplikovanej
+ * migrácie) nedostane nič.
+ */
+async function notifikacieSocialnejPoistovne(companyId: string): Promise<AppNotification[]> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: p, error } = await (supabaseAdmin as any)
+    .from("sp_pripojenia")
+    .select("company_id, stav, token_koniec, token_plati_do, token_pouzity_at, token_vydany_at, saldo, saldo_at, chyby_pocet")
+    .eq("company_id", companyId)
+    .maybeSingle();
+  if (error || !p) return [];
+  const { upozorneniaSp } = await import("./socpoist/upozornenia");
+  return upozorneniaSp({ ...p, maToken: Boolean(p.token_koniec) }).map((u) => ({
+    key: u.kluc,
+    severity: u.zavaznost,
+    title: u.nadpis,
+    detail: u.text,
+    params: u.params,
+    to: u.to,
+    date: u.datum,
+  }));
+}
+
+/**
  * Lehoty z iných dokladov: splatnosť predpisu, začiatok zrážok pri
  * exekúcii, termín z listu úradu. Kľúč nesie aj dátum — keď sa lehota
  * posunie, zvonček sa ozve znova.
@@ -584,7 +610,7 @@ async function vsetkyNotifikacie(companyId: string, userId: string): Promise<App
     supabaseAdmin.from("companies").select("country").eq("id", companyId).maybeSingle(),
   ]);
   const zoznam = await (async () => {
-    const [signaly, zamestnanci, doklady, ponuky, podpora, komentare, schvalovanie, efaktury, dph, webhooky, efakturyZlyhane, danovyKalendar, efakturyNaSchvalenie] = await Promise.all([
+    const [signaly, zamestnanci, doklady, ponuky, podpora, komentare, schvalovanie, efaktury, dph, webhooky, efakturyZlyhane, danovyKalendar, efakturyNaSchvalenie, socialnaPoistovna, financnaSprava] = await Promise.all([
       zozbierajSignaly(companyId),
       notifikacieZamestnancov(companyId).catch(() => [] as AppNotification[]),
       notifikaciaNespracovanychDokladov(companyId).catch(() => [] as AppNotification[]),
@@ -598,6 +624,11 @@ async function vsetkyNotifikacie(companyId: string, userId: string): Promise<App
       notifikacieZlyhanychEfaktur(companyId).catch(() => [] as AppNotification[]),
       notifikacieDanovehoKalendara(companyId).catch(() => [] as AppNotification[]),
       notifikacieEfakturNaSchvalenie(companyId).catch(() => [] as AppNotification[]),
+      notifikacieSocialnejPoistovne(companyId).catch(() => [] as AppNotification[]),
+      // Zoznamy FS: nezverejnený účet firmy, dlžník, index (fs-zoznamy.server).
+      import("./fs-zoznamy.server")
+        .then(async (m) => m.notifikacieFsFirmy((await import("@/integrations/supabase/client.server")).supabaseAdmin as any, companyId) as Promise<AppNotification[]>)
+        .catch(() => [] as AppNotification[]),
     ]);
     // Rovnaké pravidlo ako `buildNotifications`: pri oznamoch najčerstvejšie hore,
     // inak najstaršie (najdlhšie po termíne).
@@ -615,6 +646,8 @@ async function vsetkyNotifikacie(companyId: string, userId: string): Promise<App
       ...efakturyZlyhane,
       ...danovyKalendar,
       ...efakturyNaSchvalenie,
+      ...socialnaPoistovna,
+      ...financnaSprava,
     ].sort(
       (a, b) => {
         const podlaZavaznosti = PORADIE_ZAVAZNOSTI[a.severity] - PORADIE_ZAVAZNOSTI[b.severity];
@@ -640,7 +673,8 @@ async function vsetkyNotifikacie(companyId: string, userId: string): Promise<App
       agendaPreKrajinu(String(n.to ?? "").split("?")[0]!, krajina) &&
       // Webhooky spravuje len majiteľ, správca a účtovník (rovnako ako RLS denníka doručení).
       // Neodoslanú či zamietnutú eFaktúru hlási zvonček tiež majiteľovi a správcovi.
-      (!/^(webhook_vzdane|efaktura_zlyhala|efaktura_zamietnuta):/.test(n.key) ||
+      // Token Sociálnej poisťovne vymení len správca (Nastavenia → Sociálna poisťovňa).
+      (!/^(webhook_vzdane|efaktura_zlyhala|efaktura_zamietnuta|sp_token_konci|sp_token_vyprsal|sp_token_nefunguje):/.test(n.key) ||
         jeAdminRola(clen?.role)),
   );
   if (clen?.role !== "custom") return preKrajinu;

@@ -115,7 +115,7 @@ export function upravIcDph(v: string | null | undefined): string {
 }
 
 /** Text elementu z jednej položky XML zoznamu FS (bez entít okrem základných). */
-function element(item: string, meno: string): string | null {
+export function element(item: string, meno: string): string | null {
   const m = new RegExp(`<${meno}>([^<]*)</${meno}>`).exec(item);
   if (!m) return null;
   const v = m[1]

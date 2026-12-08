@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Download, Loader2 } from "lucide-react";
+import { AlertTriangle, Download, Loader2, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useZatvorNaEscape } from "@/hooks/useZatvorNaEscape";
@@ -16,6 +16,97 @@ import { useT } from "@/lib/i18n/useT";
 import { zalohaPrijatej } from "@/lib/faktero/uhrady-prijatej";
 import { riadkyPreIds } from "@/lib/faktero/strankovanie";
 import { nastaveniaBanky, type TextPrijemcu } from "@/lib/faktero/export-nastavenia";
+import { fsPartneriFn } from "@/lib/faktero/fs-zoznamy.functions";
+import {
+  kontrolaIbanu,
+  rizikaPartnera,
+  zavaznostRizik,
+  type KontrolaIbanu,
+  type RizikoPartnera,
+} from "@/lib/faktero/fs-zoznamy";
+import { textKontrolyIbanu, textRizika } from "@/components/faktero/FsZoznamy";
+
+type KontrolaFs = { iban: KontrolaIbanu | null; rizika: RizikoPartnera[] };
+
+/**
+ * Zoznamy Finančnej správy k platbám príkazu: účet dodávateľa nezverejnený
+ * (ručenie § 69 ods. 14 ZDPH) a rizikový dodávateľ. Jeden dotaz za celý
+ * príkaz; nič neblokuje — chyba = žiadne upozornenie.
+ */
+function useFsKontrolaPrikazu(
+  companyId: string,
+  platby: { id: string; iban: string }[],
+): Record<string, KontrolaFs> {
+  const [out, setOut] = useState<Record<string, KontrolaFs>>({});
+  const kluc = platby.map((p) => `${p.id}:${p.iban}`).join(",");
+  useEffect(() => {
+    if (!platby.length) {
+      setOut({});
+      return;
+    }
+    let zrusene = false;
+    void (async () => {
+      try {
+        const ids = platby.map((p) => p.id);
+        const riadky = await riadkyPreIds(ids, (kus, od, po) =>
+          supabase
+            .from("purchase_invoices")
+            .select(
+              "id, supplier_name, supplier_ico, supplier_dic, supplier_ic_dph, supplier_zip, supplier_country, delivery_date, issue_date",
+            )
+            .eq("company_id", companyId)
+            .in("id", kus)
+            .order("id")
+            .range(od, po),
+        );
+        const fakt = new Map((riadky as any[]).map((r) => [String(r.id), r]));
+        const kDod = (r: any) =>
+          [r.supplier_ico, r.supplier_dic, r.supplier_ic_dph, r.supplier_name, r.supplier_zip]
+            .map((x) => String(x ?? "").trim())
+            .join("|");
+        const partneri = new Map<string, any>();
+        for (const r of fakt.values())
+          partneri.set(kDod(r), {
+            k: kDod(r),
+            ico: r.supplier_ico,
+            dic: r.supplier_dic,
+            ic_dph: r.supplier_ic_dph,
+            nazov: r.supplier_name,
+            psc: r.supplier_zip,
+            krajina: r.supplier_country,
+          });
+        const v = await fsPartneriFn({
+          data: { company_id: companyId, partneri: [...partneri.values()].slice(0, 1000) },
+        });
+        const info = new Map(v.vysledok.partneri.map((i) => [i.k, i]));
+        const vysledok: Record<string, KontrolaFs> = {};
+        for (const p of platby) {
+          const r = fakt.get(p.id);
+          if (!r) continue;
+          const i = info.get(kDod(r)) ?? null;
+          vysledok[p.id] = {
+            iban: kontrolaIbanu({
+              info: i,
+              vysledok: v.vysledok,
+              iban: p.iban,
+              datum: r.delivery_date ?? r.issue_date,
+              odberatelPlatitel: v.odberatelPlatitel,
+            }),
+            rizika: rizikaPartnera(i, { dodavatel: true, pscPartnera: r.supplier_zip }),
+          };
+        }
+        if (!zrusene) setOut(vysledok);
+      } catch {
+        if (!zrusene) setOut({});
+      }
+    })();
+    return () => {
+      zrusene = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companyId, kluc]);
+  return out;
+}
 
 type Ucet = {
   id: string;
@@ -52,7 +143,7 @@ export function HromadnyPrikaz({
   vynechane?: Preskocena[];
   onClose: () => void;
 }) {
-  const { t } = useT();
+  const { t, jazyk } = useT();
   useZatvorNaEscape(onClose);
   const [ucty, setUcty] = useState<Ucet[] | null>(null);
   const [meno, setMeno] = useState("");
@@ -223,6 +314,17 @@ export function HromadnyPrikaz({
   }, [faktury, uhrady, vynechane]);
   const spolu = platby.reduce((s, p) => s + Math.round(p.suma * 100), 0) / 100;
   const dni = new Set(platby.map((p) => datumUhrady(p, { datum, podlaSplatnosti }))).size;
+  const fs = useFsKontrolaPrikazu(companyId, platby);
+  const fsProblemy = platby
+    .map((p) => {
+      const k = fs[p.id];
+      if (!k) return null;
+      const ucet = k.iban && k.iban.stav !== "ok" ? k.iban : null;
+      if (!ucet && !k.rizika.length) return null;
+      return { p, ucet, rizika: k.rizika, zav: zavaznostRizik(k.rizika) };
+    })
+    .filter((x): x is NonNullable<typeof x> => Boolean(x));
+  const nezverejnene = fsProblemy.filter((x) => x.ucet).length;
 
   function stiahni() {
     const ucet = ucty?.find((u) => u.id === ucetId);
@@ -333,6 +435,46 @@ export function HromadnyPrikaz({
           </div>
         )}
 
+        {fsProblemy.length > 0 && (
+          <div
+            data-fs-prikaz=""
+            className="mt-3 flex min-w-0 gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs"
+          >
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+            <div className="min-w-0">
+              <div className="font-medium">{t("Finančná správa upozorňuje:")}</div>
+              <ul className="mt-1 space-y-1">
+                {fsProblemy.map(({ p, ucet, rizika, zav }) => {
+                  const texty = [
+                    ...(ucet ? [textKontrolyIbanu(ucet, t)] : []),
+                    ...rizika.map((r) => textRizika(r, t, jazyk)),
+                  ].filter(Boolean) as string[];
+                  return (
+                    <li key={p.id} className="flex min-w-0 items-start gap-1.5" title={texty.join("\n")}>
+                      {ucet ? (
+                        <AlertTriangle
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning"
+                          aria-label={t("Účet nie je zverejnený")}
+                        />
+                      ) : null}
+                      {zav ? (
+                        <ShieldAlert
+                          className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${zav === "vysoka" ? "text-destructive" : "text-warning"}`}
+                          aria-label={t("Rizikový partner podľa Finančnej správy")}
+                        />
+                      ) : null}
+                      <span className="min-w-0 break-words">
+                        <span className="font-medium">{p.cisloFaktury}</span> · {p.prijemca} —{" "}
+                        {texty.join(" ")}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </div>
+        )}
+
         {platby.length > 0 && (
           <div className="mt-4 space-y-3 text-sm">
             <label className="block">
@@ -389,7 +531,23 @@ export function HromadnyPrikaz({
           </div>
         )}
 
-        <div className="mt-6 flex justify-end gap-2">
+        {nezverejnene > 0 && (
+          <p data-fs-prikaz-suhrn="" className="mt-4 flex items-start gap-1.5 text-xs text-warning">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              {t(
+                nezverejnene === 1
+                  ? "{n} platba ide na účet, ktorý dodávateľ nezverejnil Finančnej správe — pri jej úhrade ručíte za jeho DPH."
+                  : nezverejnene >= 2 && nezverejnene <= 4
+                    ? "{n} platby idú na účet, ktorý dodávateľ nezverejnil Finančnej správe — pri ich úhrade ručíte za jeho DPH."
+                    : "{n} platieb ide na účet, ktorý dodávateľ nezverejnil Finančnej správe — pri ich úhrade ručíte za jeho DPH.",
+                { n: nezverejnene },
+              )}
+            </span>
+          </p>
+        )}
+
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
           <button
             onClick={onClose}
             className="rounded-md border border-border px-3 py-2 text-sm hover:bg-secondary"

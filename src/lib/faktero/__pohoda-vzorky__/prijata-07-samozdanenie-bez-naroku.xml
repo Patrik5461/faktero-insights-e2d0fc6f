@@ -22,7 +22,7 @@
         <inv:classificationVAT><typ:ids>PDsluz</typ:ids></inv:classificationVAT>
         <inv:classificationKVDPH><typ:ids>KN</typ:ids></inv:classificationKVDPH>
         <inv:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>JD Stav s.r.o.</typ:company>
             <typ:city>Žilina</typ:city>
             <typ:street>Hlavná 12</typ:street>
@@ -73,6 +73,7 @@
       <int:intDocHeader>
         <int:number><typ:ids>26sam</typ:ids></int:number>
         <int:symVar>2610099</int:symVar>
+        <int:symPar>2610099</int:symPar>
         <int:originalDocumentNumber>S2610099</int:originalDocumentNumber>
         <int:date>2026-10-31</int:date>
         <int:dateTax>2026-10-31</int:dateTax>
@@ -81,7 +82,7 @@
         <int:dateKVDPH>2026-10-31</int:dateKVDPH>
         <int:text>Priznanie DPH z nadobudnutia tovaru a služby, var.sym. 2610099</int:text>
         <int:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>JD Stav s.r.o.</typ:company>
             <typ:city>Žilina</typ:city>
             <typ:street>Hlavná 12</typ:street>
@@ -95,6 +96,7 @@
         <int:accounting><typ:ids>aInt</typ:ids></int:accounting>
         <int:classificationVAT><typ:ids>DDsluz</typ:ids></int:classificationVAT>
         <int:classificationKVDPH><typ:ids>B1</typ:ids></int:classificationKVDPH>
+        <int:intNote>K prijatej faktúre č. S2610099 (JD Stav s.r.o.), VS 2610099</int:intNote>
       </int:intDocHeader>
       <int:intDocDetail>
         <int:intDocItem>

@@ -65,6 +65,7 @@
       <int:intDocHeader>
         <int:number><typ:ids>26sam</typ:ids></int:number>
         <int:symVar>77812</int:symVar>
+        <int:symPar>77812</int:symPar>
         <int:originalDocumentNumber>S-INV-77812</int:originalDocumentNumber>
         <int:date>2026-10-31</int:date>
         <int:dateTax>2026-10-31</int:dateTax>
@@ -84,6 +85,7 @@
         <int:accounting><typ:ids>aInt</typ:ids></int:accounting>
         <int:classificationVAT><typ:ids>DDsl§69</typ:ids></int:classificationVAT>
         <int:classificationKVDPH><typ:ids>B1</typ:ids></int:classificationKVDPH>
+        <int:intNote>K prijatej faktúre č. S-INV-77812 (Anthropic, PBC), VS 77812</int:intNote>
       </int:intDocHeader>
       <int:intDocDetail>
         <int:intDocItem>
@@ -125,6 +127,7 @@
       <int:intDocHeader>
         <int:number><typ:ids>26sam</typ:ids></int:number>
         <int:symVar>77812</int:symVar>
+        <int:symPar>77812</int:symPar>
         <int:originalDocumentNumber>S-INV-77812</int:originalDocumentNumber>
         <int:date>2026-10-31</int:date>
         <int:dateTax>2026-10-31</int:dateTax>
@@ -144,6 +147,7 @@
         <int:accounting><typ:ids>bInt</typ:ids></int:accounting>
         <int:classificationVAT><typ:ids>PDsluz</typ:ids></int:classificationVAT>
         <int:classificationKVDPH><typ:ids>B1</typ:ids></int:classificationKVDPH>
+        <int:intNote>K prijatej faktúre č. S-INV-77812 (Anthropic, PBC), VS 77812</int:intNote>
       </int:intDocHeader>
       <int:intDocDetail>
         <int:intDocItem>

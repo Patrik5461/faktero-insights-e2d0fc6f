@@ -103,6 +103,8 @@ const CESTY: [string, Oblast][] = [
   ["/dodavatelia", "kontakty"],
   ["/zakazky", "zakazky"],
   ["/zamestnanci", "zamestnanci"],
+  // Sociálna poisťovňa — databáza stráži oblasť zamestnancov (sp_* tabuľky).
+  ["/socialna-poistovna", "zamestnanci"],
   ["/sklad", "sklad"],
   ["/produkty", "sklad"],
   ["/ceny", "sklad"],

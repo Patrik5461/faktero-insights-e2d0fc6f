@@ -139,7 +139,7 @@
         <inv:contract><typ:ids>Z2026-01</typ:ids></inv:contract>
         <inv:numberOrder>OBJ-55/2026</inv:numberOrder>
         <inv:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>Odberateľ a.s.</typ:company>
             <typ:street>Obchodná 5</typ:street>
             <typ:city>Bratislava</typ:city>
@@ -207,7 +207,7 @@
         <inv:classificationVAT><typ:ids>PD</typ:ids></inv:classificationVAT>
         <inv:classificationKVDPH><typ:ids>B2</typ:ids></inv:classificationKVDPH>
         <inv:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>Dodávateľ s.r.o.</typ:company>
             <typ:city>Žilina</typ:city>
             <typ:street>Priemyselná 3</typ:street>
@@ -271,7 +271,7 @@
         <inv:classificationVAT><typ:ids>PD</typ:ids></inv:classificationVAT>
         <inv:classificationKVDPH><typ:ids>B3</typ:ids></inv:classificationKVDPH>
         <inv:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>Kaufland Slovenská republika v.o.s.</typ:company>
             <typ:city>Bratislava</typ:city>
             <typ:street>Trnavská cesta 41/A</typ:street>

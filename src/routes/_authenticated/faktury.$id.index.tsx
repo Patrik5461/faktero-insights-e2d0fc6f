@@ -21,6 +21,7 @@ import { isAccountingDocument } from "@/lib/faktero/uctovny-doklad";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageBody } from "@/components/faktero/AppShell";
+import { FsRizikaPanel } from "@/components/faktero/FsZoznamy";
 import {
   DocumentDetailHeader,
   MenuAkcia,
@@ -2081,6 +2082,20 @@ function InvoiceDetail() {
             })}
           </div>
         </div>
+      )}
+      {/* Odberateľ v zoznamoch FS (dlžník, index, dôvody na zrušenie registrácie). */}
+      {inv.status !== "cancelled" && !inv.deleted_at && (
+        <FsRizikaPanel
+          partner={{
+            nazov: inv.customer_name,
+            ico: inv.customer_ico,
+            dic: inv.customer_dic,
+            ic_dph: inv.customer_ic_dph,
+            psc: inv.customer_zip,
+            krajina: inv.customer_country,
+          }}
+          className="mb-4"
+        />
       )}
     </>
   );

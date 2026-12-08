@@ -19,7 +19,7 @@
         <inv:text>Potraviny s.r.o. č. O-123 Kancelária a réžia</inv:text>
         <inv:accounting><typ:ids>1Bl</typ:ids></inv:accounting>
         <inv:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>Potraviny s.r.o.</typ:company>
             <typ:ico>31111111</typ:ico>
             <typ:icDph>SK2020000001</typ:icDph>
@@ -118,7 +118,7 @@
         <vch:text>Potraviny s.r.o. č. O-124 Kancelária a réžia</vch:text>
         <vch:accounting><typ:ids>1Bl</typ:ids></vch:accounting>
         <vch:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>Potraviny s.r.o.</typ:company>
             <typ:ico>31111111</typ:ico>
             <typ:icDph>SK2020000001</typ:icDph>

@@ -583,6 +583,28 @@ export const NADPISY_POMOCI: ClanokPomoci[] = [
     ]
   },
   {
+    "cesta": "/pomoc/financna-sprava",
+    "titulok": "Kontrola partnerov vo Finančnej správe",
+    "sekcie": [
+      {
+        "id": "zoznamy",
+        "nadpis": "Ktoré zoznamy Faktero sleduje"
+      },
+      {
+        "id": "ucet-dodavatela",
+        "nadpis": "Účet dodávateľa a ručenie za DPH"
+      },
+      {
+        "id": "rizikovy-partner",
+        "nadpis": "Rizikový partner"
+      },
+      {
+        "id": "vlastna-firma",
+        "nadpis": "Vaša firma v zoznamoch"
+      }
+    ]
+  },
+  {
     "cesta": "/pomoc/financovanie",
     "titulok": "Leasingy a úvery",
     "sekcie": [
@@ -1375,6 +1397,48 @@ export const NADPISY_POMOCI: ClanokPomoci[] = [
       {
         "id": "pohoda",
         "nadpis": "Skladové karty do Pohody"
+      }
+    ]
+  },
+  {
+    "cesta": "/pomoc/socialna-poistovna",
+    "titulok": "Sociálna poisťovňa",
+    "sekcie": [
+      {
+        "id": "co-to-je",
+        "nadpis": "Čo prepojenie robí"
+      },
+      {
+        "id": "pripojenie",
+        "nadpis": "Pripojenie"
+      },
+      {
+        "id": "platnost-tokenu",
+        "nadpis": "Platnosť tokenu"
+      },
+      {
+        "id": "aktualizacia",
+        "nadpis": "Aktualizácia údajov"
+      },
+      {
+        "id": "pristup",
+        "nadpis": "Kto čo smie"
+      },
+      {
+        "id": "co-sa-da-odoslat",
+        "nadpis": "Čo sa dá odoslať"
+      },
+      {
+        "id": "odoslanie",
+        "nadpis": "Ako prebieha odoslanie"
+      },
+      {
+        "id": "sadzby",
+        "nadpis": "Sadzby poistného 2026"
+      },
+      {
+        "id": "lehoty",
+        "nadpis": "Lehoty"
       }
     ]
   },

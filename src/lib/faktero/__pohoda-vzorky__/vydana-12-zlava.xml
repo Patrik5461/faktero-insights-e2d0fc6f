@@ -24,7 +24,7 @@
         <inv:intNote>Interná poznámka</inv:intNote>
         <inv:numberOrder>OBJ-55/2026</inv:numberOrder>
         <inv:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>Odberateľ a.s.</typ:company>
             <typ:street>Obchodná 5</typ:street>
             <typ:city>Bratislava</typ:city>
@@ -95,7 +95,7 @@
         <inv:intNote>Interná poznámka</inv:intNote>
         <inv:numberOrder>OBJ-55/2026</inv:numberOrder>
         <inv:partnerIdentity>
-          <typ:address>
+          <typ:address linkToAddress="true">
             <typ:company>Odberateľ a.s.</typ:company>
             <typ:street>Obchodná 5</typ:street>
             <typ:city>Bratislava</typ:city>

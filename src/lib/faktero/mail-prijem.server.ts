@@ -25,6 +25,7 @@ import {
 import { DRUHY_PRE_AI } from "./ostatne-doklady-citanie.server";
 import { POKYN_POLOH, POKYN_POLOH_KRATKY } from "./polohy-ai";
 import { pokynRozpisuDph } from "./rozpis-dph-vytazeny";
+import { pokynDatumov, opravDatumyVAi, POLIA_DATUMOV_DOKLADU } from "./datum-dokladu";
 
 import { dnesBratislava } from "@/lib/faktero/datum-vystavenia";
 /**
@@ -198,6 +199,7 @@ do "advance_deduction". Kontrola: "vat_amount" = súčet "vat" a "amount_without
 riadkov "vat_breakdown"; "amount_total" = "amount_without_vat" + "vat_amount" (+ "rounding");
 "amount_due" = "amount_total" − "advance_deduction.amount".
 ${pokynRozpisuDph()}
+${pokynDatumov(POLIA_DATUMOV_DOKLADU.map(([k]) => k))}
 Čo na doklade nie je, nechaj null — nič si nevymýšľaj.
 `;
 
@@ -215,6 +217,11 @@ export type KontextCitania = {
    * Pozadie (Nespracované, mail, import) číta vyšším.
    */
   synchronne?: boolean;
+  /**
+   * Deň prijatia / nahratia dokladu (YYYY-MM-DD) — podľa neho sa posudzuje,
+   * či dátum v nejednoznačnom tvare (11/1/2026) dáva zmysel. Predvolene dnes.
+   */
+  prijate?: string | null;
 };
 
 /** Vyšší model na pozadí — keď do 90 s neodpovie, číta bežný model. */
@@ -234,7 +241,14 @@ export async function precitajDoklad(
     každý výsledok čítania, AI aj XML, ide ďalej len so zákonnými sadzbami.
   */
   const { zakonneSadzbyZAi } = await import("./zakonne-sadzby-ai");
-  const { ai, zmeny } = zakonneSadzbyZAi(surove, { krajina: await krajinaFirmyCitania(kontext?.firma) });
+  /*
+    Dátumy v cudzom formáte (Timotea 8. 12.: GoDaddy „11/1/2026“ = 1. 11.,
+    uložené ako 11. 1.) — z doslovného textu a krajiny dodávateľa
+    (`datum-dokladu.ts`). Musí ísť pred bránou sadzieb: tá berie sadzby podľa dňa.
+  */
+  const datumy = opravDatumyVAi(surove, { prijate: kontext?.prijate || dnesBratislava() });
+  if (datumy.zmeny.length) console.warn("[mail-prijem] dátumy podľa formátu dodávateľa:", datumy.zmeny.join("; "));
+  const { ai, zmeny } = zakonneSadzbyZAi(datumy.ai, { krajina: await krajinaFirmyCitania(kontext?.firma) });
   if (zmeny.length) console.warn("[mail-prijem] sadzby DPH mimo zákonných:", zmeny.join("; "));
   return ai;
 }

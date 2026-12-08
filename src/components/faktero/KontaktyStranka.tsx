@@ -1,7 +1,7 @@
 import { JAZYKY_DOKLADU, predvolenyJazykFirmy } from "@/lib/faktero/faktura-jazyk";
 import { useKrajinaDane } from "@/lib/faktero/krajina-firmy";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
@@ -32,6 +32,14 @@ import { KlikatelnyRiadok } from "@/components/faktero/KlikatelnyRiadok";
 import { useKlikNaRiadok } from "@/hooks/useKlikNaRiadok";
 import { cn } from "@/lib/utils";
 import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
+import {
+  FsIndexStitok,
+  FsRizikaPanel,
+  FsRizikoIkona,
+  zabudniFsPartnerov,
+} from "@/components/faktero/FsZoznamy";
+import { fsPartneriFn } from "@/lib/faktero/fs-zoznamy.functions";
+import { rizikaPartnera, zavaznostRizik } from "@/lib/faktero/fs-zoznamy";
 
 /** Fyzická osoba nemá IČO ani daňové čísla — formulár sa jej prispôsobí. */
 function jeFyzicka(c: { typ?: string | null }): boolean {
@@ -144,10 +152,22 @@ export function KontaktyStranka({
     odberatel: rola === "odberatel",
     dodavatel: rola === "dodavatel",
   };
+  // Filter podľa zoznamov FS (index spoľahlivosti, rizikoví) — pozri useFsFilterKontaktov.
+  const [fsFilter, setFsFilter] = useState<FsFilter>("");
+  const fs = useFsFilterKontaktov(rola, fsFilter);
   const list = usePagedList({
     resource: "customers",
     searchColumns: ["name", "ico", "email"],
     equals: { [rola]: true },
+    upravDotaz: (q: any) => {
+      if (!fsFilter) return q;
+      // Kým sa filter nezistí (alebo zlyhal), zoznam neukazuje nič — nie všetkých.
+      if (!fs.podmienka) return q.in("id", ["00000000-0000-0000-0000-000000000000"]);
+      const { ids, negovat } = fs.podmienka;
+      if (negovat) return ids.length ? q.not("id", "in", `(${ids.join(",")})`) : q;
+      return q.in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+    },
+    filterKey: `fs:${fsFilter}:${fs.kluc}`,
   });
   const [editing, setEditing] = useState<Customer | null>(null);
   const klik = useKlikNaRiadok();
@@ -234,6 +254,9 @@ export function KontaktyStranka({
     }
     toast.success(t("Uložené"));
     setEditing(null);
+    // Zmenené IČO/názov — údaje zo zoznamov FS sa načítajú nanovo.
+    zabudniFsPartnerov();
+    fs.obnov();
     list.reload();
   }
 
@@ -342,10 +365,34 @@ export function KontaktyStranka({
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm sm:w-72"
           />
           <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+            <select
+              aria-label={t("Index daňovej spoľahlivosti")}
+              title={t("Podľa zoznamov Finančnej správy")}
+              value={fsFilter}
+              onChange={(e) => setFsFilter(e.target.value as FsFilter)}
+              className="rounded-md border border-input bg-background px-2 py-1.5 text-sm"
+            >
+              <option value="">{t("Všetky indexy")}</option>
+              <option value="riziko">{t("Rizikoví podľa FS")}</option>
+              <option value="menej">{t("Menej spoľahliví")}</option>
+              <option value="spolahlivy">{t("Spoľahliví a vysoko spoľahliví")}</option>
+              <option value="ziadny">{t("Bez indexu")}</option>
+            </select>
             <DeletedToggle value={list.showDeleted} onChange={list.setShowDeleted} />
             <PageSizeSelect value={list.pageSize} onChange={list.setPageSize} />
           </div>
         </div>
+        {fsFilter && fs.stav !== "ok" && (
+          <p className="mb-3 text-xs text-muted-foreground" data-fs-filter-stav={fs.stav}>
+            {fs.stav === "nacitavam"
+              ? t("Overujem kontakty v zoznamoch Finančnej správy…")
+              : fs.stav === "vela"
+                ? t("Filter podľa Finančnej správy zvládne najviac {n} nájdených kontaktov — spresnite hľadanie.", { n: FS_STROP })
+                : fs.stav === "nenacitane"
+                  ? t("Zoznamy Finančnej správy ešte nie sú načítané.")
+                  : t("Zoznamy Finančnej správy sa nepodarilo načítať.")}
+          </p>
+        )}
         <BulkBar
           onHardDelete={() => setBulkHardDelete(true)}
           count={list.selectedIds.length}
@@ -380,20 +427,21 @@ export function KontaktyStranka({
                   <th className="p-3">{t("IČO")}</th>
                   <th className="p-3">{t("DIČ")}</th>
                   <th className="p-3">{t("Email")}</th>
+                  <th className="p-3" title={t("Index daňovej spoľahlivosti (Finančná správa)")}>{t("Index FS")}</th>
                   <th className="p-3"><span className="sr-only">{t("Akcie")}</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {list.loading && (
                   <tr>
-                    <td colSpan={6} className="p-0">
+                    <td colSpan={7} className="p-0">
                       <NacitavanieStav />
                     </td>
                   </tr>
                 )}
                 {!list.loading && list.rows.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="p-0">
+                    <td colSpan={7} className="p-0">
                       <EmptyState
                         icon={Users}
                         title={list.showDeleted ? T.ziadniVymazani : T.ziadni}
@@ -428,6 +476,7 @@ export function KontaktyStranka({
                       >
                         {c.name}
                       </button>
+                      <FsRizikoIkona partner={fsPartner(c)} dodavatel={Boolean(c.dodavatel)} className="ml-1.5" />
                       {/* Kopírovanie vedľa odkazu, nie v ňom (FAK-677). */}
                       <TlacidloKopirovat hodnota={c.name} popis={t("Názov")} className="-my-1" />
                       {jeFyzicka(c) && (
@@ -450,6 +499,9 @@ export function KontaktyStranka({
                       <Kopirovatelne hodnota={c.email} popis={t("E-mail")} className="-my-1">
                         {c.email ?? "—"}
                       </Kopirovatelne>
+                    </td>
+                    <td className="whitespace-nowrap p-3">
+                      {!jeFyzicka(c) && <FsIndexStitok partner={fsPartner(c)} />}
                     </td>
                     <td className="whitespace-nowrap p-3 text-right">{akcie(c)}</td>
                   </KlikatelnyRiadok>
@@ -508,6 +560,7 @@ export function KontaktyStranka({
                       {c.name}
                     </span>
                   )}
+                  <FsRizikoIkona partner={fsPartner(c)} dodavatel={Boolean(c.dodavatel)} className="ml-1.5" />
                   <TlacidloKopirovat hodnota={c.name} popis={t("Názov")} className="-my-1" />
                   {jeFyzicka(c) && (
                     <span className="ml-2 inline-block whitespace-nowrap rounded-sm bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
@@ -531,6 +584,7 @@ export function KontaktyStranka({
                       </Kopirovatelne>
                     )}
                   </div>
+                  {!jeFyzicka(c) && <FsIndexStitok partner={fsPartner(c)} className="mt-1" />}
                 </div>
                 <div className="flex shrink-0 items-center">{akcie(c)}</div>
               </li>
@@ -580,6 +634,129 @@ export function KontaktyStranka({
       />
     </>
   );
+}
+
+/** Kontakt → partner pre kontrolu v zoznamoch FS. */
+function fsPartner(c: {
+  name?: string | null;
+  ico?: string | null;
+  dic?: string | null;
+  ic_dph?: string | null;
+  zip?: string | null;
+  country?: string | null;
+}) {
+  return {
+    nazov: c.name ?? null,
+    ico: c.ico ?? null,
+    dic: c.dic ?? null,
+    ic_dph: c.ic_dph ?? null,
+    psc: c.zip ?? null,
+    krajina: c.country ?? null,
+  };
+}
+
+type FsFilter = "" | "riziko" | "menej" | "spolahlivy" | "ziadny";
+
+/** Najviac toľko ID ide do podmienky dotazu (dĺžka adresy PostgREST). */
+const FS_STROP = 300;
+
+/**
+ * Filter adresára podľa zoznamov FS. Údaje FS nie sú v tabuľke `customers`,
+ * takže stránkovanie v databáze ich nevidí: načítajú sa všetky kontakty roly
+ * (po tisícke — strop PostgREST), jedným hromadným dotazom `fsPartneriFn` sa
+ * zistí, ktoré filtru vyhovujú, a do dotazu zoznamu ide `id in (…)` — alebo
+ * `not in` zvyšku, keď je ho menej. Stránkovanie, hľadanie aj výber potom
+ * fungujú ako bez filtra.
+ */
+function useFsFilterKontaktov(rola: Rola, filter: FsFilter) {
+  const [stav, setStav] = useState<"ok" | "nacitavam" | "vela" | "nenacitane" | "chyba">("ok");
+  const [podmienka, setPodmienka] = useState<{ ids: string[]; negovat: boolean } | null>(null);
+  const [nonce, setNonce] = useState(0);
+  useEffect(() => {
+    if (!filter) {
+      setPodmienka(null);
+      setStav("ok");
+      return;
+    }
+    const cid = getActiveCompanyId();
+    if (!cid) return;
+    let zrusene = false;
+    setStav("nacitavam");
+    (async () => {
+      const kontakty: any[] = [];
+      for (let od = 0; od < 20000; od += 1000) {
+        const { data, error } = await supabase
+          .from("customers")
+          .select("id, name, ico, dic, ic_dph, zip, country, typ, dodavatel")
+          .eq("company_id", cid)
+          .eq(rola, true)
+          .is("deleted_at", null)
+          .order("id")
+          .range(od, od + 999);
+        if (error) throw error;
+        kontakty.push(...(data ?? []));
+        if ((data ?? []).length < 1000) break;
+      }
+      const info = new Map<string, any>();
+      let zoznamy: any = {};
+      for (let i = 0; i < kontakty.length; i += 1000) {
+        const r = await fsPartneriFn({
+          data: {
+            company_id: cid,
+            partneri: kontakty.slice(i, i + 1000).map((c) => ({ k: c.id, ...fsPartner(c) })),
+          },
+        });
+        zoznamy = r.vysledok.zoznamy;
+        for (const p of r.vysledok.partneri) info.set(p.k, p);
+      }
+      if (zrusene) return;
+      if (!zoznamy?.ds_iz_ran?.aktivny) {
+        setStav("nenacitane");
+        setPodmienka({ ids: [], negovat: false });
+        return;
+      }
+      const vyhovuje = (c: any) => {
+        const i = info.get(c.id) ?? null;
+        const ids = i?.ids ?? null;
+        switch (filter) {
+          case "riziko":
+            return Boolean(
+              zavaznostRizik(rizikaPartnera(i, { dodavatel: Boolean(c.dodavatel), pscPartnera: c.zip })),
+            );
+          case "menej":
+            return ids === "menej" || ids === "nespolahlivy";
+          case "spolahlivy":
+            return ids === "spolahlivy" || ids === "vysoko";
+          case "ziadny":
+            return !ids;
+        }
+        return true;
+      };
+      const ano = kontakty.filter(vyhovuje).map((c) => c.id as string);
+      const nie = kontakty.filter((c) => !vyhovuje(c)).map((c) => c.id as string);
+      const negovat = nie.length < ano.length;
+      const ids = negovat ? nie : ano;
+      if (ids.length > FS_STROP) {
+        setStav("vela");
+        setPodmienka({ ids: ano.slice(0, FS_STROP), negovat: false });
+        return;
+      }
+      setPodmienka({ ids, negovat });
+      setStav("ok");
+    })().catch(() => {
+      if (zrusene) return;
+      setStav("chyba");
+      setPodmienka(null);
+    });
+    return () => {
+      zrusene = true;
+    };
+  }, [filter, rola, nonce]);
+  const kluc = useMemo(
+    () => (podmienka ? `${podmienka.negovat ? "-" : "+"}${podmienka.ids.join(",")}:${nonce}` : "x"),
+    [podmienka, nonce],
+  );
+  return { stav, podmienka, kluc, obnov: () => setNonce((n) => n + 1) };
 }
 
 function CustomerDialog({
@@ -663,7 +840,18 @@ function CustomerDialog({
         className="w-full max-w-2xl rounded-2xl border border-border bg-card p-5 shadow-[var(--w-tien-okno)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="text-lg font-semibold">{tr(c.id ? TEXTY[rola].upravit : TEXTY[rola].novy)}</h2>
+        <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
+          {tr(c.id ? TEXTY[rola].upravit : TEXTY[rola].novy)}
+          {initial.id && !jeFyzicka(initial) && <FsIndexStitok partner={fsPartner(initial)} />}
+        </h2>
+        {/* Uložené údaje, nie rozpísané — dotaz na FS sa nemá púšťať pri každom písmene. */}
+        {initial.id && (
+          <FsRizikaPanel
+            partner={fsPartner(initial)}
+            dodavatel={Boolean(initial.dodavatel)}
+            className="mt-3"
+          />
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();

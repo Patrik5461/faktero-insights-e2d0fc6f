@@ -51,9 +51,10 @@ POVINNÉ PRAVIDLÁ:
 - "unit_price" a "total_price" ber BEZ DPH, keď doklad uvádza cenu bez DPH aj s DPH
 - "currency" je kód meny (ISO 4217: EUR, CZK, USD, PLN…), v ktorej sú ceny položiek — LEN podľa symbolu (€, Kč, $), kódu alebo slova meny napísaného na doklade; nič neprepočítavaj. Menu NEODHADUJ podľa krajiny, adresy ani jazyka dodávateľa — keď na doklade nie je napísaná, daj null
 - "delivery_date" je dátum dodania alebo vystavenia dodacieho listu vo formáte RRRR-MM-DD, inak null
+- "delivery_date_text" je ten istý dátum DOSLOVNE tak, ako je vytlačený na doklade (napr. "11/1/2026"), "date_format" odhad, ako dodávateľ píše dátumy ("MDY" mesiac/deň/rok — USA, "DMY" deň/mesiac/rok — Európa, "YMD", "text"), a "supplier_country" kód štátu dodávateľa podľa jeho adresy alebo IČ DPH, inak null. Dodávateľ z USA píše 11/1/2026 = 1. novembra. Dátum tlače z hlavičky či pätičky prehliadača nie je dátum dokladu.
 
 FORMÁT ODPOVEDE - VÝHRADNE JSON objekt, žiadny iný text:
-{"supplier":"názov dodávateľa alebo null","delivery_number":"číslo alebo null","currency":"EUR/CZK/… alebo null","delivery_date":"RRRR-MM-DD alebo null","items":[{"name":"presný názov","code":"kód alebo null","quantity":číslo,"unit":"ks/kg/m/l/bal","unit_price":číslo alebo null,"total_price":číslo alebo null}]}`;
+{"supplier":"názov dodávateľa alebo null","delivery_number":"číslo alebo null","currency":"EUR/CZK/… alebo null","delivery_date":"RRRR-MM-DD alebo null","delivery_date_text":"text alebo null","date_format":"MDY/DMY/YMD/text alebo null","supplier_country":"kód alebo null","items":[{"name":"presný názov","code":"kód alebo null","quantity":číslo,"unit":"ks/kg/m/l/bal","unit_price":číslo alebo null,"total_price":číslo alebo null}]}`;
 
     const { aiVision } = await import("@/lib/faktero/ai.server");
     const content = await aiVision(base64, mt, prompt, {
@@ -133,7 +134,18 @@ FORMÁT ODPOVEDE - VÝHRADNE JSON objekt, žiadny iný text:
       // Mena na doklade nie je (alebo sa nedala rozoznať) — formulár sa musí
       // opýtať, nie potichu predvyplniť menu firmy (Patrik, 8. 12. 2026).
       currency_missing: !normalizujMenu(parsed && !Array.isArray(parsed) ? parsed.currency : null),
-      delivery_date: platnyDatum(parsed && !Array.isArray(parsed) ? parsed.delivery_date : null),
+      /*
+        Dátum v cudzom formáte (dodací list z USA „11/1/2026“ = 1. 11.) — z
+        doslovného textu a krajiny dodávateľa (`datum-dokladu.ts`).
+      */
+      delivery_date: platnyDatum(
+        parsed && !Array.isArray(parsed)
+          ? (await import("@/lib/faktero/datum-dokladu")).opravDatumyVAi(parsed, {
+              prijate: new Date().toISOString().slice(0, 10),
+              polia: [["delivery_date", true]],
+            }).ai.delivery_date
+          : null,
+      ),
     };
     const { error: updErr } = await supabaseAdmin
       .from("delivery_parse_jobs")
