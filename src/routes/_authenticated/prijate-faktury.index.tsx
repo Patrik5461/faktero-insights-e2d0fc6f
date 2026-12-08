@@ -123,6 +123,8 @@ import { NahladDokladuOkno, TlacidloNahladu, useNahladOkna } from "@/components/
 import { SkontrolovaneHromadne } from "@/components/faktero/SkontrolovaneHromadne";
 import { vybraneNaKontrolu } from "@/lib/faktero/hromadne-skontrolovane";
 import { FsIkonaDodavatela } from "@/components/faktero/FsKontrolaDodavatela";
+import { usePoExporte } from "@/hooks/usePoExporte";
+import { PoExportePas, StitokPoExporte } from "@/components/faktero/PoExporte";
 export const Route = createFileRoute("/_authenticated/prijate-faktury/")({
   head: ({ match }) => ({
     meta: [
@@ -262,7 +264,9 @@ function PurchaseInvoicesPage() {
   // Naposledy otvorená faktúra — zvýraznený riadok po návrate z detailu.
   const posledny = usePoslednyOtvoreny("prijate-faktury");
   const klik = useKlikNaRiadok();
-  const [rowsVsetky, setRows] = useState<any[]>([]);
+  // Práve exportované do Pohody ostávajú v zozname, kým ich používateľ neprejde.
+  const poExp = usePoExporte("prijata");
+  const [rowsNacitane, setRows] = useState<any[]>([]);
   // Filtre sú v adrese; hľadanie toolbaru je hľadanie podľa dodávateľa.
   // Predvolené zoradenie = poradie z dotazu (vystavenie zostupne) — šípka pri „Vystavená“.
   const lf = useListFilters({
@@ -294,6 +298,12 @@ function PurchaseInvoicesPage() {
       aktivna: r.status !== "draft" && r.status !== "cancelled" && !r.deleted_at,
     });
   // Filter „Platba“ je v adrese ako ostatné; počíta sa v prehliadači z väzieb a návrhov.
+  // „Skryť skontrolované“ ich z filtra Neexportované odstráni hneď, bez načítania.
+  const rowsVsetky = useMemo(
+    () => rowsNacitane.filter((r: any) => poExp.ostava(r, lf.filter("export"))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rowsNacitane, poExp.stav, lf.filter("export")],
+  );
   const lfPlatba = lf.filter("platba") as
     | ""
     | StavPlatby;
@@ -529,6 +539,9 @@ function PurchaseInvoicesPage() {
   }
 
   function toggle(id: string) {
+    // Práve exportovanú znova vybrať nejde — v Pohode by bola dvakrát.
+    const r = rows.find((x: any) => x.id === id);
+    if (r && poExp.zamknuty(r)) return;
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -537,8 +550,9 @@ function PurchaseInvoicesPage() {
     });
   }
   function toggleAll() {
-    if (selected.size === rows.length) setSelected(new Set());
-    else setSelected(new Set(rows.map((r) => r.id)));
+    const moznost = rows.filter((r: any) => !poExp.zamknuty(r));
+    if (selected.size && selected.size >= moznost.length) setSelected(new Set());
+    else setSelected(new Set(moznost.map((r) => r.id)));
   }
 
   async function runBulkZip() {
@@ -689,7 +703,13 @@ function PurchaseInvoicesPage() {
     }
     if (program.inyProgram) {
       if (textBlokuEf) toast.info(textBlokuEf);
-      if (await program.spusti("prijata", idsBezBlokuEf())) await load();
+      const odoslane = idsBezBlokuEf();
+      const predtym = new Map(rows.filter((r: any) => selected.has(r.id)).map((r: any) => [r.id as string, r.exported_at ?? null]));
+      if (await program.spusti("prijata", odoslane)) {
+        await poExp.zaznamenaj(odoslane, predtym);
+        setSelected(new Set());
+        await load();
+      }
       return;
     }
     setVolbyExportu(true);
@@ -698,13 +718,16 @@ function PurchaseInvoicesPage() {
     const cid = getActiveCompanyId();
     if (!cid || !selected.size) return;
     setHromadneBusy(true);
+    // Stav odovzdania pred exportom — po ňom sa zistí, čo sa naozaj označilo.
+    const odoslane = idsBezBlokuEf();
+    const predtym = new Map(rows.filter((r: any) => selected.has(r.id)).map((r: any) => [r.id as string, r.exported_at ?? null]));
     try {
       const r = await exportSPotvrdenim(
         (potvrdene) =>
           exportujXml({
             data: {
               company_id: cid,
-              ids: idsBezBlokuEf(),
+              ids: odoslane,
               oznacit: v.oznacit,
               datum_zauctovania: v.datumZauctovania,
               aj_odovzdane: v.ajOdovzdane,
@@ -739,6 +762,8 @@ function PurchaseInvoicesPage() {
               : "") +
             (v.oznacit ? t(", označené ako odovzdané") : ""),
         );
+      if (v.oznacit) await poExp.zaznamenaj(odoslane, predtym);
+      setSelected(new Set());
       await load();
     } catch (e: any) {
       toast.error(e?.message ?? t("Nepodarilo sa"));
@@ -897,7 +922,11 @@ function PurchaseInvoicesPage() {
       else if (status) q = q.eq("status", status);
       if (obdobieOd || obdobieDo) q = filtrujObdobie(q, podla, obdobieOd || null, obdobieDo || null);
       if (exportovane === "ano") q = q.not("exported_at", "is", null);
-      if (exportovane === "nie") q = q.is("exported_at", null).neq("status", "cancelled");
+      if (exportovane === "nie") {
+        // Aj práve exportované — ostávajú, kým ich používateľ neprejde (po-exporte.ts).
+        const sPoExporte = poExp.orNeexportovanych();
+        q = (sPoExporte ? q.or(sPoExporte) : q.is("exported_at", null)).neq("status", "cancelled");
+      }
       // Číslo/VS, dodávateľ, IČO/DIČ/IČ DPH, IBAN aj suma (Patrik 22. 11.) — samostatné
       // `.or()`, PostgREST ho s ostatnými podmienkami (aj iným `.or()`) spojí cez AND.
       const orQ = orHladania("prijate", supplier);
@@ -999,7 +1028,8 @@ function PurchaseInvoicesPage() {
   }
   useEffect(() => {
     load();
-  }, [status, obdobieOd, obdobieDo, supplier, podla, exportovane, zauctFiltra, uhradaFiltra, stavFiltra, stitokFiltra, typFiltra]);
+    // `poExp.nacitane` — po obnovení stránky sa práve exportované dotiahnu do filtra Neexportované.
+  }, [status, obdobieOd, obdobieDo, supplier, podla, exportovane, zauctFiltra, uhradaFiltra, stavFiltra, stitokFiltra, typFiltra, poExp.nacitane && exportovane === "nie"]);
 
   useEffect(() => {
     const cid = getActiveCompanyId();
@@ -1177,6 +1207,7 @@ function PurchaseInvoicesPage() {
       <PageBody>
         <UpozornenieNespracovane />
         <PrijemMailom />
+        <PoExportePas po={poExp} />
         <div className="grid gap-4 md:grid-cols-4">
           <StatCard label={t("Počet faktúr")} value={String(totals.count)} />
           <StatCard label={t("Celková suma")} value={<SuctyPoMenach sucty={totals.total} />} />
@@ -1403,12 +1434,13 @@ function PurchaseInvoicesPage() {
                 navigate({ to: "/prijate-faktury/$id", params: { id: r.id } });
               }}
               vybrane={selected.has(r.id)}
-              onVyber={() => toggle(r.id)}
+              onVyber={poExp.zamknuty(r) ? undefined : () => toggle(r.id)}
               vyberPopis={t("Vybrať riadok")}
               title={
                 <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                   {r.invoice_number || <span className="text-muted-foreground">{t("bez čísla")}</span>}
                   <OdovzdaneIkona kedy={r.exported_at} doklad={r} />
+                  <StitokPoExporte po={poExp} id={r.id} />
                   {duplicity.has(r.id) && (
                     <StavOdznak ton="pozor" maly
                       title={t("Rovnaká faktúra (číslo aj dodávateľ) je v zozname viackrát — skontrolujte, či nejde o duplicitu.")}>
@@ -1475,7 +1507,7 @@ function PurchaseInvoicesPage() {
                   <input
                     type="checkbox"
                     aria-label={t("Vybrať všetko")}
-                    checked={rows.length > 0 && selected.size === rows.length}
+                    checked={rows.length > 0 && selected.size > 0 && selected.size >= rows.filter((r: any) => !poExp.zamknuty(r)).length}
                     onChange={toggleAll}
                   />
                   <span className="sr-only">{t("Výber")}</span>
@@ -1555,6 +1587,8 @@ function PurchaseInvoicesPage() {
                       aria-label={t("Vybrať riadok")}
                       checked={selected.has(r.id)}
                       onChange={() => toggle(r.id)}
+                      disabled={poExp.zamknuty(r)}
+                      title={poExp.zamknuty(r) ? t("Práve exportované — znova exportovať sa nedá") : undefined}
                     />
                   </td>
                   <td data-stlpec-ikona className="w-8 px-1 py-3 text-center">{ikonaPlatby(r)}</td>
@@ -1563,6 +1597,7 @@ function PurchaseInvoicesPage() {
                     <span className="ml-1.5 inline-flex align-middle">
                       <OdovzdaneIkona kedy={r.exported_at} doklad={r} />
                     </span>
+                    <StitokPoExporte po={poExp} id={r.id} className="ml-1.5" />
                     {r.file_path && (
                       <TlacidloNahladu popis={r.invoice_number || t("bez čísla")} onClick={() => okno.otvor(r.id)} className="ml-1 align-middle" />
                     )}

@@ -10,7 +10,11 @@ import { useT } from "@/lib/i18n/useT";
 import { zhodaHladania } from "@/lib/faktero/hladanie-zoznamu";
 import { mnozne, CAKAJUCE_BLOCKY } from "@/lib/faktero/mnozne";
 import { VolbyExportuOkno, type VolbyExportu } from "@/components/faktero/VolbyExportuOkno";
+import { usePoExporte } from "@/hooks/usePoExporte";
+import { PoExportePas, StitokPoExporte } from "@/components/faktero/PoExporte";
 import { OdovzdaneIkona } from "@/components/faktero/OdovzdaneIkona";
+import { OverenieFsIkona, useOverenieFsZoznamu } from "@/components/faktero/OverenieFs";
+import { filterOvereniaFs, skupinaFiltra, stavOverenia, uidZQr } from "@/lib/faktero/overenie-fs";
 import { VyuctovanieZVyberu } from "@/components/faktero/VyuctovanieZVyberu";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -296,10 +300,21 @@ function DokladyPage() {
   /** Export do účtovníctva a zaúčtovanie idú do dotazu (doklad-filtre-zoznamu.ts). */
   const exportFiltra = lf.filter("export");
   const zauctFiltra = lf.filter("zauct");
+  // Overenie vo Finančnej správe (eKasa UID) — výsledky zvlášť, filter v prehliadači.
+  const fsFiltra = lf.filter("fsOverenie");
+  const idsSUid = useMemo(
+    () => vsetkyRiadky.filter((r: any) => uidZQr(r.qr_raw)).map((r: any) => r.id as string),
+    [vsetkyRiadky],
+  );
+  const overenieFs = useOverenieFsZoznamu(idsSUid);
+  // Práve exportované do Pohody ostávajú v zozname, kým ich používateľ neprejde.
+  const poExp = usePoExporte("doklad");
   const rows = useMemo(() => {
     return vsetkyRiadky.filter(
       (r) =>
+        poExp.ostava(r, exportFiltra) &&
         (!platba || r.payment_method === platba) &&
+        (!fsFiltra || skupinaFiltra(stavOverenia(r, overenieFs.get(r.id)).stav) === fsFiltra) &&
         (!stavPlatbyFiltra || stavRiadku(r) === stavPlatbyFiltra) &&
         splnaStavAStitok(r, stavFiltra, stitokFiltra) &&
         zhodaHladania(hladaj, {
@@ -320,6 +335,10 @@ function DokladyPage() {
     uhrady,
     navrhPodlaDokladu,
     hladanie,
+    poExp.stav,
+    exportFiltra,
+    fsFiltra,
+    overenieFs,
   ]);
   /*
     Návrhy k dokladom plateným prevodom ukazuje ikonka v riadku a pás nad
@@ -740,7 +759,10 @@ function DokladyPage() {
           .order("created_at", { ascending: false })
           .order("id")
           .range(od, po);
-        q = pouziFiltreBlockov(q, { stav: status, export: exportFiltra, zauct: zauctFiltra });
+        // Neexportované: aj práve exportované — ostávajú, kým ich používateľ neprejde.
+        const sPoExporte = exportFiltra === "nie" ? poExp.orNeexportovanych() : null;
+        q = pouziFiltreBlockov(q, { stav: status, export: sPoExporte ? "" : exportFiltra, zauct: zauctFiltra });
+        if (sPoExporte) q = q.or(sPoExporte);
         if (vObdobi) q = filtrujObdobieBlockov(q, podla, obdobieOd || null, obdobieDo || null);
         return q;
       });
@@ -812,7 +834,7 @@ function DokladyPage() {
 
   useEffect(() => {
     refresh(); /* eslint-disable-next-line */
-  }, [status, vObdobi, obdobieOd, obdobieDo, podla, exportFiltra, zauctFiltra]);
+  }, [status, vObdobi, obdobieOd, obdobieDo, podla, exportFiltra, zauctFiltra, poExp.nacitane && exportFiltra === "nie"]);
 
   // Záložka mení len `stav` — hľadanie, mesiac a filtre z adresy ostávajú.
   function prepniZalozku(kluc: ZalozkaDokladov) {
@@ -864,6 +886,9 @@ function DokladyPage() {
   );
 
   function toggle(id: string) {
+    // Práve exportovaný znova vybrať nejde — v Pohode by bol dvakrát.
+    const r = rows.find((x: any) => x.id === id);
+    if (r && poExp.zamknuty(r)) return;
     setSelected((prev) => {
       const s = new Set(prev);
       if (s.has(id)) s.delete(id);
@@ -872,7 +897,8 @@ function DokladyPage() {
     });
   }
   function toggleAll() {
-    setSelected((prev) => (prev.size === rows.length ? new Set() : new Set(rows.map((r) => r.id))));
+    const moznost = rows.filter((r: any) => !poExp.zamknuty(r));
+    setSelected((prev) => (prev.size && prev.size >= moznost.length ? new Set() : new Set(moznost.map((r) => r.id))));
   }
 
   /*
@@ -915,7 +941,11 @@ function DokladyPage() {
       return;
     setExporting(true);
     try {
-      const ids = selected.size ? Array.from(selected) : undefined;
+      // Práve exportované znova nejdú (ani bez výberu, keď sa balí celý zoznam).
+      const odoslane = (selected.size ? Array.from(selected) : rows.map((r) => r.id)).filter(
+        (id) => !rows.some((r: any) => r.id === id && poExp.zamknuty(r)),
+      );
+      const predtym = new Map(rows.map((r: any) => [r.id as string, r.exported_at ?? null]));
       // Závažné chyby export nezastavia — okno sa spýta „Exportovať aj tak“.
       const res = await exportSPotvrdenim(
         (potvrdene) =>
@@ -924,7 +954,7 @@ function DokladyPage() {
             // vo vybranom mesiaci. Nie celý mesiac bez ohľadu na záložku.
             data: {
               company_id: cid,
-              ids: ids ?? rows.map((r) => r.id),
+              ids: odoslane,
               month: null,
               mark_exported: markExported,
               datum_zauctovania: volby?.datumZauctovania ?? null,
@@ -974,7 +1004,10 @@ function DokladyPage() {
           toastNeodovzdane(t, res.preskocene);
         }
       }
-      if (markExported) refresh();
+      if (markExported) {
+        await poExp.zaznamenaj(odoslane, predtym);
+        refresh();
+      }
     } catch (e: any) {
       toast.error(e?.message ?? t("Export zlyhal"));
     } finally {
@@ -1220,6 +1253,7 @@ function DokladyPage() {
             // Historické kľúče: `stavPlatby` = párovanie, `platba` = spôsob úhrady.
             filterPlatby("stavPlatby"),
             filterUhrady("platba"),
+            filterOvereniaFs(),
             ...filtreStavuAStitkov(cis.stavy, cis.stitky),
           ]}
           extra={
@@ -1377,7 +1411,12 @@ function DokladyPage() {
           {selected.size > 0 && program.inyProgram && (
             <button
               onClick={async () => {
-                if (await program.spusti("doklad", Array.from(selected))) await refresh();
+                const odoslane = Array.from(selected);
+                const predtym = new Map(rows.map((r: any) => [r.id as string, r.exported_at ?? null]));
+                if (await program.spusti("doklad", odoslane)) {
+                  await poExp.zaznamenaj(odoslane, predtym);
+                  await refresh();
+                }
               }}
               disabled={program.busy}
               title={t("Spracované doklady so zaúčtovaním; označia sa ako odovzdané")}
@@ -1438,6 +1477,7 @@ function DokladyPage() {
           v banke sa neobjaví. Nič sa nepáruje potichu, aj istá dvojica čaká na
           potvrdenie: zle priradený náklad sa v účtovníctve hľadá ťažko.
         */}
+        <PoExportePas po={poExp} />
         <PasNavrhovPlatieb
           pocet={navrhyPrevodom.length}
           istych={navrhyPrevodom.filter((z: any) => z.istota === "auto").length}
@@ -1616,7 +1656,7 @@ function DokladyPage() {
                     <MobileListCard
                       key={r.id}
                       vybrane={selected.has(r.id)}
-                      onVyber={() => toggle(r.id)}
+                      onVyber={poExp.zamknuty(r) ? undefined : () => toggle(r.id)}
                       vyberPopis={t("Vybrať riadok")}
                       ciel={{ to: "/doklady/novy", search: { id: r.id } as any }}
                       onClick={() => {
@@ -1631,6 +1671,8 @@ function DokladyPage() {
                             </span>
                           )}
                           <OdovzdaneIkona kedy={r.exported_at} doklad={r} />
+                          <OverenieFsIkona blocek={r} vysledok={overenieFs.get(r.id)} />
+                          <StitokPoExporte po={poExp} id={r.id} />
                           <UhradaFakturyOdznak blocek={r} />
                           {r.locked_at ? (
                             <Lock
@@ -1744,7 +1786,7 @@ function DokladyPage() {
                         <input
                           type="checkbox"
                           aria-label={t("Vybrať všetko")}
-                          checked={rows.length > 0 && selected.size === rows.length}
+                          checked={rows.length > 0 && selected.size > 0 && selected.size >= rows.filter((r: any) => !poExp.zamknuty(r)).length}
                           onChange={toggleAll}
                         />
                         <span className="sr-only">{t("Výber")}</span>
@@ -1861,6 +1903,8 @@ function DokladyPage() {
                             aria-label={t("Vybrať riadok")}
                             checked={selected.has(r.id)}
                             onChange={() => toggle(r.id)}
+                            disabled={poExp.zamknuty(r)}
+                            title={poExp.zamknuty(r) ? t("Práve exportované — znova exportovať sa nedá") : undefined}
                           />
                         </td>
                         {je("datum") && (
@@ -1884,6 +1928,8 @@ function DokladyPage() {
                           </button>
                           <span className="ml-1.5 inline-flex items-center gap-1 align-middle">
                             <OdovzdaneIkona kedy={r.exported_at} doklad={r} />
+                            <OverenieFsIkona blocek={r} vysledok={overenieFs.get(r.id)} />
+                            <StitokPoExporte po={poExp} id={r.id} />
                             {ikonaPlatby(r)}
                             <UhradaFakturyOdznak blocek={r} />
                           </span>

@@ -19,6 +19,7 @@ import { PlatbaZalohyDetail } from "@/components/faktero/PlatbaZalohy";
 import { rezimDphVystavenej, stavZauctovania } from "@/lib/faktero/udaje-pre-uctovnika";
 import { isAccountingDocument } from "@/lib/faktero/uctovny-doklad";
 import { useEffect, useRef, useState } from "react";
+import { oznacOtvorenyPoExporte } from "@/hooks/usePoExporte";
 import { supabase } from "@/integrations/supabase/client";
 import { PageBody } from "@/components/faktero/AppShell";
 import { FsRizikaPanel } from "@/components/faktero/FsZoznamy";
@@ -178,6 +179,10 @@ function InvoiceDetail() {
   const { t, jazyk } = useT();
   const { id } = Route.useParams();
   useKontextHlasu({ stranka: "faktura-detail", otvoreny: { typ: "vystavena", id } });
+  // Otvorenie = faktúra po exporte do Pohody je skontrolovaná (po-exporte.ts).
+  useEffect(() => {
+    void oznacOtvorenyPoExporte("vystavena", id);
+  }, [id]);
   const navigate = useNavigate();
   const klik = useKlikNaRiadok();
   // Vlastné stavy dokladov firmy (číselník v Účtovníctvo → Predkontácie).

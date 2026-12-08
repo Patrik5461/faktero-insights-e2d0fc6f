@@ -10,6 +10,7 @@ import { OknoZdrojovehoMailu } from "@/components/faktero/ZdrojovyMail";
 import { PrilohyFaktury } from "@/components/faktero/PrilohyFaktury";
 import { PresunAkoPrilohuOkno } from "@/components/faktero/PresunAkoPrilohuOkno";
 import { useEffect, useState, type ReactNode } from "react";
+import { oznacOtvorenyPoExporte } from "@/hooks/usePoExporte";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { PageBody } from "@/components/faktero/AppShell";
@@ -166,6 +167,10 @@ function PurchaseInvoiceDetail() {
   const { t } = useT();
   const { id } = Route.useParams();
   useKontextHlasu({ stranka: "prijata-detail", otvoreny: { typ: "prijata", id } });
+  // Otvorenie = doklad po exporte do Pohody je skontrolovaný (po-exporte.ts).
+  useEffect(() => {
+    void oznacOtvorenyPoExporte("prijata", id);
+  }, [id]);
   const navigate = useNavigate();
   // Vlastné stavy dokladov firmy — kódy predkontácií si načíta panel zaúčtovania sám.
   const ciselnikyFirmy = useCiselnikyDokladov(getActiveCompanyId(), null, false);

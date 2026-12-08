@@ -49,6 +49,8 @@ import { exportInvoicesFn } from "@/lib/faktero/export.functions";
 import { toastNeodovzdane } from "@/components/faktero/NeodovzdaneDoklady";
 import { exportSPotvrdenim } from "@/lib/faktero/export-potvrdenie";
 import { VolbyExportuOkno, type VolbyExportu } from "@/components/faktero/VolbyExportuOkno";
+import { usePoExporte } from "@/hooks/usePoExporte";
+import { PoExportePas, StitokPoExporte } from "@/components/faktero/PoExporte";
 import { cloneInvoiceFn } from "@/lib/faktero/invoice-clone.functions";
 import { sendInvoiceEmailFn } from "@/lib/faktero/email.functions";
 import {
@@ -249,6 +251,8 @@ function InvoicesPage() {
   const podla = (lf.filter("podla") || "vystavenie") as DatumObdobia;
   const { od: obdobieOd, do: obdobieDo } = lf.rozsah("obdobie");
   const exportovane = lf.filter("export") as "" | "ano" | "nie";
+  // Práve exportované do Pohody ostávajú v zozname, kým ich používateľ neprejde.
+  const poExp = usePoExporte("vystavena");
   const overdueNoReminder = lf.zapnute("bezUpomienky");
   const stavFaktury = JE_STAV_FAKTURY.has(lf.filter("stav")) ? lf.filter("stav") : "";
   const zauctovane = lf.filter("zauct") as "" | "ano" | "nie";
@@ -281,7 +285,11 @@ function InvoicesPage() {
       if (stitokFiltra) d = d.contains("stitky", [stitokFiltra]);
       // Koncept ani stornovaná sa do účtovníctva neexportujú, tak tu nepatria.
       if (exportovane === "ano") d = d.not("exported_at", "is", null);
-      if (exportovane === "nie") d = d.is("exported_at", null).not("status", "in", "(draft,cancelled)");
+      if (exportovane === "nie") {
+        // Aj práve exportované — ostávajú, kým ich používateľ neprejde (po-exporte.ts).
+        const sPoExporte = poExp.orNeexportovanych();
+        d = (sPoExporte ? d.or(sPoExporte) : d.is("exported_at", null)).not("status", "in", "(draft,cancelled)");
+      }
       if (stavFaktury && stavFaktury !== "overdue") d = d.eq("status", stavFaktury);
       // Nezaúčtované = čakajú na zaúčtovanie; koncept a storno sa neúčtujú.
       if (zauctovane === "ano") d = d.not("zauctovane_at", "is", null);
@@ -304,6 +312,7 @@ function InvoicesPage() {
         dnes: today,
       });
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [podla, obdobieOd, obdobieDo, exportovane, stavFaktury, zauctovane, uhrada, stavFiltra, stitokFiltra, neuhradene, poSplatnosti, overdueNoReminder, today, lf.q],
   );
   const list = usePagedList({
@@ -321,7 +330,8 @@ function InvoicesPage() {
     upravDotaz,
     riadenie: lf,
     triedenie: TRIEDENIE_FAKTUR,
-    filterKey: `${podla}|${obdobieOd}|${obdobieDo}|${exportovane}|${stavFaktury}|${zauctovane}|${uhrada}|${stavFiltra}|${stitokFiltra}|${neuhradene ? 1 : 0}|${poSplatnosti ? 1 : 0}|${overdueNoReminder ? 1 : 0}|${today}`,
+    // Po načítaní práve exportovaných (obnovenie stránky) sa filter Neexportované načíta znova.
+    filterKey: `${podla}|${obdobieOd}|${obdobieDo}|${exportovane}${exportovane === "nie" && poExp.nacitane ? "+po" : ""}|${stavFaktury}|${zauctovane}|${uhrada}|${stavFiltra}|${stitokFiltra}|${neuhradene ? 1 : 0}|${poSplatnosti ? 1 : 0}|${overdueNoReminder ? 1 : 0}|${today}`,
   });
   // Predkontácie, vlastné stavy, štítky a uzávierka — raz za firmu, nie za riadok.
   const cis = useCiselnikyDokladov(getActiveCompanyId(), "vystavena");
@@ -495,7 +505,23 @@ function InvoicesPage() {
   }, [list.rows]);
 
   // Všetky filtre sú v dotaze — zobrazené je presne to, čo prišlo z databázy.
-  const visibleRows = list.rows;
+  // „Skryť skontrolované“ ich z filtra Neexportované odstráni hneď, bez načítania.
+  const visibleRows = useMemo(
+    () => list.rows.filter((r: any) => poExp.ostava(r, exportovane)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [list.rows, poExp.stav, exportovane],
+  );
+  /** Práve exportovanú znova vybrať nejde — v Pohode by bola dvakrát. */
+  const vyberRiadok = (i: any, v: boolean) => {
+    if (v && poExp.zamknuty(i)) return;
+    list.toggleSelect(i.id, v);
+  };
+  /** Id, ktoré sa práve exportovali a sú odovzdané (aj z „Vybrať všetky vo filtri“). */
+  const jePraveExportovana = (id: string) => {
+    if (!poExp.polozka(id)) return false;
+    const r: any = list.selectedRows.find((x: any) => x.id === id) ?? list.rows.find((x: any) => x.id === id);
+    return !r || !!r.exported_at;
+  };
   // Hlasové ovládanie: faktúry na tejto strane a označené.
   useKontextHlasu({
     stranka: "faktury",
@@ -532,7 +558,13 @@ function InvoicesPage() {
     if (!cid || !list.selectedIds.length) return;
     // Firma s iným programom než Pohoda dostane zaúčtovaný súbor pre svoj program.
     if (program.inyProgram) {
-      if (await program.spusti("vystavena", list.selectedIds)) list.clearSelection();
+      const odoslane = list.selectedIds.filter((id: string) => !jePraveExportovana(id));
+      const predtym = new Map(list.selectedRows.map((r: any) => [r.id as string, r.exported_at ?? null]));
+      if (await program.spusti("vystavena", odoslane)) {
+        await poExp.zaznamenaj(odoslane, predtym);
+        list.clearSelection();
+        list.reload();
+      }
       return;
     }
     setVolbyExportu(true);
@@ -547,7 +579,10 @@ function InvoicesPage() {
     const odovzdane = new Set(
       list.selectedRows.filter((r: any) => r.exported_at).map((r: any) => r.id as string),
     );
-    const ids = v.ajOdovzdane || v.oznacit ? list.selectedIds : list.selectedIds.filter((id: string) => !odovzdane.has(id));
+    const ids = (v.ajOdovzdane || v.oznacit ? list.selectedIds : list.selectedIds.filter((id: string) => !odovzdane.has(id))).filter(
+      (id: string) => !jePraveExportovana(id),
+    );
+    const predtym = new Map(list.selectedRows.map((r: any) => [r.id as string, r.exported_at ?? null]));
     if (!ids.length) {
       toast.error(t("Vybrané faktúry sú už odovzdané do Pohody."));
       return;
@@ -583,6 +618,10 @@ function InvoicesPage() {
       toast.success(t("Exportované faktúry: {n}", { n: r.invoiceCount }));
       toastNeodovzdane(t, r.preskocene);
       list.clearSelection();
+      if (v.oznacit) {
+        await poExp.zaznamenaj(ids, predtym);
+        list.reload();
+      }
     } catch (e: any) {
       toast.error(e?.message ?? t("Export zlyhal"));
     } finally {
@@ -1395,6 +1434,7 @@ function InvoicesPage() {
             onZrusit={list.clearSelection}
           />
         ) : null}
+        {!list.showDeleted ? <PoExportePas po={poExp} /> : null}
         <ResponsiveTable
           className="mt-3"
           items={visibleRows}
@@ -1404,12 +1444,13 @@ function InvoicesPage() {
             <MobileListCard
               ciel={{ to: "/faktury/$id", params: { id: i.id } }}
               vybrane={!!list.selected[i.id]}
-              onVyber={(v) => list.toggleSelect(i.id, v)}
+              onVyber={poExp.zamknuty(i) ? undefined : (v) => vyberRiadok(i, v)}
               vyberPopis={t("Vybrať faktúru {cislo}", { cislo: i.invoice_number ?? "" })}
               title={
                 <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="cislo-dokladu">{i.invoice_number}</span>
                   <OdovzdaneIkona kedy={i.exported_at} doklad={i} />
+                  <StitokPoExporte po={poExp} id={i.id} />
                   {i.type === "credit_note" || i.type === "debit_note" ? (
                     <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
                       {i.type === "credit_note" ? t("Dobropis") : t("Ťarchopis")}
@@ -1501,7 +1542,7 @@ function InvoicesPage() {
                         onChange={(e) =>
                           list.toggleAllOnPage(
                             e.target.checked,
-                            visibleRows.map((r: any) => r.id),
+                            visibleRows.filter((r: any) => !poExp.zamknuty(r)).map((r: any) => r.id),
                           )
                         }
                       />
@@ -1557,7 +1598,9 @@ function InvoicesPage() {
                           type="checkbox"
                           aria-label={t("Vybrať riadok")}
                           checked={!!list.selected[i.id]}
-                          onChange={(e) => list.toggleSelect(i.id, e.target.checked)}
+                          onChange={(e) => vyberRiadok(i, e.target.checked)}
+                          disabled={poExp.zamknuty(i)}
+                          title={poExp.zamknuty(i) ? t("Práve exportované — znova exportovať sa nedá") : undefined}
                         />
                       </td>
                       <td className="px-2 py-3 font-medium">
@@ -1578,6 +1621,7 @@ function InvoicesPage() {
                             {i.invoice_number}
                           </Link>
                           <OdovzdaneIkona kedy={i.exported_at} doklad={i} />
+                          <StitokPoExporte po={poExp} id={i.id} />
                           {i.type === "credit_note" || i.type === "debit_note" ? (
                             <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
                               {i.type === "credit_note" ? t("Dobropis") : t("Ťarchopis")}

@@ -3906,6 +3906,57 @@ export type Database = {
           },
         ]
       }
+      expense_fs_overenie: {
+        Row: {
+          expense_id: string
+          company_id: string
+          uid: string
+          stav: string
+          overene_at: string
+          rozdiel: Json | null
+          fs: Json | null
+          dovod: string | null
+          pokusy: number
+        }
+        Insert: {
+          expense_id: string
+          company_id: string
+          uid: string
+          stav: string
+          overene_at?: string
+          rozdiel?: Json | null
+          fs?: Json | null
+          dovod?: string | null
+          pokusy?: number
+        }
+        Update: {
+          expense_id?: string
+          company_id?: string
+          uid?: string
+          stav?: string
+          overene_at?: string
+          rozdiel?: Json | null
+          fs?: Json | null
+          dovod?: string | null
+          pokusy?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expense_fs_overenie_expense_id_fkey"
+            columns: ["expense_id"]
+            isOneToOne: true
+            referencedRelation: "expense_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expense_fs_overenie_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       export_jobs: {
         Row: {
           company_id: string
@@ -13438,6 +13489,10 @@ export type Database = {
       }
     }
     Functions: {
+      blocky_na_overenie_fs: {
+        Args: { p_limit: number; p_ids?: string[] | null }
+        Returns: { id: string; company_id: string; uid: string }[]
+      }
       admin_db_usage_stats: { Args: never; Returns: Json }
       ai_pouzitie_suhrn: {
         Args: { _od: string }

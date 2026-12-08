@@ -224,10 +224,12 @@ describe("zapojenie do zoznamu a detailu", () => {
   const detail = zdroj("routes/_authenticated/faktury.$id.index.tsx");
   it("zoznam nefiltruje načítanú stránku a filtre idú do dotazu (AB-01)", () => {
     expect(zoznam).toContain("filtrujNeuhradenePoSplatnosti(d,");
-    expect(zoznam).toMatch(/const visibleRows = list\.rows;/);
+    // Jediný filter v prehliadači: práve exportované po „Skryť skontrolované“ (po-exporte.ts).
+    expect(zoznam).toMatch(/const visibleRows = useMemo\(\s*\(\) => list\.rows\.filter\(\(r: any\) => poExp\.ostava\(r, exportovane\)\)/);
   });
   it("mobilná karta má výber (AB-06)", () => {
-    expect(zoznam).toMatch(/onVyber=\{\(v\) => list\.toggleSelect\(i\.id, v\)\}/);
+    // Práve exportovaná faktúra výber nemá (ochrana pred dvojitým exportom, po-exporte.ts).
+    expect(zoznam).toMatch(/onVyber=\{poExp\.zamknuty\(i\) \? undefined : \(v\) => vyberRiadok\(i, v\)\}/);
   });
   it("jedna cesta k úhrade a mazaniu v pruhu (AB-03–AB-05)", () => {
     expect(zoznam).not.toContain("bulkMarkPaidFn");

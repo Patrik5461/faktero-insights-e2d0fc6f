@@ -347,6 +347,7 @@ import { Route as ApiPublicHooksAutoUctovanieRouteImport } from './routes/api/pu
 import { Route as ApiPublicHooksBankStatementsRouteImport } from './routes/api/public/hooks/bank-statements'
 import { Route as ApiPublicHooksBankStatementsRestoreRouteImport } from './routes/api/public/hooks/bank-statements-restore'
 import { Route as ApiPublicHooksBankSyncRouteImport } from './routes/api/public/hooks/bank-sync'
+import { Route as ApiPublicHooksBlockyOverenieFsRouteImport } from './routes/api/public/hooks/blocky-overenie-fs'
 import { Route as ApiPublicHooksCommanderSyncRouteImport } from './routes/api/public/hooks/commander-sync'
 import { Route as ApiPublicHooksDennySuhrnRouteImport } from './routes/api/public/hooks/denny-suhrn'
 import { Route as ApiPublicHooksEfakturaRegistracieRouteImport } from './routes/api/public/hooks/efaktura-registracie'
@@ -2260,6 +2261,12 @@ const ApiPublicHooksBankSyncRoute = ApiPublicHooksBankSyncRouteImport.update({
   path: '/api/public/hooks/bank-sync',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksBlockyOverenieFsRoute =
+  ApiPublicHooksBlockyOverenieFsRouteImport.update({
+    id: '/api/public/hooks/blocky-overenie-fs',
+    path: '/api/public/hooks/blocky-overenie-fs',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksCommanderSyncRoute =
   ApiPublicHooksCommanderSyncRouteImport.update({
     id: '/api/public/hooks/commander-sync',
@@ -2997,6 +3004,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/bank-statements': typeof ApiPublicHooksBankStatementsRoute
   '/api/public/hooks/bank-statements-restore': typeof ApiPublicHooksBankStatementsRestoreRoute
   '/api/public/hooks/bank-sync': typeof ApiPublicHooksBankSyncRoute
+  '/api/public/hooks/blocky-overenie-fs': typeof ApiPublicHooksBlockyOverenieFsRoute
   '/api/public/hooks/commander-sync': typeof ApiPublicHooksCommanderSyncRoute
   '/api/public/hooks/denny-suhrn': typeof ApiPublicHooksDennySuhrnRoute
   '/api/public/hooks/efaktura-registracie': typeof ApiPublicHooksEfakturaRegistracieRoute
@@ -3400,6 +3408,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/bank-statements': typeof ApiPublicHooksBankStatementsRoute
   '/api/public/hooks/bank-statements-restore': typeof ApiPublicHooksBankStatementsRestoreRoute
   '/api/public/hooks/bank-sync': typeof ApiPublicHooksBankSyncRoute
+  '/api/public/hooks/blocky-overenie-fs': typeof ApiPublicHooksBlockyOverenieFsRoute
   '/api/public/hooks/commander-sync': typeof ApiPublicHooksCommanderSyncRoute
   '/api/public/hooks/denny-suhrn': typeof ApiPublicHooksDennySuhrnRoute
   '/api/public/hooks/efaktura-registracie': typeof ApiPublicHooksEfakturaRegistracieRoute
@@ -3814,6 +3823,7 @@ export interface FileRoutesById {
   '/api/public/hooks/bank-statements': typeof ApiPublicHooksBankStatementsRoute
   '/api/public/hooks/bank-statements-restore': typeof ApiPublicHooksBankStatementsRestoreRoute
   '/api/public/hooks/bank-sync': typeof ApiPublicHooksBankSyncRoute
+  '/api/public/hooks/blocky-overenie-fs': typeof ApiPublicHooksBlockyOverenieFsRoute
   '/api/public/hooks/commander-sync': typeof ApiPublicHooksCommanderSyncRoute
   '/api/public/hooks/denny-suhrn': typeof ApiPublicHooksDennySuhrnRoute
   '/api/public/hooks/efaktura-registracie': typeof ApiPublicHooksEfakturaRegistracieRoute
@@ -4228,6 +4238,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/bank-statements'
     | '/api/public/hooks/bank-statements-restore'
     | '/api/public/hooks/bank-sync'
+    | '/api/public/hooks/blocky-overenie-fs'
     | '/api/public/hooks/commander-sync'
     | '/api/public/hooks/denny-suhrn'
     | '/api/public/hooks/efaktura-registracie'
@@ -4631,6 +4642,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/bank-statements'
     | '/api/public/hooks/bank-statements-restore'
     | '/api/public/hooks/bank-sync'
+    | '/api/public/hooks/blocky-overenie-fs'
     | '/api/public/hooks/commander-sync'
     | '/api/public/hooks/denny-suhrn'
     | '/api/public/hooks/efaktura-registracie'
@@ -5044,6 +5056,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/bank-statements'
     | '/api/public/hooks/bank-statements-restore'
     | '/api/public/hooks/bank-sync'
+    | '/api/public/hooks/blocky-overenie-fs'
     | '/api/public/hooks/commander-sync'
     | '/api/public/hooks/denny-suhrn'
     | '/api/public/hooks/efaktura-registracie'
@@ -5265,6 +5278,7 @@ export interface RootRouteChildren {
   ApiPublicHooksBankStatementsRoute: typeof ApiPublicHooksBankStatementsRoute
   ApiPublicHooksBankStatementsRestoreRoute: typeof ApiPublicHooksBankStatementsRestoreRoute
   ApiPublicHooksBankSyncRoute: typeof ApiPublicHooksBankSyncRoute
+  ApiPublicHooksBlockyOverenieFsRoute: typeof ApiPublicHooksBlockyOverenieFsRoute
   ApiPublicHooksCommanderSyncRoute: typeof ApiPublicHooksCommanderSyncRoute
   ApiPublicHooksDennySuhrnRoute: typeof ApiPublicHooksDennySuhrnRoute
   ApiPublicHooksEfakturaRegistracieRoute: typeof ApiPublicHooksEfakturaRegistracieRoute
@@ -7681,6 +7695,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksBankSyncRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/blocky-overenie-fs': {
+      id: '/api/public/hooks/blocky-overenie-fs'
+      path: '/api/public/hooks/blocky-overenie-fs'
+      fullPath: '/api/public/hooks/blocky-overenie-fs'
+      preLoaderRoute: typeof ApiPublicHooksBlockyOverenieFsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/commander-sync': {
       id: '/api/public/hooks/commander-sync'
       path: '/api/public/hooks/commander-sync'
@@ -9151,6 +9172,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksBankStatementsRestoreRoute:
     ApiPublicHooksBankStatementsRestoreRoute,
   ApiPublicHooksBankSyncRoute: ApiPublicHooksBankSyncRoute,
+  ApiPublicHooksBlockyOverenieFsRoute: ApiPublicHooksBlockyOverenieFsRoute,
   ApiPublicHooksCommanderSyncRoute: ApiPublicHooksCommanderSyncRoute,
   ApiPublicHooksDennySuhrnRoute: ApiPublicHooksDennySuhrnRoute,
   ApiPublicHooksEfakturaRegistracieRoute:

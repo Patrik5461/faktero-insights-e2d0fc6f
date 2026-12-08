@@ -49,6 +49,7 @@ import { kvAutoBlocku } from "@/lib/faktero/kv-auto";
 import { VyberKvDph, usePredvyplnenieKv } from "@/components/faktero/VyberKvDph";
 import { KATEGORIE_VYDAVKOV } from "@/lib/mobile/kategorie-vydavkov";
 import { useEffect, useRef, useState } from "react";
+import { oznacOtvorenyPoExporte } from "@/hooks/usePoExporte";
 import { useServerFn } from "@tanstack/react-start";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import { NahladPdf } from "@/components/faktero/NahladPdf";
@@ -85,6 +86,7 @@ import { potvrd } from "@/lib/potvrdenie";
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
 import { useDizajn } from "@/hooks/useDizajn";
 import { BlocekDetailKompaktny } from "@/components/faktero/BlocekDetailKompaktny";
+import { OverenieFsStitok } from "@/components/faktero/OverenieFs";
 import { AutomatickyZaradena } from "@/components/faktero/AutomatickyZaradena";
 import {
   UpozornenieRozpisuDph,
@@ -237,6 +239,10 @@ function NovyDokladPage() {
   */
   const neplatitel = useNeplatitelDph();
   const search = useSearch({ from: "/_authenticated/doklady/novy" });
+  // Otvorenie = bloček po exporte do Pohody je skontrolovaný (po-exporte.ts).
+  useEffect(() => {
+    if (search.id) void oznacOtvorenyPoExporte("doklad", search.id);
+  }, [search.id]);
   const nacitaj = useServerFn(nacitajBlocekFn);
   const createFn = useServerFn(createExpenseFn);
   const updateFn = useServerFn(updateExpenseFn);
@@ -1299,6 +1305,7 @@ function NovyDokladPage() {
                       />
                     </div>
                   ) : null}
+                  <OverenieFsStitok blocek={ulozeny} companyId={cid} />
                   <div className="flex flex-wrap items-start gap-3 [&>*]:min-w-0">
                     <StitkyDokladu
                       tabulka="expense_documents"
@@ -1421,6 +1428,11 @@ function NovyDokladPage() {
             naKontroluAt={ulozeny.na_kontrolu_at}
             naKontroluDovod={ulozeny.na_kontrolu_dovod}
           />
+        ) : null}
+        {search.id && ulozeny && cid ? (
+          <div className={nahladVedla ? "mb-4" : "mx-auto mb-4 max-w-3xl"}>
+            <OverenieFsStitok blocek={ulozeny} companyId={cid} />
+          </div>
         ) : null}
         <RozlozenieSNahladom
           className={nahladVedla ? "grid grid-cols-1 gap-5" : "mx-auto max-w-3xl"}

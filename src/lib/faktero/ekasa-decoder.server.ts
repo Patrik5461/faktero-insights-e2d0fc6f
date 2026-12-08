@@ -130,6 +130,10 @@ export async function najdiDokladVEkase(
       body: JSON.stringify(telo),
       signal: controller.signal,
     });
+    if (res.status === 739) {
+      // Spoločný limit FS — zapamätať, aby dávkové overenie bločkov ustúpilo skenovaniu.
+      void import("./fs-limit.server").then((m) => m.zaznamenaj739()).catch(() => {});
+    }
     if (!res.ok) return { ok: false, dovod: `Finančná správa odpovedala ${res.status}` };
 
     const json: any = await res.json().catch(() => null);
