@@ -176,7 +176,7 @@ s už prenesenými dokladmi (len príznak, sumy nemení).
 | Doklado                                            | Faktero `expense_documents`                                             | Poznámka                                                             |
 | -------------------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | `documentId`                                       | `doklado_id`                                                            |                                                                      |
-| `invoiceNumberV2` / `invoiceNumber` / `receiptUID` | `document_number`                                                       | prvé neprázdne                                                       |
+| `invoiceNumberV2` / `invoiceNumber`              | `document_number`                                                       | prvé neprázdne, ktoré nie je identifikátor eKasa; inak poradové číslo z Finančnej správy podľa UID |
 | `receiptUID`                                       | `qr_raw`                                                                | UID eKasy, nech sa dá doklad dohľadať                                |
 | `organizationName` / `Id` / `VatId`                | `supplier_name` / `supplier_ico` / `supplier_ic_dph`                    |                                                                      |
 | `issuedAt`                                         | `issue_date`                                                            |                                                                      |

@@ -30,6 +30,7 @@ export function VolbyExportuOkno({
   predvoleneOznacit = true,
   ponukaPolozky,
   ponukaFormat = false,
+  popisDatumuZauctovania,
   onClose,
   onExport,
 }: {
@@ -42,6 +43,8 @@ export function VolbyExportuOkno({
   ponukaPolozky?: { predvolene: boolean };
   /** Bločky: ponúknuť výber „XML pre Pohodu“ / „ZIP (XML + skeny)“. */
   ponukaFormat?: boolean;
+  /** Vlastný (už preložený) popis poľa „Dátum zaúčtovania“ — prijaté faktúry ho majú presnejší. */
+  popisDatumuZauctovania?: string;
   onClose: () => void;
   onExport: (v: VolbyExportu) => Promise<void>;
 }) {
@@ -126,9 +129,10 @@ export function VolbyExportuOkno({
               className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2"
             />
             <span className="mt-1 block text-xs text-muted-foreground">
-              {t(
-                "Pre doklady z už uzavretého obdobia. Prijatý doklad ho dostane aj ako dátum zápisu a odpočtu DPH (odpočet nie skôr ako dodanie). Prázdne = dátum dokladu (doklady z uzávierky dostanú prvý deň po nej samy).",
-              )}
+              {popisDatumuZauctovania ??
+                t(
+                  "Pre doklady z už uzavretého obdobia. Prijatý doklad ho dostane aj ako dátum zápisu a odpočtu DPH (odpočet nie skôr ako dodanie). Prázdne = dátum dokladu (doklady z uzávierky dostanú prvý deň po nej samy).",
+                )}
             </span>
           </label>
 

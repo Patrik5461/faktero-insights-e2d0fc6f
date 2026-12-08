@@ -193,6 +193,17 @@ describe("migrácia z Doklada", () => {
     expect(b).toMatchObject({ status: "exported", zauctovane_at: o.teraz, exported_at: o.teraz });
   });
 
+  it("UID eKasa (receiptUID) nie je číslo bločku — ide len do qr_raw (Timotea 8. 12.)", () => {
+    const uid = "O-AF01025FD0A2497481025FD0A2197409";
+    const b = blocek({ type: "receipt", documentId: "b3", totalPrice: 120.1, receiptUID: uid } as any, o);
+    expect(b.document_number).toBeNull();
+    expect(b.qr_raw).toBe(uid);
+    // Aj keď ho Doklado pošle v čísle faktúry.
+    expect(blocek({ type: "receipt", documentId: "b4", invoiceNumber: uid, receiptUID: uid } as any, o).document_number).toBeNull();
+    // Skutočné číslo ostáva.
+    expect(blocek({ type: "receipt", documentId: "b5", invoiceNumber: "1237", receiptUID: uid } as any, o).document_number).toBe("1237");
+  });
+
   it("hotovostný bloček nepohne pokladňou", () => {
     const b = blocek(
       {

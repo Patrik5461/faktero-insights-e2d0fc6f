@@ -6,6 +6,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { jeEetQr, parseEetQr } from "./eet-cz";
 import { firmaZAres } from "./ares.server";
 import { jeZalohovaFaktura } from "./zalohova-rozpoznanie";
+import { cisloBlocku } from "./cislo-blocku";
 
 /**
  * Prečítanie pokladničného dokladu (bločku).
@@ -209,7 +210,7 @@ export const nacitajBlocekFn = createServerFn({ method: "POST" })
           payment_method: d.uhrada,
           currency: d.mena ?? "EUR",
           date: d.datum,
-          document_number: d.cisloDokladu,
+          document_number: cisloBlocku(d.cisloDokladu) ?? undefined,
           cash_register: d.kodPokladnice,
           uid: d.uid,
           items,
@@ -232,7 +233,7 @@ export const nacitajBlocekFn = createServerFn({ method: "POST" })
           vat_amount: d.dph,
           currency: d.mena ?? "EUR",
           date: d.datum,
-          document_number: d.cisloDokladu,
+          document_number: cisloBlocku(d.cisloDokladu) ?? undefined,
           cash_register: d.kodPokladnice,
           uid: d.uid,
           items: d.polozky.map((p) => ({
@@ -372,7 +373,7 @@ export const nacitajBlocekFn = createServerFn({ method: "POST" })
         : {}),
       currency: ocr.currency ?? "EUR",
       date: ocr.date ?? undefined,
-      document_number: ocr.document_number ?? undefined,
+      document_number: cisloBlocku(ocr.document_number) ?? undefined,
       zalohova: jeZalohovaFaktura({
         druhOdAi: ocr.document_subtype,
         nazovDokladu: ocr.document_title,

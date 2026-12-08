@@ -13,6 +13,7 @@
 */
 import { XMLParser } from "fast-xml-parser";
 import { kodKrajiny } from "./company-autofill";
+import { emailyZImportu, normalizujDalsieEmaily, type DalsiEmail } from "./dalsie-emaily";
 
 export type Odberatel = {
   name: string;
@@ -29,9 +30,11 @@ export type Odberatel = {
   external_id: string | null;
   iban: string | null;
   typ: "firma" | "fyzicka";
+  /** Ďalšie adresy, keď stĺpec e-mail niesol viac adries („a@x.sk; b@x.sk“). */
+  dalsie_emaily: DalsiEmail[];
 };
 
-export type Pole = Exclude<keyof Odberatel, "typ">;
+export type Pole = Exclude<keyof Odberatel, "typ" | "dalsie_emaily">;
 
 export const POLIA: { pole: Pole; nazov: string }[] = [
   { pole: "name", nazov: "Názov / meno" },
@@ -103,6 +106,8 @@ function vycisti(
   const ico = lenCislice(txt(o.ico));
   const dic = lenCislice(txt(o.dic));
   const icDph = lenCislice(txt(o.ic_dph))?.toUpperCase() ?? null;
+  // Viac adries v jednom stĺpci: prvá je hlavná, ďalšie idú do dalsie_emaily.
+  const emaily = emailyZImportu(txt(o.email)?.replace(/mailto:/gi, ""));
   const krajina =
     kodKrajiny(txt(o.country)) ?? (icDph && /^[A-Z]{2}/.test(icDph) ? icDph.slice(0, 2) : null);
   return {
@@ -114,7 +119,8 @@ function vycisti(
     city: txt(o.city),
     zip: txt(o.zip)?.replace(/\s+/g, " ") ?? null,
     country: krajina && krajina.length === 2 ? krajina.toUpperCase() : krajina,
-    email: txt(o.email)?.replace(/^mailto:/i, "") ?? null,
+    email: emaily.email,
+    dalsie_emaily: emaily.dalsie_emaily,
     phone: txt(o.phone),
     contact_person: txt(o.contact_person),
     external_id: txt(o.external_id),
@@ -455,6 +461,13 @@ export function naplanuj(
         const stare = (e as any)[p];
         if ((stare == null || String(stare).trim() === "") && o[p] != null) zmena[p] = o[p];
       }
+    }
+    if (
+      doplnitPrazdne &&
+      o.dalsie_emaily?.length &&
+      !normalizujDalsieEmaily((e as any).dalsie_emaily).length
+    ) {
+      zmena.dalsie_emaily = normalizujDalsieEmaily(o.dalsie_emaily, (zmena.email as string) ?? e.email);
     }
     if (Object.keys(zmena).length) plan.doplnit.push({ id: e.id, zmena, name: e.name });
   }

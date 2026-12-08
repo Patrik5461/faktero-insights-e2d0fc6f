@@ -8,6 +8,8 @@ describe("odoslanie faktúry e-mailom z appky", () => {
     expect(udajeMailuFaktury({ faktura })).toEqual({
       invoiceId: "f1",
       recipient_email: "a@faktero.sk",
+      // Server doplní ďalšie e-maily odberateľa z adresára.
+      s_dalsimi_emailmi: true,
       cislo_v_okne: "FA2026007",
     });
   });
@@ -23,6 +25,8 @@ describe("odoslanie faktúry e-mailom z appky", () => {
     ).toEqual({
       invoiceId: "f1",
       recipient_email: "a@faktero.sk",
+      // Server doplní ďalšie e-maily odberateľa z adresára.
+      s_dalsimi_emailmi: true,
       s_prilohami: true,
       potvrdeny_stary_datum: true,
       subject: "Faktúra [CISLO_FAKTURY]",

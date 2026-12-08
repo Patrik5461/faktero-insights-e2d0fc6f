@@ -214,6 +214,10 @@ export default {
   "Dátum zaúčtovania": "Buchungsdatum",
   "Pre doklady z už uzavretého obdobia. Prijatý doklad ho dostane aj ako dátum zápisu a odpočtu DPH (odpočet nie skôr ako dodanie). Prázdne = dátum dokladu (doklady z uzávierky dostanú prvý deň po nej samy).":
     "Für Belege aus einer bereits abgeschlossenen Periode. Eingangsbelege erhalten es auch als Erfassungs- und Vorsteuerabzugsdatum (Vorsteuerabzug nicht vor der Lieferung). Leer = Belegdatum (Belege aus dem Abschluss erhalten automatisch den ersten Tag danach).",
+  "Pre doklady z už uzavretého obdobia. Dátum zaúčtovania pôjde do dátumu zápisu, odpočtu aj účtovného prípadu (odpočet nie skôr ako dodanie a prijatie); dátum dodania a splatnosti ostanú z dokladu. Pri označení ako odovzdané sa doklad vo Fakteri presunie do toho istého obdobia DPH. Samozdanenie ostáva v období dodania.":
+    "Für Belege aus einer bereits abgeschlossenen Periode. Das Buchungsdatum wird als Erfassungs-, Vorsteuerabzugs- und Buchungsdatum übernommen (Vorsteuerabzug nicht vor Lieferung und Eingang); Liefer- und Fälligkeitsdatum bleiben aus dem Beleg. Beim Markieren als übergeben wird der Beleg in Faktero in denselben USt-Zeitraum verschoben. Die Selbstveranlagung (Reverse Charge) bleibt im Zeitraum der Lieferung.",
+  "Vo Fakteri sa obdobie DPH nepresunulo (Pohoda ho má k dátumu zaúčtovania): {zoznam}":
+    "In Faktero wurde der USt-Zeitraum nicht verschoben (Pohoda hat ihn zum Buchungsdatum): {zoznam}",
   "Exportovať aj už odovzdané doklady": "Auch bereits übergebene Belege exportieren",
   "Len keď ste ich v účtovnom programe zmazali — inak by tam boli dvakrát.":
     "Nur wenn Sie sie im Buchhaltungsprogramm gelöscht haben – sonst wären sie doppelt vorhanden.",

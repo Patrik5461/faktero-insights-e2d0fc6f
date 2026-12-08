@@ -723,6 +723,14 @@ function PurchaseInvoicesPage() {
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       }
       toastNeodovzdane(t, r.preskocene);
+      // Pohoda dostala odpočet k dátumu zaúčtovania, Faktero obdobie DPH presunúť nesmelo (zámok obdobia).
+      if (r.nepresunute?.length)
+        toast.warning(
+          t("Vo Fakteri sa obdobie DPH nepresunulo (Pohoda ho má k dátumu zaúčtovania): {zoznam}", {
+            zoznam: r.nepresunute.join(" · "),
+          }),
+          { duration: 15000 },
+        );
       if (!r.preskocene.length)
         toast.success(
           t("XML pre Pohodu: {n} faktúr", { n: r.pocet }) +
@@ -1118,6 +1126,9 @@ function PurchaseInvoicesPage() {
         <VolbyExportuOkno
           pocet={selected.size}
           nazov={t("Prijaté faktúry do Pohody (XML)")}
+          popisDatumuZauctovania={t(
+            "Pre doklady z už uzavretého obdobia. Dátum zaúčtovania pôjde do dátumu zápisu, odpočtu aj účtovného prípadu (odpočet nie skôr ako dodanie a prijatie); dátum dodania a splatnosti ostanú z dokladu. Pri označení ako odovzdané sa doklad vo Fakteri presunie do toho istého obdobia DPH. Samozdanenie ostáva v období dodania.",
+          )}
           onClose={() => setVolbyExportu(false)}
           onExport={exportujSVolbami}
         />

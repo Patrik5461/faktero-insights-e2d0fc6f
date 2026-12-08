@@ -225,7 +225,7 @@ export const exportPrijatychPohodaFn = createServerFn({ method: "POST" })
     if (cakaju) preskocene.push(`${cakaju} čaká na schválenie`);
     if (!schvalene.length) throw new Error(preskocene.join(" · ") || "Nie je čo vyviezť.");
 
-    const { buildPohodaExpensesXml, podlaRoka } = await import("./export.server");
+    const { buildPohodaExpensesXml, podlaRoka, datumDphPoOdovzdani } = await import("./export.server");
     const { nastaveniaDokladov } = await import("./predkontacie.server");
     const nastavenia = {
       predkontaciaPrijata: firma?.pohoda_predkontacia_prijata,
@@ -276,6 +276,7 @@ export const exportPrijatychPohodaFn = createServerFn({ method: "POST" })
           preskocene,
           zavazne,
           varovania,
+          nepresunute: [] as string[],
         };
     }
     // Prelom rokov: každý rok do vlastného súboru (Pohoda importuje do jedného roka).
@@ -296,6 +297,11 @@ export const exportPrijatychPohodaFn = createServerFn({ method: "POST" })
       pocet: r.doklady.length,
     }));
     const xml = subory[0].xml;
+    /*
+      Doklady, ktoré Pohoda dostala s dátumom zaúčtovania v odpočte, ale vo
+      Fakteri sa ich `datum_dph` presunúť nepodarilo (zamknuté obdobie DPH).
+    */
+    const nepresunute: string[] = [];
     if (data.oznacit) {
       // Čo Pohoda dostala, sa uloží — inak by sa neskôr nedalo porovnať.
       const { ulozOdoslaneXml } = await import("./pohoda-odoslane-xml.server");
@@ -310,8 +316,21 @@ export const exportPrijatychPohodaFn = createServerFn({ method: "POST" })
         // Po dávkach a s kontrolou chyby — neoznačená faktúra by odišla aj nabudúce
         // a v Pohode by bola dvakrát.
         const oznacene = new Date().toISOString();
+        /*
+          Dátum zaúčtovania (Timotea 8. 12. 2026): Pohoda dostala odpočet
+          v tento deň, tak sa doklad aj vo Fakteri presunie do toho istého
+          obdobia DPH — `datum_dph` sa zapíše v tom istom update ako
+          odovzdanie (história dokladu ho zaznamená). Samozdanenie, zálohové
+          a doklady s rovnakým dátumom sa nemenia (`datumDphPoOdovzdani`).
+        */
+        const presun = new Map<string, string>();
+        if (data.datum_zauctovania)
+          for (const p of r.doklady) {
+            const novy = datumDphPoOdovzdani(prijataAkoDoklad(p), firma, nastavenia);
+            if (novy) presun.set(p.id, novy);
+          }
         await poDavkach<any>(
-          r.doklady.map((p: any) => p.id),
+          r.doklady.filter((p: any) => !presun.has(p.id)).map((p: any) => p.id),
           (kus) =>
             supabase
               .from("purchase_invoices")
@@ -319,6 +338,27 @@ export const exportPrijatychPohodaFn = createServerFn({ method: "POST" })
               .in("id", kus)
               .select("id"),
         );
+        for (const p of r.doklady.filter((x: any) => presun.has(x.id))) {
+          const datumDph = presun.get(p.id) as string;
+          const { error } = await supabase
+            .from("purchase_invoices")
+            .update({ exported_at: oznacene, export_job_id: jobId, datum_dph: datumDph })
+            .eq("id", p.id)
+            .select("id");
+          if (!error) continue;
+          /*
+            Zámok obdobia (`locked_until`) presun z uzavretého obdobia
+            odmietne — doklad sa aj tak musí označiť ako odovzdaný, inak by
+            do Pohody odišiel druhýkrát. Dátum DPH vo Fakteri ostane.
+          */
+          const { error: e2 } = await supabase
+            .from("purchase_invoices")
+            .update({ exported_at: oznacene, export_job_id: jobId })
+            .eq("id", p.id)
+            .select("id");
+          if (e2) throw new Error(e2.message || "Označenie odovzdania zlyhalo.");
+          nepresunute.push(`${p.invoice_number ?? p.id}: ${error.message}`);
+        }
       }
     }
     const den = dnesBratislava();
@@ -330,5 +370,7 @@ export const exportPrijatychPohodaFn = createServerFn({ method: "POST" })
       preskocene,
       zavazne: [] as string[],
       varovania: [] as string[],
+      /** V Pohode s dátumom zaúčtovania, vo Fakteri sa obdobie DPH nepresunulo. */
+      nepresunute,
     };
   });

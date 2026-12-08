@@ -209,6 +209,10 @@ export default {
   "Dátum zaúčtovania": "Datum zaúčtování",
   "Pre doklady z už uzavretého obdobia. Prijatý doklad ho dostane aj ako dátum zápisu a odpočtu DPH (odpočet nie skôr ako dodanie). Prázdne = dátum dokladu (doklady z uzávierky dostanú prvý deň po nej samy).":
     "Pro doklady z již uzavřeného období. Přijatý doklad ho dostane i jako datum zápisu a odpočtu DPH (odpočet ne dříve než dodání). Prázdné = datum dokladu (doklady z uzávěrky dostanou samy první den po ní).",
+  "Pre doklady z už uzavretého obdobia. Dátum zaúčtovania pôjde do dátumu zápisu, odpočtu aj účtovného prípadu (odpočet nie skôr ako dodanie a prijatie); dátum dodania a splatnosti ostanú z dokladu. Pri označení ako odovzdané sa doklad vo Fakteri presunie do toho istého obdobia DPH. Samozdanenie ostáva v období dodania.":
+    "Pro doklady z již uzavřeného období. Datum zaúčtování půjde do data zápisu, odpočtu i účetního případu (odpočet ne dříve než dodání a přijetí); datum dodání a splatnosti zůstanou z dokladu. Při označení jako předané se doklad ve Fakteru přesune do stejného období DPH. Samovyměření zůstává v období dodání.",
+  "Vo Fakteri sa obdobie DPH nepresunulo (Pohoda ho má k dátumu zaúčtovania): {zoznam}":
+    "Ve Fakteru se období DPH nepřesunulo (Pohoda ho má k datu zaúčtování): {zoznam}",
   "Exportovať aj už odovzdané doklady": "Exportovat i již předané doklady",
   "Len keď ste ich v účtovnom programe zmazali — inak by tam boli dvakrát.":
     "Jen pokud jste je v účetním programu smazali — jinak by tam byly dvakrát.",

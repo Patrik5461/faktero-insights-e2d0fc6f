@@ -4,7 +4,12 @@ import { z } from "zod";
 
 const Input = z.object({
   invoiceId: z.string().uuid(),
-  recipient_email: z.string().email().max(255),
+  /** Jedna adresa alebo viac oddelených čiarkou (staršia appka posiela jednu). */
+  recipient_email: z.string().max(5000).optional(),
+  /** Adresáti z okna odoslania — hlavný a ďalšie e-maily odberateľa. */
+  recipient_emails: z.array(z.string().max(254)).max(20).optional(),
+  /** Pridať ďalšie e-maily odberateľa z adresára (hromadné odoslanie, appka). */
+  s_dalsimi_emailmi: z.boolean().optional(),
   subject: z.string().max(255).optional(),
   message: z.string().max(5000).optional(),
   /** Priložiť k mailu aj súbory, ktoré visia na doklade. */
@@ -32,6 +37,8 @@ export const sendInvoiceEmailFn = createServerFn({ method: "POST" })
       company_id: inv.company_id,
       invoice_id: inv.id,
       recipient_email: data.recipient_email,
+      recipient_emails: data.recipient_emails,
+      s_dalsimi_emailmi: data.s_dalsimi_emailmi,
       subject: data.subject,
       message: data.message,
       s_prilohami: data.s_prilohami,

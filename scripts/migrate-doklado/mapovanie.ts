@@ -4,6 +4,7 @@
 */
 import type { DokladAleboFaktura, FakturaV2 } from "./doklado-klient";
 import { sablonaZCisla } from "../../src/lib/faktero/ciselne-rady";
+import { cisloBlocku } from "../../src/lib/faktero/cislo-blocku";
 
 export type Druh = "vystavena" | "prijata" | "blocek" | "nezname";
 
@@ -819,7 +820,13 @@ export function blocek(d: DokladAleboFaktura, o: Volby) {
     supplier_ico: lenCislice(x.organizationId) || null,
     supplier_ic_dph: icDph,
     supplier_country: krajinaZIcDph(icDph),
-    document_number: text(x.invoiceNumberV2) ?? text(x.invoiceNumber) ?? text(x.receiptUID),
+    /*
+      Číslo bločku = poradové číslo dokladu. `receiptUID` („O-AF01…“) je
+      identifikátor eKasa, nie číslo — do čísla nepatrí (Timotea 8. 12.).
+      Doklado poradové číslo eKasa bločku nedáva; doplní ho prenos z
+      Finančnej správy podľa UID v `qr_raw` (`migrate.ts`).
+    */
+    document_number: cisloBlocku(x.invoiceNumberV2, x.invoiceNumber),
     qr_raw: text(x.receiptUID),
     issue_date: vystavenie,
     total_amount: s.spolu,

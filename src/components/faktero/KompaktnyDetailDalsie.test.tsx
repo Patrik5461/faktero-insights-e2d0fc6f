@@ -107,6 +107,25 @@ describe("BlocekDetailKompaktny — ako detail faktúry", () => {
     expect(pata).toContain("Zaúčtovať");
   });
 
+  it("číslo dokladu sa dá prepísať v paneli; odovzdaný a zamknutý len na čítanie (Timotea 8. 12.)", () => {
+    const pole = (h: string) => {
+      const i = h.indexOf('value="TEST-104"');
+      expect(i).toBeGreaterThan(-1);
+      // Pole je v sade polí (fieldset) s dátumom a typom platby — tá sa pri zámku vypína.
+      const fs = h.lastIndexOf("<fieldset", i);
+      return h.slice(fs, h.indexOf(">", fs) + 1);
+    };
+    const volny = strom();
+    expect(volny).toContain('placeholder="Poradové číslo dokladu z bločku"');
+    expect(pole(volny)).not.toContain("disabled");
+    const odovzdany = strom(true, { exported_at: "2026-10-30T10:00:00Z" });
+    expect(pole(odovzdany)).toContain("disabled");
+    expect(odovzdany).toContain("odovzdaný do Pohody");
+    const zamknuty = strom(true, { locked_at: "2026-10-30T10:00:00Z" });
+    expect(pole(zamknuty)).toContain("disabled");
+    expect(zamknuty).toContain("zamknutý proti úpravám");
+  });
+
   it("zaúčtovaný bez zmien: tlačidlo Zaúčtované; odovzdaný: bez Zaúčtovať", () => {
     expect(
       strom(true, { zauctovane_at: "2026-10-30T10:00:00Z", pohoda_predkontacia: "1Fp" }),

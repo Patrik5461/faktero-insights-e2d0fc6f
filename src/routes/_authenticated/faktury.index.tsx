@@ -886,6 +886,8 @@ function InvoicesPage() {
           data: {
             invoiceId: inv.id,
             recipient_email: inv.customer_email,
+            // Aj na ďalšie e-maily odberateľa z adresára (účtovníctvo…).
+            s_dalsimi_emailmi: true,
             potvrdeny_stary_datum: ponechat.has(inv.id) || undefined,
           },
         });
@@ -952,7 +954,12 @@ function InvoicesPage() {
       const next = Math.min(3, (reminderMap[inv.id] ?? 0) + 1) as 1 | 2 | 3;
       try {
         await reminderFn({
-          data: { invoiceId: inv.id, reminderNumber: next, recipient_email: inv.customer_email },
+          data: {
+            invoiceId: inv.id,
+            reminderNumber: next,
+            recipient_email: inv.customer_email,
+            s_dalsimi_emailmi: true,
+          },
         });
         ok++;
       } catch (e) {

@@ -153,6 +153,8 @@ import { OKNO_STORNO_DOKLADU_K_PLATBE, stornoLenRucne } from "@/lib/faktero/stor
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
 import { formatujMenu, formatujCislo, formatujJednotkovuCenu, formatujMnozstvo } from "@/lib/faktero/mena";
 import { dnesBratislava } from "@/lib/faktero/datum-vystavenia";
+import { PoleAdresatov } from "@/components/faktero/DalsieEmaily";
+import { adresatiOdberatela, emailyNaDoklade, rozdelEmaily } from "@/lib/faktero/dalsie-emaily";
 import { useKontextHlasu } from "@/lib/faktero/hlas-kontext";
 /** Ako sa doklad volá — rovnako v hlavičke stránky aj v PDF. */
 const NAZOV_TYPU: Record<string, string> = {
@@ -206,7 +208,7 @@ function InvoiceDetail() {
   const [reminderBusy, setReminderBusy] = useState(false);
   const [reminderForm, setReminderForm] = useState({
     reminderNumber: 1 as 1 | 2 | 3,
-    recipient_email: "",
+    adresati: [] as string[],
     subject: "",
     message: "",
     doplnok: "",
@@ -218,7 +220,12 @@ function InvoiceDetail() {
   const [emailBusy, setEmailBusy] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
-  const [emailForm, setEmailForm] = useState({ recipient_email: "", subject: "", message: "" });
+  // Adresáti: hlavný e-mail odberateľa a všetky jeho ďalšie e-maily — dajú sa odobrať aj doplniť.
+  const [emailForm, setEmailForm] = useState({
+    adresati: [] as string[],
+    subject: "",
+    message: "",
+  });
   const [emailSablona, setEmailSablona] = useState<{
     jazyk: string;
     predvolene: { predmet: string; text: string };
@@ -682,7 +689,7 @@ function InvoiceDetail() {
       const preview = await previewReminder({ data: { invoiceId: id, reminderNumber: next } });
       setReminderForm({
         reminderNumber: next,
-        recipient_email: preview.recipient_email ?? "",
+        adresati: preview.recipient_emails ?? rozdelEmaily(preview.recipient_email),
         subject: preview.subject,
         message: preview.message,
         doplnok: preview.doplnok ?? "",
@@ -694,13 +701,17 @@ function InvoiceDetail() {
   }
 
   async function submitReminder() {
+    if (!reminderForm.adresati.length) {
+      toast.error(t("Zadajte adresu príjemcu."));
+      return;
+    }
     setReminderBusy(true);
     try {
       await sendReminder({
         data: {
           invoiceId: id,
           reminderNumber: reminderForm.reminderNumber,
-          recipient_email: reminderForm.recipient_email,
+          recipient_email: reminderForm.adresati.join(", "),
           subject: reminderForm.subject,
           message: reminderForm.message,
         },
@@ -1076,15 +1087,23 @@ function InvoiceDetail() {
       toast.success(t("Dátum vystavenia je zmenený na dnes."));
       load();
     }
-    let adresa = fa.customer_email as string | null;
-    if (!adresa && fa.customer_id) {
+    /*
+      Adresáti: e-mail z faktúry (inak hlavný z adresára) a všetky ďalšie
+      e-maily odberateľa z adresára. `*`, aby čítanie nepadlo pred migráciou.
+    */
+    let kontakt: any = null;
+    if (fa.customer_id) {
       const { data } = await supabase
         .from("customers")
-        .select("email")
+        .select("*")
         .eq("id", fa.customer_id)
         .maybeSingle();
-      adresa = (data?.email as string | null) ?? null;
+      kontakt = data;
     }
+    const adresati = adresatiOdberatela(
+      (fa.customer_email as string | null) || kontakt?.email,
+      kontakt?.dalsie_emaily,
+    );
     /*
       Predvolený mail je v jazyku dokladu (nemecká faktúra → nemecký mail),
       nie v jazyku, v ktorom má človek prepnutý web. Vlastný predvolený
@@ -1124,7 +1143,7 @@ function InvoiceDetail() {
     });
     cisloVOkneRef.current = fa.invoice_number ?? null;
     setEmailForm({
-      recipient_email: adresa ?? "",
+      adresati,
       subject: predvolenyMail.predmet,
       message: predvolenyMail.text,
     });
@@ -1132,7 +1151,7 @@ function InvoiceDetail() {
   }
   openEmailRef.current = openEmail;
   async function submitEmail() {
-    if (!emailForm.recipient_email.trim()) {
+    if (!emailForm.adresati.length) {
       toast.error(t("Zadajte adresu príjemcu."));
       return;
     }
@@ -1141,7 +1160,7 @@ function InvoiceDetail() {
       const odoslane = await sendEmail({
         data: {
           invoiceId: inv.id,
-          recipient_email: emailForm.recipient_email,
+          recipient_emails: emailForm.adresati,
           subject: emailForm.subject,
           message: emailForm.message,
           s_prilohami: pocetPriloh > 0 && posielatPrilohy,
@@ -1327,11 +1346,12 @@ function InvoiceDetail() {
             {t("IČ DPH")}: <Kopirovatelne hodnota={inv.customer_ic_dph} popis={t("IČ DPH")} />
           </div>
         )}
-        {inv.customer_email && (
-          <div className="text-sm">
-            <Kopirovatelne hodnota={inv.customer_email} popis={t("E-mail")} />
+        {/* Hlavný e-mail a ďalšie „Uviesť na faktúre“ z kópie pri vystavení — ako v PDF. */}
+        {emailyNaDoklade(inv).map((e) => (
+          <div key={e} className="text-sm">
+            <Kopirovatelne hodnota={e} popis={t("E-mail")} />
           </div>
-        )}
+        ))}
       </div>
     </div>
   );
@@ -2667,21 +2687,20 @@ function InvoiceDetail() {
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="text-lg font-semibold">{t("Odoslať faktúru e-mailom")}</h3>
-            <label className="block text-sm">
-              <span className="font-medium">{t("Príjemca")}</span>
-              <input
-                type="email"
-                value={emailForm.recipient_email}
-                onChange={(e) => setEmailForm({ ...emailForm, recipient_email: e.target.value })}
-                placeholder="odberatel@firma.sk"
-                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            <div className="block text-sm">
+              <span className="font-medium">
+                {emailForm.adresati.length > 1 ? t("Príjemcovia") : t("Príjemca")}
+              </span>
+              <PoleAdresatov
+                hodnota={emailForm.adresati}
+                onChange={(adresati) => setEmailForm((f) => ({ ...f, adresati }))}
               />
-              {!emailForm.recipient_email && (
+              {!emailForm.adresati.length && (
                 <span className="mt-1 block text-xs text-muted-foreground">
                   {t("Odberateľ nemá uloženú adresu — napíšte ju sem, alebo ju doplňte v jeho karte.")}
                 </span>
               )}
-            </label>
+            </div>
             {emailSablona && (
               <VyberEmailSablony
                 companyId={inv?.company_id}
@@ -2764,16 +2783,15 @@ function InvoiceDetail() {
             <h3 className="text-lg font-semibold">
               {t("Poslať upomienku ({n}.)", { n: reminderForm.reminderNumber })}
             </h3>
-            <label className="block text-sm">
-              <span className="font-medium">{t("Príjemca")}</span>
-              <input
-                value={reminderForm.recipient_email}
-                onChange={(e) =>
-                  setReminderForm({ ...reminderForm, recipient_email: e.target.value })
-                }
-                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            <div className="block text-sm">
+              <span className="font-medium">
+                {reminderForm.adresati.length > 1 ? t("Príjemcovia") : t("Príjemca")}
+              </span>
+              <PoleAdresatov
+                hodnota={reminderForm.adresati}
+                onChange={(adresati) => setReminderForm((f) => ({ ...f, adresati }))}
               />
-            </label>
+            </div>
             <label className="block text-sm">
               <span className="font-medium">{t("Predmet")}</span>
               <input

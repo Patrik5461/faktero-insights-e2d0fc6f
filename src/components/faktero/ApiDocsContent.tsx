@@ -653,6 +653,11 @@ curl https://faktero.sk/api/v1/invoices \\
                 "Prenesie odberateľov aj dodávateľov z iného programu naraz. Páruje podľa external_id, potom IČO, bez IČO podľa mena. Existujúci kontakt sa len doplní o prázdne polia; s update_existing: true sa prepíše. Odpoveď povie, čo sa založilo, doplnilo alebo ostalo bez zmeny, a chyby po riadkoch.",
               )}
             </p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {t(
+                'Ďalšie e-maily kontaktu sú v poli dalsie_emaily: [{ "email", "poznamka", "na_fakture" }] (najviac 20) — faktúra e-mailom ide aj na ne, na_fakture: true ich uvedie na faktúre. Pole email s viacerými adresami oddelenými „;“ alebo „,“ sa rozdelí: prvá je hlavná, ostatné idú do dalsie_emaily. To isté pole berie POST /customers aj PUT /customers/{id}.',
+              )}
+            </p>
             <div className="mt-3">
               <CodeBlock
                 lang="json"
@@ -660,7 +665,8 @@ curl https://faktero.sk/api/v1/invoices \\
 {
   "update_existing": false,
   "contacts": [
-    { "name": "Odberateľ s.r.o.", "ico": "12345678", "email": "fakturacia@odberatel.sk" },
+    { "name": "Odberateľ s.r.o.", "ico": "12345678", "email": "fakturacia@odberatel.sk",
+      "dalsie_emaily": [{ "email": "uctaren@odberatel.sk", "poznamka": "účtovníctvo", "na_fakture": true }] },
     { "name": "Dodávateľ a.s.", "ico": "87654321", "supplier": true, "customer": false,
       "iban": "SK31 1200 0000 1987 4263 7541" }
   ]
@@ -1521,6 +1527,11 @@ const { url, expires_in } = await res.json();
   -H "Content-Type: application/json" \\
   -d '{ "recipient_email": "klient@example.com" }'`}
             />
+            <p className="mt-3 text-sm text-muted-foreground">
+              {t(
+                'Bez recipient_email ide faktúra na e-mail odberateľa z faktúry a všetky jeho ďalšie e-maily z adresára (dalsie_emaily). Viac adresátov naraz pošlete v poli "recipient_emails" (najviac 20); odpoveď ich vráti v recipients.',
+              )}
+            </p>
             <p className="mt-3 text-sm text-muted-foreground">
               {t(
                 'Pri prvom odoslaní musí byť dátum vystavenia dnešný. Faktúru so starším dátumom API odmietne odpoveďou 409 s kódom issue_date_in_past (v details je issue_date, today, new_due_date a can_update). Pošlite požiadavku znova s "update_issue_date": true — dátum vystavenia sa zmení na dnes, splatnosť sa posunie o rovnaký počet dní a dátum dodania ostáva. Faktúru s pôvodným dátumom (napr. za minulý mesiac) odošle "keep_issue_date": true — pri can_update: false (uzamknuté obdobie alebo export do účtovníctva) je to jediná možnosť. Upomienky a opätovné odoslanie sa nekontrolujú.',

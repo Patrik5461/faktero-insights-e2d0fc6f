@@ -17,7 +17,7 @@ import {
 } from "@/lib/faktero/import-odberatelov";
 
 const STLPCE =
-  "id, name, ico, dic, ic_dph, street, city, zip, country, email, phone, contact_person, external_id, iban, odberatel, dodavatel";
+  "id, name, ico, dic, ic_dph, street, city, zip, country, email, phone, contact_person, external_id, iban, odberatel, dodavatel, dalsie_emaily";
 
 /**
  * Import odberateľov z Pohody, Money S3 a CSV/Excelu z ostatných systémov.
@@ -145,8 +145,14 @@ export function ImportOdberatelovOkno({
     let doplnenych = 0;
     try {
       for (let i = 0; i < plan.novi.length; i += 500) {
-        const davka = plan.novi.slice(i, i + 500).map((o) => ({
+        /*
+          Hromadný zápis potrebuje rovnaké kľúče vo všetkých riadkoch (chýbajúci
+          by bol NULL). Ďalšie e-maily ide len vtedy, keď ich dávka má.
+        */
+        const sDalsimi = plan.novi.slice(i, i + 500).some((o) => o.dalsie_emaily?.length);
+        const davka = plan.novi.slice(i, i + 500).map(({ dalsie_emaily, ...o }) => ({
           ...o,
+          ...(sDalsimi ? { dalsie_emaily: dalsie_emaily ?? [] } : {}),
           country: o.country ?? "SK",
           company_id: companyId,
           odberatel: rola === "odberatel",
@@ -400,7 +406,14 @@ export function ImportOdberatelovOkno({
                               .filter(Boolean)
                               .join(", ") || "—"}
                           </td>
-                          <td className="p-2">{o.email ?? "—"}</td>
+                          <td className="p-2">
+                            {o.email ?? "—"}
+                            {o.dalsie_emaily?.length ? (
+                              <span className="block text-xs text-muted-foreground">
+                                {o.dalsie_emaily.map((d) => d.email).join(", ")}
+                              </span>
+                            ) : null}
+                          </td>
                         </tr>
                       ))}
                     </tbody>

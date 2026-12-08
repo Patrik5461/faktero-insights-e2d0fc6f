@@ -1,4 +1,5 @@
 import { PDFDocument, PDFString, degrees, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { emailyNaDoklade } from "./dalsie-emaily";
 import { jeTestovacia } from "./testovacia-firma";
 import { vsVystavenej } from "@/lib/faktero/variabilny-symbol";
 import { riadkySoZlavou } from "./zlavy";
@@ -430,7 +431,8 @@ async function vykresliFakturu(
     ico: invoice.customer_ico,
     dic: invoice.customer_dic,
     ic_dph: invoice.customer_ic_dph,
-    email: invoice.customer_email,
+    // Hlavný e-mail ako doteraz a za ním kópia adries „Uviesť na faktúre“ z vystavenia.
+    emaily: emailyNaDoklade(invoice),
   };
   const karta = (vlavo: boolean, rezim: { kresli: boolean; vyska?: number }) =>
     drawPartyCard(
@@ -1899,6 +1901,8 @@ function drawPartyCard(
     dic?: string;
     ic_dph?: string;
     email?: string;
+    /** Viac e-mailov (odberateľ: hlavný + „Uviesť na faktúre“) — každý na vlastnom riadku. */
+    emaily?: string[];
     phone?: string;
     /** Zápis v obchodnom registri — pod identifikátormi, menším sivým písmom. */
     zapis?: string | null;
@@ -2004,9 +2008,11 @@ function drawPartyCard(
   }
 
   // Dlhý e-mail sa zalomí na prirodzenom mieste (pred „@", za bodkou), najviac na 3 riadky.
-  const email = san(String(p.email ?? "").trim());
-  if (email) {
-    cy -= 2;
+  const emaily = (p.emaily ?? [p.email ?? ""])
+    .map((e) => san(String(e ?? "").trim()))
+    .filter(Boolean);
+  if (emaily.length) cy -= 2;
+  for (const email of emaily) {
     zalomHodnotuPaty(email, font, 9, sirkaTextu, 3).forEach((riadok) => {
       pis(riadok, { x: x + padX, y: cy - 10, size: 9, font, color: c.muted });
       cy -= 12;

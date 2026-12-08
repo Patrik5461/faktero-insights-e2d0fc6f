@@ -40,6 +40,13 @@ import {
 } from "@/components/faktero/FsZoznamy";
 import { fsPartneriFn } from "@/lib/faktero/fs-zoznamy.functions";
 import { rizikaPartnera, zavaznostRizik } from "@/lib/faktero/fs-zoznamy";
+import { DalsieEmailyEditor, DalsieEmailyZoznam } from "@/components/faktero/DalsieEmaily";
+import {
+  chybyDalsichEmailov,
+  dalsieEmailyNaZapis,
+  normalizujDalsieEmaily,
+  type DalsiEmail,
+} from "@/lib/faktero/dalsie-emaily";
 
 /** Fyzická osoba nemá IČO ani daňové čísla — formulár sa jej prispôsobí. */
 function jeFyzicka(c: { typ?: string | null }): boolean {
@@ -57,6 +64,8 @@ type Customer = {
   zip?: string;
   country?: string;
   email?: string;
+  /** Ďalšie e-maily (účtovníctvo, sklad…) — hlavný ostáva v `email`. */
+  dalsie_emaily?: DalsiEmail[];
   phone?: string;
   contact_person?: string;
   notes?: string;
@@ -212,6 +221,8 @@ export function KontaktyStranka({
     if (!String(c.name ?? "").trim()) return toast.error(t("Vyplňte názov."));
     if (!c.odberatel && !c.dodavatel)
       return toast.error(t("Kontakt musí byť odberateľ, dodávateľ alebo oboje."));
+    if (chybyDalsichEmailov(c.dalsie_emaily ?? [], c.email).some(Boolean))
+      return toast.error(t("Opravte ďalšie e-maily — niektorá adresa nie je platná."));
     // Zľava príde z políčka ako reťazec; číselný stĺpec ho neprijme a prázdne
     // pole musí ísť ako NULL, nie ako "".
     const zlava =
@@ -232,6 +243,13 @@ export function KontaktyStranka({
       ...(jeFyzicka(c) ? { ico: null, dic: null, ic_dph: null } : {}),
       // Prázdne Leitweg-ID ako NULL; kľúč len keď ho formulár pozná (stĺpec existuje).
       ...("leitweg_id" in c ? { leitweg_id: c.leitweg_id?.trim() || null } : {}),
+      /*
+        Ďalšie e-maily len keď ich riadok z databázy nesie (stĺpec existuje)
+        alebo ich človek práve pridal — bez migrácie by uloženie kontaktu padlo.
+      */
+      ...("dalsie_emaily" in c
+        ? { dalsie_emaily: dalsieEmailyNaZapis(c.dalsie_emaily ?? [], c.email) }
+        : {}),
     };
     if (c.id) {
       const { error } = await supabase.from("customers").update(payload).eq("id", c.id);
@@ -499,6 +517,10 @@ export function KontaktyStranka({
                       <Kopirovatelne hodnota={c.email} popis={t("E-mail")} className="-my-1">
                         {c.email ?? "—"}
                       </Kopirovatelne>
+                      <DalsieEmailyZoznam
+                        emaily={normalizujDalsieEmaily((c as any).dalsie_emaily)}
+                        className="mt-0.5 text-xs text-muted-foreground"
+                      />
                     </td>
                     <td className="whitespace-nowrap p-3">
                       {!jeFyzicka(c) && <FsIndexStitok partner={fsPartner(c)} />}
@@ -583,6 +605,11 @@ export function KontaktyStranka({
                         {c.email}
                       </Kopirovatelne>
                     )}
+                    {normalizujDalsieEmaily((c as any).dalsie_emaily).map((d) => (
+                      <Kopirovatelne key={d.email} hodnota={d.email} popis={t("E-mail")} className="break-all">
+                        {d.email}
+                      </Kopirovatelne>
+                    ))}
                   </div>
                   {!jeFyzicka(c) && <FsIndexStitok partner={fsPartner(c)} className="mt-1" />}
                 </div>
@@ -774,7 +801,11 @@ function CustomerDialog({
   const { t: tr } = useT();
   const krajinaFirmy = useKrajinaDane();
   const jazykFirmy = predvolenyJazykFirmy(krajinaFirmy);
-  const [c, setC] = useState<Customer>(initial);
+  const [c, setC] = useState<Customer>(() =>
+    "dalsie_emaily" in initial
+      ? { ...initial, dalsie_emaily: normalizujDalsieEmaily(initial.dalsie_emaily, initial.email) }
+      : initial,
+  );
   /*
     Leitweg-ID len pre nemeckú firmu — a až keď stĺpec v databáze existuje
     (migrácia PENDING_erechnung), inak by uloženie kontaktu zlyhalo.
@@ -1001,6 +1032,13 @@ function CustomerDialog({
           <In label={tr("Krajina")} value={c.country ?? "SK"} onChange={(v) => f("country", v)} />
           <In label={tr("Email")} type="email" value={c.email ?? ""} onChange={(v) => f("email", v)} />
           <In label={tr("Telefón")} value={c.phone ?? ""} onChange={(v) => f("phone", v)} />
+          {/* Ďalšie e-maily pod hlavným, na celú šírku — adresa a poznámka v jednom riadku. */}
+          <DalsieEmailyEditor
+            className="-mt-2 sm:col-span-2"
+            hlavny={c.email}
+            hodnota={c.dalsie_emaily ?? []}
+            onChange={(v) => f("dalsie_emaily", v)}
+          />
           {maLeitweg && c.odberatel !== false && !jeFyzicka(c) && (
             <In
               label={tr("Leitweg-ID (len pre úrady — do XRechnung)")}

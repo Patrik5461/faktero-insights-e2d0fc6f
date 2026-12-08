@@ -2275,6 +2275,7 @@ export type Database = {
       }
       customers: {
         Row: {
+          dalsie_emaily: Json
           city: string | null
           samofakturacia_od: string | null
           samofakturacia_do: string | null
@@ -2311,6 +2312,7 @@ export type Database = {
           povinne_cislo_objednavky: boolean
         }
         Insert: {
+          dalsie_emaily?: Json
           city?: string | null
           samofakturacia_od?: string | null
           samofakturacia_do?: string | null
@@ -2347,6 +2349,7 @@ export type Database = {
           povinne_cislo_objednavky?: boolean
         }
         Update: {
+          dalsie_emaily?: Json
           city?: string | null
           samofakturacia_od?: string | null
           samofakturacia_do?: string | null
@@ -5736,6 +5739,7 @@ export type Database = {
       }
       invoices: {
         Row: {
+          customer_emaily_na_doklade: string[]
           pokladna_id: string | null
           naposledy_zauctoval: string | null
           naposledy_zauctovane_at: string | null
@@ -5865,6 +5869,7 @@ export type Database = {
           rozuctovanie: Json | null
         }
         Insert: {
+          customer_emaily_na_doklade?: string[]
           pokladna_id?: string | null
           naposledy_zauctoval?: string | null
           naposledy_zauctovane_at?: string | null
@@ -5994,6 +5999,7 @@ export type Database = {
           rozuctovanie?: Json | null
         }
         Update: {
+          customer_emaily_na_doklade?: string[]
           pokladna_id?: string | null
           naposledy_zauctoval?: string | null
           naposledy_zauctovane_at?: string | null
@@ -7884,6 +7890,7 @@ export type Database = {
       }
       quotes: {
         Row: {
+          customer_emaily_na_doklade: string[]
           company_id: string
           converted_at: string | null
           converted_invoice_id: string | null
@@ -7925,6 +7932,7 @@ export type Database = {
           number_series_id: string | null
         }
         Insert: {
+          customer_emaily_na_doklade?: string[]
           company_id: string
           converted_at?: string | null
           converted_invoice_id?: string | null
@@ -7966,6 +7974,7 @@ export type Database = {
           number_series_id?: string | null
         }
         Update: {
+          customer_emaily_na_doklade?: string[]
           company_id?: string
           converted_at?: string | null
           converted_invoice_id?: string | null

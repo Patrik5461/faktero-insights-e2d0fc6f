@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import { DalsieEmailyApi, normalizujDalsieEmaily } from "@/lib/faktero/dalsie-emaily";
 
 const CustomerInput = z.object({
   name: z.string().min(1).max(255),
@@ -11,6 +12,8 @@ const CustomerInput = z.object({
   zip: z.string().max(20).optional().nullable(),
   country: z.string().max(2).optional().nullable(),
   email: z.string().email().max(255).optional().nullable(),
+  /** Ďalšie e-maily: [{ email, poznamka?, na_fakture? }] — faktúra e-mailom ide aj na ne. */
+  dalsie_emaily: DalsieEmailyApi.optional(),
   phone: z.string().max(40).optional().nullable(),
   contact_person: z.string().max(120).optional().nullable(),
   external_id: z.string().max(120).optional().nullable(),
@@ -73,7 +76,18 @@ export const Route = createFileRoute("/api/v1/customers")({
           }
           const { data, error } = await ctx.supabase
             .from("customers")
-            .insert({ ...parsed.data, company_id: ctx.company_id })
+            .insert({
+              ...parsed.data,
+              ...(parsed.data.dalsie_emaily
+                ? {
+                    dalsie_emaily: normalizujDalsieEmaily(
+                      parsed.data.dalsie_emaily,
+                      parsed.data.email,
+                    ),
+                  }
+                : {}),
+              company_id: ctx.company_id,
+            })
             .select()
             .single();
           if (error) return err("db_error", error.message, 500);

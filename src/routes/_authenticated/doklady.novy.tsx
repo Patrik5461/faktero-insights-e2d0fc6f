@@ -2,7 +2,8 @@ import { preloz, lokalJazyka } from "@/lib/i18n/jazyk";
 import { VyberZoZoznamu } from "@/components/faktero/VyberZoZoznamu";
 import { AutoZauctovanieOdznak } from "@/components/faktero/AutoZauctovanieOdznak";
 import { useT } from "@/lib/i18n/useT";
-import { zdrojVydavku } from "@/lib/faktero/zdroj-vydavku";
+import { zdrojSaZachova, zdrojVydavku } from "@/lib/faktero/zdroj-vydavku";
+import { chybaCislaBlocku } from "@/lib/faktero/cislo-blocku";
 import { HistoriaDokladu } from "@/components/faktero/HistoriaDokladu";
 import { KtoKedyDokladu } from "@/components/faktero/KtoKedyDokladu";
 import { jePalivo } from "@/lib/faktero/palivo";
@@ -927,6 +928,12 @@ function NovyDokladPage() {
       toast.error(t("Vyberte firmu"));
       return;
     }
+    // Identifikátor z pokladnice eKasa („O-…“) nie je číslo dokladu (Timotea 8. 12.).
+    const chybaCisla = chybaCislaBlocku(form.document_number);
+    if (chybaCisla) {
+      toast.error(t(chybaCisla));
+      return;
+    }
     // Uložený bloček druhýkrát neuložíme (duplicita-zauctovania.ts); v Nespracovaných len upozorníme.
     /*
       Ten istý QR z eKasy je ten istý nákup — druhýkrát sa neuloží. Bez QR
@@ -1003,7 +1010,10 @@ function NovyDokladPage() {
       const payload = {
         company_id: cid,
         // Ručne zapísaný doklad bez obrázka nie je „fotka“.
-        source: zdrojVydavku(source, Boolean(uploadedFile)),
+        // Úprava importovaného bločku (Doklado, API) mu zdroj nemení — „Nahraté: importom“ ostáva.
+        ...(search.id && zdrojSaZachova(ulozeny?.source)
+          ? {}
+          : { source: zdrojVydavku(source, Boolean(uploadedFile)) }),
         supplier_name: form.supplier_name || null,
         supplier_ico: form.supplier_ico || null,
         supplier_ic_dph: form.supplier_ic_dph || null,

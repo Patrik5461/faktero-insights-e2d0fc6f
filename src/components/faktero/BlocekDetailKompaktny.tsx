@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { udajeZBlocku } from "@/lib/faktero/textova-vrstva";
+import { chybaCislaBlocku } from "@/lib/faktero/cislo-blocku";
 import { popisyRiadkuDph } from "./VolbaSadzbyDph";
 import { UpozornenieZlejDph } from "./OpravaRozpisuDph";
 import { PoznamkaRucnejDph } from "./RucnaDph";
@@ -155,6 +156,28 @@ export function BlocekDetailKompaktny({
     setPoznamka(row.int_poznamka ?? "");
     poznamkaUlozena.current = row.int_poznamka ?? "";
   }, [row.int_poznamka, row.id]);
+  /*
+    Číslo dokladu sa prepisuje priamo v paneli ako dátum a typ platby —
+    predtým tu bolo len na čítanie a z detailu sa nedalo opraviť (Timotea 8. 12.).
+  */
+  const [cislo, setCislo] = useState(row.document_number ?? "");
+  const cisloUlozene = useRef(row.document_number ?? "");
+  useEffect(() => {
+    setCislo(row.document_number ?? "");
+    cisloUlozene.current = row.document_number ?? "";
+  }, [row.document_number, row.id]);
+  function ulozCislo() {
+    const nove = cislo.trim();
+    if (nove === String(cisloUlozene.current ?? "").trim()) return;
+    const chyba = chybaCislaBlocku(nove);
+    if (chyba) {
+      toast.error(t(chyba));
+      setCislo(cisloUlozene.current ?? "");
+      return;
+    }
+    cisloUlozene.current = nove;
+    void ulozStlpec({ document_number: nove || null });
+  }
   useEffect(() => {
     nacitajMena({ data: { company_id: row.company_id } })
       .then((m) => setMena(m as Record<string, string>))
@@ -538,8 +561,23 @@ export function BlocekDetailKompaktny({
               />
             </div>
           ) : null}
-          <Hodnota popis="Číslo dokladu">{kop(row.document_number, t("Číslo dokladu"))}</Hodnota>
           <fieldset disabled={zamknute} className="grid min-w-0 grid-cols-2 gap-3">
+            <div className="col-span-2">
+              <Pole popis="Číslo dokladu">
+                <input
+                  type="text"
+                  value={cislo}
+                  maxLength={60}
+                  onChange={(e) => setCislo(e.target.value)}
+                  onBlur={ulozCislo}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                  }}
+                  placeholder={t("Poradové číslo dokladu z bločku")}
+                  className={ramik}
+                />
+              </Pole>
+            </div>
             <Pole popis="Dátum daňovej povinnosti">
               <input
                 type="date"

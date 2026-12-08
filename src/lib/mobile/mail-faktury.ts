@@ -9,6 +9,8 @@
 export type MailFakturyZAppky = {
   invoiceId: string;
   recipient_email: string;
+  /** Aj na ďalšie e-maily odberateľa z adresára (server ich doplní). */
+  s_dalsimi_emailmi?: boolean;
   s_prilohami?: boolean;
   potvrdeny_stary_datum?: boolean;
   subject?: string;
@@ -26,6 +28,7 @@ export function udajeMailuFaktury(args: {
   return {
     invoiceId: args.faktura.id,
     recipient_email: args.faktura.customer_email,
+    s_dalsimi_emailmi: true,
     ...(args.sPrilohami ? { s_prilohami: true } : {}),
     ...(args.potvrdenyStaryDatum ? { potvrdeny_stary_datum: true } : {}),
     ...(args.sablona ?? {}),

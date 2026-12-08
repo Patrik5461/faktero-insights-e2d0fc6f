@@ -8,7 +8,15 @@ import { doplnPremenne, hodnotyPremennych } from "./email-sablony";
 export type SendInvoiceEmailInput = {
   company_id: string;
   invoice_id: string;
-  recipient_email: string;
+  /** Adresát; môže niesť aj viac adries oddelených čiarkou/bodkočiarkou. */
+  recipient_email?: string | null;
+  /** Adresáti z okna odoslania (hlavný + ďalšie e-maily odberateľa, upravené človekom). */
+  recipient_emails?: string[];
+  /**
+   * Pridať všetky ďalšie e-maily odberateľa z adresára — hromadné odoslanie,
+   * appka a API bez adresáta (okno ich predvypĺňa samo).
+   */
+  s_dalsimi_emailmi?: boolean;
   subject?: string;
   message?: string;
   /** Priložiť k mailu aj súbory, ktoré visia na doklade. */
@@ -97,6 +105,27 @@ export async function sendInvoiceEmail(input: SendInvoiceEmailInput) {
     .single();
 
   /*
+    Adresáti: zadaní z okna/API, inak e-mail z faktúry; s ďalšími e-mailmi
+    odberateľa, keď o ne volajúci požiada. Strážca odosielania počíta každého
+    adresáta zvlášť (stropy na mail, doklad aj deň).
+  */
+  const { zostavAdresatov } = await import("./dalsie-emaily");
+  const zadane = [...(input.recipient_emails ?? []), input.recipient_email];
+  const kontakt =
+    input.s_dalsimi_emailmi || !zadane.some((z) => String(z ?? "").trim())
+      ? await (await import("./dalsie-emaily.server")).kontaktOdberatela(
+          input.company_id,
+          invoice.customer_id,
+        )
+      : null;
+  const adresati = zostavAdresatov({
+    zadane,
+    hlavny: invoice.customer_email || kontakt?.email,
+    dalsie: kontakt?.dalsie,
+    sDalsimi: input.s_dalsimi_emailmi,
+  });
+
+  /*
    * Záznam o pokuse vzniká hneď, nie až tesne pred odoslaním.
    *
    * Predtým sa zapisoval až po vyrobení PDF, takže keď sa odosielanie
@@ -108,7 +137,8 @@ export async function sendInvoiceEmail(input: SendInvoiceEmailInput) {
     .insert({
       company_id: input.company_id,
       invoice_id: invoice.id,
-      recipient_email: input.recipient_email,
+      // Viac adresátov v jednom zázname — jeden e-mail, jedna doručenka.
+      recipient_email: adresati.join(", "),
       subject: predvolenyMailFaktury(
         jazykFaktury(invoice, company),
         (invoice as any).type,
@@ -247,7 +277,7 @@ export async function sendInvoiceEmail(input: SendInvoiceEmailInput) {
     const odoslane = await posliMailFirmy(input.company_id, {
       from,
       fromName: senderName,
-      to: [input.recipient_email],
+      to: adresati,
       subject: finalSubject,
       reply_to: company?.email_reply_to || undefined,
       text: finalPlain + odkazPriloh.text,
@@ -298,6 +328,7 @@ export async function sendInvoiceEmail(input: SendInvoiceEmailInput) {
       ok: true,
       message_id: json?.id ?? null,
       log_id: log.id,
+      adresati,
       vynechane,
       odkaz_prilohy: odkaz?.url ?? null,
     };

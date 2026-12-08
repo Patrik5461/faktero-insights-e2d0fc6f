@@ -9,6 +9,13 @@
 import { chybaZaokruhleniaBlocku } from "./zaokruhlenie-blocku";
 import { krajinaBlocku } from "./krajina-blocku";
 import { z } from "zod";
+import {
+  DalsieEmailyApi,
+  emailyZImportu,
+  jePlatnyEmail,
+  normalizujDalsieEmaily,
+  rozdelEmaily,
+} from "./dalsie-emaily";
 import { cisloPrijatejNaUlozenie, vsPrijatejNaUlozenie } from "@/lib/faktero/variabilny-symbol";
 import type { ApiCtx } from "./api-auth.server";
 import { err, ok } from "./api-auth.server";
@@ -884,7 +891,16 @@ export const KontaktVstup = z.object({
   city: z.string().max(120).nullish(),
   zip: z.string().max(20).nullish(),
   country: z.string().length(2).nullish(),
-  email: z.string().email().max(255).nullish(),
+  /*
+    Jedna adresa, alebo viac oddelených „;“ či „,“ (export z iného programu):
+    prvá je hlavná, ďalšie idú do `dalsie_emaily`.
+  */
+  email: z
+    .string()
+    .max(2000)
+    .nullish()
+    .refine((v) => !v?.trim() || rozdelEmaily(v).every(jePlatnyEmail), "Neplatná e-mailová adresa."),
+  dalsie_emaily: DalsieEmailyApi.optional(),
   phone: z.string().max(40).nullish(),
   contact_person: z.string().max(120).nullish(),
   iban: z.string().max(42).nullish(),
@@ -946,7 +962,10 @@ export async function importKontaktov(ctx: ApiCtx): Promise<Odpoved> {
   for (let od = 0; ; od += 1000) {
     const { data, error } = await db
       .from("customers")
-      .select("id, external_id, ico, name, odberatel, dodavatel, " + POLIA_KONTAKTU.join(", "))
+      .select(
+        "id, external_id, ico, name, odberatel, dodavatel, dalsie_emaily, " +
+          POLIA_KONTAKTU.join(", "),
+      )
       .eq("company_id", ctx.company_id)
       .is("deleted_at", null)
       .order("id")
@@ -968,7 +987,13 @@ export async function importKontaktov(ctx: ApiCtx): Promise<Odpoved> {
       vysledky.push({ index: i, id: null, akcia: "error" });
       continue;
     }
-    const c = k.data;
+    // „a@x.sk; b@x.sk“ → hlavný a ďalšie e-maily.
+    const em = emailyZImportu(k.data.email);
+    const dalsie = normalizujDalsieEmaily(
+      [...em.dalsie_emaily, ...(k.data.dalsie_emaily ?? [])],
+      em.email,
+    );
+    const c = { ...k.data, email: em.email };
     const ico = lenCislice(c.ico);
     const uz =
       (c.external_id ? podlaExt.get(c.external_id) : undefined) ??
@@ -985,6 +1010,15 @@ export async function importKontaktov(ctx: ApiCtx): Promise<Odpoved> {
       if (odberatel && !uz.odberatel) zmena.odberatel = true;
       if (dodavatel && !uz.dodavatel) zmena.dodavatel = true;
       if (c.external_id && !uz.external_id) zmena.external_id = c.external_id;
+      // Ďalšie e-maily: prázdny zoznam sa doplní, plný prepíše len update_existing.
+      const mal = normalizujDalsieEmaily(uz.dalsie_emaily);
+      if (dalsie.length && (v.data.update_existing || !mal.length)) {
+        const nove = normalizujDalsieEmaily(
+          v.data.update_existing ? dalsie : [...mal, ...dalsie],
+          zmena.email ?? uz.email,
+        );
+        if (JSON.stringify(nove) !== JSON.stringify(mal)) zmena.dalsie_emaily = nove;
+      }
       if (!Object.keys(zmena).length) {
         vysledok.unchanged++;
         vysledky.push({ index: i, id: uz.id, akcia: "unchanged" });
@@ -1019,8 +1053,9 @@ export async function importKontaktov(ctx: ApiCtx): Promise<Odpoved> {
         typ: c.typ ?? "firma",
         odberatel,
         dodavatel,
+        ...(dalsie.length ? { dalsie_emaily: dalsie } : {}),
       })
-      .select("id, external_id, ico, name, odberatel, dodavatel")
+      .select("id, external_id, ico, name, odberatel, dodavatel, dalsie_emaily")
       .single();
     if (error) {
       vysledok.errors.push({ index: i, chyba: error.message });

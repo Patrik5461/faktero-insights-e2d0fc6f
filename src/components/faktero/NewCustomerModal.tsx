@@ -11,6 +11,12 @@ import { mergeCompanyAutofill } from "@/lib/faktero/company-autofill";
 import { findCustomerByIcoFn } from "@/lib/faktero/company-lookup.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { useT } from "@/lib/i18n/useT";
+import { DalsieEmailyEditor } from "@/components/faktero/DalsieEmaily";
+import {
+  chybyDalsichEmailov,
+  dalsieEmailyNaZapis,
+  type DalsiEmail,
+} from "@/lib/faktero/dalsie-emaily";
 
 type Props = {
   defaultName?: string;
@@ -42,6 +48,7 @@ export function NewCustomerModal({ defaultName, onClose, onCreated }: Props) {
     zip: "",
     country: "SK",
   });
+  const [dalsie, setDalsie] = useState<DalsiEmail[]>([]);
 
   useEffect(() => {
     const cid = getActiveCompanyId();
@@ -74,6 +81,9 @@ export function NewCustomerModal({ defaultName, onClose, onCreated }: Props) {
       toast.error(t("Odberateľ s týmto IČO už existuje: {nazov}", { nazov: dup.name }));
       return;
     }
+    if (chybyDalsichEmailov(dalsie, f.email).some(Boolean))
+      return toast.error(t("Opravte ďalšie e-maily — niektorá adresa nie je platná."));
+    const dalsieNaZapis = dalsieEmailyNaZapis(dalsie, f.email);
     setSaving(true);
     const { data, error } = await supabase
       .from("customers")
@@ -92,6 +102,8 @@ export function NewCustomerModal({ defaultName, onClose, onCreated }: Props) {
         city: f.city.trim() || null,
         zip: f.zip.trim() || null,
         country: f.country.trim() || "SK",
+        // Kľúč len s adresami — bez nich zápis funguje aj pred migráciou stĺpca.
+        ...(dalsieNaZapis.length ? { dalsie_emaily: dalsieNaZapis } : {}),
       })
       .select("id, name, ico, dic, ic_dph, street, city, zip, country, email")
       .single();
@@ -230,6 +242,12 @@ export function NewCustomerModal({ defaultName, onClose, onCreated }: Props) {
                 value={f.email}
                 onChange={(e) => setF({ ...f, email: e.target.value })}
                 className={input}
+              />
+              <DalsieEmailyEditor
+                className="mt-1"
+                hlavny={f.email}
+                hodnota={dalsie}
+                onChange={setDalsie}
               />
             </Field>
             <Field label="Telefón">

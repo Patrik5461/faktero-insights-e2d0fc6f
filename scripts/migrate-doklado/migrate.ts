@@ -49,6 +49,7 @@ import {
 } from "../../src/lib/faktero/ciselne-rady";
 import { rozpoznajRadyPoImporte } from "../../src/lib/faktero/ciselne-rady-import.server";
 import { druhZNazvuSuboru } from "../../src/lib/faktero/druh-z-nazvu";
+import { poradoveCisloZFs } from "../../src/lib/faktero/cislo-blocku-fs.server";
 import {
   naPorovnanie,
   popisPrijatej,
@@ -245,7 +246,7 @@ async function nacitajExistujuce(db: Db, companyId: string, sId: boolean): Promi
     vsetko<any>((od, po) =>
       db
         .from("expense_documents")
-        .select(`id, supplier_ico, document_number, issue_date, total_amount${d}`)
+        .select(`id, supplier_ico, document_number, qr_raw, issue_date, total_amount${d}`)
         .eq("company_id", companyId)
         .order("id")
         .range(od, po),
@@ -284,11 +285,16 @@ async function nacitajExistujuce(db: Db, companyId: string, sId: boolean): Promi
         { id: f.id, doklado_id: f.doklado_id ?? null, cislo: f.invoice_number },
       ]),
     ),
+    // Bloček sa hľadá podľa čísla aj podľa UID eKasa (prenos bez poradového čísla kľúčuje UID).
     blocky: new Map(
-      blocky.map((b) => [
-        klucBlocku(b.supplier_ico, b.document_number, b.issue_date, b.total_amount),
-        { id: b.id, doklado_id: b.doklado_id ?? null },
-      ]),
+      blocky.flatMap((b) =>
+        [b.document_number, b.qr_raw]
+          .filter((c, i, v) => c && v.indexOf(c) === i)
+          .map((c) => [
+            klucBlocku(b.supplier_ico, c, b.issue_date, b.total_amount),
+            { id: b.id, doklado_id: b.doklado_id ?? null },
+          ] as const),
+      ),
     ),
     blockyPodlaDoklado: new Set(blocky.map((b) => b.doklado_id).filter(Boolean)),
     prijatePravidlom: new Map(),
@@ -665,7 +671,7 @@ async function dryRunFirmy(a: {
           ex &&
           (ex.blockyPodlaDoklado.has(id) ||
             ex.blocky.has(
-              klucBlocku(b.supplier_ico, b.document_number, b.issue_date, b.total_amount),
+              klucBlocku(b.supplier_ico, b.document_number ?? b.qr_raw, b.issue_date, b.total_amount),
             )),
         );
       }
@@ -1153,7 +1159,8 @@ async function zapisFirmy(a: {
         continue;
       }
       const m = blocek(z, { ...o, exportovany: a.exportovane.has(id) });
-      const k = klucBlocku(m.supplier_ico, m.document_number, m.issue_date, m.total_amount);
+      // Bez poradového čísla rozlišuje bločky UID eKasa — inak by dva rovnaké tankovania v jeden deň splynuli.
+      const k = klucBlocku(m.supplier_ico, m.document_number ?? m.qr_raw, m.issue_date, m.total_amount);
       const uz = ex.blocky.get(k);
       if (uz) {
         if (!uz.doklado_id)
@@ -1173,6 +1180,20 @@ async function zapisFirmy(a: {
         ex.blockyPodlaDoklado.add(id);
         s.sparovane++;
         continue;
+      }
+      /*
+        Doklado poradové číslo eKasa bločku nedáva (len UID „O-…“, ktoré číslom
+        nie je) — vezme sa z Finančnej správy podľa UID. Nenájde sa = bez čísla.
+      */
+      if (!m.document_number && m.qr_raw) {
+        let fs = await poradoveCisloZFs(m.qr_raw).catch((e) => ({ ok: false as const, dovod: String(e) }));
+        // Pri náraze Finančná správa vráti 739 — raz počkať a skúsiť znova.
+        if (!fs.ok && /odpovedala/.test(fs.dovod)) {
+          await new Promise((r) => setTimeout(r, 15000));
+          fs = await poradoveCisloZFs(m.qr_raw).catch((e) => ({ ok: false as const, dovod: String(e) }));
+        }
+        if (fs.ok && fs.cislo) m.document_number = fs.cislo;
+        else if (!fs.ok) log(`  bloček ${id}: poradové číslo z Finančnej správy nie je (${fs.dovod})`, false);
       }
       const subory = await suboryDokladu(db, doklado, cid, id, "expense-receipts", s);
       const { data: novy, error } = await db

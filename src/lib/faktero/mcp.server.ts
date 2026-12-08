@@ -393,6 +393,20 @@ export const NASTROJE: Nastroj[] = [
         dic: { type: "string" },
         ic_dph: { type: "string" },
         email: { type: "string" },
+        dalsie_emaily: {
+          type: "array",
+          description:
+            "Ďalšie e-maily odberateľa (faktúra e-mailom ide aj na ne); na_fakture = uviesť adresu na faktúre",
+          items: {
+            type: "object",
+            properties: {
+              email: { type: "string" },
+              poznamka: { type: "string" },
+              na_fakture: { type: "boolean" },
+            },
+            required: ["email"],
+          },
+        },
         street: { type: "string" },
         city: { type: "string" },
         zip: { type: "string" },
@@ -684,7 +698,24 @@ export const NASTROJE: Nastroj[] = [
               ico: { type: "string" },
               dic: { type: "string" },
               ic_dph: { type: "string" },
-              email: { type: "string" },
+              email: {
+                type: "string",
+                description: "Viac adries oddelených „;“ — prvá je hlavná, ďalšie idú do dalsie_emaily",
+              },
+              dalsie_emaily: {
+                type: "array",
+                description:
+                  "Ďalšie e-maily odberateľa (faktúra e-mailom ide aj na ne); na_fakture = uviesť adresu na faktúre",
+                items: {
+                  type: "object",
+                  properties: {
+                    email: { type: "string" },
+                    poznamka: { type: "string" },
+                    na_fakture: { type: "boolean" },
+                  },
+                  required: ["email"],
+                },
+              },
               phone: { type: "string" },
               street: { type: "string" },
               city: { type: "string" },

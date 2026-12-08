@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import { DalsieEmailyApi, normalizujDalsieEmaily } from "@/lib/faktero/dalsie-emaily";
 
 const Patch = z
   .object({
@@ -12,6 +13,8 @@ const Patch = z
     zip: z.string().max(20).nullable().optional(),
     country: z.string().max(2).nullable().optional(),
     email: z.string().email().max(255).nullable().optional(),
+    /** Ďalšie e-maily — nahradí celý zoznam ([] ho vyprázdni). */
+    dalsie_emaily: DalsieEmailyApi.optional(),
     phone: z.string().max(40).nullable().optional(),
     contact_person: z.string().max(120).nullable().optional(),
     external_id: z.string().max(120).nullable().optional(),
@@ -50,7 +53,17 @@ export const Route = createFileRoute("/api/v1/customers/$id")({
             return err("validation_error", "Neplatné dáta.", 400, parsed.error.flatten());
           const { data, error } = await ctx.supabase
             .from("customers")
-            .update(parsed.data)
+            .update({
+              ...parsed.data,
+              ...(parsed.data.dalsie_emaily
+                ? {
+                    dalsie_emaily: normalizujDalsieEmaily(
+                      parsed.data.dalsie_emaily,
+                      parsed.data.email,
+                    ),
+                  }
+                : {}),
+            })
             .eq("id", params.id)
             .eq("company_id", ctx.company_id)
             .select()

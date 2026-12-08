@@ -38,6 +38,7 @@ import {
 import { KomentarDokladu } from "./StavDokladu";
 import { KtoKedyDokladu } from "./KtoKedyDokladu";
 import { Kopirovatelne, TlacidloKopirovat, maHodnotu } from "./Kopirovat";
+import { emailyNaDoklade } from "@/lib/faktero/dalsie-emaily";
 
 /** Suma do schránky ako na doklade, bez meny (FAK-677). */
 const sumaKopia = (n: unknown) => formatujCislo(n, 2).replace(/[\u00a0\u202f]/g, " ");
@@ -483,6 +484,14 @@ export function VystavenaDetailKompaktna({
             </div>
             <Hodnota popis="E-mail">
               <Kop hodnota={inv.customer_email} popis="E-mail" />
+              {/* Ďalšie e-maily „Uviesť na faktúre“ z kópie pri vystavení — tie isté ako v PDF. */}
+              {emailyNaDoklade(inv)
+                .filter((e) => e !== inv.customer_email)
+                .map((e) => (
+                  <span key={e} className="block">
+                    <Kop hodnota={e} popis="E-mail" />
+                  </span>
+                ))}
             </Hodnota>
           </Rozsirene>
         </Sekcia>

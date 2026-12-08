@@ -202,7 +202,10 @@ export type SendReminderInput = {
   company_id: string;
   invoice_id: string;
   reminderNumber: ReminderNumber;
+  /** Adresát; môže niesť aj viac adries oddelených čiarkou. Bez neho = hlavný + ďalšie e-maily odberateľa. */
   recipient_email?: string;
+  /** Pridať k zadanému adresátovi ďalšie e-maily odberateľa (hromadná upomienka zo zoznamu). */
+  s_dalsimi_emailmi?: boolean;
   overrideSubject?: string;
   overrideMessage?: string;
   triggeredBy?: "auto" | "manual";
@@ -281,16 +284,27 @@ export async function sendReminder(input: SendReminderInput) {
     .eq("id", input.company_id)
     .single();
 
-  let recipient = input.recipient_email ?? null;
-  if (!recipient && invoice.customer_id) {
-    const { data: c } = await supabaseAdmin
-      .from("customers")
-      .select("email")
-      .eq("id", invoice.customer_id)
-      .maybeSingle();
-    recipient = c?.email ?? null;
-  }
-  if (!recipient) throw new Error("Chýba e-mail príjemcu.");
+  /*
+    Bez zadaného adresáta (automatická upomienka) ide upomienka na hlavný
+    e-mail odberateľa z adresára a všetky jeho ďalšie e-maily.
+  */
+  const zadany = String(input.recipient_email ?? "").trim();
+  const sDalsimi = !zadany || !!input.s_dalsimi_emailmi;
+  const kontakt = sDalsimi
+    ? await (await import("./dalsie-emaily.server")).kontaktOdberatela(
+        input.company_id,
+        invoice.customer_id,
+      )
+    : null;
+  if (!zadany && !kontakt?.email) throw new Error("Chýba e-mail príjemcu.");
+  const { zostavAdresatov } = await import("./dalsie-emaily");
+  const adresati = zostavAdresatov({
+    zadane: [zadany],
+    hlavny: kontakt?.email,
+    dalsie: kontakt?.dalsie,
+    sDalsimi,
+  });
+  const recipient = adresati.join(", ");
 
   // Load editable DB template (falls back to hardcoded defaults + legacy company columns)
   // Upravená šablóna firmy (Nastavenia → E-mailové šablóny), inak predvolený text.
@@ -324,7 +338,7 @@ export async function sendReminder(input: SendReminderInput) {
     const r = await posliMailFirmy(invoice.company_id, {
       from,
       fromName: senderName,
-      to: [recipient],
+      to: adresati,
       subject: built.subject,
       reply_to: company?.email_reply_to || undefined,
       text: built.plain,

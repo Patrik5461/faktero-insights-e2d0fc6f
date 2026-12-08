@@ -1,11 +1,25 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { adresatiOdberatela, overAdresatov } from "./dalsie-emaily";
 
 const SendInput = z.object({
   invoiceId: z.string().uuid(),
   reminderNumber: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-  recipient_email: z.string().email().max(255),
+  /** Jedna adresa alebo viac oddelených čiarkou (hlavný + ďalšie e-maily odberateľa). */
+  recipient_email: z
+    .string()
+    .max(5000)
+    .refine((v) => {
+      try {
+        overAdresatov([v]);
+        return true;
+      } catch {
+        return false;
+      }
+    }, "Neplatná e-mailová adresa."),
+  /** Pridať ďalšie e-maily odberateľa z adresára (hromadná upomienka zo zoznamu). */
+  s_dalsimi_emailmi: z.boolean().optional(),
   subject: z.string().max(255).optional(),
   message: z.string().max(10000).optional(),
 });
@@ -29,6 +43,7 @@ export const sendReminderFn = createServerFn({ method: "POST" })
       invoice_id: inv.id,
       reminderNumber: data.reminderNumber as 1 | 2 | 3,
       recipient_email: data.recipient_email,
+      s_dalsimi_emailmi: data.s_dalsimi_emailmi,
       overrideSubject: data.subject,
       overrideMessage: data.message,
       triggeredBy: "manual",
@@ -56,15 +71,17 @@ export const previewReminderFn = createServerFn({ method: "POST" })
       .select("*")
       .eq("id", inv.company_id)
       .maybeSingle();
-    let recipient = "";
+    // Predvyplnení adresáti: hlavný e-mail odberateľa a všetky jeho ďalšie e-maily.
+    let adresati: string[] = [];
     if (inv.customer_id) {
-      const { data: c } = await context.supabase
+      const { data: c } = await (context.supabase as any)
         .from("customers")
-        .select("email")
+        .select("*")
         .eq("id", inv.customer_id)
         .maybeSingle();
-      recipient = c?.email ?? "";
+      adresati = adresatiOdberatela(c?.email ?? "", c?.dalsie_emaily);
     }
+    const recipient = adresati.join(", ");
     const { buildReminderContent, prvaOdoslanaUpomienka, sablonaUpomienky } =
       await import("./reminders.server");
     // Faktúru prečítal prihlásený cez RLS — šablóny jej firmy smie vidieť tiež.
@@ -83,6 +100,7 @@ export const previewReminderFn = createServerFn({ method: "POST" })
     */
     return {
       recipient_email: recipient,
+      recipient_emails: adresati,
       subject: built.subject,
       message: built.sprava,
       doplnok: built.plain.slice(built.sprava.length).trim(),

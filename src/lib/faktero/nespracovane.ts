@@ -33,6 +33,7 @@ import { datum as datumZAi } from "./mail-prijem";
 import { cisloPrijatejNaUlozenie } from "./variabilny-symbol";
 import { aiSOdpoctomZalohy, naUhraduSOdpoctom } from "./odpocet-zalohy-vytazenie";
 import { upravIban, upravVs } from "./ostatne-doklady";
+import { cisloBlocku } from "./cislo-blocku";
 import { datumDphPoZmeneDodania, normalizujDatumDph, predvolenyDatumDph } from "./datum-dph";
 import {
   bezZaokruhlenia,
@@ -1182,7 +1183,8 @@ export function blocekZUdajov(u: UdajeNespracovaneho) {
     supplier_ic_dph: prazdne(u.dodavatel.icDph),
     // Zahraničný bloček (palivo v Maďarsku) nesie sadzby svojho štátu — krajina z údajov, inak z IČ DPH.
     supplier_country: krajinaBlocku({ krajina: u.dodavatel.krajina, icDph: u.dodavatel.icDph }),
-    document_number: prazdne(u.cislo),
+    // UID eKasa („O-…“), OKP ani kód pokladnice nie sú číslo bločku (Timotea 8. 12.).
+    document_number: cisloBlocku(u.cislo),
     pohoda_cislo: prazdne(u.interneCislo ?? ""),
     issue_date: u.datumVystavenia || null,
     net_amount: s.zaklad,

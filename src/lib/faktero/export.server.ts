@@ -2382,71 +2382,17 @@ export function polozkyDokladov(opts: {
       const prijatyDoklad = d?._typPohody !== "danovyDokladKPlatbe";
       const datumDph = String(d?._datumDph || d?.issue_date || "");
       /*
-        Dátum zápisu a odpočtu podľa nastavenia firmy (Predkontácie → Export).
-        Predvolené je to, čo išlo vždy: zápis = dátum vystavenia, odpočet =
-        dátum dodania (bez neho vystavenia). Daňového dokladu k platbe (náš
-        vystavený) sa voľba netýka.
+        Dátum zápisu, odpočtu a uplatnenia dobropisu — jedno miesto
+        (`datumyOdpoctuPrijateho`), aby označenie odovzdania zapísalo do
+        Faktera (`datum_dph`) presne ten deň, ktorý dostala Pohoda.
       */
       const zamknutieZ = (den: unknown) =>
         nastavenia?.datumZauctovaniaPevny || datumZauctovania(den, nastavenia?.zamknuteDo);
-      /*
-        Dátum zaúčtovania zadaný pri exporte (napr. faktúra z februára účtovaná
-        30. 10.) platí pre prijatý doklad aj ako dátum zápisu a dátum odpočtu
-        DPH — účtovníčka ho tak čaká v Pohode vo všetkých troch poliach.
-        Pokladničný doklad si dátum nechá (je to deň pohybu v pokladni) a
-        odpočet nikdy nepredbehne dátum dodania. Vystavených sa to netýka.
-      */
-      const pevny = pevnyDatumPrijateho(prijatyDoklad, nastavenia?.datumZauctovaniaPevny);
-      const datumZapisu =
-        prijatyDoklad && ex.datumZapisu !== "vyhotovenie"
-          ? datumyPrijateho(
-              {
-                vystavenie: d?.issue_date,
-                dodanie: d?._datumDph,
-                dorucenie: d?._datumDorucenia || d?.received_date || String(d?.created_at ?? "").slice(0, 10),
-              },
-              ex,
-            ).zapis || String(d?.issue_date ?? "")
-          : String(d?.issue_date ?? "");
-      /*
-        Dátum odpočtu prijatého dokladu (Pohoda `dateTax`, CZ aj `dateKHDPH`)
-        nikdy nie skôr než neskorší z DUZP a dátumu prijatia faktúry — ako
-        výkazy DPH vo Fakteri (`denOdpoctu`). Samozdanenie ostáva na DUZP.
-        Zadaný dátum zaúčtovania platí, len ak tú hranicu nepredbehne.
-      */
-      const zakladOdpoctu = prijatyDoklad
-        ? datumyPrijateho(
-            {
-              vystavenie: d?.issue_date,
-              dodanie: d?._datumDph,
-              dorucenie: d?._datumDorucenia || d?.received_date || String(d?.created_at ?? "").slice(0, 10),
-              zauctovanie: zamknutieZ(datumZapisu),
-              prijatie: d?._datumPrijatia,
-              samozdanenie: Boolean(d?._samozdanenie),
-            },
-            ex,
-          ).odpocet || datumDph
-        : datumDph;
-      /*
-        Samozdanenie (prenesenie, nadobudnutie z EÚ): daň aj odpočet vznikajú
-        dňom dodania — pevný dátum zaúčtovania ich neposúva (nález V4: DUZP
-        30. 10., dateTax 11. 11. → r. 15/19 a KV B.1 v inom období ako vo
-        výkazoch Faktera, `denOdpoctu`). Dátum zaúčtovania ostáva pevný.
-      */
-      /*
-        Výslovný dátum daňovej povinnosti z dokladu (`datum_dph`, 18. 11. 2026)
-        má prednosť pred pravidlom aj pred pevným dátumom zaúčtovania —
-        účtovníčka ho na doklade vidí a zadala ho zámerne (výkazy Faktera
-        `datumDphDokladu` dávajú ten istý deň).
-      */
-      const vyslovnyDph = /^\d{4}-\d{2}-\d{2}$/.test(String(d?._datumDphVyslovny ?? "").slice(0, 10))
-        ? String(d?._datumDphVyslovny).slice(0, 10)
-        : "";
-      const datumOdpoctu = vyslovnyDph
-        ? vyslovnyDph
-        : pevny && pevny >= zakladOdpoctu && !(prijatyDoklad && d?._samozdanenie)
-          ? pevny
-          : zakladOdpoctu;
+      const { pevny, datumZapisu, datumOdpoctu, datumUplatneniaDobropisu } = datumyOdpoctuPrijateho(
+        d,
+        ex,
+        nastavenia,
+      );
       const popis = skrat(
         [
           d?.supplier_name,
@@ -3103,10 +3049,6 @@ export function polozkyDokladov(opts: {
       // faktúry, interné doklady), CZ dátum pre kontrolné hlásenie.
       // Bloček v agende faktúr (ostatný záväzok, prijatá faktúra): dátum dodania = deň predaja.
       const datumDodania = String(d?._datumDph || (blocek ? d?.issue_date : "") || "").trim();
-      // Prijatý dobropis: deň uplatnenia DPH (aj interných dokladov samozdanenia).
-      const datumUplatneniaDobropisu = String(
-        vyslovnyDph || (pevny && datumOdpoctu === pevny ? pevny : "") || d?._datumUplatnenia || d?.issue_date || "",
-      );
       const datumyVerzie =
         (!prijatyDoklad
           ? /*
@@ -4748,6 +4690,118 @@ ${odsadenie}</SouhrnDPH>`;
   </SeznamFaktVyd>
 </MoneyData>`;
   return { xml, preskocene };
+}
+
+/**
+ * Dátumy prijatého dokladu pre Pohodu: dátum zápisu (`date` bez pevného
+ * dátumu), dátum odpočtu (`dateTax`, CZ `dateKHDPH`, `dateKVDPH` interného
+ * dokladu) a deň uplatnenia prijatého dobropisu (`dateApplicationVAT`).
+ *
+ * - Bez dátumu zaúčtovania z exportu: výslovný `datum_dph` dokladu, inak
+ *   pravidlo firmy (`datumyPrijateho`).
+ * - S dátumom zaúčtovania (Timotea 8. 12. 2026): ten deň ide do zápisu,
+ *   odpočtu aj účtovného prípadu, aj keď má doklad vyplnený `datum_dph`
+ *   (faktúra 179345519: DUZP 15. 10., zaúčtovaná 30. 11. — Pohoda dostala
+ *   odpočet 15. 10.). Odpočet nikdy nepredbehne hranicu (DUZP a prijatie),
+ *   dátum dodania a splatnosti ostávajú z dokladu.
+ * - Samozdanenie (prenesenie, nadobudnutie): bez zmeny — odpočet ostáva na
+ *   `datum_dph`, inak na dni dodania; dátum zaúčtovania ho neposúva.
+ */
+export function datumyOdpoctuPrijateho(
+  d: DokladRow,
+  ex: NastaveniaExportu,
+  nastavenia: PohodaNastavenia | undefined,
+): {
+  /** Dátum zaúčtovania z exportu (len prijatý doklad), inak `null`. */
+  pevny: string | null;
+  datumZapisu: string;
+  datumOdpoctu: string;
+  datumUplatneniaDobropisu: string;
+  /** Dátum zaúčtovania posunul odpočet (prijatý doklad, nie samozdanenie). */
+  pevnyPreOdpocet: boolean;
+} {
+  // Prijatý doklad (nie daňový doklad k platbe, ktorý je náš vystavený).
+  const prijatyDoklad = d?._typPohody !== "danovyDokladKPlatbe";
+  const datumDph = String(d?._datumDph || d?.issue_date || "");
+  const zamknutieZ = (den: unknown) =>
+    nastavenia?.datumZauctovaniaPevny || datumZauctovania(den, nastavenia?.zamknuteDo);
+  const pevny = pevnyDatumPrijateho(prijatyDoklad, nastavenia?.datumZauctovaniaPevny);
+  const dorucenie = d?._datumDorucenia || d?.received_date || String(d?.created_at ?? "").slice(0, 10);
+  /*
+    Dátum zápisu podľa nastavenia firmy (Predkontácie → Export). Predvolené
+    je dátum vystavenia. Daňového dokladu k platbe (náš vystavený) sa voľba
+    netýka.
+  */
+  const datumZapisu =
+    prijatyDoklad && ex.datumZapisu !== "vyhotovenie"
+      ? datumyPrijateho({ vystavenie: d?.issue_date, dodanie: d?._datumDph, dorucenie }, ex).zapis ||
+        String(d?.issue_date ?? "")
+      : String(d?.issue_date ?? "");
+  /*
+    Hranica odpočtu prijatého dokladu: nikdy nie skôr než neskorší z DUZP
+    a dátumu prijatia faktúry — ako výkazy DPH vo Fakteri (`denOdpoctu`).
+    Samozdanenie ostáva na DUZP.
+  */
+  const zakladOdpoctu = prijatyDoklad
+    ? datumyPrijateho(
+        {
+          vystavenie: d?.issue_date,
+          dodanie: d?._datumDph,
+          dorucenie,
+          zauctovanie: zamknutieZ(datumZapisu),
+          prijatie: d?._datumPrijatia,
+          samozdanenie: Boolean(d?._samozdanenie),
+        },
+        ex,
+      ).odpocet || datumDph
+    : datumDph;
+  // Výslovný dátum daňovej povinnosti z dokladu (`datum_dph`, 18. 11. 2026).
+  const vyslovnyDph = /^\d{4}-\d{2}-\d{2}$/.test(String(d?._datumDphVyslovny ?? "").slice(0, 10))
+    ? String(d?._datumDphVyslovny).slice(0, 10)
+    : "";
+  /*
+    Dátum zaúčtovania zadaný pri exporte prebíja aj `datum_dph` — Pohoda ho
+    dostane do zápisu, odpočtu aj účtovného prípadu a Faktero si doklad
+    pri odovzdaní presunie do toho istého obdobia DPH (`datum_dph`).
+    Samozdanenie (nález V4) a daňový doklad k platbe ostávajú bez zmeny.
+  */
+  const pevnyPreOdpocet = Boolean(pevny && prijatyDoklad && !d?._samozdanenie);
+  const datumOdpoctu = pevnyPreOdpocet
+    ? (pevny as string) >= zakladOdpoctu
+      ? (pevny as string)
+      : zakladOdpoctu
+    : vyslovnyDph || zakladOdpoctu;
+  // Prijatý dobropis: deň uplatnenia DPH (aj interných dokladov samozdanenia).
+  const datumUplatneniaDobropisu = String(
+    (pevnyPreOdpocet && datumOdpoctu === pevny ? pevny : "") ||
+      vyslovnyDph ||
+      d?._datumUplatnenia ||
+      d?.issue_date ||
+      "",
+  );
+  return { pevny, datumZapisu, datumOdpoctu, datumUplatneniaDobropisu, pevnyPreOdpocet };
+}
+
+/**
+ * `datum_dph`, ktorý má prijatá faktúra dostať vo Fakteri pri odovzdaní do
+ * Pohody s dátumom zaúčtovania — ten istý deň ako `dateTax` (dobropis
+ * `dateApplicationVAT`), aby výkazy DPH Faktera sedeli s Pohodou. `null` =
+ * nič sa nemení (bez dátumu zaúčtovania, samozdanenie, zálohová faktúra,
+ * dátum už sedí).
+ */
+export function datumDphPoOdovzdani(
+  d: DokladRow,
+  company: CompanyRow,
+  nastavenia: PohodaNastavenia | undefined,
+): string | null {
+  // Bloček `datum_dph` nemá; daňový doklad k platbe a zálohová faktúra sa nepresúvajú.
+  const typ = d?._typPohody;
+  if (!typ || typ === "danovyDokladKPlatbe" || typ === TYP_POHODY_PRIJATY_DANOVY || d?._zalohova) return null;
+  const r = datumyOdpoctuPrijateho(d, exportFirmy(company, nastavenia), nastavenia);
+  if (!r.pevnyPreOdpocet) return null;
+  const novy = d._typPohody === "receivedCreditNotice" ? r.datumUplatneniaDobropisu : r.datumOdpoctu;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(novy)) return null;
+  return String(d?._datumDphVyslovny ?? "").slice(0, 10) === novy ? null : novy;
 }
 
 /**

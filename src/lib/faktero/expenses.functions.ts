@@ -7,6 +7,7 @@ import { daSaSpracovat } from "./doklad-stav";
 import { chybaFotkyZAppky, jeBlocekDoBlockov, kamUlozitVydavok, ZDROJ_APKY } from "./blocek-z-appky";
 import { vMesiaci } from "./doklady-mesiac";
 import { zdrojVydavku } from "./zdroj-vydavku";
+import { cisloBlocku } from "./cislo-blocku";
 
 export type ExpenseInput = {
   id?: string;
@@ -372,6 +373,8 @@ export const createExpenseFn = createServerFn({ method: "POST" })
           ...data,
           ...(dovodEet ? { na_kontrolu_at: new Date().toISOString(), na_kontrolu_dovod: dovodEet } : {}),
           supplier_country: supplierCountry,
+          // UID eKasa („O-…“), OKP ani kód pokladnice nie sú číslo dokladu (Timotea 8. 12.).
+          document_number: cisloBlocku(data.document_number),
           // Ručný zápis bez obrázka nesmie mať zdroj „fotka“.
           source: zdrojVydavku(data.source, Boolean(data.file_path)),
           ...kurz,

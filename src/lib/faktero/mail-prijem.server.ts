@@ -25,6 +25,7 @@ import {
 import { DRUHY_PRE_AI } from "./ostatne-doklady-citanie.server";
 import { POKYN_POLOH, POKYN_POLOH_KRATKY } from "./polohy-ai";
 import { pokynRozpisuDph } from "./rozpis-dph-vytazeny";
+import { POKYN_CISLA_BLOCKU_TELO } from "./cislo-blocku";
 import { pokynDatumov, opravDatumyVAi, POLIA_DATUMOV_DOKLADU } from "./datum-dokladu";
 
 import { dnesBratislava } from "@/lib/faktero/datum-vystavenia";
@@ -126,6 +127,7 @@ Dátumy vždy v tvare YYYY-MM-DD; splatnosť ("due_date") hľadaj aj pod „Dát
 „Číslo PFA" / „PFA" (Orange), „Číslo vyúčtovania", „Číslo zúčtovacej faktúry". Vráť ho presne,
 ako je na doklade. Keď doklad číslo naozaj nemá, null — nevymýšľaj ho a nedávaj sem číslo zmluvy,
 zákazníka ani objednávky.
+Pri bločku je "invoice_number" ${POKYN_CISLA_BLOCKU_TELO}
 Variabilný symbol ("variable_symbol") hľadaj pod „Variabilný symbol", „Var. symbol", „VS",
 „Variabilní symbol" aj v platobných údajoch či pri QR kóde; vráť len číslice.
 Pridaj aj "constant_symbol" (KS), "specific_symbol" (ŠS), "order_number" (číslo objednávky)

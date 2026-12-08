@@ -2,7 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 const Body = z.object({
-  recipient_email: z.string().email().max(255).optional(),
+  /** Jedna adresa (alebo viac oddelených čiarkou). Bez adresáta: hlavný + ďalšie e-maily odberateľa. */
+  recipient_email: z.string().max(5000).optional(),
+  /** Viac adresátov naraz; spolu s `recipient_email` najviac 20. */
+  recipient_emails: z.array(z.string().max(254)).max(20).optional(),
   subject: z.string().max(255).optional(),
   message: z.string().max(5000).optional(),
   /*
@@ -46,8 +49,19 @@ export const Route = createFileRoute("/api/v1/invoices/$id/send")({
           if (inv.status === "cancelled")
             return err("invalid_state", "Stornovanú faktúru nemožno odoslať.", 409);
 
-          const to = parsed.data.recipient_email ?? inv.customer_email ?? null;
-          if (!to) return err("missing_recipient", "Chýba e-mailová adresa odberateľa.", 400);
+          const zadane = [...(parsed.data.recipient_emails ?? []), parsed.data.recipient_email].filter(
+            (a): a is string => Boolean(a?.trim()),
+          );
+          if (!zadane.length && !inv.customer_email)
+            return err("missing_recipient", "Chýba e-mailová adresa odberateľa.", 400);
+          if (zadane.length) {
+            const { overAdresatov } = await import("@/lib/faktero/dalsie-emaily");
+            try {
+              overAdresatov(zadane);
+            } catch (e: any) {
+              return err("validation_error", e?.message ?? "Neplatná e-mailová adresa.", 400);
+            }
+          }
 
           const datum = await import("@/lib/faktero/datum-vystavenia.server");
           const kontrola = await datum.kontrolaPredOdoslanim(inv.id, ctx.company_id);
@@ -84,12 +98,14 @@ export const Route = createFileRoute("/api/v1/invoices/$id/send")({
             const r = await sendInvoiceEmail({
               company_id: ctx.company_id,
               invoice_id: inv.id,
-              recipient_email: to,
+              recipient_emails: zadane,
+              // Bez adresáta v požiadavke: hlavný e-mail z faktúry a ďalšie e-maily odberateľa.
+              s_dalsimi_emailmi: !zadane.length,
               subject: parsed.data.subject,
               message: parsed.data.message,
               potvrdeny_stary_datum: parsed.data.keep_issue_date,
             });
-            return ok({ status: "sent", message_id: r.message_id });
+            return ok({ status: "sent", message_id: r.message_id, recipients: r.adresati });
           } catch (e: any) {
             // Strážca odosielania (strop adresátov, podozrivý obsah, pozastavenie).
             if (e?.code === "issue_date_in_past") return err("issue_date_in_past", e.message, 409);

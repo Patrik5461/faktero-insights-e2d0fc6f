@@ -228,7 +228,7 @@ describe("export do Pohody — dateTax z datum_dph", () => {
     expect(hodnota(x, "inv:dateDelivery")).toBe("2026-10-31");
   });
 
-  it("prijatá: s datum_dph dateTax = 31. 10., aj pri pevnom dátume zaúčtovania", () => {
+  it("prijatá: s datum_dph dateTax = 31. 10.; dátum zaúčtovania z exportu ho prebije (Timotea 8. 12.)", () => {
     const d = prijataAkoDoklad(prijata({ datum_dph: "2026-10-31" }));
     const x = buildPohodaExpensesXml({ company: firma, nastavenia: nast, doklady: [d] });
     expect(hodnota(x, "inv:dateTax")).toBe("2026-10-31");
@@ -238,7 +238,8 @@ describe("export do Pohody — dateTax z datum_dph", () => {
       nastavenia: { ...nast, datumZauctovaniaPevny: "2026-11-30" },
       doklady: [d],
     });
-    expect(hodnota(pevny, "inv:dateTax")).toBe("2026-10-31");
+    expect(hodnota(pevny, "inv:dateTax")).toBe("2026-11-30");
+    expect(hodnota(pevny, "inv:dateDelivery")).toBe("2026-10-31");
     expect(hodnota(pevny, "inv:dateAccounting")).toBe("2026-11-30");
   });
 

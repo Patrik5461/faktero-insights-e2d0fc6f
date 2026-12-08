@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { XmlDocument, XsdValidator } from "libxml2-wasm";
 import { xmlRegisterFsInputProviders } from "libxml2-wasm/lib/nodejs.mjs";
-import { buildPohodaExpensesXml, buildPohodaInvoiceXml } from "./export.server";
+import { buildPohodaExpensesXml, buildPohodaInvoiceXml, datumDphPoOdovzdani } from "./export.server";
 import { prijataAkoDoklad } from "./prijate-do-pohody";
 
 xmlRegisterFsInputProviders();
@@ -235,5 +235,124 @@ describe("Pohoda — dátum zaúčtovania z okna exportu", () => {
     expect(hodnota(x, "inv:date")).toBe("2026-02-12");
     expect(hodnota(x, "inv:dateTax")).toBe("2026-02-10");
     expect(hodnota(x, "inv:dateAccounting")).toBe(PEVNY);
+  });
+});
+
+/*
+  Timotea 8. 12. 2026: faktúra 179345519 (DUZP 15. 10., `datum_dph` 15. 10.,
+  prijatá 25. 11.) exportovaná s dátumom zaúčtovania 30. 11. dostala v Pohode
+  dátum odpočtu 15. 10. — výslovný `datum_dph` mal prednosť. Dátum zaúčtovania
+  teraz ide do zápisu, odpočtu aj účtovného prípadu; dodanie a splatnosť ostávajú.
+*/
+describe("Pohoda — dátum zaúčtovania prebije datum_dph (8. 12. 2026)", () => {
+  const eterno = (o: any = {}) =>
+    prijata({
+      id: "pi-eterno",
+      invoice_number: "179345519",
+      issue_date: "2026-10-15",
+      delivery_date: "2026-10-15",
+      datum_dph: "2026-10-15",
+      received_date: "2026-11-25",
+      due_date: "2026-10-29",
+      ...o,
+    });
+
+  it("datum_dph 15. 10. + zaúčtovanie 30. 11.: date, dateTax, dateAccounting 30. 11.; dodanie a splatnosť z faktúry", () => {
+    const nastavenia = { ...zaklad, datumZauctovaniaPevny: "2026-11-30" };
+    const x = buildPohodaExpensesXml({ company: firma, nastavenia, doklady: [prijataAkoDoklad(eterno())] });
+    expect(chybySchemy(x)).toEqual([]);
+    expect(hodnota(x, "inv:date")).toBe("2026-11-30");
+    expect(hodnota(x, "inv:dateTax")).toBe("2026-11-30");
+    expect(hodnota(x, "inv:dateAccounting")).toBe("2026-11-30");
+    expect(hodnota(x, "inv:dateDelivery")).toBe("2026-10-15");
+    expect(hodnota(x, "inv:dateDue")).toBe("2026-10-29");
+    // Faktero si doklad pri odovzdaní presunie do toho istého obdobia DPH.
+    expect(datumDphPoOdovzdani(prijataAkoDoklad(eterno()), firma, nastavenia)).toBe("2026-11-30");
+  });
+
+  it("bez dátumu zaúčtovania platí datum_dph ako doteraz a Faktero nemení nič", () => {
+    const x = buildPohodaExpensesXml({ company: firma, nastavenia: zaklad, doklady: [prijataAkoDoklad(eterno())] });
+    expect(hodnota(x, "inv:dateTax")).toBe("2026-10-15");
+    expect(datumDphPoOdovzdani(prijataAkoDoklad(eterno()), firma, zaklad)).toBeNull();
+  });
+
+  it("zaúčtovanie skôr ako DUZP: odpočet = DUZP (hranica), zápis = dátum zaúčtovania", () => {
+    const d = eterno({ datum_dph: "2026-10-15", received_date: "2026-10-16" });
+    const nastavenia = { ...zaklad, datumZauctovaniaPevny: "2026-10-01" };
+    const x = buildPohodaExpensesXml({ company: firma, nastavenia, doklady: [prijataAkoDoklad(d)] });
+    expect(chybySchemy(x)).toEqual([]);
+    expect(hodnota(x, "inv:date")).toBe("2026-10-01");
+    expect(hodnota(x, "inv:dateTax")).toBe("2026-10-16");
+    expect(hodnota(x, "inv:dateDelivery")).toBe("2026-10-15");
+    expect(datumDphPoOdovzdani(prijataAkoDoklad(d), firma, nastavenia)).toBe("2026-10-16");
+    // Prijatie v ten istý deň ako DUZP: odpočet = DUZP = už uložený datum_dph → bez zmeny.
+    const d2 = eterno({ received_date: "2026-10-15" });
+    const x2 = buildPohodaExpensesXml({ company: firma, nastavenia, doklady: [prijataAkoDoklad(d2)] });
+    expect(hodnota(x2, "inv:dateTax")).toBe("2026-10-15");
+    expect(datumDphPoOdovzdani(prijataAkoDoklad(d2), firma, nastavenia)).toBeNull();
+  });
+
+  it("CZ: dateKHDPH ide s dátumom zaúčtovania", () => {
+    const cz = { ...firma, country: "CZ", ic_dph: "CZ12345678", dic: "CZ12345678", ico: "12345678" };
+    const d = eterno({ supplier_country: "CZ", supplier_ic_dph: "CZ87654321", supplier_dic: "CZ87654321", vat_amount: 21, amount_total: 121, items: [{ name: "Materiál", quantity: 1, unit: "ks", unit_price: 100, vat_rate: 21, total: 100 }] });
+    const x = buildPohodaExpensesXml({
+      company: cz,
+      nastavenia: { ...zaklad, ajSPrekazkami: true, datumZauctovaniaPevny: "2026-11-30" },
+      doklady: [prijataAkoDoklad(d)],
+    });
+    expect(chybySchemy(x)).toEqual([]);
+    expect(hodnota(x, "inv:dateTax")).toBe("2026-11-30");
+    expect(hodnota(x, "inv:dateKHDPH")).toBe("2026-11-30");
+  });
+
+  it("samozdanenie: bez zmeny — odpočet ostáva na datum_dph / DUZP, Faktero nič nepresúva", () => {
+    const pdp = (o: any = {}) =>
+      eterno({
+        supplier_country: "DE",
+        supplier_ic_dph: "DE123456789",
+        supplier_dic: null,
+        dph_rezim: "samozdanenie",
+        reverse_charge: true,
+        vat_amount: 0,
+        amount_total: 100,
+        pohoda_clenenie_dph: "PDsluz",
+        items: [{ name: "Služba", quantity: 1, unit: "ks", unit_price: 100, vat_rate: 0, total: 100 }],
+        ...o,
+      });
+    const nastavenia = { ...zaklad, ajSPrekazkami: true, datumZauctovaniaPevny: "2026-11-30" };
+    for (const [d, odpocet] of [
+      [pdp(), "2026-10-15"],
+      [pdp({ datum_dph: null }), "2026-10-15"],
+    ] as const) {
+      const x = buildPohodaExpensesXml({ company: firma, nastavenia, doklady: [prijataAkoDoklad(d)] });
+      const faktura = doklady(x).find((k) => k.includes("<inv:invoiceType>")) ?? "";
+      expect(hodnota(faktura, "inv:date")).toBe("2026-11-30");
+      expect(hodnota(faktura, "inv:dateTax")).toBe(odpocet);
+      expect(hodnota(faktura, "inv:dateDelivery")).toBe("2026-10-15");
+      expect(datumDphPoOdovzdani(prijataAkoDoklad(d), firma, nastavenia)).toBeNull();
+    }
+  });
+
+  it("prijatý dobropis s datum_dph: dateApplicationVAT = dátum zaúčtovania, Faktero ho zapíše", () => {
+    const d = eterno({
+      invoice_number: "D-1",
+      opravuje_cislo: "179345519",
+      amount_without_vat: -100,
+      vat_amount: -23,
+      amount_total: -123,
+      items: [{ name: "Vrátenie", quantity: -1, unit: "ks", unit_price: 100, vat_rate: 23, total: -100 }],
+    });
+    const nastavenia = { ...zaklad, datumZauctovaniaPevny: "2026-11-30" };
+    const x = buildPohodaExpensesXml({ company: firma, nastavenia, doklady: [prijataAkoDoklad(d)] });
+    expect(chybySchemy(x)).toEqual([]);
+    expect(hodnota(x, "inv:dateApplicationVAT")).toBe("2026-11-30");
+    expect(hodnota(x, "inv:dateTax")).toBe("2026-11-30");
+    expect(datumDphPoOdovzdani(prijataAkoDoklad(d), firma, nastavenia)).toBe("2026-11-30");
+  });
+
+  it("zálohová faktúra a bloček: Faktero datum_dph nemení", () => {
+    const nastavenia = { ...zaklad, datumZauctovaniaPevny: "2026-11-30" };
+    expect(datumDphPoOdovzdani(prijataAkoDoklad(eterno({ type: "proforma" })), firma, nastavenia)).toBeNull();
+    expect(datumDphPoOdovzdani(blocek() as any, firma, nastavenia)).toBeNull();
   });
 });

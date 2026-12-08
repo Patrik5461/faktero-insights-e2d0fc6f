@@ -44,6 +44,7 @@ import {
 import { dnesBratislava } from "@/lib/faktero/datum-vystavenia";
 import { prejdeFiltromEfaktury, type StavEfaktury } from "@/lib/faktero/efaktura/stav-efaktury";
 import { OdznakEfaktury, SekciaEfaktury } from "./EfakturaStav";
+import { adresatiOdberatela } from "@/lib/faktero/dalsie-emaily";
 /**
  * Vystavené faktúry v telefóne.
  *
@@ -479,6 +480,33 @@ function DetailFaktury({
   const [mazem, setMazem] = useState(false);
   /** Zvýši sa po odoslaní eFaktúry — stav eFaktúry v detaile sa podľa neho načíta znova. */
   const [efakturaObnova, setEfakturaObnova] = useState(0);
+  /*
+    Komu mail odíde: hlavný e-mail a ďalšie e-maily odberateľa z adresára
+    (server ich pri odoslaní doplní sám). Bez signálu ostane len hlavný.
+  */
+  const [adresati, setAdresati] = useState<string[]>([]);
+  useEffect(() => {
+    if (!faktura.customer_email) return;
+    let zrusene = false;
+    (async () => {
+      const { data: f } = await supabase
+        .from("invoices")
+        .select("customer_id")
+        .eq("id", faktura.id)
+        .maybeSingle();
+      if (!f?.customer_id) return;
+      const { data: c } = await supabase
+        .from("customers")
+        .select("*")
+        .eq("id", f.customer_id)
+        .maybeSingle();
+      if (!zrusene) setAdresati(adresatiOdberatela(faktura.customer_email, (c as any)?.dalsie_emaily));
+    })().catch(() => {});
+    return () => {
+      zrusene = true;
+    };
+  }, [faktura.id, faktura.customer_email]);
+  const komu = adresati.length > 1 ? adresati.join(", ") : (faktura.customer_email ?? "");
 
   useEffect(() => {
     supabase
@@ -598,7 +626,7 @@ function DetailFaktury({
           sablona,
         }),
       });
-      toast.success(t("nf.odoslaneNa", { email: faktura.customer_email ?? "" }));
+      toast.success(t("nf.odoslaneNa", { email: komu }));
       onZmena();
     } catch (e: any) {
       toast.error(e?.message ?? "Odoslanie zlyhalo.");
@@ -616,6 +644,8 @@ function DetailFaktury({
           invoiceId: faktura.id,
           reminderNumber: cislo,
           recipient_email: faktura.customer_email,
+          // Aj na ďalšie e-maily odberateľa z adresára.
+          s_dalsimi_emailmi: true,
         },
       });
       setPoslanych(cislo);
@@ -704,7 +734,7 @@ function DetailFaktury({
               <VelkeTlacidlo
                 icon={Mail}
                 label={t("faktury.poslatEmailom")}
-                hint={faktura.customer_email}
+                hint={komu}
                 onClick={posli}
               />
               <SablonaMailu fakturaId={faktura.id} onZmena={setSablona} />
@@ -734,7 +764,7 @@ function DetailFaktury({
               hint={
                 poslanych
                   ? t("faktury.zatialOdoslane", { pocet: poslanych })
-                  : faktura.customer_email
+                  : komu
               }
               onClick={posliUpomienku}
             />
