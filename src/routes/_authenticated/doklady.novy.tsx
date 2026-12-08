@@ -93,13 +93,23 @@ import { EditorRozpisuDph } from "@/components/faktero/EditorRozpisuDph";
 import { hlaskaSpustacaDph, krajinaDodavatelaDph, krajinaZIcDph } from "@/lib/faktero/dph-pravidlo";
 import { SADZBY_EU } from "@/lib/faktero/sadzby-eu";
 import {
+  bezRucnej,
   hlavnaSadzba,
   kontrolaFormulara,
+  lenNepotvrdenaRucnaDph,
+  maRucnuDph,
+  oznacRucnuDph,
   rozpisZDokladu,
   sadzbyNaVyber,
   suctyRozpisu,
   type RiadokRozpisu,
 } from "@/components/faktero/dph-formular";
+import {
+  PoznamkaRucnejDph,
+  potvrdOdchylkyPredUlozenim,
+  rozpisSRucnouDph,
+  stlpceRucnejDphKlienta,
+} from "@/components/faktero/RucnaDph";
 import { NahladDokladuNastroje } from "@/components/faktero/PrijataUpravaKompaktna";
 import { udajeZBlocku } from "@/lib/faktero/textova-vrstva";
 import { RozlozenieSNahladom } from "@/components/faktero/RozlozenieSNahladom";
@@ -465,7 +475,21 @@ function NovyDokladPage() {
       setSource(data.source as "photo" | "qr" | "upload" | "web");
       setQrRaw(data.qr_raw);
       setPolozky(Array.isArray(data.items) ? (data.items as any) : []);
-      setRozpisDph(Array.isArray(data.vat_breakdown) ? (data.vat_breakdown as any) : null);
+      /*
+        DPH ručne potvrdená (8. 12.): riadky uloženého bločku s príznakom sa
+        označia `dph_rucne`, aby sa pole ani uloženie znova nepýtali.
+      */
+      setRozpisDph(
+        !Array.isArray(data.vat_breakdown)
+          ? null
+          : (data as { dph_rucne_potvrdene_at?: string | null }).dph_rucne_potvrdene_at
+            ? (rozpisSRucnouDph(
+                rozpisZDokladu({ vat_breakdown: data.vat_breakdown }),
+                data,
+                Array.isArray(data.items) ? data.items.length || undefined : undefined,
+              ) as any)
+            : (data.vat_breakdown as any),
+      );
       if (data.file_path) {
         setUploadedFile({
           path: data.file_path,
@@ -588,8 +612,7 @@ function NovyDokladPage() {
     základu, súčty = hlavička (`skontrolujDph`, to isté stráži databáza) a
     súčet podľa sadzieb voči sume bločku bez zaokrúhlenia. Nesediaci sa neuloží.
   */
-  const kontrolaRozpisuDphSadzieb = kontrolaFormulara({
-    riadky: rozpisEditora,
+  const vstupKontrolyDph = {
     zaklad: form.net_amount === "" ? null : Number(form.net_amount) || 0,
     dph: form.vat_amount === "" ? null : Number(form.vat_amount) || 0,
     krajina,
@@ -602,7 +625,8 @@ function NovyDokladPage() {
         : Math.round((Math.abs(Number(form.total_amount) || 0) - (Number(zaokruhlenie) || 0)) * 100) / 100,
     mena: form.currency,
     hotovost: form.payment_method === "hotovost",
-  });
+  };
+  const kontrolaRozpisuDphSadzieb = kontrolaFormulara({ ...vstupKontrolyDph, riadky: rozpisEditora });
   const kontrolaRozpisuDph = neplatitel ? { ok: true, chyby: [] } : kontrolaRozpisuDphSadzieb;
   function zmenRozpisDph(r: RiadokRozpisu[]) {
     // Človek rozpis upravil (napr. prepol návrh 21 % na 12 %) — rozhodol, kontrola netreba.
@@ -939,10 +963,35 @@ function NovyDokladPage() {
       return;
     }
     // Zlá sadzba / súčet nesedí s bločkom: doklad sa neuloží (Patrik 13. 11.), okno povie, čo nesedí.
-    if (!kontrolaRozpisuDph.ok) {
+    if (!kontrolaRozpisuDph.ok && !lenNepotvrdenaRucnaDph(kontrolaRozpisuDph)) {
       await potvrdNesuladRozpisu(kontrolaRozpisuDph, t);
       return;
     }
+    /*
+      DPH ručne potvrdená (Patrik 8. 12.): DPH riadku mimo zaokrúhlenia, ktorú
+      človek v poli ešte nepotvrdil, sa opýta teraz; „Späť“ = neukladať.
+      Potvrdený rozpis sa skontroluje znova (sadzba ostáva len zo zákonných).
+    */
+    const poloziekDph = polozky.length || undefined;
+    let rozpisPotvrdeny: RiadokRozpisu[] = rozpisEditora;
+    if (!neplatitel) {
+      const potvrdene = await potvrdOdchylkyPredUlozenim(rozpisEditora, t, form.currency || "EUR", poloziekDph);
+      if (!potvrdene) return;
+      const k = kontrolaFormulara({ ...vstupKontrolyDph, riadky: potvrdene });
+      if (!k.ok) {
+        await potvrdNesuladRozpisu(k, t);
+        return;
+      }
+      rozpisPotvrdeny = potvrdene;
+    }
+    const rucnaDph = !neplatitel && maRucnuDph(rozpisPotvrdeny, poloziekDph);
+    const rozpisSurovy = (rozpisNaUlozenie as RiadokRozpisu[] | null) ?? (form.net_amount !== "" ? rozpisEditora : null);
+    // Potvrdené riadky nesú `dph_rucne`; bez ručnej DPH sa starý príznak z riadkov zahodí.
+    const rozpisKUlozeniu = rozpisSurovy
+      ? rucnaDph
+        ? oznacRucnuDph(rozpisSurovy, poloziekDph)
+        : rozpisSurovy.map(bezRucnej)
+      : null;
     /*
       Neplatiteľ bez základu a DPH (rozpis sa mu nepýta): celá suma bločku bez
       zaokrúhlenia je náklad — inak by bloček nemal čo zaúčtovať.
@@ -995,7 +1044,10 @@ function NovyDokladPage() {
         // je vidieť, za čo sa platilo, aj keď je doklad len jedna suma.
         items: polozky.length ? polozky : null,
         // Rozpis s jednou sadzbou nasleduje polia základ/DPH — inak by export vzal starú sumu.
-        vat_breakdown: rozpisNaUlozenie ?? (form.net_amount !== "" ? rozpisEditora : null),
+        vat_breakdown: rozpisKUlozeniu,
+        /* Príznak ručnej DPH (kto/kedy/odchýlku doplní spúšťač); rozpis bez
+           odchýlky ho zruší. Bez rozpisu sa príznak nemení. */
+        ...stlpceRucnejDphKlienta(rozpisPotvrdeny, poloziekDph, rozpisKUlozeniu != null && !neplatitel),
       };
       let stav = search.id ? stavDokladu : "new";
       let presunutyDoNespracovanych = false;
@@ -1724,6 +1776,10 @@ function NovyDokladPage() {
                   // Český QR: suma je istá, sadzba nie — zmena sadzby prepočíta základ zo sumy.
                   celkomPriZmeneSadzby={sumaZQrEet}
                 />
+                {/* Uložený bloček s DPH upravenou ručne — kto a kedy ju potvrdil (8. 12.). */}
+                {ulozeny && maRucnuDph(rozpisEditora, polozky.length || undefined) ? (
+                  <PoznamkaRucnejDph doklad={ulozeny} className="mt-2" />
+                ) : null}
                 {kontrolaQr ? (
                   <div role="status" data-testid="navrh-sadzby-qr" className="dk-pozor mt-2 rounded-md border p-2.5 text-xs">
                     <div className="font-semibold">

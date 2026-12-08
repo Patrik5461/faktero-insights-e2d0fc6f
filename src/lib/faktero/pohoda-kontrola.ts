@@ -17,6 +17,7 @@ import { vyzeraAkoPredmetMailu } from "./predmet-mailu";
 */
 
 import { jeZnamaSadzba, krajinaDane } from "./vat-rates";
+import { hornaHranicaOdchylky } from "./dph-pravidlo";
 import { KRAJINY_EU } from "./vies";
 import { kodPokladneDokladu, menaPokladneDokladu } from "./pokladne";
 import { kvPrijatehoDokladu, kvSekcia } from "./kv-urcenie";
@@ -101,6 +102,16 @@ export function toleranciaDph(zaklad: number, poloziek = 1): number {
 /** Sedí daň so základom pri sadzbe? */
 export function dphSedi(zaklad: number, dph: number, sadzba: number, poloziek = 1): boolean {
   return Math.abs(r2(dph) - r2((zaklad * sadzba) / 100)) <= toleranciaDph(zaklad, poloziek);
+}
+
+/**
+ * Ručne potvrdená DPH (Patrik 8. 12.: GoDaddy 21,99 + DPH 5,10 podľa dokladu,
+ * výpočet 5,06) — riadok smie byť od základ × sadzba ďalej ako zaokrúhlenie,
+ * najviac o `hornaHranicaOdchylky`. Do Pohody ide daň tak, ako je na doklade.
+ */
+export function dphVHraniciRucnej(zaklad: number, dph: number, sadzba: number): boolean {
+  const vypocet = r2((zaklad * sadzba) / 100);
+  return Math.abs(r2(dph) - vypocet) <= hornaHranicaOdchylky(vypocet) + 1e-9;
 }
 
 const kod = (v: unknown) => String(v ?? "").trim();
@@ -636,7 +647,10 @@ export function prekazkaDokladu(
     const s = Number(r?.sadzba ?? 0);
     if (!jeZnamaSadzba(s, krajina))
       return `${cislo} — ${DOVOD_ROZPIS_NA_KONTROLE} (DPH sa nedá priradiť k sadzbe, vychádza ${r2(s)} %) — rozpíšte DPH podľa sadzieb (alebo zadajte položky)`;
-    if (!dphSedi(Number(r?.zaklad ?? 0), Number(r?.dph ?? 0), s))
+    const rucna =
+      ((r as { dph_rucne?: unknown })?.dph_rucne === true || Boolean(d?.dph_rucne_potvrdene_at)) &&
+      dphVHraniciRucnej(Number(r?.zaklad ?? 0), Number(r?.dph ?? 0), s);
+    if (!dphSedi(Number(r?.zaklad ?? 0), Number(r?.dph ?? 0), s) && !rucna)
       return `${cislo} — DPH ${r2(Number(r?.dph ?? 0)).toFixed(2)} nesedí so základom ${r2(Number(r?.zaklad ?? 0)).toFixed(2)} pri sadzbe ${s} % — opravte rozpis DPH`;
   }
   if (Array.isArray(d?._polozkyPrijatej)) {

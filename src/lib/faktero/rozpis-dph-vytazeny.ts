@@ -553,6 +553,8 @@ export function kontrolaUlozenehoBlocku(
     issue_date?: string | null;
     supplier_ic_dph?: string | null;
     supplier_country?: string | null;
+    /** DPH ručne potvrdená (8. 12.) — odchýlka do hornej hranice nie je dôvod na kontrolu. */
+    dph_rucne_potvrdene_at?: string | null;
   },
   krajina?: string | null,
 ): VysledokKontroly {
@@ -585,5 +587,6 @@ export function kontrolaUlozenehoBlocku(
     // Zahraničný bloček (HU palivo 27 %) nesie sadzby svojho štátu — ako spúšťač.
     krajinaDodavatela: d.supplier_country ?? null,
     icDphDodavatela: d.supplier_ic_dph ?? null,
+    potvrdenaOdchylka: !!d.dph_rucne_potvrdene_at,
   });
 }

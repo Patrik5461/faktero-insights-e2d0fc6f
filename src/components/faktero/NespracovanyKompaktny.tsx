@@ -53,7 +53,7 @@ import { SadzbyPodlaDatumu } from "./SadzbyPodlaDatumu";
 import { PoznamkaNeplatitelaDph } from "./PoznamkaNeplatitelaDph";
 import { popisyRiadkuDph, VolbaSadzbyDph } from "./VolbaSadzbyDph";
 import { PoleDph } from "./EditorRozpisuDph";
-import { vypocitanaDph, zmenaZakladu, type RiadokRozpisu } from "./dph-formular";
+import { bezRucnej, vypocitanaDph, zmenaZakladu, type RiadokRozpisu } from "./dph-formular";
 import type { VysledokKontroly } from "@/lib/faktero/rozpis-dph-kontrola";
 
 
@@ -179,6 +179,15 @@ export function NespracovanyKompaktny({
       // Človek rozpis upravil — návrh z Bločkov (český QR) už nie je na kontrole.
       kontrolaRozpisu: undefined,
       // Sumy prečítané AI už neplatia — kontroluje sa voči sume dokladu (`celkomDokladu`).
+      kontrolaDph: undefined,
+    });
+  // Celý riadok naraz — zmena základu či sadzby zahodí `dph_rucne`, potvrdená DPH ho prinesie.
+  const setRiadok = (i: number, n: RiadokRozpisu) =>
+    set({
+      rozpis: u.rozpis.map((r, j) => (j === i ? (n as UdajeNespracovaneho["rozpis"][number]) : r)),
+      celkom: null,
+      rozpisPotvrdeny: false,
+      kontrolaRozpisu: undefined,
       kontrolaDph: undefined,
     });
   // Bloček: základ + DPH + zaokrúhlenie musí sedieť so sumou na cent.
@@ -596,7 +605,7 @@ export function NespracovanyKompaktny({
                 <Pole popis={popisyRiadkuDph(r, t).zaklad}>
                   <DesatinnePole
                     hodnota={r.zaklad}
-                    naZmenu={(z) => setRozpis(i, zmenaZakladu(r, z) as Partial<typeof r>)}
+                    naZmenu={(z) => setRiadok(i, zmenaZakladu(r as RiadokRozpisu, z))}
                     className={ram("")}
                   />
                 </Pole>
@@ -606,13 +615,18 @@ export function NespracovanyKompaktny({
                     label={popisyRiadkuDph(r, t).dan}
                     riadok={r}
                     onChange={(v) => setRozpis(i, { dph: v })}
+                    onChangeRiadok={(n) => setRiadok(i, n)}
+                    mena={u.mena}
                     className={ram("")}
                   />
                 </Pole>
                 <VolbaSadzbyDph
                   riadok={r}
                   sadzby={sadzby}
-                  onChange={(z) => setRozpis(i, { ...z, dph: vypocitanaDph({ ...r, ...z } as RiadokRozpisu) })}
+                  onChange={(z) => {
+                    const n = { ...bezRucnej(r as RiadokRozpisu), ...z } as RiadokRozpisu;
+                    setRiadok(i, { ...n, dph: vypocitanaDph(n) });
+                  }}
                   className="col-span-2 h-10 rounded-lg border border-input bg-background px-2 text-xs"
                 />
               </div>

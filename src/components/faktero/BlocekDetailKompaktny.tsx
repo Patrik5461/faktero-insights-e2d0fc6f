@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { udajeZBlocku } from "@/lib/faktero/textova-vrstva";
 import { popisyRiadkuDph } from "./VolbaSadzbyDph";
 import { UpozornenieZlejDph } from "./OpravaRozpisuDph";
+import { PoznamkaRucnejDph } from "./RucnaDph";
 import { useKrajinaDane, useNeplatitelDph } from "@/lib/faktero/krajina-firmy";
 import { PoznamkaNeplatitelaDph } from "./PoznamkaNeplatitelaDph";
 import { useServerFn } from "@tanstack/react-start";
@@ -646,6 +647,8 @@ export function BlocekDetailKompaktny({
             zamknute={zamknute}
             onOpravene={onZmena}
           />
+          {/* DPH upravená ručne podľa dokladu dodávateľa — kto a kedy ju potvrdil (8. 12.). */}
+          <PoznamkaRucnejDph doklad={row} kompaktne />
           <KontrolaSumyBlocku
             kontrola={kontrolaSumy}
             mena={menaDokladu}

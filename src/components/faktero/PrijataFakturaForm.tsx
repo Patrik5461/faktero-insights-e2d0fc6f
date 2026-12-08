@@ -35,9 +35,15 @@ import {
 } from "@/components/faktero/UpozornenieRozpisuDph";
 import { EditorRozpisuDph } from "@/components/faktero/EditorRozpisuDph";
 import {
+  potvrdOdchylkyPredUlozenim,
+  rozpisSRucnouDph,
+  stlpceRucnejDphKlienta,
+} from "@/components/faktero/RucnaDph";
+import {
   celkomSoZaokruhlenim,
   historickeSadzbyNaVyber,
   kontrolaUlozeniaPrijatej,
+  lenNepotvrdenaRucnaDph,
   pociatocneZaokruhlenie,
   rozpisZDokladu,
   sadzbyNaVyber,
@@ -482,16 +488,18 @@ export function PrijataFakturaForm({
       {
         // Jedna uložená sadzba nasleduje hlavičku (tú mohol človek meniť aj inde).
         const pole = Array.isArray((data as any).vat_breakdown) ? ((data as any).vat_breakdown as any[]) : [];
-        const r = rozpisZDokladu({
+        const r0 = rozpisZDokladu({
           vat_breakdown: pole.length === 1 ? null : pole,
           vat_rate: pole.length === 1 ? (pole[0]?.sadzba ?? pole[0]?.rate) : null,
           zaklad: data.amount_without_vat,
           dph: data.vat_amount,
         });
-        if (pole.length === 1 && r[0]) {
-          if (pole[0]?.vat_category) r[0].vat_category = String(pole[0].vat_category);
-          if (pole[0]?.pdp === true) r[0].pdp = true;
+        if (pole.length === 1 && r0[0]) {
+          if (pole[0]?.vat_category) r0[0].vat_category = String(pole[0].vat_category);
+          if (pole[0]?.pdp === true) r0[0].pdp = true;
         }
+        // Ručne potvrdená DPH (príznak dokladu) — riadky sa označia, pole sa znova nepýta.
+        const r = rozpisSRucnouDph(r0, data as any, Array.isArray(data.items) ? data.items.length || undefined : undefined);
         setRozpis(r);
         setKrajinaDodavatelaUlozena((data as any).supplier_country ?? null);
         setZaokruhlenie(
@@ -636,29 +644,34 @@ export function PrijataFakturaForm({
     poznámka…), sa nekontroluje a sumy neposiela — ako spúšťač. Inak sa
     starú faktúru so zmiešanou hlavičkou nedalo uložiť vôbec.
   */
-  const kontrolaPrijatej = kontrolaUlozeniaPrijatej({
-    povodne: upravujeme ? povodneDph : null,
-    aktualne: {
-      amount_without_vat: sumaZPola(form.amount_without_vat || "0") || 0,
-      vat_amount: sumaZPola(form.vat_amount || "0") || 0,
-      amount_total: sumaZPola(form.amount_total || "0") || 0,
-      rozpis,
-      delivery_date: form.delivery_date || null,
-      issue_date: form.issue_date || null,
-      currency: form.currency,
-      supplier_country: krajinaDodavatela,
-      supplier_ic_dph: form.supplier_ic_dph.trim() || null,
-      type: form.type,
-      status: form.status,
-    },
-    zaokruhlenie,
-    krajina: krajinaDane,
-    poloziek: polozkyDokladu.length || undefined,
-  });
+  const poloziekDokladu = polozkyDokladu.length || undefined;
+  const kontrolaRozpisu = (riadky: RiadokRozpisu[]) =>
+    kontrolaUlozeniaPrijatej({
+      povodne: upravujeme ? povodneDph : null,
+      aktualne: {
+        amount_without_vat: sumaZPola(form.amount_without_vat || "0") || 0,
+        vat_amount: sumaZPola(form.vat_amount || "0") || 0,
+        amount_total: sumaZPola(form.amount_total || "0") || 0,
+        rozpis: riadky,
+        delivery_date: form.delivery_date || null,
+        issue_date: form.issue_date || null,
+        currency: form.currency,
+        supplier_country: krajinaDodavatela,
+        supplier_ic_dph: form.supplier_ic_dph.trim() || null,
+        type: form.type,
+        status: form.status,
+      },
+      zaokruhlenie,
+      krajina: krajinaDane,
+      poloziek: poloziekDokladu,
+    });
+  const kontrolaPrijatej = kontrolaRozpisu(rozpis);
   const bezRozpisu = bezKontrolyRozpisuDph(neplatitel, prijataVPreneseni({ dph_rezim: form.dph_rezim }));
   const sadzbyPrijatej = {
     kontrola: bezRozpisu ? { ...kontrolaPrijatej, ok: true, chyby: [] } : kontrolaPrijatej,
   };
+  /* DPH mimo zaokrúhlenia, ktorú ešte nikto nepotvrdil — nie je chyba, uloženie sa opýta (Patrik 8. 12.). */
+  const rucnaNaPotvrdenie = lenNepotvrdenaRucnaDph(sadzbyPrijatej.kontrola);
   const dobropisPrijatej =
     Boolean(form.opravuje_cislo.trim()) || (sumaZPola(form.amount_total || "0") || 0) < 0;
   const historickeRozpisu = historickeSadzbyNaVyber(krajinaDane, krajinaDodavatela);
@@ -671,9 +684,22 @@ export function PrijataFakturaForm({
     // Splatnosť pred vystavením je takmer vždy preklep v roku či mesiaci.
     if (form.due_date && form.issue_date && form.due_date < form.issue_date)
       return toast.error(t("Splatnosť je skôr ako dátum vystavenia — skontrolujte dátumy."));
+    /*
+      DPH ručne podľa dokladu (Patrik 8. 12.): riadky s DPH mimo zaokrúhlenia,
+      ktoré človek v poli ešte nepotvrdil, sa opýtajú naraz; „Späť“ = neukladať.
+    */
+    let rozpisNaUlozenie = rozpis;
+    let kontrolaNaUlozenie = sadzbyPrijatej.kontrola;
+    if (!bezRozpisu && kontrolaPrijatej.zmena && form.type !== "proforma") {
+      const potvrdene = await potvrdOdchylkyPredUlozenim(rozpis, t, form.currency, poloziekDokladu);
+      if (!potvrdene) return;
+      rozpisNaUlozenie = potvrdene;
+      kontrolaNaUlozenie = kontrolaRozpisu(potvrdene);
+      setRozpis(potvrdene);
+    }
     // Nesediaci rozpis DPH sa neuloží (Patrik 13. 11.) — okno povie, čo nesedí.
-    if (!sadzbyPrijatej.kontrola.ok) {
-      await potvrdNesuladRozpisu(sadzbyPrijatej.kontrola, t);
+    if (!kontrolaNaUlozenie.ok) {
+      await potvrdNesuladRozpisu(kontrolaNaUlozenie, t);
       return;
     }
     const zalohaSuma = Math.abs(sumaZPola(form.advance_amount || "0") || 0);
@@ -820,15 +846,18 @@ export function PrijataFakturaForm({
         amount_without_vat: sumaZPola(form.amount_without_vat || "0") || 0,
         vat_amount: sumaZPola(form.vat_amount || "0") || 0,
         amount_total: sumaZPola(form.amount_total || "0") || 0,
-        vat_breakdown: rozpis.length
-          ? rozpis.map((r) => ({
+        vat_breakdown: rozpisNaUlozenie.length
+          ? rozpisNaUlozenie.map((r) => ({
               sadzba: r.sadzba,
               zaklad: r.zaklad,
               dph: r.dph,
               ...(r.vat_category ? { vat_category: r.vat_category } : {}),
               ...(r.pdp ? { pdp: true } : {}),
+              ...(r.dph_rucne ? { dph_rucne: true } : {}),
             }))
           : null,
+        // Príznak ručnej DPH (kto/kedy/odchýlku doplní spúšťač); rozpis bez nej ho zruší.
+        ...stlpceRucnejDphKlienta(rozpisNaUlozenie, poloziekDokladu),
         advance_amount: form.type === "regular" && zalohaSuma ? zalohaSuma : null,
         currency: form.currency,
         payment_method: form.payment_method || null,
@@ -879,6 +908,10 @@ export function PrijataFakturaForm({
           delete uprava.vat_amount;
           delete uprava.amount_total;
           delete uprava.vat_breakdown;
+          // Rozpis sa neposiela — príznak ručnej DPH ostáva, ako je.
+          delete uprava.dph_rucne_potvrdene_at;
+          delete uprava.dph_rucne_potvrdil;
+          delete uprava.dph_rucna_odchylka;
         }
         const { error } = await supabase
           .from("purchase_invoices")
@@ -1376,7 +1409,17 @@ export function PrijataFakturaForm({
           ) : null}
         </Field>
       ) : null}
-      {!sadzbyPrijatej.kontrola.ok ? (
+      {rucnaNaPotvrdenie ? (
+        <p
+          role="note"
+          data-testid="dph-rucne-na-potvrdenie"
+          className="col-span-full rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          {t(
+            "DPH sa líši od výpočtu zo základu. Pri uložení sa opýtame, či je takto uvedená na doklade dodávateľa.",
+          )}
+        </p>
+      ) : !sadzbyPrijatej.kontrola.ok ? (
         <UpozornenieRozpisuDph className="col-span-full" kontrola={sadzbyPrijatej.kontrola} />
       ) : null}
     </>
@@ -1522,7 +1565,7 @@ export function PrijataFakturaForm({
         priloha={prilohaCesta ? { cesta: prilohaCesta, mime: prilohaMime } : null}
         onSubmit={submit}
         busy={busy}
-        sumaSedi={sumaSedi && sadzbyPrijatej.kontrola.ok}
+        sumaSedi={sumaSedi && (sadzbyPrijatej.kontrola.ok || rucnaNaPotvrdenie)}
         ibanOk={ibanOk}
         pravidlo={
           <PravidloZDokladu

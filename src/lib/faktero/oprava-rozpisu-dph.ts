@@ -120,7 +120,16 @@ export type UlozenyStav = {
   reverseCharge: boolean;
   /** Krajina sadzieb; `null` = zahraničný dodávateľ s cudzími sadzbami (nedá sa overiť). */
   krajina: KrajinaDane | null;
+  /**
+   * DPH ručne potvrdená (8. 12.: `dph_rucne_potvrdene_at` alebo riadok
+   * `dph_rucne`) — odchýlka do hornej hranice nie je chyba rozpisu.
+   */
+  rucnaDph?: boolean;
 };
+
+const maRucnuDph = (row: Record<string, any>, rozpis: unknown): boolean =>
+  Boolean(row?.dph_rucne_potvrdene_at) ||
+  (Array.isArray(rozpis) && rozpis.some((r: any) => r?.dph_rucne === true));
 
 /**
  * Krajina, ktorej sadzby platia pre doklad: krajina dodávateľa, ak ju poznáme
@@ -158,6 +167,7 @@ export function ulozenyStav(
       datumDodania: den(row.delivery_date) ?? den(row.issue_date),
       reverseCharge: row.reverse_charge === true || row.dph_rezim === "samozdanenie",
       krajina: krajinaSadzieb(row.supplier_country, firma),
+      rucnaDph: maRucnuDph(row, row.vat_breakdown),
     };
   }
   if (tabulka === "expense_documents") {
@@ -172,6 +182,7 @@ export function ulozenyStav(
       datumDodania: den(row.issue_date),
       reverseCharge: false,
       krajina: krajinaSadzieb(row.supplier_country, firma),
+      rucnaDph: maRucnuDph(row, row.vat_breakdown),
     };
   }
   const u = nacitajUdaje(row.udaje);
@@ -185,6 +196,7 @@ export function ulozenyStav(
     datumDodania: den(u.datumDodania) ?? den(u.datumVystavenia),
     reverseCharge: u.prenesenie === true,
     krajina: krajinaSadzieb(u.dodavatel?.krajina, firma),
+    rucnaDph: maRucnuDph({}, u.rozpis),
   };
 }
 
@@ -231,6 +243,7 @@ export function vyhodnot(stav: UlozenyStav, text?: string | null): Vyhodnotenie 
           {
             krajina: stav.krajina,
             datumDodania: stav.datumDodania,
+            potvrdenaOdchylka: stav.rucnaDph === true,
           },
         );
   // Doklad bez akejkoľvek sumy nie je čo kontrolovať.

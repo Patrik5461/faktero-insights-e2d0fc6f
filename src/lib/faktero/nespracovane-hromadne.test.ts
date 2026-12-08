@@ -106,4 +106,27 @@ describe("hromadné akcie v Nespracovaných", () => {
     expect(textSpracovania({ nespracovane: 0, blocky: 1 })).toBe("Spracovať bločky ({n})");
     expect(textSpracovania({ nespracovane: 1, blocky: 1 })).toBe("Vytvoriť a spracovať ({n})");
   });
+
+  it("DPH upravená ručne sa hromadne nevytvorí — príznak dá len detail po potvrdení", () => {
+    const u = udajeZAi(
+      {
+        supplier_name: "GoDaddy",
+        invoice_number: "G1",
+        amount_without_vat: 21.99,
+        vat_amount: 5.1,
+        amount_total: 27.09,
+        issue_date: "2026-12-08",
+        due_date: "2026-12-22",
+      },
+      "2026-12-08",
+    );
+    // Nepotvrdená odchýlka: chyba rozpisu ako doteraz.
+    u.rozpis = [{ sadzba: 23, zaklad: 21.99, dph: 5.1 }];
+    expect(dovodNevytvorenia({ druh: "faktura", udaje: u, krajinaFirmy: "SK" })?.text).toBe("Rozpis DPH nesedí: {chyby}");
+    // Potvrdená v poli: preskočí sa s vlastným dôvodom.
+    u.rozpis = [{ sadzba: 23, zaklad: 21.99, dph: 5.1, dph_rucne: true }];
+    expect(dovodNevytvorenia({ druh: "faktura", udaje: u, krajinaFirmy: "SK" })?.text).toBe(
+      "DPH upravená ručne — vytvorte doklad v detaile",
+    );
+  });
 });

@@ -11,7 +11,7 @@
  */
 import { krajinaDane, sadzbyKrajiny } from "@/lib/faktero/vat-rates";
 import { sadzbyStatuSHistoriou, statEu } from "@/lib/faktero/sadzby-eu";
-import { krajinaDodavatelaDph } from "@/lib/faktero/dph-pravidlo";
+import { hornaHranicaOdchylky, krajinaDodavatelaDph } from "@/lib/faktero/dph-pravidlo";
 
 /**
  * Kategória riadku rozpisu DPH (Patrik 5. 11.):
@@ -52,7 +52,9 @@ export type VysledokKontroly = {
       | "neplatna_sadzba"
       | "neplatna_kategoria"
       | "dph_pri_oslobodenom"
-      | "suma_dokladu";
+      | "suma_dokladu"
+      /** DPH mimo zaokrúhlenia v hornej hranici — prejde po potvrdení „DPH upravená ručne“. */
+      | "dph_rucne_nepotvrdena";
     sprava: string;
     riadok?: number;
   }[];
@@ -118,6 +120,8 @@ export function skontrolujRozpisDph(
     krajinaDodavatela?: string | null;
     /** IČ DPH dodávateľa — keď krajina chýba, odvodí sa z prefixu. */
     icDphDodavatela?: string | null;
+    /** DPH ručne potvrdená (`dph_rucne_potvrdene_at`) — odchýlka do `hornaHranicaOdchylky` prejde. */
+    potvrdenaOdchylka?: boolean;
   },
 ): VysledokKontroly {
   const chyby: VysledokKontroly["chyby"] = [];
@@ -191,7 +195,11 @@ export function skontrolujRozpisDph(
     // Daň zo základu sa kontroluje len pri zdaniteľnom plnení; PDP nesie daň 0.
     const ocakavana =
       kategoria === "standard" || kategoria === "needs_review" ? (base * rate) / 100 : 0;
-    if (kategoria !== "out_of_scope" && kategoria !== "exempt" && !sedi(ocakavana, vat)) {
+    const rucne =
+      kontext.potvrdenaOdchylka === true &&
+      ocakavana !== 0 &&
+      sedi(ocakavana, vat, hornaHranicaOdchylky(zaokruhli(ocakavana)));
+    if (kategoria !== "out_of_scope" && kategoria !== "exempt" && !sedi(ocakavana, vat) && !rucne) {
       chyby.push({
         kod: "riadok_dph",
         riadok: i,
@@ -269,15 +277,17 @@ export const TOLERANCIA_NA_SADZBU = 0.01;
  * z dokladu, ktorá sa od základ × sadzba líši len zaokrúhlením (do 0,02 —
  * daň po položkách), sa berie tak, ako je; inak sa ráta zo sadzby.
  */
-export function vypocitanyCelkom(riadky: RiadokDph[]): number {
+export function vypocitanyCelkom(riadky: RiadokDph[], potvrdenaOdchylka = false): number {
   let spolu = 0;
   for (const r of riadky ?? []) {
     const base = cislo(r.base);
     const kategoria = kategoriaRiadku(r);
     const zoSadzby = (base * cislo(r.rate)) / 100;
     const vat = Math.abs(cislo(r.vat));
+    /* Ručne potvrdená DPH (do hornej hranice) sa berie tak, ako je na doklade. */
+    const tol = potvrdenaOdchylka ? hornaHranicaOdchylky(zaokruhli(Math.abs(zoSadzby))) : TOLERANCIA_DPH;
     const dan =
-      kategoria === "standard" ? (sedi(vat, Math.abs(zoSadzby)) ? vat : zaokruhli(Math.abs(zoSadzby))) : 0;
+      kategoria === "standard" ? (sedi(vat, Math.abs(zoSadzby), tol) ? vat : zaokruhli(Math.abs(zoSadzby))) : 0;
     spolu += base + dan;
   }
   return zaokruhli(spolu);
@@ -297,12 +307,17 @@ export function nesuladSDokladom(
   mena?: string | null,
   /** Hotovosť: suma sa zaokrúhľuje na 5 centov (export to rieši sám) — +0,02 tolerancie. */
   hotovost = false,
+  /** DPH ručne potvrdená — daň riadku sa berie z dokladu (`vypocitanyCelkom`). */
+  potvrdenaOdchylka = false,
 ): VysledokKontroly["chyby"][number] | null {
   if (!riadky?.length) return null;
   if (celkomDokladu == null || celkomDokladu === "") return null;
   const doklad = Math.abs(cislo(celkomDokladu));
   if (!doklad) return null;
-  const vypocitane = vypocitanyCelkom(riadky.map((r) => ({ ...r, base: Math.abs(cislo(r.base)) })));
+  const vypocitane = vypocitanyCelkom(
+    riadky.map((r) => ({ ...r, base: Math.abs(cislo(r.base)) })),
+    potvrdenaOdchylka,
+  );
   if (sedi(doklad, vypocitane, TOLERANCIA_NA_SADZBU * riadky.length + (hotovost ? 0.02 : 0))) return null;
   return {
     kod: "suma_dokladu",
@@ -317,8 +332,9 @@ export function sNesuladomDokladu(
   celkomDokladu: number | string | null | undefined,
   mena?: string | null,
   hotovost = false,
+  potvrdenaOdchylka = false,
 ): VysledokKontroly {
-  const n = nesuladSDokladom(riadky, celkomDokladu, mena, hotovost);
+  const n = nesuladSDokladom(riadky, celkomDokladu, mena, hotovost, potvrdenaOdchylka);
   if (!n) return k;
   return { ok: false, chyby: [n, ...k.chyby] };
 }
@@ -397,9 +413,12 @@ export function kontrolaSadziebPrijatej(
     supplier_ic_dph?: string | null;
     supplier_country?: string | null;
     rozpis_dph_potvrdeny?: unknown;
+    /** DPH ručne potvrdená (Patrik 8. 12.) — odchýlka do hornej hranice nie je chyba. */
+    dph_rucne_potvrdene_at?: string | null;
   },
   krajina?: string | null,
 ): { kontrola: VysledokKontroly; podpis: string; potvrdene: boolean } {
+  const rucne = !!d.dph_rucne_potvrdene_at;
   const ok: VysledokKontroly = { ok: true, chyby: [] };
   const pole = Array.isArray(d.vat_breakdown) ? (d.vat_breakdown as any[]) : [];
   const bezDph = Math.abs(cislo(d.amount_without_vat));
@@ -417,10 +436,13 @@ export function kontrolaSadziebPrijatej(
       datumDodania: d.delivery_date || d.issue_date || null,
       krajinaDodavatela: d.supplier_country ?? null,
       icDphDodavatela: d.supplier_ic_dph ?? null,
+      potvrdenaOdchylka: rucne,
     }),
     riadky,
     d.amount_total as number,
     d.currency,
+    false,
+    rucne,
   );
   return { kontrola: k, podpis, potvrdene: !k.ok && jeRozpisPotvrdeny(d.rozpis_dph_potvrdeny, podpis) };
 }

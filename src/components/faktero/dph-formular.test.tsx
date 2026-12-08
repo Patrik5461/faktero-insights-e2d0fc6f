@@ -41,14 +41,18 @@ describe("pravidlá DPH vo formulári", () => {
     expect(sadzbyNaVyber("CZ", "2026-11-01")).toEqual(expect.arrayContaining([21, 12, 0]));
   });
 
-  it("DPH riadku sa počíta zo základu; doladiť sa dá len o ±0,02", () => {
+  it("DPH riadku sa počíta zo základu; ±0,02 bez pýtania, do hornej hranice s potvrdením", () => {
     const r = { sadzba: 23, zaklad: 100.05, dph: 23.01 };
     expect(vypocitanaDph(r)).toBe(23.01);
     expect(dphZoVstupu(r, 23.03)).toEqual({ dph: 23.03, odmietnuta: false });
     expect(dphZoVstupu(r, 22.99)).toEqual({ dph: 22.99, odmietnuta: false });
     // Väčšia zmena (napr. DPH z plnej sumy pred odpočtom zálohy) sa nepustí.
     expect(dphZoVstupu(r, 30.5)).toEqual({ dph: 23.01, odmietnuta: true });
-    expect(dphZoVstupu(r, 23.04)).toEqual({ dph: 23.01, odmietnuta: true });
+    // Mimo zaokrúhlenia, ale v hranici (1,00): ostane a čaká na potvrdenie (Patrik 8. 12.).
+    const o = dphZoVstupu(r, 23.04);
+    expect(o.dph).toBe(23.04);
+    expect(o.odmietnuta).toBe(false);
+    expect(o.naPotvrdenie?.rozdiel).toBe(0.03);
   });
 
   it("prenesenie, oslobodené a mimo DPH majú vždy DPH 0", () => {

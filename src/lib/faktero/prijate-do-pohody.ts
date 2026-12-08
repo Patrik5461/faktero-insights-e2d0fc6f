@@ -236,6 +236,8 @@ export type RiadokRozpisuPrijatej = {
    * (`ideDoPriznania` v rozpis-dph-kontrola.ts); súčty dokladu ju obsahujú.
    */
   vat_category?: string;
+  /** DPH riadku ručne potvrdená (mimo zaokrúhlenia, v hornej hranici) — kontrola exportu ju nechá tak. */
+  dph_rucne?: true;
 };
 
 export function rozpisPrijatej(p: any): RiadokRozpisuPrijatej[] {
@@ -267,6 +269,7 @@ export function rozpisPrijatej(p: any): RiadokRozpisuPrijatej[] {
           dph: r2(Number(x?.dph) || 0),
           ...(pdp ? { pdp: true } : {}),
           ...(kat ? { vat_category: kat } : {}),
+          ...(x?.dph_rucne === true ? { dph_rucne: true as const } : {}),
         };
       })
       .filter((x) => x.zaklad || x.dph);
@@ -402,6 +405,8 @@ function prijataAkoDokladZaklad(p: any, spolu: number): Record<string, unknown> 
     pohoda_verzia: p.pohoda_verzia,
     total_amount: spolu,
     vat_breakdown: rozpisPrijatej(p),
+    // Ručne potvrdená DPH (8. 12.) — `prekazkaDokladu` pustí odchýlku do hornej hranice.
+    ...(p.dph_rucne_potvrdene_at ? { dph_rucne_potvrdene_at: p.dph_rucne_potvrdene_at } : {}),
     // Rozpis DPH čaká na kontrolu človeka — `prekazkaDokladu` doklad zastaví.
     _rozpisNaKontrole: jeRozpisNaKontrole(p),
     _povodneCislo: p.invoice_number,

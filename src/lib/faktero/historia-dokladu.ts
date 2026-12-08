@@ -429,6 +429,8 @@ export const POLIA_HISTORIE: Record<string, string> = {
   sent_at: "Odoslanie",
   cancelled_at: "Storno",
   odberatel_nesedi: "Odberateľ na doklade",
+  dph_rucne_potvrdene_at: "DPH ručne potvrdená",
+  dph_rucna_odchylka: "Ručná odchýlka DPH",
   efaktura_schvalenie: "Schválenie eFaktúry",
   kind: "Druh",
   sender: "Odosielateľ",
@@ -449,6 +451,7 @@ export const POLIA_HISTORIE: Record<string, string> = {
 };
 
 const PENIAZE = new Set([
+  "dph_rucna_odchylka",
   "amount_without_vat",
   "net_amount",
   "vat_amount",

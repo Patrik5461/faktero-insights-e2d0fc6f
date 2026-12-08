@@ -224,7 +224,7 @@ describe("skontrolujDph", () => {
 
   it("zaokrúhlenie po položkách: viac položiek, väčšia tolerancia", () => {
     const v = { ...sk25, rozpis: [{ sadzba: 23, zaklad: 100, dph: 23.04 }], zaklad: 100, dph: 23.04 };
-    expect(skontrolujDph(v).map((c) => c.kod)).toEqual(["dph"]);
+    expect(skontrolujDph(v).map((c) => c.kod)).toEqual(["odchylka"]);
     expect(skontrolujDph({ ...v, poloziek: 5 })).toEqual([]);
   });
 

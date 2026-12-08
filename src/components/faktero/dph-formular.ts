@@ -3,8 +3,11 @@
   „nedovoľ prepisovať zákonné sadzby DPH“.
 
   - sadzba je výber len zo zákonných sadzieb krajiny firmy v deň dodania,
-  - DPH riadku sa počíta zo základu; človek ju smie doladiť len o zaokrúhlenie
-    (±0,02 v mene dokladu), väčšiu zmenu formulár nepustí,
+  - DPH riadku sa počíta zo základu; človek ju smie doladiť o zaokrúhlenie
+    (±0,02 v mene dokladu) bez pýtania. Väčšiu zmenu (do `hornaHranicaOdchylky`:
+    1,00 alebo 2 % DPH) pustí len po potvrdení okna „DPH ručne“ (Patrik 8. 12.,
+    GoDaddy 21,99 + DPH 5,10) — riadok potom nesie `dph_rucne: true` a doklad
+    príznak `dph_rucne_potvrdene_at`. Nad hranicou formulár zmenu nepustí,
   - hlavička (bez DPH, DPH) je súčet rozpisu.
 
   Uloženie rozhoduje spoločné pravidlo `skontrolujDph` z `@/lib/faktero/dph-pravidlo`
@@ -13,6 +16,9 @@
 import { krajinaDane } from "@/lib/faktero/vat-rates";
 import {
   dphZoZakladu as dphPravidla,
+  hornaHranicaOdchylky,
+  odchylkyDph,
+  type OdchylkaDph,
   jePovoleneZaokruhlenie,
   krajinaDodavatelaDph,
   maxZaokruhlenie,
@@ -37,6 +43,8 @@ export type RiadokRozpisu = {
   dph: number;
   vat_category?: string | null;
   pdp?: boolean;
+  /** Človek vedome potvrdil DPH riadku mimo zaokrúhlenia (ako na doklade dodávateľa). */
+  dph_rucne?: boolean;
 };
 
 /** O koľko smie človek DPH riadku posunúť voči základ × sadzba (zaokrúhlenie). */
@@ -90,19 +98,69 @@ export function vypocitanaDph(r: RiadokRozpisu): number {
 }
 
 /**
- * DPH, ktorú zadal človek: v rozsahu zaokrúhlenia ostane, inak sa vráti
- * vypočítaná a `odmietnuta: true` (formulár to povie).
+ * DPH, ktorú zadal človek:
+ *  - v rozsahu zaokrúhlenia ostane,
+ *  - do hornej hranice (`hornaHranicaOdchylky`) ostane s `naPotvrdenie` —
+ *    pole sa opýta, či je takto na doklade dodávateľa,
+ *  - inak sa vráti vypočítaná a `odmietnuta: true` (formulár to povie).
  */
-export function dphZoVstupu(r: RiadokRozpisu, zadana: number): { dph: number; odmietnuta: boolean } {
+export function dphZoVstupu(
+  r: RiadokRozpisu,
+  zadana: number,
+): { dph: number; odmietnuta: boolean; naPotvrdenie?: OdchylkaDph } {
   const vyp = vypocitanaDph(r);
   if (!nesieDph(r)) return { dph: 0, odmietnuta: Math.abs(zadana) > 0.004 };
-  if (Math.abs(r2(zadana) - vyp) <= DOLADENIE_DPH + 1e-9) return { dph: r2(zadana), odmietnuta: false };
+  const z = r2(zadana);
+  if (Math.abs(z - vyp) <= DOLADENIE_DPH + 1e-9) return { dph: z, odmietnuta: false };
+  const hranica = hornaHranicaOdchylky(vyp);
+  if (Math.abs(z - vyp) <= hranica + 1e-9)
+    return {
+      dph: z,
+      odmietnuta: false,
+      naPotvrdenie: {
+        riadok: 0,
+        sadzba: Number(r.sadzba) || 0,
+        zaklad: Number(r.zaklad) || 0,
+        dph: z,
+        vypocet: vyp,
+        rozdiel: r2(z - vyp),
+        hranica,
+        stav: "rucna",
+      },
+    };
   return { dph: vyp, odmietnuta: true };
+}
+
+/** Bez príznaku ručnej DPH (po prepočte zo základu alebo zmene sadzby). */
+export function bezRucnej(r: RiadokRozpisu): RiadokRozpisu {
+  if (!("dph_rucne" in r)) return r;
+  const { dph_rucne: _x, ...zvysok } = r;
+  return zvysok;
+}
+
+/**
+ * Riadky, ktorých DPH je mimo zaokrúhlenia, ale v hornej hranici a človek ich
+ * ešte nepotvrdil (`dph_rucne`) — pred uložením sa formulár opýta.
+ */
+export function odchylkyNaPotvrdenie(riadky: readonly RiadokRozpisu[], poloziek?: number | null): OdchylkaDph[] {
+  return odchylkyDph(riadky, poloziek).filter((o) => o.stav === "rucna" && !riadky[o.riadok]?.dph_rucne);
+}
+
+/** Má rozpis ručne potvrdenú DPH (aspoň jeden riadok mimo zaokrúhlenia, všetky potvrdené)? */
+export function maRucnuDph(riadky: readonly RiadokRozpisu[], poloziek?: number | null): boolean {
+  const o = odchylkyDph(riadky, poloziek);
+  return o.length > 0 && o.every((x) => x.stav === "rucna" && riadky[x.riadok]?.dph_rucne === true);
+}
+
+/** Označí riadky s odchýlkou v hranici ako ručne potvrdené. */
+export function oznacRucnuDph(riadky: readonly RiadokRozpisu[], poloziek?: number | null): RiadokRozpisu[] {
+  const idx = new Set(odchylkyDph(riadky, poloziek).filter((o) => o.stav === "rucna").map((o) => o.riadok));
+  return riadky.map((r, i) => (idx.has(i) ? { ...r, dph_rucne: true } : r));
 }
 
 /** Zmena základu prepočíta DPH riadku. */
 export function zmenaZakladu(r: RiadokRozpisu, zaklad: number): RiadokRozpisu {
-  const n = { ...r, zaklad: r2(zaklad) };
+  const n = { ...bezRucnej(r), zaklad: r2(zaklad) };
   return { ...n, dph: vypocitanaDph(n) };
 }
 
@@ -144,6 +202,7 @@ export function rozpisZDokladu(d: {
       dph: r2(c(r?.dph ?? r?.vat)),
       ...(r?.vat_category ? { vat_category: String(r.vat_category) } : {}),
       ...(r?.pdp === true ? { pdp: true } : {}),
+      ...(r?.dph_rucne === true ? { dph_rucne: true } : {}),
     }));
   const zaklad = d.zaklad == null || d.zaklad === "" ? null : c(d.zaklad);
   const dph = d.dph == null || d.dph === "" ? 0 : c(d.dph);
@@ -157,6 +216,7 @@ export function rozpisZDokladu(d: {
 const KOD_CHYBY: Record<ChybaDph["kod"], VysledokKontroly["chyby"][number]["kod"]> = {
   sadzba: "neplatna_sadzba",
   dph: "riadok_dph",
+  odchylka: "dph_rucne_nepotvrdena",
   hlavicka: "suma_zakladov",
   chyba_rozpis: "neplatna_kategoria",
 };
@@ -181,9 +241,16 @@ export function kontrolaFormulara(v: {
   celkomDokladu?: number | string | null;
   mena?: string | null;
   hotovost?: boolean;
+  /**
+   * DPH ručne potvrdená. Bez uvedenia platí, keď sú všetky riadky s odchýlkou
+   * označené `dph_rucne` (potvrdené v poli DPH alebo pred uložením).
+   */
+  potvrdenaOdchylka?: boolean;
 }): VysledokKontroly {
   const s = suctyRozpisu(v.riadky);
+  const potvrdena = v.potvrdenaOdchylka ?? maRucnuDph(v.riadky, v.poloziek);
   const chyby = skontrolujDph({
+    potvrdenaOdchylka: potvrdena,
     rozpis: v.riadky.length ? v.riadky.map((r) => ({ ...r })) : null,
     zaklad: v.zaklad ?? s.zaklad,
     dph: v.dph ?? s.dph,
@@ -209,7 +276,19 @@ export function kontrolaFormulara(v: {
     v.celkomDokladu,
     v.mena,
     v.hotovost,
+    /* Súlad so sumou dokladu počíta s DPH tak, ako je v riadku — nepotvrdenú
+       ručnú DPH už hlási chyba `dph_rucne_nepotvrdena`, nad hranicou `riadok_dph`. */
+    true,
   );
+}
+
+/**
+ * Kontrola neprešla len preto, že DPH mimo zaokrúhlenia ešte nikto
+ * nepotvrdil — uloženie sa opýta (`potvrdOdchylkyPredUlozenim`) namiesto
+ * zablokovania.
+ */
+export function lenNepotvrdenaRucnaDph(k: VysledokKontroly | null | undefined): boolean {
+  return !!k && !k.ok && k.chyby.length > 0 && k.chyby.every((c) => c.kod === "dph_rucne_nepotvrdena");
 }
 
 /** Záporný riadok — odpočet zdanenej zálohy alebo dobropis. */
@@ -349,6 +428,8 @@ export function kontrolaUlozeniaPrijatej(v: {
   zaokruhlenie: number;
   krajina: string | null | undefined;
   poloziek?: number;
+  /** Doklad už nesie príznak ručnej DPH (`dph_rucne_potvrdene_at`) a rozpis sa nemenil. */
+  potvrdenaOdchylka?: boolean;
 }): VysledokKontroly & { zmena: boolean } {
   const a = v.aktualne;
   if (a.type === "proforma" || a.status === "draft") return { ok: true, chyby: [], zmena: true };
@@ -375,12 +456,13 @@ export function kontrolaUlozeniaPrijatej(v: {
     krajinaDodavatela: krajinaDodavatelaDph(a.supplier_country, a.supplier_ic_dph),
     celkomDokladu: a.amount_total == null ? null : r2(Number(a.amount_total) - (Number(v.zaokruhlenie) || 0)) || null,
     mena,
+    potvrdenaOdchylka: v.potvrdenaOdchylka || maRucnuDph(a.rozpis, v.poloziek),
   });
   const vsetky = [...chyby, ...k.chyby];
   return { ok: vsetky.length === 0, chyby: vsetky, zmena };
 }
 
-/** Riadky, ktoré editor orámuje: sadzba mimo ponuky alebo DPH mimo zaokrúhlenia. */
+/** Riadky, ktoré editor orámuje: sadzba mimo ponuky alebo DPH mimo zaokrúhlenia (a nepotvrdená ručne). */
 export function zleRiadky(
   riadky: readonly RiadokRozpisu[],
   sadzby: readonly number[],
@@ -392,7 +474,13 @@ export function zleRiadky(
     const s = Number(r.sadzba) || 0;
     const ponuka = jeZapornyRiadok(r) ? [...sadzby, ...historicke] : sadzby;
     if (nesieDph(r) && !ponuka.some((x) => Math.abs(x - s) < 0.001)) zle.add(i);
-    else if (Math.abs((Number(r.dph) || 0) - vypocitanaDph(r)) > DOLADENIE_DPH + 1e-9) zle.add(i);
+    else {
+      const rozdiel = Math.abs((Number(r.dph) || 0) - vypocitanaDph(r));
+      if (rozdiel <= DOLADENIE_DPH + 1e-9) return;
+      // Ručne potvrdená DPH v hranici nie je chyba (ukáže sa žltá poznámka).
+      if (r.dph_rucne && rozdiel <= hornaHranicaOdchylky(vypocitanaDph(r)) + 1e-9) return;
+      zle.add(i);
+    }
   });
   return zle;
 }
@@ -444,5 +532,7 @@ export function kontrolaNespracovaneho(
     celkomDokladu: doklad == null ? null : r2(Math.abs(Number(doklad)) - (Number(u.zaokruhlenie) || 0)),
     mena: u.mena,
     hotovost: u.platba === "hotovost",
+    // Ručne potvrdené riadky nesú `dph_rucne` priamo v rozpise nespracovaného dokladu.
+    potvrdenaOdchylka: maRucnuDph(u.rozpis ?? [], u.polozky?.length || undefined),
   });
 }

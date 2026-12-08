@@ -537,8 +537,11 @@ export async function vytvorDoklad(
    * `potvrditNavrhAi` — človek klikol „Zaúčtovať“: návrh AI vo formulári je potvrdený.
    * `doplnitNavrhAi` — hromadné spracovanie: návrh (pamäť / AI) sa najprv doplní do
    *   prázdnych polí, ako by ho ukázal detail, a potom sa potvrdí.
+   * `potvrditOdchylkuDph` — človek v okne „DPH upravená ručne“ potvrdil DPH
+   *   riadku mimo zaokrúhlenia (ako na doklade dodávateľa). Len z UI, nikdy
+   *   automaticky; bez neho odchýlka ostane chybou.
    */
-  volby: { ajDuplicitu?: boolean; potvrditNavrhAi?: boolean; doplnitNavrhAi?: boolean } = {},
+  volby: { ajDuplicitu?: boolean; potvrditNavrhAi?: boolean; doplnitNavrhAi?: boolean; potvrditOdchylkuDph?: boolean } = {},
 ): Promise<{
   agenda: "prijata" | "doklad" | "ostatny";
   id: string;
@@ -693,7 +696,9 @@ export async function vytvorDoklad(
     // DPH len po zákonných sadzbách (dph-pravidlo.ts) — skôr, než sa nahrá súbor.
     {
       const { strazDphZapisu } = await import("./dph-pravidlo.server");
-      await strazDphZapisu(supabase, r.company_id, "purchase_invoices", { ...zakl, status: "received" });
+      await strazDphZapisu(supabase, r.company_id, "purchase_invoices", { ...zakl, status: "received" }, undefined, {
+        potvrditOdchylkuDph: volby.potvrditOdchylkuDph === true,
+      });
     }
     // Odpočet zálohy na faktúre — väzba na prijatú zálohovú faktúru podľa čísla z dokladu.
     /*
@@ -768,6 +773,8 @@ export async function vytvorDoklad(
         ...(cudzia ? { odberatel_nesedi: { ...cudzia, zistene_at: teraz } } : {}),
         ...(zalohovaId ? { advance_invoice_id: zalohovaId } : danovy ? { advance_invoice_id: null } : {}),
         ...rucnaUprava,
+        // „DPH upravená ručne“ — len po potvrdení okna v UI; kto a kedy doplní spúšťač.
+        ...(await import("./dph-pravidlo.server")).stlpceRucnejDph(zakl, userId, { potvrditOdchylkuDph: volby.potvrditOdchylkuDph === true }),
       })
       .select("id, pohoda_predkontacia, pohoda_clenenie_dph, category, reverse_charge")
       .single();
@@ -878,7 +885,9 @@ export async function vytvorDoklad(
     }
     {
       const { strazDphZapisu } = await import("./dph-pravidlo.server");
-      await strazDphZapisu(supabase, r.company_id, "expense_documents", blocekZUdajov(u));
+      await strazDphZapisu(supabase, r.company_id, "expense_documents", blocekZUdajov(u), undefined, {
+        potvrditOdchylkuDph: volby.potvrditOdchylkuDph === true,
+      });
     }
     const cesta = bajty ? `${r.company_id}/${crypto.randomUUID()}.${pripona}` : null;
     if (cesta && bajty) {
@@ -913,6 +922,7 @@ export async function vytvorDoklad(
         file_size: bajty?.length ?? null,
         ai_raw: r.ai ?? null,
         ...rucnaUprava,
+        ...(await import("./dph-pravidlo.server")).stlpceRucnejDph(blocekZUdajov(u), userId, { potvrditOdchylkuDph: volby.potvrditOdchylkuDph === true }),
       })
       .select("id, pohoda_predkontacia")
       .single();

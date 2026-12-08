@@ -3,8 +3,9 @@
   zadáva (Patrik 13. 11.: „nedovoľ prepisovať zákonné sadzby DPH“).
 
   - sadzba je výber zo zákonných sadzieb (`VolbaSadzbyDph`), nie voľné číslo,
-  - DPH riadku sa počíta zo základu; doladiť sa dá len o zaokrúhlenie
-    (±0,02) — väčšiu zmenu pole po opustení vráti a povie prečo,
+  - DPH riadku sa počíta zo základu; doladiť sa dá o zaokrúhlenie (±0,02),
+    väčšiu zmenu (do 1,00 alebo 2 % DPH) pole pustí po potvrdení okna „DPH
+    upravená ručne“ (Patrik 8. 12., `RucnaDph.tsx`); nad hranicou ju vráti,
   - hlavička dokladu sa počíta zo súčtov (`suctyRozpisu`).
 */
 import { useEffect, useState } from "react";
@@ -14,7 +15,9 @@ import { formatujMenu } from "@/lib/faktero/mena";
 import { DesatinnePole, precitajCislo } from "@/components/faktero/DesatinnePole";
 import { VolbaSadzbyDph } from "@/components/faktero/VolbaSadzbyDph";
 import type { KategoriaDph, VysledokKontroly } from "@/lib/faktero/rozpis-dph-kontrola";
+import { potvrdRucnuDph } from "./RucnaDph";
 import {
+  bezRucnej,
   dphZoVstupu,
   nesieDph,
   suctyRozpisu,
@@ -24,33 +27,63 @@ import {
   type RiadokRozpisu,
 } from "./dph-formular";
 
-const naText = (v: number) => String(v).replace(".", ",");
+const naText = (v: number) => (Number(v) || 0).toFixed(2).replace(".", ",");
 
 /**
  * DPH riadku: píše sa voľne, posúdi sa po opustení poľa — v rozsahu
- * zaokrúhlenia (±0,02) ostane, inak sa vráti vypočítaná a pole povie prečo.
+ * zaokrúhlenia (±0,02) ostane, do hornej hranice sa opýta (okno „DPH
+ * upravená ručne“) a po potvrdení ostane s `dph_rucne`, inak sa vráti
+ * vypočítaná a pole povie prečo.
  */
 export function PoleDph({
   riadok,
   onChange,
+  onChangeRiadok,
+  mena,
   className,
   label,
 }: {
   riadok: RiadokRozpisu;
   onChange: (dph: number) => void;
+  /** Celý riadok (s príznakom `dph_rucne`); bez neho sa volá `onChange`. */
+  onChangeRiadok?: (r: RiadokRozpisu) => void;
+  mena?: string | null;
   className: string;
   label: string;
 }) {
   const { t } = useT();
   const [text, setText] = useState(naText(riadok.dph));
   const [odmietnute, setOdmietnute] = useState(false);
+  const [pyta, setPyta] = useState(false);
   useEffect(() => setText(naText(riadok.dph)), [riadok.dph]);
-  const potvrd = () => {
+  const potvrd = async () => {
+    if (pyta) return;
     const v = precitajCislo(text) ?? 0;
-    const { dph, odmietnuta } = dphZoVstupu(riadok, v);
+    const { dph, odmietnuta, naPotvrdenie } = dphZoVstupu(riadok, v);
     setOdmietnute(odmietnuta);
+    if (naPotvrdenie) {
+      // Rovnaká, už potvrdená hodnota sa znova nepýta.
+      if (riadok.dph_rucne && dph === riadok.dph) {
+        setText(naText(dph));
+        return;
+      }
+      setPyta(true);
+      const ano = await potvrdRucnuDph([naPotvrdenie], t, mena);
+      setPyta(false);
+      if (!ano) {
+        setText(naText(riadok.dph));
+        return;
+      }
+      setText(naText(dph));
+      if (onChangeRiadok) onChangeRiadok({ ...riadok, dph, dph_rucne: true });
+      else onChange(dph);
+      return;
+    }
     setText(naText(dph));
-    if (dph !== riadok.dph) onChange(dph);
+    if (dph !== riadok.dph || riadok.dph_rucne) {
+      if (onChangeRiadok) onChangeRiadok({ ...bezRucnej(riadok), dph });
+      else onChange(dph);
+    }
   };
   return (
     <>
@@ -62,18 +95,23 @@ export function PoleDph({
       onChange={(e) => {
         if (/^-?[\d\s]*[.,]?\d*$/.test(e.target.value)) setText(e.target.value);
       }}
-      onBlur={potvrd}
+      onBlur={() => void potvrd()}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
           e.preventDefault();
-          potvrd();
+          void potvrd();
         }
       }}
       className={className}
     />
+    {riadok.dph_rucne && !odmietnute ? (
+      <span data-testid="dph-rucne-riadok" className="mt-1 block text-right text-[11px] text-amber-700 dark:text-amber-400">
+        {t("DPH ručne podľa dokladu")}
+      </span>
+    ) : null}
     {odmietnute ? (
       <span role="alert" className="mt-1 block text-right text-xs text-destructive">
-        {t("DPH sa počíta zo základu — doladiť sa dá len o zaokrúhlenie (±0,02).")}
+        {t("DPH sa počíta zo základu — ručne sa dá upraviť najviac o 1,00 alebo 2 % DPH (podľa toho, čo je viac).")}
       </span>
     ) : null}
     </>
@@ -145,7 +183,7 @@ export function EditorRozpisuDph({
                   historicke={historicke}
                   dobropis={dobropis}
                   onChange={(z) => {
-                    const n = { ...r, ...z, pdp: z.vat_category === "reverse_charge" ? true : undefined };
+                    const n = { ...bezRucnej(r), ...z, pdp: z.vat_category === "reverse_charge" ? true : undefined };
                     if (n.pdp === undefined) delete n.pdp;
                     if (
                       celkomPriZmeneSadzby != null &&
@@ -175,7 +213,9 @@ export function EditorRozpisuDph({
                 <PoleDph
                   label={t("DPH")}
                   riadok={r}
+                  mena={m}
                   onChange={(dph) => zmen(i, { ...r, dph })}
+                  onChangeRiadok={(n) => zmen(i, n)}
                   className={`${pole} ${zle.has(i) ? "dk-ramik-chyba" : "border-input"}`}
                 />
               </td>

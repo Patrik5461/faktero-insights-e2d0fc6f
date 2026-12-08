@@ -8,7 +8,8 @@
   možná duplicita, cudzí odberateľ), sa tu preskočí s dôvodom a človek to
   doklad po doklade vyrieši v detaile. Nič sa nedopĺňa ani nehádá.
 */
-import { kontrolaNespracovaneho } from "@/components/faktero/dph-formular";
+import { kontrolaNespracovaneho, maRucnuDph } from "@/components/faktero/dph-formular";
+import { bezKontrolyRozpisuDph } from "./neplatitel-dph";
 import { nesediZChyby } from "./cudzia-faktura";
 import { rozlozChybuBlocku, rozlozChybuPrijatej } from "./duplicita-zauctovania";
 import {
@@ -105,6 +106,15 @@ export function dovodNevytvorenia(p: PodkladVytvorenia): Dovod | null {
         text: "Rozpis DPH nesedí: {chyby}",
         params: { chyby: k.chyby.map((c) => c.sprava).join("; ") },
       };
+    /*
+      DPH upravená ručne (potvrdená v poli DPH, 8. 12. 2026) — príznak na
+      doklade dá server len po potvrdení okna v detaile, hromadne sa nepýta.
+    */
+    if (
+      !bezKontrolyRozpisuDph(Boolean(p.neplatitelFirmy), u.prenesenie) &&
+      maRucnuDph(u.rozpis, u.polozky?.length || undefined)
+    )
+      return { text: "DPH upravená ručne — vytvorte doklad v detaile" };
   }
   const smer = smerPodlaIban({
     zapnute: Boolean(p.nastavenia?.typPodlaIban),

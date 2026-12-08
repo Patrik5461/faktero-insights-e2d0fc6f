@@ -38,7 +38,12 @@ export type RiadokDph = {
   pdp?: boolean;
 };
 
-export type ChybaDph = { kod: "sadzba" | "dph" | "hlavicka" | "chyba_rozpis"; text: string };
+/**
+ * `odchylka` = DPH riadku sa od základ × sadzba líši viac než o zaokrúhlenie,
+ * ale v hornej hranici ručnej úpravy — prejde, keď ju človek vedome potvrdí
+ * (`potvrdenaOdchylka`). `dph` = mimo hornej hranice, neprejde nikdy.
+ */
+export type ChybaDph = { kod: "sadzba" | "dph" | "odchylka" | "hlavicka" | "chyba_rozpis"; text: string };
 
 /** Tolerancia súčtu rozpisu voči hlavičke. */
 export const TOLERANCIA_HLAVICKY = 0.02;
@@ -87,6 +92,125 @@ export function toleranciaRiadku(poloziek?: number | null): number {
   const n = Math.floor(cislo(poloziek));
   if (n <= 2) return 0.02;
   return Math.min(0.1, centy(0.01 * n));
+}
+
+/* ---------------------------------------------------------------------------
+   Ručne potvrdená DPH (Patrik 8. 12. 2026, GoDaddy: „Net 21,99, VAT 5,10“ —
+   dodávateľ vyrátal DPH inak, 21,99 × 23 % = 5,06). DPH riadku sa smie
+   od výpočtu zo základu líšiť viac než o zaokrúhlenie, keď ju človek vedome
+   potvrdí („takto je na doklade dodávateľa“). Sadzba ostáva len zo zákonných.
+
+   Horná hranica: väčšie z 1,00 (v mene dokladu) a 2 % vypočítanej DPH.
+    - 1,00 pokryje malé doklady (poplatky, zaokrúhľovanie po položkách,
+      prepočet meny u dodávateľa), kde 2 % je pod cent,
+    - 2 % pokryje zaokrúhľovanie po stovkách položiek pri veľkých faktúrach,
+    - a je hlboko pod rozdielom susedných zákonných sadzieb (19 vs. 23 % je
+      ~17 % dane, 5 vs. 19 % ešte viac) — chybnú sadzbu ručná DPH nezakryje.
+   Nad hranicou ostáva chyba ako doteraz. Rovnako spúšťač v databáze.
+--------------------------------------------------------------------------- */
+
+/** Pevná časť hornej hranice ručnej odchýlky DPH (v mene dokladu). */
+export const HRANICA_RUCNEJ_DPH = 1;
+/** Pomerná časť hornej hranice — podiel vypočítanej DPH riadku. */
+export const HRANICA_RUCNEJ_DPH_PODIEL = 0.02;
+
+/** Najväčšia odchýlka DPH riadku od výpočtu, ktorú smie človek ručne potvrdiť. */
+export function hornaHranicaOdchylky(vypocitanaDph: number): number {
+  return Math.max(HRANICA_RUCNEJ_DPH, centy(Math.abs(cislo(vypocitanaDph)) * HRANICA_RUCNEJ_DPH_PODIEL));
+}
+
+export type OdchylkaDph = {
+  /** Index riadku rozpisu. */
+  riadok: number;
+  sadzba: number;
+  zaklad: number;
+  /** DPH v riadku (zadaná / z dokladu). */
+  dph: number;
+  /** Základ × sadzba. */
+  vypocet: number;
+  /** dph − výpočet (so znamienkom). */
+  rozdiel: number;
+  hranica: number;
+  /** `rucna` = dá sa potvrdiť, `nad_hranicou` = neprejde. */
+  stav: "rucna" | "nad_hranicou";
+};
+
+/**
+ * Riadky, ktorých DPH sa od základ × sadzba líši viac než o zaokrúhlenie
+ * (`toleranciaRiadku`). Riadky bez dane (prenesenie, oslobodené) sa tu
+ * nehodnotia — tie majú vlastnú chybu.
+ */
+export function odchylkyDph(rozpis: readonly RiadokDph[] | null | undefined, poloziek?: number | null): OdchylkaDph[] {
+  const tol = toleranciaRiadku(poloziek);
+  const out: OdchylkaDph[] = [];
+  (rozpis ?? []).forEach((r, i) => {
+    if (!r || jeBezDane(r)) return;
+    const sadzba = cislo(r.sadzba);
+    const zaklad = cislo(r.zaklad);
+    const dph = cislo(r.dph);
+    const vypocet = dphZoZakladu(zaklad, sadzba);
+    if (sedi(vypocet, dph, tol)) return;
+    const rozdiel = centy(dph - vypocet);
+    const hranica = hornaHranicaOdchylky(vypocet);
+    out.push({
+      riadok: i,
+      sadzba,
+      zaklad,
+      dph,
+      vypocet,
+      rozdiel,
+      hranica,
+      stav: Math.abs(rozdiel) <= hranica + 1e-9 ? "rucna" : "nad_hranicou",
+    });
+  });
+  return out;
+}
+
+/** Súčet ručných odchýlok DPH (so znamienkom); 0 = rozpis sedí na výpočet. */
+export function rucnaOdchylkaDph(rozpis: readonly RiadokDph[] | null | undefined, poloziek?: number | null): number {
+  return centy(
+    odchylkyDph(rozpis, poloziek)
+      .filter((o) => o.stav === "rucna")
+      .reduce((a, o) => a + o.rozdiel, 0),
+  );
+}
+
+/** Stĺpce príznaku ručne potvrdenej DPH na prijatej faktúre aj bločku. */
+export type PriznakRucnejDph = {
+  dph_rucne_potvrdene_at: string | null;
+  dph_rucne_potvrdil: string | null;
+  dph_rucna_odchylka: number | null;
+};
+
+/**
+ * Príznak do zápisu dokladu po potvrdení z UI. Bez odchýlky (rozpis sedí)
+ * príznak zruší (null). Kto a kedy prepíše spúšťač v databáze (`auth.uid()`,
+ * `now()`), tu je to len pre zápisy servera.
+ */
+export function priznakRucnejDph(
+  rozpis: readonly RiadokDph[] | null | undefined,
+  kto: string | null | undefined,
+  poloziek?: number | null,
+  teraz: Date = new Date(),
+): PriznakRucnejDph {
+  const rucne = odchylkyDph(rozpis, poloziek).filter((o) => o.stav === "rucna");
+  if (!rucne.length) return { dph_rucne_potvrdene_at: null, dph_rucne_potvrdil: null, dph_rucna_odchylka: null };
+  return {
+    dph_rucne_potvrdene_at: teraz.toISOString(),
+    dph_rucne_potvrdil: kto ?? null,
+    dph_rucna_odchylka: centy(rucne.reduce((a, o) => a + o.rozdiel, 0)),
+  };
+}
+
+/** Text upozornenia pred potvrdením ručnej DPH (slovenský kľúč pre t() je v UI). */
+export function textOdchylky(o: OdchylkaDph): { dph: string; sadzba: string; zaklad: string; vypocet: string; rozdiel: string } {
+  return {
+    dph: fmt(o.dph),
+    sadzba: fmtSadzba(o.sadzba),
+    zaklad: fmt(o.zaklad),
+    vypocet: fmt(o.vypocet),
+    rozdiel: `${o.rozdiel > 0 ? "+" : "−"}${fmt(Math.abs(o.rozdiel))}`,
+  };
 }
 
 /** Riadok bez dane: prenesenie, oslobodené, nie je predmetom. */
@@ -185,6 +309,12 @@ export function skontrolujDph(v: {
   krajinaDodavatela?: string | null;
   /** IČ DPH dodávateľa — keď krajina chýba, odvodí sa z jeho prefixu. */
   icDphDodavatela?: string | null;
+  /**
+   * Človek vedome potvrdil DPH, ktorá sa od výpočtu líši viac než
+   * o zaokrúhlenie (najviac `hornaHranicaOdchylky`). Bez potvrdenia je taká
+   * odchýlka chyba s kódom `odchylka`.
+   */
+  potvrdenaOdchylka?: boolean;
 }): ChybaDph[] {
   const chyby: ChybaDph[] = [];
   const krajina = krajinaDane(v.krajina);
@@ -256,10 +386,20 @@ export function skontrolujDph(v: {
     }
     const ocakavana = dphZoZakladu(z, sadzba);
     if (!sedi(ocakavana, d, tol)) {
-      chyby.push({
-        kod: "dph",
-        text: `${cislo_riadku}pri ${fmtSadzba(sadzba)} % zo základu ${fmt(z)} vychádza DPH ${fmt(ocakavana)}, uložená je ${fmt(d)}.`,
-      });
+      const hranica = hornaHranicaOdchylky(ocakavana);
+      const rozdiel = Math.abs(centy(d - ocakavana));
+      if (rozdiel <= hranica + 1e-9) {
+        if (!v.potvrdenaOdchylka)
+          chyby.push({
+            kod: "odchylka",
+            text: `${cislo_riadku}pri ${fmtSadzba(sadzba)} % zo základu ${fmt(z)} vychádza DPH ${fmt(ocakavana)}, uložená je ${fmt(d)} (rozdiel ${fmt(rozdiel)}). Ak je takto uvedená na doklade dodávateľa, potvrďte ručnú DPH.`,
+          });
+      } else {
+        chyby.push({
+          kod: "dph",
+          text: `${cislo_riadku}pri ${fmtSadzba(sadzba)} % zo základu ${fmt(z)} vychádza DPH ${fmt(ocakavana)}, uložená je ${fmt(d)} — ručne sa dá DPH upraviť najviac o ${fmt(hranica)}.`,
+        });
+      }
     }
   });
 
@@ -379,6 +519,8 @@ export function skontrolujDphDokladu(
   zmena: Record<string, unknown>,
   krajina: string | null | undefined,
   stary?: Record<string, unknown> | null,
+  /** Človek v UI potvrdil ručnú DPH mimo zaokrúhlenia (`potvrditOdchylkuDph`). */
+  potvrditOdchylku?: boolean,
 ): ChybaDph[] {
   const r: Record<string, unknown> = { ...(stary ?? {}), ...zmena };
   if (naKontrolePrenosu(r)) return [];
@@ -392,7 +534,18 @@ export function skontrolujDphDokladu(
     return [];
   }
   const prijata = tabulka === "purchase_invoices";
+  /*
+    Ručne potvrdená DPH platí, keď ju potvrdenie prináša tento zápis
+    (`potvrditOdchylku` z UI), alebo keď ju doklad už má a zápis nemení
+    rozpis ani sumy (spúšťač ju pri takej zmene zruší).
+  */
+  const zmenaSum = (prijata ? ["amount_without_vat", "vat_amount", "vat_breakdown"] : ["net_amount", "vat_amount", "vat_breakdown"]).some(
+    (k) => k in zmena && !rovnake(zmena[k], stary?.[k]),
+  );
+  const potvrdenaOdchylka =
+    potvrditOdchylku === true || (!!stary?.dph_rucne_potvrdene_at && (!stary || !zmenaSum));
   return skontrolujDph({
+    potvrdenaOdchylka,
     rozpis: rozpisPreKontrolu(r.vat_breakdown),
     zaklad: cislo(prijata ? r.amount_without_vat : r.net_amount),
     dph: cislo(r.vat_amount),

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { udajeZPrijatej } from "@/lib/faktero/nespracovane";
 import { popisyRiadkuDph } from "./VolbaSadzbyDph";
 import { UpozornenieZlejDph } from "./OpravaRozpisuDph";
+import { PoznamkaRucnejDph } from "./RucnaDph";
 import { vsPrijatej } from "@/lib/faktero/variabilny-symbol";
 import { useServerFn } from "@tanstack/react-start";
 import { Pencil } from "lucide-react";
@@ -403,6 +404,8 @@ export function PrijataDetailKompaktna({
               {t("K zaplatenej zálohe — neplatí sa, DPH sa z neho odpočíta.")}
             </p>
           ) : null}
+          {/* DPH ručne podľa dokladu dodávateľa — kto a kedy ju potvrdil (Patrik 8. 12.). */}
+          <PoznamkaRucnejDph doklad={row} kompaktne />
           {/* Uložená faktúra so zlou DPH (staré dáta, prenos len s hlavičkou) — oprava rozpisu. */}
           <UpozornenieZlejDph
             tabulka="purchase_invoices"

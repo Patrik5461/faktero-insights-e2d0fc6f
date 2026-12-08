@@ -102,6 +102,7 @@ import { useDizajn } from "@/hooks/useDizajn";
 import { AutomatickyZaradena } from "@/components/faktero/AutomatickyZaradena";
 import { PrijataDetailKompaktna } from "@/components/faktero/PrijataDetailKompaktna";
 import { UpozornenieZlejDph } from "@/components/faktero/OpravaRozpisuDph";
+import { PoznamkaRucnejDph } from "@/components/faktero/RucnaDph";
 import { useKrajinaDane } from "@/lib/faktero/krajina-firmy";
 import { KartaUhrady, UhradyOkno, useUhradyPrijatej } from "@/components/faktero/UhradyPrijatej";
 import { VazbaZalohyPrijatej } from "@/components/faktero/VazbaZalohyPrijatej";
@@ -1405,6 +1406,8 @@ function PurchaseInvoiceDetail() {
               onZmena={load}
             />
           )}
+          {/* DPH ručne podľa dokladu dodávateľa — kto a kedy ju potvrdil (Patrik 8. 12.). */}
+          <PoznamkaRucnejDph doklad={row} />
           {/* Uložená faktúra so zlou DPH (staré dáta) — jasné upozornenie a oprava rozpisu. */}
           <UpozornenieZlejDph
             tabulka="purchase_invoices"

@@ -95,7 +95,14 @@ export const DRUHY_NESPRACOVANYCH: { kluc: DruhNespracovaneho; nazov: string }[]
  * predmetom DPH, oslobodené, prenesenie, na kontrolu — pozri
  * `rozpis-dph-kontrola.ts`. Chýbajúca sa odvodí zo sadzby (`kategoriaRiadku`).
  */
-export type RiadokRozpisu = { sadzba: number; zaklad: number; dph: number; vat_category?: KategoriaDph };
+export type RiadokRozpisu = {
+  sadzba: number;
+  zaklad: number;
+  dph: number;
+  vat_category?: KategoriaDph;
+  /** DPH riadku mimo zaokrúhlenia, ktorú človek potvrdil oknom „DPH upravená ručne“ (8. 12. 2026). */
+  dph_rucne?: boolean;
+};
 
 export type UdajeNespracovaneho = {
   dodavatel: {
@@ -1124,6 +1131,8 @@ export function prijataZUdajov(
           zaklad: r2(zn * znRozpisu * (Number(x.zaklad) || 0)) || 0,
           dph: r2(zn * znRozpisu * (Number(x.dph) || 0)) || 0,
           vat_category: kategoriaRiadku({ rate: x.sadzba, vat_category: x.vat_category }),
+          // Ručne potvrdená DPH riadku ide s riadkom — príznak dokladu dá server len po potvrdení v UI.
+          ...(x.dph_rucne === true ? { dph_rucne: true } : {}),
         }))
       : null,
     currency: (u.mena || "EUR").toUpperCase(),

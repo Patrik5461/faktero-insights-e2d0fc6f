@@ -509,6 +509,11 @@ export const vytvorZNespracovanehoFn = createServerFn({ method: "POST" })
          * zaúčtovania sa doplní do prázdnych polí ako v detaile a potvrdí sa.
          */
         doplnitNavrhAi: z.boolean().optional(),
+        /**
+         * Človek potvrdil oknom „DPH upravená ručne“ DPH riadku mimo
+         * zaokrúhlenia (do hornej hranice). Posiela len detail po potvrdení.
+         */
+        potvrditOdchylkuDph: z.boolean().optional(),
       })
       .parse(d),
   )
@@ -569,6 +574,7 @@ export const vytvorZNespracovanehoFn = createServerFn({ method: "POST" })
       ajDuplicitu: data.ajDuplicitu,
       potvrditNavrhAi: true,
       doplnitNavrhAi: data.doplnitNavrhAi,
+      potvrditOdchylkuDph: data.potvrditOdchylkuDph === true,
     });
   });
 

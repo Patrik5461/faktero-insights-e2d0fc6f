@@ -37,6 +37,8 @@ export type ExpenseInput = {
   items?: unknown;
   /** Rozpis základu a DPH po sadzbách; bloček ich má často viac naraz. */
   vat_breakdown?: unknown;
+  /** DPH ručne potvrdená v okne (8. 12.) — len z UI, spúšťač doplní kto/kedy. */
+  dph_rucne_potvrdene_at?: string | null;
   /** Zaúčtovanie pre Pohodu; prázdne = predvolené z nastavení predkontácií. */
   pohoda_predkontacia?: string | null;
   pohoda_clenenie_dph?: string | null;
@@ -116,6 +118,11 @@ const inputSchema = z.object({
   supplier_dic: z.string().max(20).nullable().optional(),
   supplier_address: z.string().max(300).nullable().optional(),
   kontrola_dph: z.string().max(1000).nullable().optional(),
+  /*
+    DPH ručne potvrdená (8. 12.): formulár ju pošle len po potvrdení okna
+    „DPH upravená ručne“. Kto, kedy a odchýlku doplní spúšťač v databáze.
+  */
+  dph_rucne_potvrdene_at: z.string().max(40).nullable().optional(),
   items: z
     .array(
       z.object({
@@ -141,6 +148,8 @@ const inputSchema = z.object({
         dph: z.number(),
         vat_category: z.string().nullable().optional(),
         pdp: z.boolean().optional(),
+        /** Riadok s ručne potvrdenou DPH (mimo zaokrúhlenia, do hornej hranice). */
+        dph_rucne: z.boolean().optional(),
       }),
     )
     .nullable()

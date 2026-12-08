@@ -3693,6 +3693,9 @@ export type Database = {
           kv_zdroj: string | null
           clenenie_auto_at: string | null
           rozpis_dph_potvrdeny: Json | null
+          dph_rucna_odchylka: number | null
+          dph_rucne_potvrdene_at: string | null
+          dph_rucne_potvrdil: string | null
         }
         Insert: {
           subor_hash?: string | null
@@ -3788,6 +3791,9 @@ export type Database = {
           kv_zdroj?: string | null
           clenenie_auto_at?: string | null
           rozpis_dph_potvrdeny?: Json | null
+          dph_rucna_odchylka?: number | null
+          dph_rucne_potvrdene_at?: string | null
+          dph_rucne_potvrdil?: string | null
         }
         Update: {
           subor_hash?: string | null
@@ -3883,6 +3889,9 @@ export type Database = {
           kv_zdroj?: string | null
           clenenie_auto_at?: string | null
           rozpis_dph_potvrdeny?: Json | null
+          dph_rucna_odchylka?: number | null
+          dph_rucne_potvrdene_at?: string | null
+          dph_rucne_potvrdil?: string | null
         }
         Relationships: [
           {
@@ -7278,6 +7287,9 @@ export type Database = {
           kv_zdroj: string | null
           clenenie_auto_at: string | null
           rozpis_dph_potvrdeny: Json | null
+          dph_rucna_odchylka: number | null
+          dph_rucne_potvrdene_at: string | null
+          dph_rucne_potvrdil: string | null
         }
         Insert: {
           subor_hash?: string | null
@@ -7415,6 +7427,9 @@ export type Database = {
           kv_zdroj?: string | null
           clenenie_auto_at?: string | null
           rozpis_dph_potvrdeny?: Json | null
+          dph_rucna_odchylka?: number | null
+          dph_rucne_potvrdene_at?: string | null
+          dph_rucne_potvrdil?: string | null
         }
         Update: {
           subor_hash?: string | null
@@ -7552,6 +7567,9 @@ export type Database = {
           kv_zdroj?: string | null
           clenenie_auto_at?: string | null
           rozpis_dph_potvrdeny?: Json | null
+          dph_rucna_odchylka?: number | null
+          dph_rucne_potvrdene_at?: string | null
+          dph_rucne_potvrdil?: string | null
         }
         Relationships: [
           {

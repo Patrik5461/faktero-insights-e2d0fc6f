@@ -103,6 +103,18 @@ describe("nespracované doklady", () => {
     u.platba = "hotovost";
     expect(blocekZUdajov(u)).toMatchObject({ total_amount: 12.3, vat_rate: 23, payment_method: "hotovost" });
   });
+
+  it("ručne potvrdená DPH riadku (GoDaddy 21,99 + 5,10) ide do vat_breakdown s príznakom", () => {
+    const u = udajeZAi({ supplier_name: "GoDaddy", invoice_number: "G1", amount_without_vat: 21.99, vat_amount: 5.1, amount_total: 27.09 }, "2026-12-08");
+    u.rozpis = [{ sadzba: 23, zaklad: 21.99, dph: 5.1, dph_rucne: true }];
+    expect(prijataZUdajov("faktura", u, "2026-12-08").vat_breakdown).toEqual([
+      expect.objectContaining({ sadzba: 23, zaklad: 21.99, dph: 5.1, dph_rucne: true }),
+    ]);
+    expect(blocekZUdajov(u).vat_breakdown?.[0]).toMatchObject({ dph: 5.1, dph_rucne: true });
+    // Bez potvrdenia príznak nevznikne.
+    u.rozpis = [{ sadzba: 23, zaklad: 21.99, dph: 5.1 }];
+    expect(prijataZUdajov("faktura", u, "2026-12-08").vat_breakdown?.[0]).not.toHaveProperty("dph_rucne");
+  });
 });
 
 describe("vyťaženie adresy, popisu a dátumov", () => {

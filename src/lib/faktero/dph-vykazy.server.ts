@@ -854,15 +854,22 @@ export async function nacitajVstup(
     const riadky: SadzbovyRiadok[] = rozpis?.length
       ? rozpis
           .filter((r: any) => ideDoPriznania({ rate: r.sadzba ?? r.rate, vat_category: r.vat_category }))
-          .map((r: any) =>
+          .map((r: any) => {
           // Rozpis z bločku nesie daň v `dph` — predtým sa čítalo len `vat`
           // a `dan`, takže bloček s rozpisom išiel do odpočtu s nulovou daňou.
-          riadokZoSum(
+          const riadok = riadokZoSum(
             Number(r.base ?? r.zaklad ?? 0),
             Number(r.dph ?? r.vat ?? r.dan ?? 0),
             d.issue_date,
-          ),
-        )
+          );
+          /*
+            Ručne potvrdená DPH (8. 12.) sa od základ × sadzba líši až o hornú
+            hranicu (1,00 €) — pomer by pri malom základe trafil inú sadzbu
+            (10 + 1,40 pri 5 % → „14 %“). Platí sadzba riadku, daň ostáva z dokladu.
+          */
+          const sadzba = Number(r.sadzba ?? r.rate);
+          return r.dph_rucne === true && Number.isFinite(sadzba) && sadzba > 0 ? { ...riadok, sadzba } : riadok;
+        })
       : [riadokZoSum(Number(d.net_amount ?? 0), dan, d.issue_date)];
     const rozbor = rozborPrijateho(
       d,

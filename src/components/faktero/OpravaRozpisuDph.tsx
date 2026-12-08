@@ -20,10 +20,12 @@ import { zaokruhlenieZPoloziek } from "@/lib/faktero/zaokruhlenie-blocku";
 import { useNeplatitelDph } from "@/lib/faktero/krajina-firmy";
 import { bezKontrolyRozpisuDph, prijataVPreneseni } from "@/lib/faktero/neplatitel-dph";
 import { EditorRozpisuDph } from "./EditorRozpisuDph";
+import { potvrdOdchylkyPredUlozenim, rozpisSRucnouDph, stlpceRucnejDphKlienta } from "./RucnaDph";
 import {
   hlavnaSadzba,
   historickeSadzbyNaVyber,
   kontrolaFormulara,
+  lenNepotvrdenaRucnaDph,
   rozpisZDokladu,
   sadzbyNaVyber,
   spoluPoOprave,
@@ -46,7 +48,8 @@ export function kontrolaDphDokladu(
   krajina: string | null | undefined,
 ): VysledokKontroly {
   if (!d) return { ok: true, chyby: [] };
-  const chyby = skontrolujDphDokladu(tabulka, d, krajina);
+  // Ručne potvrdená DPH (do hornej hranice) nie je chyba — detail ukáže žltú poznámku.
+  const chyby = skontrolujDphDokladu(tabulka, d, krajina, null, !!d.dph_rucne_potvrdene_at);
   return { ok: chyby.length === 0, chyby: chyby.map((c) => ({ kod: "riadok_dph", sprava: c.text })) };
 }
 
@@ -100,7 +103,10 @@ export function OknoOpravyRozpisuDph({
         zaklad: prijata ? d.amount_without_vat : d.net_amount,
         dph: d.vat_amount,
       });
-      setRiadky(r.length ? r : [{ sadzba: sadzbyNaVyber(krajina)[0] ?? 0, zaklad: 0, dph: 0 }]);
+      const poloziek = Array.isArray(d.items) ? d.items.length : undefined;
+      setRiadky(
+        r.length ? rozpisSRucnouDph(r, d, poloziek) : [{ sadzba: sadzbyNaVyber(krajina)[0] ?? 0, zaklad: 0, dph: 0 }],
+      );
       setZaloha(d.advance_amount != null ? Math.abs(Number(d.advance_amount)) : null);
     })();
     return () => {
@@ -132,18 +138,25 @@ export function OknoOpravyRozpisuDph({
 
   async function uloz() {
     if (!doklad) return;
-    if (!kontrola.ok) {
+    const poloziek = Array.isArray(doklad.items) ? doklad.items.length : undefined;
+    // DPH mimo zaokrúhlenia, ktorú človek v poli ešte nepotvrdil (Patrik 8. 12.).
+    const potvrdene = await potvrdOdchylkyPredUlozenim(riadky, t, doklad.currency, poloziek);
+    if (!potvrdene) return;
+    const k = kontrolaOpravy(potvrdene, krajina, den, krajinaDod, poloziek);
+    if (!k.ok) {
       toast.error(t("Rozpis DPH nesedí — opravte označené riadky."));
       return;
     }
+    setRiadky(potvrdene);
     setUkladam(true);
     try {
-      const vat_breakdown = riadky.map((r) => ({
+      const vat_breakdown = potvrdene.map((r) => ({
         sadzba: r.sadzba,
         zaklad: r2(r.zaklad),
         dph: r2(r.dph),
         ...(r.vat_category ? { vat_category: r.vat_category } : {}),
         ...(r.pdp ? { pdp: true } : {}),
+        ...(r.dph_rucne ? { dph_rucne: true } : {}),
       }));
       const zmena: Record<string, unknown> = prijata
         ? {
@@ -160,6 +173,7 @@ export function OknoOpravyRozpisuDph({
             vat_rate: hlavnaSadzba(riadky),
             total_amount: noveSpolu,
           };
+      Object.assign(zmena, stlpceRucnejDphKlienta(potvrdene, poloziek));
       const { error } = await supabase.from(tabulka).update(zmena as never).eq("id", id);
       if (error) throw error;
       // Kontrola „na kontrolu“ kvôli rozpisu je vybavená — človek ho práve opravil.
@@ -270,7 +284,7 @@ export function OknoOpravyRozpisuDph({
               </button>
               <button
                 type="button"
-                disabled={ukladam || !kontrola.ok}
+                disabled={ukladam || (!kontrola.ok && !lenNepotvrdenaRucnaDph(kontrola))}
                 onClick={uloz}
                 className="inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50"
               >

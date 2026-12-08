@@ -15,7 +15,8 @@ import { SadzbyPodlaDatumu } from "@/components/faktero/SadzbyPodlaDatumu";
 import { EditorRozpisuDph } from "@/components/faktero/EditorRozpisuDph";
 import { PoznamkaNeplatitelaDph } from "@/components/faktero/PoznamkaNeplatitelaDph";
 import { bezKontrolyRozpisuDph } from "@/lib/faktero/neplatitel-dph";
-import { kontrolaNespracovaneho, sadzbyNaVyber } from "@/components/faktero/dph-formular";
+import { kontrolaNespracovaneho, maRucnuDph, sadzbyNaVyber } from "@/components/faktero/dph-formular";
+import { potvrdOdchylkyPredUlozenim } from "@/components/faktero/RucnaDph";
 import { PolozkyNespracovaneho } from "@/components/faktero/PolozkyNespracovaneho";
 import { NauceneZDodavatela } from "@/components/faktero/NauceneZDodavatela";
 import { NavrhAiNespracovaneho, useNavrhZauctovania } from "@/components/faktero/NavrhAi";
@@ -377,8 +378,18 @@ function Detail() {
     }
   }
 
-  async function vytvorDoklad(ajDuplicitu = false, ajCudziu = false) {
-    let udaje = u;
+  /*
+    `rucnaDph` — pri opakovaní (duplicita, cudzia firma) už prebehlo okno
+    „DPH upravená ručne“: údaje s potvrdeným rozpisom a či ho človek potvrdil.
+  */
+  async function vytvorDoklad(
+    ajDuplicitu = false,
+    ajCudziu = false,
+    rucnaDph?: { udaje: UdajeNespracovaneho; potvrdene: boolean },
+  ) {
+    if (!u) return;
+    let udaje: UdajeNespracovaneho = rucnaDph?.udaje ?? u;
+    let potvrditOdchylkuDph = rucnaDph?.potvrdene === true;
     if (chyby.length) {
       toast.error(
         t("Doplňte: {polia}", { polia: chyby.map((k) => t(NAZVY_POLI[k] ?? k)).join(", ") }),
@@ -396,10 +407,30 @@ function Detail() {
       Rozpis DPH, ktorý nesedí (sadzba mimo zákonných, DPH nezodpovedá
       základu, súčet nesedí s dokladom), sa neuloží — Patrik 13. 11.
     */
-    if (druh && druh !== "ostatny" && !kontrolaRozpisu.ok) {
-      await potvrdNesuladRozpisu(kontrolaRozpisu, t);
+    /*
+      DPH riadku mimo zaokrúhlenia (GoDaddy 21,99 + DPH 5,10, Patrik 8. 12.):
+      riadky, ktoré človek v poli ešte nepotvrdil, sa opýtajú naraz. „Späť“ =
+      nevytvárať. Server dostane `potvrditOdchylkuDph` len po potvrdení.
+    */
+    if (druh && druh !== "ostatny" && !bezRozpisu && !rucnaDph && udaje.rozpis.length) {
+      const poloziek = udaje.polozky?.length || undefined;
+      const potvrdene = await potvrdOdchylkyPredUlozenim(udaje.rozpis, t, udaje.mena, poloziek);
+      if (!potvrdene) return;
+      if (maRucnuDph(potvrdene, poloziek)) {
+        potvrditOdchylkuDph = true;
+        if (potvrdene.some((r, i) => r.dph_rucne !== udaje.rozpis[i]?.dph_rucne)) {
+          udaje = { ...udaje, rozpis: potvrdene as UdajeNespracovaneho["rozpis"] };
+          setU(udaje);
+        }
+      }
+    }
+    const kontrolaNaVytvorenie =
+      udaje === u ? kontrolaRozpisu : kontrolaNespracovaneho(udaje, krajinaFirmy, druh, neplatitel);
+    if (druh && druh !== "ostatny" && !kontrolaNaVytvorenie.ok) {
+      await potvrdNesuladRozpisu(kontrolaNaVytvorenie, t);
       return;
     }
+    const opakovanie = { udaje, potvrdene: potvrditOdchylkuDph };
     // Faktúra bez čísla aj VS sa uloží bez čísla — po potvrdení (Patrik 18. 11.).
     if (
       u &&
@@ -443,7 +474,14 @@ function Detail() {
     setBusy(true);
     try {
       const r = await vytvor({
-        data: { id, druh: druh as DruhNespracovaneho, udaje: udaje as any, ajDuplicitu, ajCudziu },
+        data: {
+          id,
+          druh: druh as DruhNespracovaneho,
+          udaje: udaje as any,
+          ajDuplicitu,
+          ajCudziu,
+          ...(potvrditOdchylkuDph ? { potvrditOdchylkuDph: true } : {}),
+        },
       });
       /*
         Poistka: duplicita sa už nevytvorí (vytvorDoklad), ale keby ju server
@@ -501,7 +539,7 @@ function Detail() {
             zrusit: t("Späť"),
           })
         )
-          await vytvorDoklad(true, ajCudziu);
+          await vytvorDoklad(true, ajCudziu, opakovanie);
         return;
       }
       // Odberateľ na doklade je iná firma — bez výslovného „Uložiť aj tak“ sa faktúra nezaloží.
@@ -518,7 +556,7 @@ function Detail() {
             { potvrdit: t("Uložiť aj tak"), zrusit: t("Späť"), nebezpecne: true },
           )
         )
-          await vytvorDoklad(ajDuplicitu, true);
+          await vytvorDoklad(ajDuplicitu, true, opakovanie);
         return;
       }
       // Ten istý bloček už v Bločkoch je — druhýkrát sa neuloží (odkaz na uložený).
@@ -538,7 +576,7 @@ function Detail() {
             { potvrdit: t("Je to iný nákup – uložiť"), zrusit: t("Späť"), nebezpecne: true },
           )
         )
-          await vytvorDoklad(true, ajCudziu);
+          await vytvorDoklad(true, ajCudziu, opakovanie);
         return;
       }
       if (uz) {
