@@ -8559,6 +8559,8 @@ export type Database = {
           description: string | null
           id: string
           last_purchase_price: number | null
+          last_purchase_currency: string | null
+          last_purchase_price_currency: number | null
           location: string | null
           min_stock: number
           name_en: string | null
@@ -8587,6 +8589,8 @@ export type Database = {
           description?: string | null
           id?: string
           last_purchase_price?: number | null
+          last_purchase_currency?: string | null
+          last_purchase_price_currency?: number | null
           location?: string | null
           min_stock?: number
           name_en?: string | null
@@ -8615,6 +8619,8 @@ export type Database = {
           description?: string | null
           id?: string
           last_purchase_price?: number | null
+          last_purchase_currency?: string | null
+          last_purchase_price_currency?: number | null
           location?: string | null
           min_stock?: number
           name_en?: string | null
@@ -8725,6 +8731,10 @@ export type Database = {
           company_id: string
           created_at: string
           created_by: string | null
+          currency: string | null
+          exchange_rate: number | null
+          exchange_rate_date: string | null
+          exchange_rate_source: string | null
           id: string
           job_id: string | null
           note: string | null
@@ -8740,6 +8750,7 @@ export type Database = {
           total_value: number
           type: Database["public"]["Enums"]["stock_movement_type"]
           unit_cost: number | null
+          unit_price_currency: number | null
           unit_price: number
           warehouse_id: string
         }
@@ -8747,6 +8758,10 @@ export type Database = {
           company_id: string
           created_at?: string
           created_by?: string | null
+          currency?: string | null
+          exchange_rate?: number | null
+          exchange_rate_date?: string | null
+          exchange_rate_source?: string | null
           id?: string
           job_id?: string | null
           note?: string | null
@@ -8762,6 +8777,7 @@ export type Database = {
           total_value?: number
           type: Database["public"]["Enums"]["stock_movement_type"]
           unit_cost?: number | null
+          unit_price_currency?: number | null
           unit_price?: number
           warehouse_id: string
         }
@@ -8769,6 +8785,10 @@ export type Database = {
           company_id?: string
           created_at?: string
           created_by?: string | null
+          currency?: string | null
+          exchange_rate?: number | null
+          exchange_rate_date?: string | null
+          exchange_rate_source?: string | null
           id?: string
           job_id?: string | null
           note?: string | null
@@ -8784,6 +8804,7 @@ export type Database = {
           total_value?: number
           type?: Database["public"]["Enums"]["stock_movement_type"]
           unit_cost?: number | null
+          unit_price_currency?: number | null
           unit_price?: number
           warehouse_id?: string
         }

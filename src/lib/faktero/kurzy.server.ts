@@ -113,6 +113,21 @@ async function kurzEcb(
 
   const najdene = await zDb();
   /*
+    Pamäť nemá kurz presne k hranici a hranica je čerstvá (včera/dnes) — nočný
+    cron ho možno ešte nestiahol. Denný súbor ECB je malý; keď kurz k hranici
+    existuje, je v ňom.
+  */
+  if (najdene && najdene.den < hranica && rozdielDni(hranica, dnesBratislava()) <= 1) {
+    try {
+      const dnesne = await stiahni(DENNE);
+      await uloz(dnesne);
+      const zo = kurzKDatumu(dnesne, m, hranica);
+      if (zo && zo.den > najdene.den) return { kurz: zo.kurz, den: zo.den };
+    } catch (e) {
+      console.warn("[kurzy] denný kurz ECB nedostupný:", String((e as Error)?.message ?? e));
+    }
+  }
+  /*
     ECB nevydáva kurz cez víkend a sviatky — najdlhšia medzera je Veľká noc
     (štvrtok → utorok). Starší kurz v pamäti znamená, že chýbajú čerstvé dni,
     nie že kurz neexistuje. Pri tolerancii 14 dní sa na faktúru z 5. 10.
@@ -422,6 +437,43 @@ export async function prepocitajPredbezneNaBmf(): Promise<number> {
 const CNB_ROK =
   "https://www.cnb.cz/cs/financni-trhy/devizovy-trh/kurzy-devizoveho-trhu/kurzy-devizoveho-trhu/rok.txt";
 
+const CNB_DEN =
+  "https://www.cnb.cz/cs/financni-trhy/devizovy-trh/kurzy-devizoveho-trhu/kurzy-devizoveho-trhu/denni_kurz.txt";
+
+/**
+ * Denný súbor ČNB (`denni_kurz.txt?date=DD.MM.RRRR`): prvý riadok
+ * `08.12.2026 #237` je deň vyhlásenia (pri víkende či pred 14:30 posledný
+ * vyhlásený), potom `země|měna|množství|kód|kurz` a riadky
+ * `EMU|euro|1|EUR|24,390`. Kurz sa ukladá na 1 jednotku meny.
+ */
+export function kurzyZCnbDna(text: string): Kurz[] {
+  const riadky = text.split(/\r?\n/).filter((r) => r.trim());
+  const m = /^(\d{2})\.(\d{2})\.(\d{4})/.exec(String(riadky[0] ?? "").trim());
+  if (!m) return [];
+  const den = `${m[3]}-${m[2]}-${m[1]}`;
+  const von: Kurz[] = [];
+  for (const r of riadky.slice(1)) {
+    const b = r.split("|");
+    if (b.length < 5) continue;
+    const mnozstvo = Number(String(b[2]).trim()) || 0;
+    const mena = String(b[3]).trim().toUpperCase();
+    const hodnota = Number(String(b[4]).trim().replace(",", "."));
+    if (!/^[A-Z]{3}$/.test(mena) || !(mnozstvo > 0) || !(hodnota > 0)) continue;
+    von.push({ den, mena, kurz: Math.round((hodnota / mnozstvo) * 1e6) / 1e6 });
+  }
+  return von;
+}
+
+/** Kurzy ČNB platné k dňu `den` (RRRR-MM-DD) — malý denný súbor namiesto celého roka. */
+async function stiahniCnbDen(den: string): Promise<Kurz[]> {
+  const [r, mm, d] = den.split("-");
+  const res = await fetch(`${CNB_DEN}?date=${d}.${mm}.${r}`, {
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error(`ČNB ${res.status}`);
+  return kurzyZCnbDna(await res.text());
+}
+
 /**
  * Ročný súbor ČNB: hlavička `Datum|1 AUD|…|100 HUF|…`, riadky `02.01.2026|13,797|…`.
  * Kurz sa ukladá prepočítaný na 1 jednotku meny.
@@ -498,7 +550,24 @@ export async function kurzCnb(
     return r ? { kurz: Number(r.kurz), den: String(r.den) } : null;
   };
   const najdene = await zDb();
-  if (najdene && rozdielDni(najdene.den, hranica) <= 5) return najdene;
+  if (najdene && najdene.den === hranica) return najdene;
+  /*
+    Pamäť nemá kurz presne k tomu dňu (víkend, sviatok — alebo dnešný kurz,
+    ktorý ČNB vyhlásila o 14:30 a nočný cron ho ešte nestiahol). Denný súbor
+    ČNB povie, ktorý kurz k tomu dňu naozaj platil — sklad aj faktúra tak
+    dostanú aktuálny kurz, nie včerajší z pamäte.
+  */
+  if (najdene && rozdielDni(najdene.den, hranica) <= 5) {
+    try {
+      const dna = await stiahniCnbDen(hranica);
+      await ulozCnb(dna);
+      const zo = kurzKDatumu(dna, m, hranica);
+      if (zo) return { kurz: zo.kurz, den: zo.den };
+    } catch (e) {
+      console.warn("[kurzy-cnb] denný kurz ČNB nedostupný:", String((e as Error)?.message ?? e));
+    }
+    return najdene;
+  }
 
   const rok = Number(hranica.slice(0, 4));
   // Začiatkom januára môže platiť ešte decembrový kurz — preto aj predošlý rok.

@@ -46,6 +46,8 @@ export const Route = createFileRoute("/api/v1/sklad/parse-delivery-note/$jobId")
             items: result.items ?? null,
             supplier: result.supplier ?? null,
             delivery_number: result.delivery_number ?? null,
+            currency: result.currency ?? null,
+            delivery_date: result.delivery_date ?? null,
             error_message: job.error_message ?? null,
           });
         } catch (e: any) {

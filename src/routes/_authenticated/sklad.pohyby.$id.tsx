@@ -17,6 +17,7 @@ import { useT } from "@/lib/i18n/useT";
 import { NacitavanieStav } from "@/components/faktero/web/StavyObsahu";
 import { EmptyState } from "@/components/faktero/ListControls";
 import { preloz } from "@/lib/i18n/jazyk";
+import { kurzPohybu } from "@/lib/faktero/sklad-mena";
 
 export const Route = createFileRoute("/_authenticated/sklad/pohyby/$id")({
   head: ({ match }) => ({
@@ -133,8 +134,29 @@ function MovementDetail() {
               />
               {/* Nákladová cena ako v zozname pohybov; pri výdaji je `unit_price`
                   predajná a ukáže sa zvlášť (SA-06). */}
+              {/* Dodací list v cudzej mene: pôvodná cena a kurz, z ktorého vznikla
+                  cena v mene firmy (tá ide do oceňovania skladu). */}
+              {m.currency && m.unit_price_currency != null && (
+                <>
+                  <Pair
+                    label="Cena v mene dokladu"
+                    value={formatujJednotkovuCenu(m.unit_price_currency, m.currency)}
+                    kopirovat={formatujJednotkovuCenu(m.unit_price_currency)}
+                    accent="suma"
+                  />
+                  <Pair
+                    label="Kurz"
+                    value={(() => {
+                      const k = kurzPohybu(m, mena.kod === "CZK" ? "CZ" : "SK");
+                      return k ? t("Kurz {banka} k {datum}: {kurz}", k) : "—";
+                    })()}
+                    kopirovat={String(m.exchange_rate ?? "")}
+                    accent="tabular-nums"
+                  />
+                </>
+              )}
               <Pair
-                label="Jednotková cena"
+                label={m.currency ? t("Cena v {mena}", { mena: mena.kod }) : "Jednotková cena"}
                 value={formatujJednotkovuCenu(nakladovaCenaPohybu(m), mena.kod)}
                 kopirovat={formatujJednotkovuCenu(nakladovaCenaPohybu(m))}
                 accent="suma"

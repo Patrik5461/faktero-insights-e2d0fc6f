@@ -17,6 +17,7 @@ import { ReservationsPanel } from "@/components/faktero/ReservationsPanel";
 import { Download, FileText, Package, Pencil, Warehouse, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { useMenaFirmy } from "@/lib/faktero/krajina-firmy";
+import { CenaVMeneDokladu, majuCudziuMenu } from "@/components/faktero/CenaVMeneDokladu";
 import { useT } from "@/lib/i18n/useT";
 import { NacitavanieStav } from "@/components/faktero/web/StavyObsahu";
 import { KlikatelnyRiadok } from "@/components/faktero/KlikatelnyRiadok";
@@ -220,6 +221,16 @@ function ProductStockDetail() {
             }
             kopirovat={si?.last_purchase_price != null ? formatujJednotkovuCenu(si.last_purchase_price) : null}
             suma
+            poznamka={
+              si?.last_purchase_currency && si?.last_purchase_price_currency != null
+                ? t("pôvodne {cena}", {
+                    cena: formatujJednotkovuCenu(
+                      si.last_purchase_price_currency,
+                      si.last_purchase_currency,
+                    ),
+                  })
+                : undefined
+            }
           />
         </div>
         {canManage && si && (
@@ -364,7 +375,14 @@ function ProductStockDetail() {
                   <th className="p-2">{t("Dátum")}</th>
                   <th className="p-2">{t("Typ")}</th>
                   <th className="p-2 text-right">{t("Množstvo")}</th>
-                  <th className="p-2 text-right">{t("Cena/MJ")}</th>
+                  {majuCudziuMenu(data.movements) && (
+                    <th className="p-2 text-right">{t("Cena v mene dokladu")}</th>
+                  )}
+                  <th className="p-2 text-right">
+                    {majuCudziuMenu(data.movements)
+                      ? t("Cena v {mena}", { mena: mena.kod })
+                      : t("Cena/MJ")}
+                  </th>
                   <th className="p-2 text-right">{t("Hodnota")}</th>
                   <th className="p-2">{t("Zdroj")}</th>
                   <th className="p-2"><span className="sr-only">{t("Akcie")}</span></th>
@@ -382,6 +400,11 @@ function ProductStockDetail() {
                     >
                       {pohybText(m.type, m.quantity)}
                     </td>
+                    {majuCudziuMenu(data.movements) && (
+                      <td className="p-2 text-right whitespace-nowrap tabular-nums">
+                        <CenaVMeneDokladu pohyb={m} />
+                      </td>
+                    )}
                     <td className="suma p-2 text-right whitespace-nowrap font-normal">
                       {m.unit_cost != null ? formatujJednotkovuCenu(m.unit_cost, mena.kod) : "—"}
                     </td>
@@ -455,10 +478,13 @@ function Stat({
   value,
   suma,
   kopirovat,
+  poznamka,
 }: {
   label: string;
   value: string;
   suma?: boolean;
+  /** Drobný riadok pod hodnotou — napr. pôvodná cena v mene dodacieho listu. */
+  poznamka?: string;
   /** Čo sa skopíruje — číslo bez meny a jednotky. */
   kopirovat?: string | null;
 }) {
@@ -477,6 +503,7 @@ function Stat({
           value
         )}
       </div>
+      {poznamka && <div className="mt-0.5 text-xs text-muted-foreground">{poznamka}</div>}
     </div>
   );
 }

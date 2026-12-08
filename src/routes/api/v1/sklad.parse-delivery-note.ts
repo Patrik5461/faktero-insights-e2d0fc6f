@@ -1,5 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { cestaPatriFirme } from "@/lib/faktero/cesta-firmy";
+import { normalizujMenu } from "@/lib/faktero/sklad-mena";
+
+/** „2026-12-08“ z odpovede AI; čokoľvek iné (aj nezmyselný dátum) je null. */
+function platnyDatum(v: unknown): string | null {
+  const s = String(v ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  const d = new Date(`${s}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s ? null : s;
+}
 
 const corsHeaders = {
   "access-control-allow-origin": "*",
@@ -40,9 +49,11 @@ POVINNÉ PRAVIDLÁ:
 - "delivery_number" je číslo dodacieho listu; keď tam nie je, daj číslo faktúry
 - Keď údaj na doklade nie je, daj null a nič si nevymýšľaj
 - "unit_price" a "total_price" ber BEZ DPH, keď doklad uvádza cenu bez DPH aj s DPH
+- "currency" je kód meny (ISO 4217: EUR, CZK, USD, PLN…), v ktorej sú ceny položiek — podľa symbolu (€, Kč, $) alebo textu na doklade; nič neprepočítavaj. Keď mena na doklade nie je, daj null
+- "delivery_date" je dátum dodania alebo vystavenia dodacieho listu vo formáte RRRR-MM-DD, inak null
 
 FORMÁT ODPOVEDE - VÝHRADNE JSON objekt, žiadny iný text:
-{"supplier":"názov dodávateľa alebo null","delivery_number":"číslo alebo null","items":[{"name":"presný názov","code":"kód alebo null","quantity":číslo,"unit":"ks/kg/m/l/bal","unit_price":číslo alebo null,"total_price":číslo alebo null}]}`;
+{"supplier":"názov dodávateľa alebo null","delivery_number":"číslo alebo null","currency":"EUR/CZK/… alebo null","delivery_date":"RRRR-MM-DD alebo null","items":[{"name":"presný názov","code":"kód alebo null","quantity":číslo,"unit":"ks/kg/m/l/bal","unit_price":číslo alebo null,"total_price":číslo alebo null}]}`;
 
     const { aiVision } = await import("@/lib/faktero/ai.server");
     const content = await aiVision(base64, mt, prompt, {
@@ -116,6 +127,10 @@ FORMÁT ODPOVEDE - VÝHRADNE JSON objekt, žiadny iný text:
       items,
       supplier: (parsed && !Array.isArray(parsed) ? parsed.supplier : null) ?? null,
       delivery_number: (parsed && !Array.isArray(parsed) ? parsed.delivery_number : null) ?? null,
+      // Mena cien a dátum dodania — sklad podľa nich prepočíta cudziu menu na
+      // menu firmy. Predtým sa eurový dodák zapísal do českej firmy ako koruny.
+      currency: normalizujMenu(parsed && !Array.isArray(parsed) ? parsed.currency : null),
+      delivery_date: platnyDatum(parsed && !Array.isArray(parsed) ? parsed.delivery_date : null),
     };
     const { error: updErr } = await supabaseAdmin
       .from("delivery_parse_jobs")

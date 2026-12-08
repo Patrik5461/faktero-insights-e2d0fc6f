@@ -29,6 +29,18 @@ const ImportInput = z.object({
   source_filename: z.string().nullable().optional(),
   supplier: z.string().nullable().optional(),
   delivery_number: z.string().nullable().optional(),
+  /** Mena cien na dodacom liste (ISO 4217); prázdna = mena firmy. */
+  currency: z
+    .string()
+    .regex(/^[A-Za-z]{3}$/)
+    .nullable()
+    .optional(),
+  /** Dátum dodacieho listu (RRRR-MM-DD) — k nemu sa berie kurz. Prázdny = dnes. */
+  delivery_date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional(),
   items: z.array(ImportItem).min(1),
   /** Naskladniť aj dodací list, ktorý už raz naskladnený bol. */
   ajDuplicitu: z.boolean().optional(),
@@ -111,6 +123,36 @@ export const importDeliveryNoteFn = createServerFn({ method: "POST" })
     const predvolenaSadzba =
       firma?.vat_payer === false ? 0 : zakladnaSadzba(krajinaDane(firma?.country));
 
+    /*
+      Cudzia mena. Sklad sa oceňuje v mene firmy — eurový dodací list českej
+      firmy sa predtým zapísal ako koruny (CINZIA, 8. 12. 2026). Ceny sa preto
+      prepočítajú kurzom banky krajiny firmy (CZ ČNB k dátumu dodania, SK ECB
+      z predošlého dňa) a pôvodná cena s kurzom ostane na pohybe. Bez kurzu sa
+      nenaskladní nič — radšej chyba než suma v nesprávnej mene.
+    */
+    const { domacaMena } = await import("./kurzy");
+    const { normalizujMenu, trebaPrepocetSkladu, prepocitajCenuPolozky, ChybaKurzuSkladu } =
+      await import("./sklad-mena");
+    const menaFirmy = domacaMena(firma?.country);
+    const menaDokladu = normalizujMenu(data.currency) ?? menaFirmy;
+    const datumDodacieho = data.delivery_date || new Date().toISOString().slice(0, 10);
+    let kurz: { kurz: number; den: string; zdroj: string } | null = null;
+    if (trebaPrepocetSkladu(menaDokladu, firma?.country)) {
+      const { kurzPreDoklad, pravidloKurzuFirmy } = await import("./kurzy.server");
+      const pravidlo = await pravidloKurzuFirmy(cid);
+      kurz = await kurzPreDoklad(
+        menaDokladu,
+        datumDodacieho,
+        pravidlo.krajina,
+        pravidlo.nastavenieDe,
+      );
+      if (!kurz) throw new ChybaKurzuSkladu(menaDokladu, menaFirmy);
+    }
+    const prepocet = (cena: number | null | undefined) =>
+      prepocitajCenuPolozky(cena, menaDokladu, firma?.country, kurz);
+    let hodnotaDokladu = 0;
+    let hodnotaFirmy = 0;
+
     /* Hodnota do `ilike` bez zástupných znakov — „Skrutka 10%" nesmie chytiť všetko. */
     const presne = (t: string) => t.replace(/[\\%_]/g, (z) => `\\${z}`);
     const bezPredajnejCeny: string[] = [];
@@ -125,6 +167,9 @@ export const importDeliveryNoteFn = createServerFn({ method: "POST" })
     for (let i = 0; i < data.items.length; i++) {
       const it = data.items[i];
       try {
+        /* Cena v mene firmy — ide do karty aj do pohybu; pôvodná ostáva v `cena`. */
+        const cena = prepocet(it.unit_price);
+        const cenaFirmy = cena.unit_price;
         let product: any = null;
         if (it.existing_product_id) {
           const { data: p } = await supabase
@@ -205,7 +250,7 @@ export const importDeliveryNoteFn = createServerFn({ method: "POST" })
               company_id: cid,
               product_id: product.id,
               sku: it.code ?? null,
-              purchase_price: it.unit_price ?? 0,
+              purchase_price: cenaFirmy ?? 0,
               /* Predajná cena patrí produktu — rovnako ako pri ručnom založení karty. */
               sale_price: product.unit_price ?? 0,
               vat_rate: product.vat_rate ?? predvolenaSadzba,
@@ -221,7 +266,7 @@ export const importDeliveryNoteFn = createServerFn({ method: "POST" })
           createdItems++;
         } else {
           const zmena: Record<string, unknown> = {};
-          if (it.unit_price != null) zmena.purchase_price = it.unit_price;
+          if (cenaFirmy != null) zmena.purchase_price = cenaFirmy;
           if (stockItem.archived_at) zmena.archived_at = null;
           if (Object.keys(zmena).length) {
             const { error: chybaZmeny } = await supabase
@@ -232,11 +277,23 @@ export const importDeliveryNoteFn = createServerFn({ method: "POST" })
           }
         }
 
-        const unitPrice = it.unit_price ?? 0;
-        const unitCost =
-          typeof it.unit_price === "number" && it.unit_price > 0 ? it.unit_price : null;
-        const totalValue = it.unit_price != null ? it.quantity * unitPrice : null;
+        const unitPrice = cenaFirmy ?? 0;
+        const unitCost = typeof cenaFirmy === "number" && cenaFirmy > 0 ? cenaFirmy : null;
+        const totalValue =
+          cenaFirmy != null ? Math.round(it.quantity * unitPrice * 100) / 100 : null;
+        /* Stĺpce cudzej meny len pri cudzej mene — pohyb v mene firmy ich nechá
+           prázdne (a zapíše sa aj tam, kde migrácia ešte nebeží). */
+        const cudzia = cena.currency
+          ? {
+              currency: cena.currency,
+              unit_price_currency: cena.unit_price_currency,
+              exchange_rate: cena.exchange_rate,
+              exchange_rate_date: cena.exchange_rate_date,
+              exchange_rate_source: cena.exchange_rate_source,
+            }
+          : {};
         const { error: chybaPohybu } = await supabase.from("stock_movements").insert({
+          ...cudzia,
           company_id: cid,
           warehouse_id: whId,
           stock_item_id: stockItem.id,
@@ -251,6 +308,8 @@ export const importDeliveryNoteFn = createServerFn({ method: "POST" })
         /* Bez kontroly by sa nezapísaný pohyb započítal ako naskladnený. */
         if (chybaPohybu) throw new Error(chybaPohybu.message);
         movements++;
+        if (it.unit_price != null) hodnotaDokladu += it.quantity * Number(it.unit_price);
+        if (totalValue != null) hodnotaFirmy += totalValue;
       } catch (e: any) {
         errors++;
         errorList.push({ row: i + 1, reason: e?.message ?? "unknown" });
@@ -267,6 +326,14 @@ export const importDeliveryNoteFn = createServerFn({ method: "POST" })
         source_filename: data.source_filename ?? null,
         supplier: data.supplier ?? null,
         delivery_number: data.delivery_number ?? null,
+        delivery_date: datumDodacieho,
+        currency: menaDokladu,
+        home_currency: menaFirmy,
+        exchange_rate: kurz?.kurz ?? null,
+        exchange_rate_date: kurz?.den ?? null,
+        exchange_rate_source: kurz?.zdroj ?? null,
+        total_currency: Math.round(hodnotaDokladu * 100) / 100,
+        total_home: Math.round(hodnotaFirmy * 100) / 100,
         counts: { createdProducts, updatedProducts, createdItems, movements, errors },
         items: data.items.map((it) => ({
           name: it.name,
@@ -274,11 +341,15 @@ export const importDeliveryNoteFn = createServerFn({ method: "POST" })
           quantity: it.quantity,
           unit: it.unit,
           unit_price: it.unit_price ?? null,
+          unit_price_home: prepocet(it.unit_price).unit_price,
         })),
       },
     });
 
     return {
+      currency: menaDokladu,
+      homeCurrency: menaFirmy,
+      kurz,
       createdProducts,
       updatedProducts,
       createdItems,

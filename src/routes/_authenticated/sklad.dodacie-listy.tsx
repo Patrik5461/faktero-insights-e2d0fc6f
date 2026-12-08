@@ -23,6 +23,45 @@ import { useKlikNaRiadok } from "@/hooks/useKlikNaRiadok";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/faktero/ListControls";
 import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
+import { useMenaFirmy } from "@/lib/faktero/krajina-firmy";
+import { formatujMenu } from "@/lib/faktero/mena";
+import { kurzPohybu } from "@/lib/faktero/sklad-mena";
+
+/**
+ * Hodnota importu: v mene dodacieho listu a pri cudzej mene aj prepočítaná na
+ * menu firmy. Staršie importy (pred 12/2026) menu nemajú — boli v mene firmy.
+ */
+function HodnotaImportu({ m, menaFirmy }: { m: any; menaFirmy: string }) {
+  const { t } = useT();
+  const polozky: any[] = Array.isArray(m?.items) ? m.items : [];
+  const zPoloziek = polozky.reduce(
+    (s, it) => s + (Number(it?.quantity) || 0) * (Number(it?.unit_price) || 0),
+    0,
+  );
+  const mena = m?.currency || menaFirmy;
+  const domaca = m?.home_currency || menaFirmy;
+  const vDoklade = m?.total_currency != null ? Number(m.total_currency) : zPoloziek;
+  if (mena === domaca) return <span className="suma">{formatujMenu(vDoklade, domaca)}</span>;
+  const k = kurzPohybu(
+    {
+      currency: mena,
+      exchange_rate: m?.exchange_rate,
+      exchange_rate_date: m?.exchange_rate_date,
+      exchange_rate_source: m?.exchange_rate_source,
+    },
+    domaca === "CZK" ? "CZ" : "SK",
+  );
+  return (
+    <span className="inline-flex flex-col items-end" title={k ? t("Kurz {banka} k {datum}: {kurz}", k) : undefined}>
+      <span className="suma">{formatujMenu(vDoklade, mena)}</span>
+      {m?.total_home != null && (
+        <span className="suma text-xs text-muted-foreground">
+          {formatujMenu(m.total_home, domaca)}
+        </span>
+      )}
+    </span>
+  );
+}
 
 export const Route = createFileRoute("/_authenticated/sklad/dodacie-listy")({
   head: ({ match }) => ({
@@ -60,6 +99,7 @@ function denImportu(ts: string): string {
 function DeliveryNoteHistoryPage() {
   const { t } = useT();
   const listFn = useServerFn(listDeliveryNoteImportsFn);
+  const menaFirmy = useMenaFirmy();
   const signFn = useServerFn(getDeliveryNoteSignedUrlFn);
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -186,6 +226,7 @@ function DeliveryNoteHistoryPage() {
                       <span>
                         {t("Položiek {n} · pohybov {p}", { n: items, p: c.movements ?? "—" })}
                       </span>
+                      <HodnotaImportu m={m} menaFirmy={menaFirmy.kod} />
                       {m.storage_path && (
                         <button
                           onClick={() => openDoc(m.storage_path)}
@@ -210,6 +251,7 @@ function DeliveryNoteHistoryPage() {
                     <TriedenaHlavicka lf={lf} stlpec="delivery_number" className="p-3 text-left">{t("Číslo DL")}</TriedenaHlavicka>
                     <th className="p-3 text-right">{t("Položiek")}</th>
                     <th className="p-3 text-right">{t("sklad::Pohybov")}</th>
+                    <th className="p-3 text-right">{t("Hodnota")}</th>
                     <th className="p-3 text-left">{t("Dokument")}</th>
                   </tr>
                 </thead>
@@ -236,6 +278,9 @@ function DeliveryNoteHistoryPage() {
                         </td>
                         <td className="p-3 text-right tabular-nums">{items}</td>
                         <td className="p-3 text-right tabular-nums">{c.movements ?? "—"}</td>
+                        <td className="whitespace-nowrap p-3 text-right">
+                          <HodnotaImportu m={m} menaFirmy={menaFirmy.kod} />
+                        </td>
                         <td className="max-w-[16rem] p-3">
                           {m.storage_path ? (
                             <button

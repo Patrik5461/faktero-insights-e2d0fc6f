@@ -39,6 +39,16 @@ import { potvrd } from "@/lib/potvrdenie";
 import { PREDPONA_DUPLICITY } from "@/lib/faktero/prijate-duplicity";
 import { useT } from "@/lib/i18n/useT";
 import { preloz } from "@/lib/i18n/jazyk";
+import { useMenaFirmy } from "@/lib/faktero/krajina-firmy";
+import { formatujJednotkovuCenu } from "@/lib/faktero/mena";
+import { kurzKuDnuFn } from "@/lib/faktero/kurzy.functions";
+import {
+  bankaKurzu,
+  cenaVDomacej,
+  datumKurzu,
+  normalizujMenu,
+  popisKurzu,
+} from "@/lib/faktero/sklad-mena";
 
 export const Route = createFileRoute("/_authenticated/sklad/dodaci-list")({
   head: ({ match }) => ({
@@ -48,18 +58,36 @@ export const Route = createFileRoute("/_authenticated/sklad/dodaci-list")({
 });
 
 type Row = DeliveryNoteItem & { existing_product_id?: string | null };
+
+/** Meny na výber; mena z dokladu, ktorá tu nie je, sa pridá sama. */
+const MENY_DODACIEHO = ["EUR", "CZK", "USD", "GBP", "PLN", "HUF", "CHF"];
+
+/** Dnešok v miestnom čase (RRRR-MM-DD). */
+function dnesMiestne(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 type ProductOption = { id: string; name: string; code: string | null };
 
 function DeliveryNoteScanPage() {
   const { t } = useT();
   const nav = useNavigate();
   const importFn = useServerFn(importDeliveryNoteFn);
+  const kurzFn = useServerFn(kurzKuDnuFn);
+  const menaFirmy = useMenaFirmy();
+  /* Krajina kurzu podľa meny firmy: korunová firma = ČNB, eurová = ECB. */
+  const krajinaKurzu = menaFirmy.kod === "CZK" ? "CZ" : "SK";
 
   const [fileMeta, setFileMeta] = useState<{ name: string; mime: string; dataUrl: string } | null>(
     null,
   );
   const [supplier, setSupplier] = useState<string>("");
   const [deliveryNumber, setDeliveryNumber] = useState<string>("");
+  /* Mena cien na dodacom liste — prázdna = mena firmy, kým AI nepovie inak. */
+  const [currency, setCurrency] = useState<string>("");
+  const [deliveryDate, setDeliveryDate] = useState<string>(dnesMiestne());
+  const [kurz, setKurz] = useState<{ kurz: number; den: string; zdroj: string } | null>(null);
+  const [kurzStav, setKurzStav] = useState<"nic" | "nacitavam" | "ok" | "chyba">("nic");
   const [rows, setRows] = useState<Row[]>([]);
   const [warehouses, setWarehouses] = useState<{ id: string; name: string }[]>([]);
   const [warehouseId, setWarehouseId] = useState<string>("");
@@ -101,6 +129,43 @@ function DeliveryNoteScanPage() {
       setProducts(prods ?? []);
     })();
   }, []);
+
+  const menaDokladu = normalizujMenu(currency) ?? menaFirmy.kod;
+  const cudziaMena = menaDokladu !== menaFirmy.kod;
+
+  /* Kurz do náhľadu — ten istý, ktorým server prepočíta ceny pri zápise. */
+  useEffect(() => {
+    if (!cudziaMena || !deliveryDate) {
+      setKurz(null);
+      setKurzStav("nic");
+      return;
+    }
+    const cid = getActiveCompanyId();
+    let zruseny = false;
+    setKurzStav("nacitavam");
+    kurzFn({ data: { mena: menaDokladu, den: deliveryDate, company_id: cid ?? undefined } })
+      .then((k) => {
+        if (zruseny) return;
+        setKurz(k ? { kurz: Number(k.kurz), den: String(k.den), zdroj: String(k.zdroj) } : null);
+        setKurzStav(k ? "ok" : "chyba");
+      })
+      .catch(() => {
+        if (zruseny) return;
+        setKurz(null);
+        setKurzStav("chyba");
+      });
+    return () => {
+      zruseny = true;
+    };
+  }, [cudziaMena, menaDokladu, deliveryDate, kurzFn]);
+
+  /** Cena v mene firmy pre náhľad; null, keď kurz ešte nie je. */
+  function cenaFirmy(cena: number | null | undefined): number | null {
+    if (cena == null) return null;
+    if (!cudziaMena) return Number(cena);
+    if (!kurz) return null;
+    return cenaVDomacej(Number(cena), kurz.kurz, krajinaKurzu);
+  }
 
   // Auto-advance progress steps while parsing (1 → 2 → 3 every ~3.5s).
   useEffect(() => {
@@ -234,6 +299,8 @@ function DeliveryNoteScanPage() {
       let finalItems: DeliveryNoteItem[] = [];
       let finalSupplier: string | null = null;
       let finalDelivery: string | null = null;
+      let finalCurrency: string | null = null;
+      let finalDate: string | null = null;
 
       while (true) {
         await new Promise((r) => setTimeout(r, 2000));
@@ -259,6 +326,8 @@ function DeliveryNoteScanPage() {
           finalItems = (j.items ?? []) as DeliveryNoteItem[];
           finalSupplier = j.supplier ?? null;
           finalDelivery = j.delivery_number ?? null;
+          finalCurrency = normalizujMenu(j.currency);
+          finalDate = typeof j.delivery_date === "string" ? j.delivery_date : null;
           break;
         }
         if (j.status === "error") {
@@ -270,6 +339,8 @@ function DeliveryNoteScanPage() {
 
       setSupplier(finalSupplier ?? "");
       setDeliveryNumber(finalDelivery ?? "");
+      setCurrency(finalCurrency ?? "");
+      setDeliveryDate(finalDate ?? dnesMiestne());
       setRows(
         finalItems.map((i) => ({ ...i, existing_product_id: matchExistingProduct(i, products) })),
       );
@@ -404,6 +475,14 @@ function DeliveryNoteScanPage() {
     if (!warehouseId) return toast.error(t("Vyberte sklad."));
     const valid = rows.filter((r) => r.name.trim() && r.quantity > 0);
     if (!valid.length) return toast.error(t("Žiadne platné položky."));
+    /* Bez kurzu sa cudzia mena prepočítať nedá — server by zápis aj tak odmietol. */
+    if (cudziaMena && kurzStav === "chyba")
+      return toast.error(
+        t("Kurz {mena} k {datum} nie je k dispozícii. Skontrolujte dátum a menu dodacieho listu.", {
+          mena: menaDokladu,
+          datum: datumKurzu(deliveryDate),
+        }),
+      );
     setImporting(true);
     try {
       const res = await importFn({
@@ -414,6 +493,8 @@ function DeliveryNoteScanPage() {
           source_filename: fileMeta?.name ?? null,
           supplier: supplier || null,
           delivery_number: deliveryNumber || null,
+          currency: menaDokladu,
+          delivery_date: deliveryDate || null,
           ajDuplicitu,
           items: valid.map((r) => ({
             name: r.name.trim(),
@@ -578,6 +659,8 @@ function DeliveryNoteScanPage() {
                   setFileMeta(null);
                   setRows([]);
                   setStoragePath(null);
+                  setCurrency("");
+                  setDeliveryDate(dnesMiestne());
                 }}
                 className="w-full rounded-md border border-input bg-card px-3 py-2 text-xs font-semibold hover:bg-muted"
               >
@@ -656,6 +739,64 @@ function DeliveryNoteScanPage() {
                     placeholder="—"
                   />
                 </label>
+                <label className="block">
+                  <span className="text-xs font-semibold text-muted-foreground">
+                    {t("Dátum DL")}
+                  </span>
+                  <input
+                    type="date"
+                    value={deliveryDate}
+                    onChange={(e) => setDeliveryDate(e.target.value)}
+                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-xs font-semibold text-muted-foreground">
+                    {t("Mena cien na DL")}
+                  </span>
+                  <select
+                    value={menaDokladu}
+                    onChange={(e) => setCurrency(e.target.value)}
+                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  >
+                    {Array.from(new Set([menaFirmy.kod, ...MENY_DODACIEHO, menaDokladu])).map(
+                      (m) => (
+                        <option key={m} value={m}>
+                          {m}
+                          {m === menaFirmy.kod ? ` — ${t("mena firmy")}` : ""}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </label>
+                {cudziaMena && (
+                  <div
+                    role="status"
+                    className={`rounded-md border p-2 text-xs sm:col-span-3 ${
+                      kurzStav === "chyba"
+                        ? "border-destructive/30 bg-destructive/10 text-destructive"
+                        : "border-warning/30 bg-warning/10 text-foreground"
+                    }`}
+                  >
+                    {kurzStav === "ok" && kurz
+                      ? t(
+                          "Ceny sú v {mena}, na sklad sa prepočítajú na {domaca} — kurz {banka} k {datum}: {kurz}.",
+                          {
+                            mena: menaDokladu,
+                            domaca: menaFirmy.kod,
+                            banka: bankaKurzu(krajinaKurzu),
+                            datum: datumKurzu(kurz.den),
+                            kurz: popisKurzu(menaDokladu, kurz.kurz, krajinaKurzu),
+                          },
+                        )
+                      : kurzStav === "chyba"
+                        ? t(
+                            "Kurz {mena} k {datum} nie je k dispozícii. Skontrolujte dátum a menu dodacieho listu.",
+                            { mena: menaDokladu, datum: datumKurzu(deliveryDate) },
+                          )
+                        : t("Načítavam kurz…")}
+                  </div>
+                )}
               </div>
 
               <div className="rounded-xl border border-border bg-card">
@@ -679,7 +820,11 @@ function DeliveryNoteScanPage() {
                 ) : (
                   /* Položky podľa šírky kontajnera (PolozkyResponzivne): úzko karta, široko riadok — bez vodorovného posúvania. */
                   <PolozkyKontajner
-                    stlpce="minmax(0,1fr) minmax(5rem,7rem) minmax(5rem,7rem) minmax(3.5rem,4.5rem) minmax(5.5rem,7rem) 2.25rem"
+                    stlpce={
+                      cudziaMena
+                        ? "minmax(0,1fr) minmax(5rem,7rem) minmax(5rem,7rem) minmax(3.5rem,4.5rem) minmax(5.5rem,7rem) minmax(6rem,8rem) 2.25rem"
+                        : "minmax(0,1fr) minmax(5rem,7rem) minmax(5rem,7rem) minmax(3.5rem,4.5rem) minmax(5.5rem,7rem) 2.25rem"
+                    }
                     className="px-4 pb-2 pt-2 text-sm sm:px-5"
                   >
                     <PolozkyHlavicka
@@ -688,7 +833,15 @@ function DeliveryNoteScanPage() {
                         { text: t("Kód") },
                         { text: t("Množstvo"), vpravo: true },
                         { text: t("MJ") },
-                        { text: t("Cena/ks"), vpravo: true },
+                        {
+                          text: cudziaMena
+                            ? t("Cena/ks v {mena}", { mena: menaDokladu })
+                            : t("Cena/ks"),
+                          vpravo: true,
+                        },
+                        ...(cudziaMena
+                          ? [{ text: t("Cena v {mena}", { mena: menaFirmy.kod }), vpravo: true }]
+                          : []),
                         { text: t("Akcie"), skryty: true },
                       ]}
                     />
@@ -749,6 +902,30 @@ function DeliveryNoteScanPage() {
                             className={`${POLE_POLOZKY} text-right tabular-nums`}
                           />
                         </BunkaPolozky>
+                        {cudziaMena && (
+                          <BunkaPolozky
+                            popis={t("Cena v {mena}", { mena: menaFirmy.kod })}
+                            uzky={5}
+                            poradie={5}
+                          >
+                            <span
+                              className="block py-2 text-right text-sm tabular-nums text-muted-foreground"
+                              title={
+                                kurz
+                                  ? t("Kurz {banka} k {datum}: {kurz}", {
+                                      banka: bankaKurzu(krajinaKurzu),
+                                      datum: datumKurzu(kurz.den),
+                                      kurz: popisKurzu(menaDokladu, kurz.kurz, krajinaKurzu),
+                                    })
+                                  : undefined
+                              }
+                            >
+                              {cenaFirmy(r.unit_price) != null
+                                ? formatujJednotkovuCenu(cenaFirmy(r.unit_price), menaFirmy.kod)
+                                : "—"}
+                            </span>
+                          </BunkaPolozky>
+                        )}
                         <BunkaPolozky
                           uzky={2}
                           poradie={6}
@@ -771,7 +948,12 @@ function DeliveryNoteScanPage() {
 
               <div className="flex justify-end">
                 <button
-                  disabled={importing || rows.length === 0 || parsing}
+                  disabled={
+                    importing ||
+                    rows.length === 0 ||
+                    parsing ||
+                    (cudziaMena && kurzStav !== "ok")
+                  }
                   onClick={() => doImport()}
                   className="rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
                 >

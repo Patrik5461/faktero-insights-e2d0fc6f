@@ -24,6 +24,7 @@ import { StavOdznak } from "@/components/faktero/web/Stav";
 import { NacitavanieStav } from "@/components/faktero/web/StavyObsahu";
 import { EmptyState } from "@/components/faktero/ListControls";
 import { preloz } from "@/lib/i18n/jazyk";
+import { CenaVMeneDokladu, majuCudziuMenu } from "@/components/faktero/CenaVMeneDokladu";
 
 import { useListFilters, zoznamSearch, type ListSearch } from "@/hooks/useListFilters";
 import { useStrankovanie } from "@/hooks/useStrankovanie";
@@ -182,6 +183,9 @@ function MovementsPage() {
   const { viditelne, stranky } = useStrankovanie(visibleRows, lf, {
     reset: [filter, stock_item_id, warehouseFilter, dateFrom, dateTo, productSearch],
   });
+  /* Stĺpec „Cena v mene dokladu“ len vtedy, keď je čo ukázať (dodací list v cudzej mene). */
+  const sCudzouMenou = majuCudziuMenu(viditelne);
+  const stlpcov = sCudzouMenou ? 9 : 8;
 
   async function exportMovements(format: "csv" | "xlsx") {
     setExportOpen(false);
@@ -195,6 +199,9 @@ function MovementsPage() {
       "Množstvo",
       "Jednotková cena",
       "Celková hodnota",
+      "Mena dokladu",
+      "Cena v mene dokladu",
+      "Kurz",
       "Referencia",
       "Poznámka",
       "Vytvoril",
@@ -217,6 +224,10 @@ function MovementsPage() {
         [t("Množstvo")]: pohybDelta(m.type, m.quantity),
         [t("Jednotková cena")]: Number(m.unit_cost ?? m.unit_price),
         [t("Celková hodnota")]: hodnotaPohybu(m),
+        [t("Mena dokladu")]: m.currency ?? "",
+        [t("Cena v mene dokladu")]:
+          m.currency && m.unit_price_currency != null ? Number(m.unit_price_currency) : "",
+        [t("Kurz")]: m.currency && m.exchange_rate != null ? Number(m.exchange_rate) : "",
         [t("Referencia")]: refLabel,
         [t("Poznámka")]: m.note ?? "",
         [t("Vytvoril")]: profiles[m.created_by] ?? "",
@@ -392,7 +403,12 @@ function MovementsPage() {
                 <th className="p-3">{t("Položka")}</th>
                 <th className="p-3">{t("Sklad")}</th>
                 <th className="p-3 text-right">{t("Množstvo")}</th>
-                <th className="p-3 text-right">{t("Cena/MJ")}</th>
+                {sCudzouMenou && (
+                  <th className="p-3 text-right">{t("Cena v mene dokladu")}</th>
+                )}
+                <th className="p-3 text-right">
+                  {sCudzouMenou ? t("Cena v {mena}", { mena: mena.kod }) : t("Cena/MJ")}
+                </th>
                 <th className="p-3 text-right">{t("Hodnota")}</th>
                 <th className="p-3">{t("Zdroj")}</th>
               </tr>
@@ -400,14 +416,14 @@ function MovementsPage() {
             <tbody className="divide-y divide-border">
               {loading && (
                 <tr>
-                  <td colSpan={8} className="p-0">
+                  <td colSpan={stlpcov} className="p-0">
                     <NacitavanieStav />
                   </td>
                 </tr>
               )}
               {!loading && visibleRows.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="p-0">
+                  <td colSpan={stlpcov} className="p-0">
                     <EmptyState title="Žiadne pohyby." />
                   </td>
                 </tr>
@@ -437,6 +453,11 @@ function MovementsPage() {
                   >
                     {pohybText(m.type, m.quantity)}
                   </td>
+                  {sCudzouMenou && (
+                    <td className="p-3 text-right tabular-nums whitespace-nowrap">
+                      <CenaVMeneDokladu pohyb={m} />
+                    </td>
+                  )}
                   <td className="p-3 text-right tabular-nums whitespace-nowrap">
                     {m.unit_cost != null ? formatujJednotkovuCenu(m.unit_cost, mena.kod) : "—"}
                   </td>
@@ -541,6 +562,15 @@ function MovementsPage() {
                   {formatujMenu(hodnotaPohybu(m), mena.kod)}
                 </span>
               </div>
+              {m.currency && m.unit_price_currency != null && (
+                <div className="mt-1 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                  <span>{t("Cena v mene dokladu")}</span>
+                  <span className="tabular-nums">
+                    <CenaVMeneDokladu pohyb={m} /> →{" "}
+                    {formatujJednotkovuCenu(m.unit_cost ?? m.unit_price, mena.kod)}
+                  </span>
+                </div>
+              )}
               {m.note && (
                 <div className="mt-1 break-words text-xs text-muted-foreground">{m.note}</div>
               )}
