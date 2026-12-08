@@ -1,4 +1,5 @@
 import { PoznamkaPolozky } from "@/components/faktero/PoznamkaPolozky";
+import { normalizuj } from "@/lib/faktero/hladanie-text";
 import { VyberZoZoznamu } from "@/components/faktero/VyberZoZoznamu";
 import { vsetkyRiadky } from "@/lib/faktero/strankovanie";
 import { vsNaUlozenie } from "@/lib/faktero/variabilny-symbol";
@@ -3382,8 +3383,9 @@ function ProductSearch({
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
 
+  // Hľadá sa bez ohľadu na diakritiku („c“ nájde aj „č“)
   const filtered = q
-    ? products.filter((p) => p.name?.toLowerCase().includes(q.toLowerCase())).slice(0, 8)
+    ? products.filter((p) => normalizuj(p.name).includes(normalizuj(q))).slice(0, 8)
     : products.slice(0, 8);
 
   return (

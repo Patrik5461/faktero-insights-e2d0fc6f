@@ -1,4 +1,5 @@
 import { udajeMailuFaktury } from "@/lib/mobile/mail-faktury";
+import { normalizuj } from "@/lib/faktero/hladanie-text";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { VyberPoznamky } from "./DokladOznacenie";
 import { SablonaMailu, type VybranaSablona } from "./SablonaMailu";
@@ -1361,8 +1362,9 @@ function VyberProduktu({
   const [q, setQ] = useState("");
   useZatvorNaEscape(onZavri);
   const najdene = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return s ? produkty.filter((p) => p.name.toLowerCase().includes(s)) : produkty;
+    // Hľadá sa bez ohľadu na diakritiku („c“ nájde aj „č“)
+    const s = normalizuj(q);
+    return s ? produkty.filter((p) => normalizuj(p.name).includes(s)) : produkty;
   }, [produkty, q]);
 
   return (

@@ -1,4 +1,5 @@
 import { PoznamkaPolozky } from "@/components/faktero/PoznamkaPolozky";
+import { normalizuj } from "@/lib/faktero/hladanie-text";
 import { vsNaUlozenie } from "@/lib/faktero/variabilny-symbol";
 import { MriezkaDokladu, PoleDokladu, SplatnostPole, VSTUP_DOKLADU, bunka } from "@/components/faktero/PoleDokladu";
 import { POPIS_DATUM_DPH, DatumDphOtaznik, DatumDphRozdiel } from "@/components/faktero/DatumDphInfo";
@@ -1739,8 +1740,9 @@ function VyberZKatalogu({
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
 
+  // Hľadá sa bez ohľadu na diakritiku („c“ nájde aj „č“)
   const filtered = q
-    ? products.filter((p) => p.name?.toLowerCase().includes(q.toLowerCase())).slice(0, 8)
+    ? products.filter((p) => normalizuj(p.name).includes(normalizuj(q))).slice(0, 8)
     : products.slice(0, 8);
 
   return (
