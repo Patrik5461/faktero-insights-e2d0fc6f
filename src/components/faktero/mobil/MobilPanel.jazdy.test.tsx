@@ -32,7 +32,8 @@ async function panel() {
   );
 }
 
-describe("bočný panel v Knihe jázd", () => {
+// Prvý import MobilPanel trvá pri plnom behu testov (a pri automatických opravách) aj viac ako 5 s.
+describe("bočný panel v Knihe jázd", { timeout: 30_000 }, () => {
   it("návody vedú ku knihe jázd, nie k Fakteru", async () => {
     const html = await panel();
     expect(html).toContain("Návody ku knihe jázd");
