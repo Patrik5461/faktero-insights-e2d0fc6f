@@ -203,6 +203,10 @@ export function textKontrolyIbanu(k: KontrolaIbanu, t: T): string | null {
       "Dodávateľ (IČ DPH {ic}) nemá vo Finančnej správe zverejnený žiadny bankový účet. Pri platbe na účet {iban} ručíte za jeho nezaplatenú DPH.",
       { iban: ibanNaCitanie(k.iban), ic: k.icDph },
     );
+  if (k.stav === "ok")
+    return t("Účet {iban} je overený — dodávateľ ho zverejnil Finančnej správe.", {
+      iban: ibanNaCitanie(k.iban),
+    });
   return null;
 }
 
@@ -364,6 +368,7 @@ export function FsIbanUpozornenie({
   const k = useFsKontrolaIbanu(partner, iban, datum);
   const text = k ? textKontrolyIbanu(k, t) : null;
   if (!k || !text) return null;
+  const ok = k.stav === "ok";
   if (kompaktne)
     return (
       <span
@@ -371,21 +376,26 @@ export function FsIbanUpozornenie({
         aria-label={text}
         title={text}
         data-fs-iban={k.stav}
-        className={cn("inline-flex shrink-0 align-middle text-warning", className)}
+        className={cn("inline-flex shrink-0 align-middle", ok ? "text-emerald-700 dark:text-emerald-400" : "text-warning", className)}
       >
-        <AlertTriangle className="h-3.5 w-3.5" />
+        {ok ? <ShieldCheck className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}
       </span>
     );
   return (
     <div
-      role="alert"
+      role={ok ? "status" : "alert"}
       data-fs-iban={k.stav}
       className={cn(
-        "flex min-w-0 items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs",
+        "flex min-w-0 items-start gap-2 rounded-md border px-3 py-2 text-xs",
+        ok ? "border-emerald-500/40 bg-emerald-500/10" : "border-warning/40 bg-warning/10",
         className,
       )}
     >
-      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+      {ok ? (
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+      ) : (
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+      )}
       <div className="min-w-0 space-y-1">
         <p className="break-words">{text}</p>
         {k.stav === "nezverejneny" && (

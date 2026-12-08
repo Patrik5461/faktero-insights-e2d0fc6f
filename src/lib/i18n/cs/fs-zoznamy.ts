@@ -80,6 +80,8 @@ export default {
     "Účet {iban} není mezi účty, které dodavatel (DIČ DPH {ic}) zveřejnil slovenské Finanční správě. Při platbě na něj ručíte za jeho nezaplacenou DPH.",
   "Dodávateľ (IČ DPH {ic}) nemá vo Finančnej správe zverejnený žiadny bankový účet. Pri platbe na účet {iban} ručíte za jeho nezaplatenú DPH.":
     "Dodavatel (DIČ DPH {ic}) nemá u slovenské Finanční správy zveřejněný žádný bankovní účet. Při platbě na účet {iban} ručíte za jeho nezaplacenou DPH.",
+  "Účet {iban} je overený — dodávateľ ho zverejnil Finančnej správe.":
+    "Účet {iban} je ověřený — dodavatel ho zveřejnil slovenské Finanční správě.",
   "Finančná správa":
     "Finanční správa SR",
   "Index daňovej spoľahlivosti (Finančná správa)":

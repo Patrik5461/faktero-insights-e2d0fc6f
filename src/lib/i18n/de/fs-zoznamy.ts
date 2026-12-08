@@ -80,6 +80,8 @@ export default {
     "Das Konto {iban} gehört nicht zu den Konten, die der Lieferant (USt-IdNr. {ic}) der Finanzverwaltung gemeldet hat. Bei Zahlung darauf haften Sie für seine unbezahlte Umsatzsteuer.",
   "Dodávateľ (IČ DPH {ic}) nemá vo Finančnej správe zverejnený žiadny bankový účet. Pri platbe na účet {iban} ručíte za jeho nezaplatenú DPH.":
     "Der Lieferant (USt-IdNr. {ic}) hat bei der Finanzverwaltung kein Bankkonto veröffentlicht. Bei Zahlung auf das Konto {iban} haften Sie für seine unbezahlte Umsatzsteuer.",
+  "Účet {iban} je overený — dodávateľ ho zverejnil Finančnej správe.":
+    "Konto {iban} ist verifiziert — der Lieferant hat es der slowakischen Finanzverwaltung gemeldet.",
   "Finančná správa":
     "Finanzverwaltung SK",
   "Index daňovej spoľahlivosti (Finančná správa)":
