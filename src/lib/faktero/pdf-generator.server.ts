@@ -461,7 +461,10 @@ async function vykresliFakturu(
     bez boxu „UHRADENÉ“, s dátumom splatnosti a platobnými údajmi ako neuhradená.
     Úhradu potvrdzuje až daňový doklad k prijatej platbe.
   */
-  const isPaid = invoice.status === "paid" && String((invoice as any).type ?? "") !== "proforma";
+  // Zálohová faktúra je výzva na platbu a daňový doklad k prijatej platbe ukazuje sumu na úhradu
+  // po zúčtovaní zálohy (0,00) — ani jeden nekreslí box „UHRADENÉ“ ani riadok o úhrade (Jarmila 8. 12. 2026).
+  const typDokladu = String((invoice as any).type ?? "");
+  const isPaid = invoice.status === "paid" && typDokladu !== "proforma" && typDokladu !== "advance_payment";
   const paidDate = invoice.paid_at ? String(invoice.paid_at).slice(0, 10) : null;
   const meta: [string, string][] =
     input.metaOverride ??
@@ -796,8 +799,7 @@ async function vykresliFakturu(
 
   // Estimate totals block height
   // Zúčtovaná záloha: zdanená je v rozpise, riadky „Spolu“ a „Zúčtovaná záloha“ nesú len nezdanenú časť.
-  // Doklad k prijatej platbe má v advance_amount prijatú platbu, nie odpočet — nič sa neodpočítava.
-  const zalohaSpolu = (invoice as any).type !== "advance_payment" && maZuctovanuZalohu((invoice as any).advance_amount)
+  const zalohaSpolu = maZuctovanuZalohu((invoice as any).advance_amount)
     ? Number((invoice as any).advance_amount)
     : 0;
   const zalohaNezdanena = Math.round(Math.max(0, zalohaSpolu - sumaZdanenych) * 100) / 100;
@@ -1054,7 +1056,7 @@ async function vykresliFakturu(
   });
   cur.drawRectangle({ x: totalsX, y: ty - heroH, width: 4, height: heroH, color: primaryDark });
   // Dobropis sa neuhrádza — kladná suma pod „K úhrade“ by vyzerala ako výzva zaplatiť.
-  cur.drawText(isPaid ? t.uhradene : lenOprava || dobropis ? t.celkom : t.spoluKUhrade, {
+  cur.drawText(isPaid ? t.uhradene : typDokladu === "advance_payment" ? t.sumaNaUhradu : lenOprava || dobropis ? t.celkom : t.spoluKUhrade, {
     x: totalsX + 16,
     y: ty - 18,
     size: 9,

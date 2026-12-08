@@ -162,16 +162,6 @@ const NAZOV_TYPU: Record<string, string> = {
   regular: "Faktúra",
 };
 
-
-/**
- * Záloha, ktorá sa odpočíta zo sumy na úhradu. Doklad k prijatej platbe má v
- * `advance_amount` prijatú platbu (nie odpočet) — na ňom sa nič neodpočítava
- * (Jarmila 7. 12. 2026: DDP ukazoval „Uhradené 0,00 EUR“).
- */
-function odpocetZalohy(inv: any): unknown {
-  return inv?.type === "advance_payment" ? 0 : inv?.advance_amount;
-}
-
 export const Route = createFileRoute("/_authenticated/faktury/$id/")({
   head: ({ match }) => ({ meta: [{ title: preloz(match.context.jazyk, "Detail faktúry — Faktero") }] }),
   /* `po` posiela formulár faktúry: „Vystaviť a stiahnuť PDF“ / „… a odoslať e-mailom“. */
@@ -1184,7 +1174,7 @@ function InvoiceDetail() {
     keď je náhľad zapnutý; na úzkej obrazovke je PDF nad/pod údajmi.
   */
   const pdfRozlozenie = nahladDetail.zapnuty;
-  const jeZaloha = maZuctovanuZalohu(odpocetZalohy(inv));
+  const jeZaloha = maZuctovanuZalohu(inv.advance_amount);
   const udajeUctovnika: UdajeUctovnika = {
     cislo: inv.invoice_number,
     druh: inv.oprava_25a ? t("Opravný doklad (§ 25a)") : t(NAZOV_TYPU[inv.type as string] ?? "Faktúra"),
@@ -1228,8 +1218,8 @@ function InvoiceDetail() {
     zaklad: Number(inv.subtotal),
     dph: Number(inv.vat_total),
     zlava: Number(inv.discount_total ?? 0),
-    zaloha: jeZaloha ? Number(odpocetZalohy(inv)) : null,
-    kUhrade: jeZaloha ? zostavaUhradit(inv.total, odpocetZalohy(inv)) : null,
+    zaloha: jeZaloha ? Number(inv.advance_amount) : null,
+    kUhrade: jeZaloha ? zostavaUhradit(inv.total, inv.advance_amount) : null,
     spolu: Number(inv.total),
     rezimy: rezimDphVystavenej(
       inv,
@@ -1238,7 +1228,7 @@ function InvoiceDetail() {
     uhrada: {
       uhradena: inv.status === "paid",
       datum: inv.paid_at ? String(inv.paid_at).slice(0, 10) : null,
-      zostava: sumaNaZobrazenie(inv, zostavaUhradit(inv.total, odpocetZalohy(inv))),
+      zostava: sumaNaZobrazenie(inv, zostavaUhradit(inv.total, inv.advance_amount)),
       bezUhrady: inv.status === "cancelled" || inv.status === "draft" || jeDobropisNaZobrazenie(inv),
     },
     // Zálohová faktúra sa neúčtuje — bez predkontácie, členenia a stavu zaúčtovania.
@@ -1495,8 +1485,8 @@ function InvoiceDetail() {
   const sumaNaUhradu = sumaNaZobrazenie(
     inv,
     inv.status === "paid"
-      ? zostavaUhradit(inv.total, odpocetZalohy(inv))
-      : zostavaPoUhradach(inv.total, odpocetZalohy(inv), uhradene),
+      ? zostavaUhradit(inv.total, inv.advance_amount)
+      : zostavaPoUhradach(inv.total, inv.advance_amount, uhradene),
   );
   const kartaSumar = (
     <div className="rounded-xl border border-border bg-card p-5">
@@ -1538,12 +1528,12 @@ function InvoiceDetail() {
           mena={inv.currency}
           naZobrazenie={(n) => sumaNaZobrazenie(inv, n)}
         />
-        {maZuctovanuZalohu(odpocetZalohy(inv)) && (
+        {maZuctovanuZalohu(inv.advance_amount) && (
           <>
             <Row label={t("Spolu")} value={formatujMenu(inv.total, inv.currency)} kopia={sumaKopia(inv.total)} />
             <Row
               label={t("Zúčtovaná záloha")}
-              value={`−${formatujMenu(odpocetZalohy(inv), inv.currency)}`}
+              value={`−${formatujMenu(inv.advance_amount, inv.currency)}`}
             />
           </>
         )}
@@ -1668,10 +1658,10 @@ function InvoiceDetail() {
         {sumaHore && (
           <div className="group/kop flex items-center">
             <span className="suma text-lg font-semibold">
-              {formatujMenu(sumaNaZobrazenie(inv, zostavaUhradit(inv.total, odpocetZalohy(inv))), inv.currency)}
+              {formatujMenu(sumaNaZobrazenie(inv, zostavaUhradit(inv.total, inv.advance_amount)), inv.currency)}
             </span>
             <TlacidloKopirovat
-              hodnota={sumaKopia(sumaNaZobrazenie(inv, zostavaUhradit(inv.total, odpocetZalohy(inv))))}
+              hodnota={sumaKopia(sumaNaZobrazenie(inv, zostavaUhradit(inv.total, inv.advance_amount)))}
               popis={t("Uhradené")}
             />
           </div>
@@ -1702,12 +1692,12 @@ function InvoiceDetail() {
             <div className="group/kop flex items-center">
               <span className="suma text-2xl font-semibold">
                 {formatujMenu(
-                  sumaNaZobrazenie(inv, zostavaPoUhradach(inv.total, odpocetZalohy(inv), uhradene)),
+                  sumaNaZobrazenie(inv, zostavaPoUhradach(inv.total, inv.advance_amount, uhradene)),
                   inv.currency,
                 )}
               </span>
               <TlacidloKopirovat
-                hodnota={sumaKopia(sumaNaZobrazenie(inv, zostavaPoUhradach(inv.total, odpocetZalohy(inv), uhradene)))}
+                hodnota={sumaKopia(sumaNaZobrazenie(inv, zostavaPoUhradach(inv.total, inv.advance_amount, uhradene)))}
                 popis={t("Spolu k úhrade")}
               />
             </div>

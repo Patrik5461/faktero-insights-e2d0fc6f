@@ -97,6 +97,7 @@ type Popisky = {
   odpocetZalohy: string;
   uhradene: string;
   spoluKUhrade: string;
+  sumaNaUhradu: string;
   peciatkaPodpis: string;
   /** Nadpis faktúry, ktorá slúži zároveň ako dodací list. */
   fakturaDodaciList: string;
@@ -193,6 +194,7 @@ const SK: Popisky = {
   odpocetZalohy: "Záloha",
   uhradene: "UHRADENÉ",
   spoluKUhrade: "SPOLU K ÚHRADE",
+  sumaNaUhradu: "SUMA NA ÚHRADU",
   peciatkaPodpis: "Pečiatka a podpis",
   fakturaDodaciList: "FAKTÚRA – DODACÍ LIST",
   odovzdal: "Odovzdal",
@@ -263,6 +265,7 @@ const CS: Popisky = {
   odpocetZalohy: "Záloha",
   uhradene: "UHRAZENO",
   spoluKUhrade: "CELKEM K ÚHRADĚ",
+  sumaNaUhradu: "ČÁSTKA K ÚHRADĚ",
   peciatkaPodpis: "Razítko a podpis",
   fakturaDodaciList: "FAKTURA – DODACÍ LIST",
   odovzdal: "Předal",
@@ -335,6 +338,7 @@ const EN: Popisky = {
   odpocetZalohy: "Advance",
   uhradene: "PAID",
   spoluKUhrade: "TOTAL DUE",
+  sumaNaUhradu: "AMOUNT DUE",
   peciatkaPodpis: "Stamp and signature",
   fakturaDodaciList: "INVOICE – DELIVERY NOTE",
   odovzdal: "Delivered by",
@@ -411,6 +415,7 @@ const DE: Popisky = {
   odpocetZalohy: "Anzahlung",
   uhradene: "BEZAHLT",
   spoluKUhrade: "ZAHLBETRAG",
+  sumaNaUhradu: "ZU ZAHLEN",
   peciatkaPodpis: "Stempel und Unterschrift",
   fakturaDodaciList: "RECHNUNG – LIEFERSCHEIN",
   odovzdal: "Übergeben",
@@ -489,6 +494,7 @@ const HU: Popisky = {
   odpocetZalohy: "Előleg",
   uhradene: "KIFIZETVE",
   spoluKUhrade: "FIZETENDŐ",
+  sumaNaUhradu: "FIZETENDŐ ÖSSZEG",
   peciatkaPodpis: "Bélyegző és aláírás",
   fakturaDodaciList: "SZÁMLA – SZÁLLÍTÓLEVÉL",
   odovzdal: "Átadta",
