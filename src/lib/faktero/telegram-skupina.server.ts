@@ -105,7 +105,12 @@ async function ulozPrilohu(chatId: number, msg: TgMessage): Promise<PrilohaSkupi
   const typ = typPrilohyPodpory(k.mime, k.nazov);
   if (!typ) return { ...zaklad, chyba: "typ" };
   if (k.velkost != null && k.velkost > MAX_PRILOHA_PODPORY) return { ...zaklad, chyba: "velky" };
-  const subor = await stiahniSuborTelegram(k.fileId, MAX_PRILOHA_PODPORY);
+  // Telegram občas vráti „fetch failed“ (8. 12.: fotka zo správy 159 sa stratila) — skúsime trikrát.
+  let subor = await stiahniSuborTelegram(k.fileId, MAX_PRILOHA_PODPORY);
+  for (let pokus = 1; !subor && pokus < 3; pokus++) {
+    await new Promise((r) => setTimeout(r, 1500 * pokus));
+    subor = await stiahniSuborTelegram(k.fileId, MAX_PRILOHA_PODPORY);
+  }
   if (!subor) return { ...zaklad, chyba: "stiahnutie" };
   if (!obsahZodpovedaTypu(typ, subor.bajty)) return { ...zaklad, chyba: "typ" };
   const cesta = `${PREDPONA_SKUPINY}${chatId}/${crypto.randomUUID()}.${TYPY_PODPORY[typ] ?? "bin"}`;
