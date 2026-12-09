@@ -14,7 +14,7 @@
         <inv:date>2026-10-10</inv:date>
         <inv:dateTax>2026-10-08</inv:dateTax>
         <inv:dateDue>2026-10-24</inv:dateDue>
-        <inv:text>Tržby z predaja služieb</inv:text>
+        <inv:text>Fakturujeme vám služby za október</inv:text>
         <inv:note>OSS — štát spotreby DE · Ďakujeme za spoluprácu</inv:note>
         <inv:accounting><typ:ids>3Fv</typ:ids></inv:accounting>
         <inv:classificationVAT><typ:ids>UN</typ:ids></inv:classificationVAT>

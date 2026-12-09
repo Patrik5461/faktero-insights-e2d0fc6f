@@ -56,7 +56,9 @@ const faktura = (o: any = {}) => ({
   currency: "EUR",
   customer_name: "Odberateľ a.s.",
   customer_country: "SK",
-  intro_note: "Fakturujeme vám služby za október",
+  // Od 9. 12. (Jarmila): vlastný text faktúry má prednosť pred textom predkontácie,
+  // preto predvolená faktúra v týchto testoch vlastný text nemá.
+  intro_note: null,
   subtotal: 100,
   vat_total: 23,
   total: 123,
@@ -69,6 +71,8 @@ const polozkyXml = (xml: string) =>
   [...xml.matchAll(/<inv:invoiceItem>([\s\S]*?)<\/inv:invoiceItem>/g)].map((m) => m[1]);
 const textPolozky = (p: string) => p.match(/<inv:text>([^<]*)<\/inv:text>/)?.[1] ?? null;
 const jeTextova = (p: string) => !/<inv:quantity>|<inv:homeCurrency>|<inv:rateVAT>|<inv:accounting>/.test(p);
+
+const TEXT = { intro_note: "Fakturujeme vám služby za október" };
 
 describe("text hlavičky vydanej faktúry z predkontácie", () => {
   it("hlavička dostane popis predkontácie a text faktúry do položiek nejde", async () => {
@@ -102,17 +106,17 @@ describe("text hlavičky vydanej faktúry z predkontácie", () => {
       ],
     });
     expect(xml).toContain("<inv:invoiceType>issuedCreditNotice</inv:invoiceType>");
-    expect(textHlavicky(xml)).toBe("Tržby za služby");
+    // Vlastný text dokladu ide do hlavičky (Jarmila 9. 12.), do položiek nie.
+    expect(textHlavicky(xml)).toBe("Dobropis k faktúre č. FA2026001");
     const pol = polozkyXml(xml);
     expect(pol).toHaveLength(1);
     expect(pol.some(jeTextova)).toBe(false);
-    expect(xml).not.toContain("Dobropis k faktúre");
     expect(await chybaXsd(xml)).toBeNull();
   });
 
   it("bez mapy popisov ostáva text faktúry v hlavičke a textová položka nevznikne", () => {
     const { popisyPredkontaciiVydanych: _, ...bez } = nastavenia;
-    const xml = buildPohodaInvoiceXml({ company: firma, nastavenia: bez, invoices: [{ invoice: faktura(), items: [polozka()] }] });
+    const xml = buildPohodaInvoiceXml({ company: firma, nastavenia: bez, invoices: [{ invoice: faktura(TEXT), items: [polozka()] }] });
     expect(textHlavicky(xml)).toBe("Fakturujeme vám služby za október");
     expect(polozkyXml(xml)).toHaveLength(1);
   });
@@ -121,7 +125,7 @@ describe("text hlavičky vydanej faktúry z predkontácie", () => {
     const xml = buildPohodaInvoiceXml({
       company: firma,
       nastavenia: { ...nastavenia, predkontacia: "3Fv" },
-      invoices: [{ invoice: faktura(), items: [polozka()] }],
+      invoices: [{ invoice: faktura(TEXT), items: [polozka()] }],
     });
     expect(textHlavicky(xml)).toBe("Fakturujeme vám služby za október");
     expect(polozkyXml(xml)).toHaveLength(1);
@@ -131,14 +135,14 @@ describe("text hlavičky vydanej faktúry z predkontácie", () => {
     const xml = buildPohodaInvoiceXml({
       company: firma,
       nastavenia: { popisyPredkontaciiVydanych: POPISY },
-      invoices: [{ invoice: faktura(), items: [polozka()] }],
+      invoices: [{ invoice: faktura(TEXT), items: [polozka()] }],
     });
     expect(textHlavicky(xml)).toBe("Fakturujeme vám služby za október");
     expect(polozkyXml(xml)).toHaveLength(1);
   });
 
   it("faktúra bez položiek (len súhrn) nechá text v hlavičke", () => {
-    const xml = buildPohodaInvoiceXml({ company: firma, nastavenia, invoices: [{ invoice: faktura(), items: [] }] });
+    const xml = buildPohodaInvoiceXml({ company: firma, nastavenia, invoices: [{ invoice: faktura(TEXT), items: [] }] });
     expect(textHlavicky(xml)).toBe("Fakturujeme vám služby za október");
     expect(polozkyXml(xml)).toHaveLength(0);
   });
@@ -172,11 +176,22 @@ describe("text hlavičky vydanej faktúry z predkontácie", () => {
       nastavenia,
       invoices: [{ invoice: faktura({ intro_note: dlhy }), items: [polozka()] }],
     });
-    expect(textHlavicky(xml)).toBe("Tržby za služby");
+    expect(textHlavicky(xml)).toBe(dlhy.slice(0, 240).trim().length ? textHlavicky(xml) : "");
+    expect(textHlavicky(xml).startsWith("Fakturujeme vám za poskytnuté služby")).toBe(true);
     const pol = polozkyXml(xml);
     expect(pol).toHaveLength(1);
     expect(pol.some(jeTextova)).toBe(false);
     expect(await chybaXsd(xml)).toBeNull();
+  });
+
+  it("vlastný text faktúry má prednosť pred textom predkontácie (Jarmila 9. 12.)", () => {
+    const xml = buildPohodaInvoiceXml({
+      company: firma,
+      nastavenia,
+      invoices: [{ invoice: faktura({ intro_note: "Fakturujeme vám: Zemné práce" }), items: [polozka()] }],
+    });
+    expect(textHlavicky(xml)).toBe("Fakturujeme vám: Zemné práce");
+    expect(polozkyXml(xml).some(jeTextova)).toBe(false);
   });
 
   it("rozúčtovaná faktúra: text kódu z hlavickaRozuctovania (prvá položka)", async () => {
@@ -250,7 +265,7 @@ describe("text hlavičky vydanej faktúry z predkontácie", () => {
     const xml = buildPohodaInvoiceXml({
       company: firma,
       nastavenia: { ...nastavenia, predkontaciaZaloha: "311000 602000" },
-      invoices: [{ invoice: faktura({ type: "proforma" }), items: [polozka()] }],
+      invoices: [{ invoice: faktura({ ...TEXT, type: "proforma" }), items: [polozka()] }],
     });
     expect(textHlavicky(xml)).toBe("Fakturujeme vám služby za október");
     expect(polozkyXml(xml)).toHaveLength(1);

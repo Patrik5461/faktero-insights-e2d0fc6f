@@ -1228,7 +1228,13 @@ export function polozkyFaktur(opts: {
       const textFaktury = textVystavenej(invoice, ex, cz);
       const maDetail = rozRiadky.length > 0 || items.length > 0;
       const popisHlavicky = maDetail ? popisPredkontacieVydanej(nastavenia, predkontacia) : "";
-      const textHlavicky = popisHlavicky || skrat(textFaktury, 240);
+      /*
+        Jarmila 9. 12. 2026: do poľa Text v POHODE patrí text faktúry
+        („Fakturujeme vám: …“), ako 12. 11. — text predkontácie len vtedy,
+        keď faktúra žiadny vlastný text nemá. Do položiek text nejde.
+      */
+      const vlastnyText = String((invoice as any).intro_note ?? "").trim() || String((invoice as any).notes ?? "").trim();
+      const textHlavicky = vlastnyText ? skrat(textFaktury, 240) : popisHlavicky || skrat(textFaktury, 240);
       const itemRows = rozRiadky.length
         ? rozRiadky
             .map((r, i) => {
