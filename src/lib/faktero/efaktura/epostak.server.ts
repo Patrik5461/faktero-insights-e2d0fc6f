@@ -1181,6 +1181,18 @@ export async function poziadajOMigracnyKod(
   );
 }
 
+/**
+ * Zruší rozbehnutú migráciu účastníka k inému poskytovateľovi (žiadosť
+ * o migračný kód vzniknutú omylom). Účastník sa vráti do zverejneného stavu
+ * v SMP s pôvodnými typmi dokladov (ePošták, 9. 12. 2026 — Pohostinstvo Zavar).
+ */
+export async function zrusMigraciuWhiteLabel(participantId: string): Promise<unknown> {
+  return epostakFetch<unknown>(
+    `/api/v1/white-label/participants/${encodeURIComponent(participantId)}/migration-code`,
+    { method: "DELETE" },
+  );
+}
+
 type WhiteLabelUcastnik = {
   id: string;
   firmId?: string | null;

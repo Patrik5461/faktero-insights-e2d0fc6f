@@ -24,4 +24,9 @@ export default {
   "Žiadam…": "Žádám…",
   "Žiadosť o migračný kód čaká na ručnú kontrolu u ePoštáka. Skúste to neskôr alebo nám napíšte cez Pomoc a podporu.":
     "Žádost o migrační kód čeká na ruční kontrolu u ePoštáka. Zkuste to později nebo nám napište přes Pomoc a podporu.",
+  "Pozor — firma okamžite prestane prijímať eFaktúry": "Pozor — firma okamžitě přestane přijímat eFaktury",
+  "Hneď po vyžiadaní migračného kódu sa firma stiahne z adresára Peppol. Kým ju nový poskytovateľ neprevezme, odberatelia ani dodávatelia jej eFaktúru nedoručia a odoslanie na ňu zlyhá.": "Hned po vyžádání migračního kódu se firma stáhne z adresáře Peppol. Dokud ji nový poskytovatel nepřevezme, odběratelé ani dodavatelé jí eFakturu nedoručí a odeslání na ni selže.",
+  "Pokračujte, len ak firma naozaj prechádza k inému poskytovateľovi. Omylom vyžiadaný kód treba zrušiť cez Pomoc a podporu.": "Pokračujte, jen pokud firma opravdu přechází k jinému poskytovateli. Omylem vyžádaný kód je třeba zrušit přes Pomoc a podporu.",
+  "Áno, firma prechádza k inému poskytovateľovi": "Ano, firma přechází k jinému poskytovateli",
+  "Po vyžiadaní kódu firma hneď prestane prijímať eFaktúry, kým ju nový poskytovateľ neprevezme.": "Po vyžádání kódu firma hned přestane přijímat eFaktury, dokud ji nový poskytovatel nepřevezme.",
 };

@@ -36,10 +36,12 @@ export function EfakturaMigracnyKod({ companyId }: { companyId: string | null })
     if (
       sPotvrdenim &&
       !(await potvrd(
-        t("Požiadať o migračný kód?") +
+        t("Pozor — firma okamžite prestane prijímať eFaktúry") +
           "\n" +
-          t("Migračný kód slúži na prechod eFaktúry k inému poskytovateľovi. Po použití kódu u nového poskytovateľa prestanete prijímať a odosielať eFaktúry cez Faktero."),
-        { potvrdit: t("Požiadať o kód"), nebezpecne: true },
+          t("Hneď po vyžiadaní migračného kódu sa firma stiahne z adresára Peppol. Kým ju nový poskytovateľ neprevezme, odberatelia ani dodávatelia jej eFaktúru nedoručia a odoslanie na ňu zlyhá.") +
+          "\n" +
+          t("Pokračujte, len ak firma naozaj prechádza k inému poskytovateľovi. Omylom vyžiadaný kód treba zrušiť cez Pomoc a podporu."),
+        { potvrdit: t("Áno, firma prechádza k inému poskytovateľovi"), nebezpecne: true },
       ))
     )
       return;
@@ -78,7 +80,10 @@ export function EfakturaMigracnyKod({ companyId }: { companyId: string | null })
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold">{t("Prechod k inému poskytovateľovi")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {t("Ak chcete eFaktúru prijímať a odosielať cez iného poskytovateľa (Peppol), vyžiadajte si migračný kód a zadajte ho u nového poskytovateľa.")}
+            {t("Ak chcete eFaktúru prijímať a odosielať cez iného poskytovateľa (Peppol), vyžiadajte si migračný kód a zadajte ho u nového poskytovateľa.")}{" "}
+            <strong className="text-destructive">
+              {t("Po vyžiadaní kódu firma hneď prestane prijímať eFaktúry, kým ju nový poskytovateľ neprevezme.")}
+            </strong>
           </p>
         </div>
         <button

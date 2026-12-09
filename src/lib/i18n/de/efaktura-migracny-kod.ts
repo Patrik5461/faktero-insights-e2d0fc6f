@@ -24,4 +24,9 @@ export default {
   "Žiadam…": "Wird angefordert…",
   "Žiadosť o migračný kód čaká na ručnú kontrolu u ePoštáka. Skúste to neskôr alebo nám napíšte cez Pomoc a podporu.":
     "Die Anfrage nach einem Migrationscode wartet bei ePošták auf eine manuelle Prüfung. Versuchen Sie es später oder schreiben Sie uns über Hilfe und Support.",
+  "Pozor — firma okamžite prestane prijímať eFaktúry": "Achtung — die Firma empfängt sofort keine E-Rechnungen mehr",
+  "Hneď po vyžiadaní migračného kódu sa firma stiahne z adresára Peppol. Kým ju nový poskytovateľ neprevezme, odberatelia ani dodávatelia jej eFaktúru nedoručia a odoslanie na ňu zlyhá.": "Sobald der Migrationscode angefordert wird, wird die Firma aus dem Peppol-Verzeichnis entfernt. Bis der neue Anbieter sie übernimmt, können ihr keine E-Rechnungen zugestellt werden.",
+  "Pokračujte, len ak firma naozaj prechádza k inému poskytovateľovi. Omylom vyžiadaný kód treba zrušiť cez Pomoc a podporu.": "Fahren Sie nur fort, wenn die Firma wirklich zu einem anderen Anbieter wechselt. Einen versehentlich angeforderten Code storniert der Support.",
+  "Áno, firma prechádza k inému poskytovateľovi": "Ja, die Firma wechselt zu einem anderen Anbieter",
+  "Po vyžiadaní kódu firma hneď prestane prijímať eFaktúry, kým ju nový poskytovateľ neprevezme.": "Nach der Anforderung des Codes empfängt die Firma sofort keine E-Rechnungen mehr, bis der neue Anbieter sie übernimmt.",
 };
