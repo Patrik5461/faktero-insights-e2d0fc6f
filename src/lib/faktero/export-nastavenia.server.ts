@@ -63,7 +63,8 @@ async function nacitajDoplnky(
   }
   const ex = nastaveniaExportu(un);
   // Požiadavka 8. 12. 2026: partner, ktorého POHODA podľa IČO nenájde, sa v Adresári založí.
-  const out: DoplnkyExportu = { export: ex, zalozitPartnerov: true };
+  // Zakladanie partnerov v Pohode vypnuté 9. 12. — pri existujúcej adrese Pohoda hlási ERROR a faktúra za ním neprešla (Eterno).
+  const out: DoplnkyExportu = { export: ex, zalozitPartnerov: false };
   if (!company?.id) return out;
 
   const [popisy, partneri, ucty, clenenia] = await Promise.all([
