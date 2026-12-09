@@ -103,7 +103,7 @@ export function useSuhrnVyberuVystavenych(riadky: any[], kontext: KontextSuctu) 
     riadkyPreIds<any>(ids, (kus, od, po) =>
       supabase
         .from("invoice_items")
-        .select("id, invoice_id, vat_rate, subtotal, vat_amount")
+        .select("id, invoice_id, vat_rate, subtotal, vat_amount, prenesenie")
         .in("invoice_id", kus)
         .order("id")
         .range(od, po),

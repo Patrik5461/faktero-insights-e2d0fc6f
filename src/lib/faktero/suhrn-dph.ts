@@ -68,6 +68,8 @@ export type HlavickaVystavenej = {
 
 export type PolozkaVystavenej = {
   vat_rate?: number | string | null;
+  /** Položka v prenesení daňovej povinnosti (aj keď hlavička príznak nemá). */
+  prenesenie?: boolean | null;
   subtotal?: number | string | null;
   vat_amount?: number | string | null;
 };
@@ -105,11 +107,13 @@ export function rozpisDokladu(
   const zaklad = cislo(h.subtotal);
   const dph = cislo(h.vat_total);
   if (!polozky.length) return [{ sadzba: null, pdp, zaklad, dph }];
-  const po = new Map<string, { sadzba: number | null; zaklad: number; dph: number }>();
+  const po = new Map<string, { sadzba: number | null; pdp: boolean; zaklad: number; dph: number }>();
   for (const p of polozky) {
-    const sadzba = pdp || p.vat_rate == null || p.vat_rate === "" ? null : cislo(p.vat_rate);
-    const k = String(sadzba);
-    const s = po.get(k) ?? { sadzba, zaklad: 0, dph: 0 };
+    // Prenesenie na položke platí aj bez príznaku na hlavičke (Jarmila 9. 12., faktúra 20260052).
+    const pdpRiadok = pdp || !!p.prenesenie;
+    const sadzba = pdpRiadok || p.vat_rate == null || p.vat_rate === "" ? null : cislo(p.vat_rate);
+    const k = `${sadzba}|${pdpRiadok}`;
+    const s = po.get(k) ?? { sadzba, pdp: pdpRiadok, zaklad: 0, dph: 0 };
     s.zaklad += cislo(p.subtotal);
     s.dph += cislo(p.vat_amount);
     po.set(k, s);
@@ -118,7 +122,7 @@ export function rozpisDokladu(
   const spoluD = [...po.values()].reduce((a, s) => a + s.dph, 0);
   return [...po.values()].map((s) => ({
     sadzba: s.sadzba,
-    pdp: pdp && s.sadzba == null,
+    pdp: s.pdp && s.sadzba == null,
     zaklad: spoluZ !== 0 ? (s.zaklad * zaklad) / spoluZ : s.zaklad,
     dph: spoluD !== 0 ? (s.dph * dph) / spoluD : s.dph,
   }));

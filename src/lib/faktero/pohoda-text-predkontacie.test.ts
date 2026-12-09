@@ -176,8 +176,7 @@ describe("text hlavičky vydanej faktúry z predkontácie", () => {
       nastavenia,
       invoices: [{ invoice: faktura({ intro_note: dlhy }), items: [polozka()] }],
     });
-    expect(textHlavicky(xml)).toBe(dlhy.slice(0, 240).trim().length ? textHlavicky(xml) : "");
-    expect(textHlavicky(xml).startsWith("Fakturujeme vám za poskytnuté služby")).toBe(true);
+    expect(textHlavicky(xml) ?? "").toMatch(/^Fakturujeme vám za poskytnuté služby/);
     const pol = polozkyXml(xml);
     expect(pol).toHaveLength(1);
     expect(pol.some(jeTextova)).toBe(false);
