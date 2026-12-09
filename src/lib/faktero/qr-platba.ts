@@ -116,6 +116,15 @@ export async function payBySquare(u: UdajePlatby): Promise<string | null> {
           beneficiary: { name: (u.prijemca || "Prijemca").slice(0, 70) },
         },
       ],
+    } as any, {
+      deburr: true,
+      validate: true,
+      /*
+        Verzia 1.1.0 (hlavička 0x01). Knižnica od v4 píše 1.2.0 (apríl 2025)
+        a Fio banka taký kód odmieta ako „nepodporovaný typ“. Obsah je
+        rovnaký, meno príjemcu posielame aj tak; 1.1.0 čítajú všetky banky.
+      */
+      version: 0x01,
     } as any);
   } catch {
     return null;

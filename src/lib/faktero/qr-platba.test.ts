@@ -61,6 +61,17 @@ describe("QR platby", () => {
   });
 });
 
+describe("PAY by square — verzia", () => {
+  it("píše hlavičku 1.1.0, nie 1.2.0 (Fio banka 1.2.0 odmieta ako nepodporovaný typ)", async () => {
+    const text = await payBySquare({ iban: "SK3112000000198742637541", suma: 12.5, mena: "EUR", vs: "2026001", prijemca: "Test s.r.o." });
+    expect(text).toBeTruthy();
+    // Prvé 4 bity = typ (0 = platba), ďalšie 4 = verzia; base32hex „04“ = 0000 0|001 00…
+    expect(text!.slice(0, 2)).toBe("04");
+    const { decode } = await import("bysquare/pay");
+    expect(decode(text!).payments[0].amount).toBe(12.5);
+  });
+});
+
 describe("PAYME odkaz", () => {
   it("skladá odkaz podľa štandardu SBA", () => {
     const u = paymeOdkaz({
