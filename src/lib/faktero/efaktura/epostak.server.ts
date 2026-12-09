@@ -539,6 +539,17 @@ export async function sendEfaktura(
     attempt_count: 1,
   } as any);
 
+  /*
+    Odoslaná eFaktúra = odoslaná faktúra (SFC 9. 12.: 266600003 a 004 ostali
+    „Vystavená“, lebo stav menilo len odoslanie e-mailom). Len z vystavenej —
+    uhradenú ani stornovanú to neprepíše.
+  */
+  await supabaseAdmin
+    .from("invoices")
+    .update({ status: "sent", sent_at: new Date().toISOString() } as any)
+    .eq("id", invoice.id)
+    .eq("status", "issued");
+
   return {
     documentId: providerMessageId ?? doc.id,
     status: transportStatus,
