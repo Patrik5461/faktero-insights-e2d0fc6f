@@ -316,7 +316,14 @@ export async function sendEfaktura(
    */
   volbyPriloh: import("./prilohy-efaktury.server").VolbyPriloh = {},
   /** Odoslať so starším dátumom vystavenia — len keď sa zmeniť nedá (zámok obdobia, export). */
-  volby: { potvrdenyStaryDatum?: boolean } = {},
+  volby: {
+    potvrdenyStaryDatum?: boolean;
+    /**
+     * Nový pokus po chybe, ktorú ePošták drží pod rovnakým kľúčom (rovnaké telo
+     * = rovnaký Idempotency-Key = vráti uloženú chybu). Pridá sa ku kľúču.
+     */
+    novyPokus?: string;
+  } = {},
 ): Promise<SendEfakturaResult> {
   // 1) Load invoice + items + company
   const { data: invoice, error: invErr } = await supabaseAdmin
@@ -486,7 +493,7 @@ export async function sendEfaktura(
       faktúry a odtlačok obsahu: rovnaká požiadavka má rovnaký kľúč, opravená nový.
       Prílohy vstupujú do odtlačku hashom obsahu — iný výber príloh je iná požiadavka.
     */
-    idempotencyKey: `${invoice.id}:${odtlacokTela(body)}`,
+    idempotencyKey: `${invoice.id}:${odtlacokTela(body)}${volby.novyPokus ? `:${volby.novyPokus}` : ""}`,
     body,
   });
 
