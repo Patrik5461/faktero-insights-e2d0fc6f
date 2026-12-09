@@ -42,6 +42,30 @@ export async function vytvorPozvanku(
   // Členovia testovacej firmy sa zrkadlia zo skutočnej — vlastné pozvánky nemá.
   const { zastavAkTestovacia } = await import("./testovacia-firma.server");
   await zastavAkTestovacia(a.companyId, HLASKA_TESTOVACIA_POZVANKA);
+
+  // Jeden človek má vo firme len jednu rolu — člena ani už pozvanú adresu
+  // druhýkrát nepozveme (Tony 9. 12.: office@sfc.sk pozvaný tretíkrát).
+  const { data: clenovia } = await supabaseAdmin
+    .from("company_users")
+    .select("user_id")
+    .eq("company_id", a.companyId);
+  for (const c of clenovia ?? []) {
+    const { data: u } = await supabaseAdmin.auth.admin.getUserById(c.user_id);
+    if (String(u?.user?.email ?? "").trim().toLowerCase() === email)
+      throw new Error("Tento e-mail už je členom firmy. Rolu zmeníte v zozname používateľov.");
+  }
+  const { data: cakajuce } = await supabaseAdmin
+    .from("company_invitations")
+    .select("id")
+    .eq("company_id", a.companyId)
+    .eq("email", email)
+    .is("accepted_at", null)
+    .is("declined_at", null)
+    .gt("expires_at", new Date().toISOString())
+    .limit(1);
+  if (cakajuce?.length)
+    throw new Error("Na tento e-mail už pozvánka čaká. Ak treba, zrušte ju a pošlite novú.");
+
   const token = randomToken();
 
   const { data: inv, error } = await supabaseAdmin
