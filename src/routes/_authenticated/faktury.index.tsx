@@ -106,6 +106,7 @@ import {
   filterZauctovania,
   filterExportu,
   filterUhrady,
+  KODY_UHRADY_VYDANYCH,
   filterVymazanych,
 } from "@/lib/faktero/filtre-dokladov";
 import { HromadnaAkciaDokladov } from "@/components/faktero/HromadnaAkciaDokladov";
@@ -133,11 +134,7 @@ const STAVY_FAKTUR = [
 const JE_STAV_FAKTURY = new Set(STAVY_FAKTUR.map((s) => s.value));
 
 /** Filter „Úhrada“ → kódy `payment_method` (aj staršie zápisy); prázdny spôsob = prevod. */
-const KODY_UHRADY: Record<string, string[]> = {
-  hotovost: ["cash", "hotovost"],
-  karta: ["card", "karta", "credit_card"],
-  prevod: ["bank_transfer", "transfer", "prevod"],
-};
+const KODY_UHRADY = KODY_UHRADY_VYDANYCH;
 type BulkAction = null | "email" | "efaktura" | "clone" | "reminder" | "zip";
 
 /** Ponuka zoradenia. Prvá možnosť je predvolená — od najnovšej faktúry. */
@@ -1311,7 +1308,7 @@ function InvoicesPage() {
             filterObdobia(["vystavenie", "dodanie", "splatnost"]),
             filterZauctovania(),
             filterExportu(),
-            filterUhrady(),
+            filterUhrady("uhrada", true),
             { key: "bezUpomienky", label: "Po splatnosti bez upomienky", type: "checkbox" },
             ...filtreStavuAStitkov(cis.stavy, cis.stitky),
             filterVymazanych(),

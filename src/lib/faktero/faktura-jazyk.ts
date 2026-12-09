@@ -137,6 +137,10 @@ type Popisky = {
   uhradaPrevod: string;
   uhradaKarta: string;
   uhradaHotovost: string;
+  uhradaDobierka: string;
+  uhradaZapocet: string;
+  uhradaOnline: string;
+  uhradaZalohou: string;
   /** Riadok dane v súčtoch zálohovej faktúry — nie je daňový doklad, daň je len pre informáciu. */
   dphInformativne: string;
   /** Veta pod súčtami zálohovej faktúry (účtovníčka 3. 12. 2026). */
@@ -157,6 +161,10 @@ const SK: Popisky = {
   uhradaPrevod: "Bankový prevod",
   uhradaKarta: "Karta",
   uhradaHotovost: "Hotovosť",
+  uhradaDobierka: "Dobierka",
+  uhradaZapocet: "Zápočet",
+  uhradaOnline: "Platba online",
+  uhradaZalohou: "Uhradené zálohou",
   cislo: "č.",
   faktura: "FAKTÚRA",
   zalohovaFaktura: "ZÁLOHOVÁ FAKTÚRA",
@@ -232,6 +240,10 @@ const CS: Popisky = {
   opravnyDoklad: "OPRAVNÝ DAŇOVÝ DOKLAD",
   uhradaPrevod: "Bankovní převod",
   uhradaHotovost: "Hotovost",
+  uhradaDobierka: "Dobírka",
+  uhradaZapocet: "Zápočet",
+  uhradaOnline: "Platba online",
+  uhradaZalohou: "Uhrazeno zálohou",
   faktura: "FAKTURA",
   zalohovaFaktura: "ZÁLOHOVÁ FAKTURA",
   dokladKPlatbe: "DAŇOVÝ DOKLAD K PŘIJATÉ PLATBĚ",
@@ -301,6 +313,10 @@ const EN: Popisky = {
   uhradaPrevod: "Bank transfer",
   uhradaKarta: "Card",
   uhradaHotovost: "Cash",
+  uhradaDobierka: "Cash on delivery",
+  uhradaZapocet: "Offset",
+  uhradaOnline: "Online payment",
+  uhradaZalohou: "Paid by advance payment",
   cislo: "No.",
   faktura: "INVOICE",
   zalohovaFaktura: "PROFORMA INVOICE",
@@ -378,6 +394,10 @@ const DE: Popisky = {
   uhradaPrevod: "Überweisung",
   uhradaKarta: "Karte",
   uhradaHotovost: "Bar",
+  uhradaDobierka: "Nachnahme",
+  uhradaZapocet: "Verrechnung",
+  uhradaOnline: "Online-Zahlung",
+  uhradaZalohou: "Durch Anzahlung beglichen",
   cislo: "Nr.",
   faktura: "RECHNUNG",
   zalohovaFaktura: "ANZAHLUNGSRECHNUNG",
@@ -457,6 +477,10 @@ const HU: Popisky = {
   uhradaPrevod: "Banki átutalás",
   uhradaKarta: "Kártya",
   uhradaHotovost: "Készpénz",
+  uhradaDobierka: "Utánvét",
+  uhradaZapocet: "Beszámítás",
+  uhradaOnline: "Online fizetés",
+  uhradaZalohou: "Előleggel kiegyenlítve",
   cislo: "sz.",
   faktura: "SZÁMLA",
   zalohovaFaktura: "ELŐLEGSZÁMLA",

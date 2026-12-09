@@ -1,6 +1,7 @@
 import { PoznamkaPolozky } from "@/components/faktero/PoznamkaPolozky";
 import { normalizuj } from "@/lib/faktero/hladanie-text";
 import { ConstantSymbolCombobox } from "@/components/faktero/ConstantSymbolCombobox";
+import { VyberUctu } from "@/components/faktero/banka/VyberUctu";
 import { vsNaUlozenie } from "@/lib/faktero/variabilny-symbol";
 import { MriezkaDokladu, PoleDokladu, SplatnostPole, VSTUP_DOKLADU, bunka } from "@/components/faktero/PoleDokladu";
 import { POPIS_DATUM_DPH, DatumDphOtaznik, DatumDphRozdiel } from "@/components/faktero/DatumDphInfo";
@@ -161,6 +162,7 @@ function EditInvoice() {
     constant_symbol: "",
     specific_symbol: "",
     order_number: "",
+    payment_account_id: "" as string,
     currency: "EUR",
     payment_method: "bank_transfer",
     job_id: "",
@@ -282,6 +284,7 @@ function EditInvoice() {
         constant_symbol: i.constant_symbol ?? "",
         specific_symbol: i.specific_symbol ?? "",
         order_number: i.order_number ?? "",
+        payment_account_id: i.payment_account_id ?? "",
         currency: i.currency ?? "EUR",
         payment_method: i.payment_method ?? "bank_transfer",
         job_id: i.job_id ?? "",
@@ -524,6 +527,10 @@ function EditInvoice() {
         constant_symbol: form.constant_symbol.trim() || null,
         specific_symbol: form.specific_symbol.trim() || null,
         order_number: form.order_number.trim() || null,
+        // Účet na úhradu — IBAN a SWIFT do faktúry doplní spúšťač invoices_platobny_ucet.
+        ...(form.payment_method === "bank_transfer" && form.payment_account_id
+          ? { payment_account_id: form.payment_account_id }
+          : {}),
         currency: form.currency,
         payment_method: form.payment_method,
         job_id: form.job_id || null,
@@ -925,6 +932,14 @@ function EditInvoice() {
                     className={VSTUP_DOKLADU}
                   />
                 </PoleDokladu>
+                {form.payment_method === "bank_transfer" && (
+                  <VyberUctu
+                    companyId={inv?.company_id ?? null}
+                    value={form.payment_account_id || null}
+                    onChange={(id) => setForm((f) => ({ ...f, payment_account_id: id ?? "" }))}
+                    className={`${bunka.cela} [&>span]:mb-1 [&>span]:text-[13px] [&>span]:font-semibold [&>span]:text-foreground [&>select]:h-10 [&>select]:py-0`}
+                  />
+                )}
               </MriezkaDokladu>
               {firma?.stamp_url && (
                 <label className="mt-4 flex items-start gap-2 border-t border-border pt-4 text-sm">

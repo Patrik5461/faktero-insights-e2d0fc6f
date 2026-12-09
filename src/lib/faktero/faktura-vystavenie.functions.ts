@@ -1,6 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { vsZCislaDokladu } from "@/lib/faktero/variabilny-symbol";
 import { z } from "zod";
+import { PAYMENT_METHODS, type PaymentMethodCode } from "@/lib/faktero/payment-method";
+
+/** Spôsoby úhrady z formulára — každý má ekvivalent vo všetkých exportoch (`payment-method.ts`). */
+const KODY_UHRADY = PAYMENT_METHODS.map((m) => m.value) as [PaymentMethodCode, ...PaymentMethodCode[]];
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /**
@@ -46,7 +50,7 @@ const NovaFaktura = z.object({
   customer_id: z.string().uuid(),
   issue_date: z.string().regex(DATUM),
   due_date: z.string().regex(DATUM),
-  payment_method: z.enum(["bank_transfer", "cash", "card"]).default("bank_transfer"),
+  payment_method: z.enum(KODY_UHRADY).default("bank_transfer"),
   currency: z.string().length(3).default("EUR"),
   notes: z.string().max(2000).nullable().optional(),
   /** Text nad tabuľkou položiek — čoho sa dodávka týka. `notes` ostáva pod nimi. */

@@ -85,12 +85,16 @@ type Pohyb = {
 /** Položka faktúry tak, ako sa ukazuje (dobropis kladne — `polozkaNaZobrazenie`). */
 export type PolozkaVystavenej = PolozkaKompaktna;
 
-/** Poradie sekcií panelu — rovnaké ako pri nespracovanom doklade, navyše úhrada a prílohy. */
+/**
+ * Poradie sekcií panelu. Platobné údaje (forma úhrady, IBAN, VS) sú nad
+ * zaúčtovaním — Tony 9. 12.; zaúčtovanie má vlastnú sekciu (kotva #zauctovanie).
+ */
 export const SEKCIE_VYSTAVENEJ = [
   "Základné údaje",
+  "Platobné údaje",
+  "Zaúčtovanie",
   "Čiastka a DPH",
   "Odberateľ",
-  "Platobné údaje",
   "Úhrada",
   "Poznámka",
   "Položky",
@@ -276,19 +280,8 @@ export function VystavenaDetailKompaktna({
       <PanelKompaktny pata={pataPrazdna ? null : pata} data-detail-vystavenej="">
         {upozornenie ? <div className="m-4 space-y-3 [&>*]:mb-0!">{upozornenie}</div> : null}
 
-        <Sekcia
-          nadpis="Základné údaje"
-          id="zauctovanie"
-          akcia={<StavZauctovaniaVystavenej inv={inv} z={z} />}
-        >
+        <Sekcia nadpis="Základné údaje">
           <Hodnota popis="Typ dokladu">{u.druh}</Hodnota>
-          {/* Zaúčtovanie hneď za typom dokladu — ako pri nespracovanom doklade. */}
-          <PoliaZauctovaniaVystavenej
-            inv={inv}
-            z={z}
-            zamknuteObdobie={zamknuteObdobie}
-            onZmena={onZmena}
-          />
           <Hodnota popis={inv.type === "proforma" ? "Číslo zálohovej faktúry" : "Číslo faktúry"}>
             <Kop
               hodnota={inv.invoice_number}
@@ -344,6 +337,41 @@ export function VystavenaDetailKompaktna({
             {inv.zauctoval ? <Hodnota popis="Spracoval">{zauctoval ?? t("kolega")}</Hodnota> : null}
             <Hodnota popis="Dátum vytvorenia">{vytvorene}</Hodnota>
           </Rozsirene>
+        </Sekcia>
+
+        {/* Platba nad zaúčtovaním (Tony 9. 12.) — forma úhrady, IBAN, VS. */}
+        <Sekcia nadpis="Platobné údaje">
+          <Hodnota popis="Spôsob úhrady">{u.formaUhrady}</Hodnota>
+          <Hodnota popis="Variabilný symbol">
+            <Kop hodnota={vsVystavenej(inv) || null} popis="Variabilný symbol" />
+          </Hodnota>
+          <Hodnota popis="IBAN" ok={Boolean(ibanCisty && upravIban(ibanCisty))}>
+            <Kop hodnota={ibanCisty} popis="IBAN">
+              <span className="font-mono text-xs">{ibanCisty ? formatujIban(ibanCisty) : null}</span>
+            </Kop>
+          </Hodnota>
+          <Rozsirene>
+            <Hodnota popis="Konštantný symbol">
+              <Kop hodnota={inv.constant_symbol} popis="Konštantný symbol" />
+            </Hodnota>
+            <Hodnota popis="Špecifický symbol">
+              <Kop hodnota={inv.specific_symbol} popis="Špecifický symbol" />
+            </Hodnota>
+          </Rozsirene>
+          {platbaDoplnok ? <div className="space-y-2 text-sm">{platbaDoplnok}</div> : null}
+        </Sekcia>
+
+        <Sekcia
+          nadpis="Zaúčtovanie"
+          id="zauctovanie"
+          akcia={<StavZauctovaniaVystavenej inv={inv} z={z} />}
+        >
+          <PoliaZauctovaniaVystavenej
+            inv={inv}
+            z={z}
+            zamknuteObdobie={zamknuteObdobie}
+            onZmena={onZmena}
+          />
         </Sekcia>
 
         <Sekcia nadpis="Čiastka a DPH" ok={sumaSedi}>
@@ -494,27 +522,6 @@ export function VystavenaDetailKompaktna({
                 ))}
             </Hodnota>
           </Rozsirene>
-        </Sekcia>
-
-        <Sekcia nadpis="Platobné údaje">
-          <Hodnota popis="Variabilný symbol">
-            <Kop hodnota={vsVystavenej(inv) || null} popis="Variabilný symbol" />
-          </Hodnota>
-          <Hodnota popis="IBAN" ok={Boolean(ibanCisty && upravIban(ibanCisty))}>
-            <Kop hodnota={ibanCisty} popis="IBAN">
-              <span className="font-mono text-xs">{ibanCisty ? formatujIban(ibanCisty) : null}</span>
-            </Kop>
-          </Hodnota>
-          <Hodnota popis="Spôsob úhrady">{u.formaUhrady}</Hodnota>
-          <Rozsirene>
-            <Hodnota popis="Konštantný symbol">
-              <Kop hodnota={inv.constant_symbol} popis="Konštantný symbol" />
-            </Hodnota>
-            <Hodnota popis="Špecifický symbol">
-              <Kop hodnota={inv.specific_symbol} popis="Špecifický symbol" />
-            </Hodnota>
-          </Rozsirene>
-          {platbaDoplnok ? <div className="space-y-2 text-sm">{platbaDoplnok}</div> : null}
         </Sekcia>
 
         {u.uhrada.bezUhrady && !pohyby.length ? null : (

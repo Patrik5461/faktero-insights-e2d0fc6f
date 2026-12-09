@@ -179,6 +179,38 @@ describe("ISDOC vývoz", () => {
     doc.dispose();
   });
 
+  it("každý spôsob úhrady má svoj kód a prejde schémou; iný než prevod je bez bankových údajov", () => {
+    const ocakavane: Record<string, string> = {
+      bank_transfer: "42",
+      card: "48",
+      cash: "10",
+      cod: "50",
+      compensation: "97",
+      online: "48",
+      paypal: "48",
+      advance: "97",
+    };
+    for (const [kod, isdoc] of Object.entries(ocakavane)) {
+      const x = buildIsdoc({
+        invoice: { ...faktura, payment_method: kod },
+        items: polozky,
+        company: { ...firma, iban: "CZ6508000000192000145399" },
+      });
+      expect(x, kod).toContain(`<PaymentMeansCode>${isdoc}</PaymentMeansCode>`);
+      if (isdoc !== "42") expect(x, kod).not.toContain("<Details>");
+      const doc = XmlDocument.fromString(x);
+      expect(() => validator.validate(doc), kod).not.toThrow();
+      doc.dispose();
+    }
+    // Hotovosť platobné údaje má aj bez IBAN-u firmy.
+    const bezIbanu = buildIsdoc({
+      invoice: { ...faktura, payment_method: "cash" },
+      items: polozky,
+      company: { ...firma, iban: null },
+    });
+    expect(bezIbanu).toContain("<PaymentMeansCode>10</PaymentMeansCode>");
+  });
+
   it("znaky, ktoré by rozbili XML, sú ošetrené", () => {
     const x = buildIsdoc({
       invoice: faktura,

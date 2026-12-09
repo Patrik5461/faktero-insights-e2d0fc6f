@@ -102,8 +102,11 @@ export function filterPlatby(key = "stavPlatby"): FilterDef {
   };
 }
 
-/** Spôsob úhrady. */
-export function filterUhrady(key = "uhrada"): FilterDef {
+/**
+ * Spôsob úhrady. Vydané doklady (`vydane`) majú navyše dobierku, zápočet,
+ * bránu, PayPal a úhradu zálohou — kódy k voľbám v `KODY_UHRADY_VYDANYCH`.
+ */
+export function filterUhrady(key = "uhrada", vydane = false): FilterDef {
   return {
     key,
     label: NAZVY_FILTROV.uhrada,
@@ -112,9 +115,33 @@ export function filterUhrady(key = "uhrada"): FilterDef {
       { value: "hotovost", label: "Hotovosť" },
       { value: "karta", label: "Karta" },
       { value: "prevod", label: "Prevod" },
+      ...(vydane
+        ? [
+            { value: "dobierka", label: "Dobierka" },
+            { value: "zapocet", label: "Zápočet" },
+            { value: "online", label: "Platba online" },
+            { value: "paypal", label: "PayPal" },
+            { value: "zaloha", label: "Uhradené zálohou" },
+          ]
+        : []),
     ],
   };
 }
+
+/**
+ * Filter „Úhrada“ vydaných dokladov → kódy `payment_method` (aj staršie
+ * zápisy); prázdny spôsob = prevod.
+ */
+export const KODY_UHRADY_VYDANYCH: Record<string, string[]> = {
+  hotovost: ["cash", "hotovost"],
+  karta: ["card", "karta", "credit_card"],
+  prevod: ["bank_transfer", "transfer", "prevod"],
+  dobierka: ["cod", "dobierka"],
+  zapocet: ["compensation", "zapocet"],
+  online: ["online", "gopay"],
+  paypal: ["paypal"],
+  zaloha: ["advance", "zaloha"],
+};
 
 export function filterVymazanych(key = "vymazane"): FilterDef {
   return { key, label: NAZVY_FILTROV.vymazane, type: "checkbox" };

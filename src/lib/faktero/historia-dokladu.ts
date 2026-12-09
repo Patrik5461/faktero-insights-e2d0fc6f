@@ -513,6 +513,13 @@ const SPOSOBY_UHRADY: Record<string, string> = {
   cash: "Hotovosť",
   karta: "Karta",
   card: "Karta",
+  cod: "Dobierka",
+  dobierka: "Dobierka",
+  compensation: "Zápočet",
+  zapocet: "Zápočet",
+  online: "Platba online (platobná brána)",
+  paypal: "PayPal",
+  advance: "Uhradené zálohou",
 };
 /** Typ faktúry (vystavenej aj prijatej). */
 const TYPY_FAKTURY: Record<string, string> = {

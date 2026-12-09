@@ -331,3 +331,33 @@ export async function notifikacieFsFirmy(db: Db, companyId: string) {
     }
   });
 }
+
+/**
+ * Riadky zoznamu ds_dph_iban pre zadané IBAN-y — komu je účet zverejnený.
+ * Len podľa kľúča (najviac 50 IBAN-ov), nikdy celý zoznam. `db` musí vedieť
+ * čítať `fs_zaznamy` (service_role) — volá sa až po `overPristup`.
+ */
+export async function riadkyUctovFs(db: Db, ibany: string[]) {
+  const { normalizujIban } = await import("./fs-zoznamy");
+  const kluce = [...new Set(ibany.map(normalizujIban).filter(Boolean) as string[])].slice(0, 50);
+  const { data: stav } = await db
+    .from("fs_zoznamy")
+    .select("aktivna_verzia, datum_zoznamu")
+    .eq("zoznam", "ds_dph_iban")
+    .maybeSingle();
+  const verzia = (stav as any)?.aktivna_verzia ?? null;
+  if (!verzia) return { nacitane: false, datum: null as string | null, riadky: [] };
+  if (!kluce.length) return { nacitane: true, datum: (stav as any)?.datum_zoznamu ?? null, riadky: [] };
+  const { data, error } = await db
+    .from("fs_zaznamy")
+    .select("kluc, ico, dic")
+    .eq("zoznam", "ds_dph_iban")
+    .eq("verzia", verzia)
+    .in("kluc", kluce);
+  if (error) throw new Error(error.message);
+  return {
+    nacitane: true,
+    datum: ((stav as any)?.datum_zoznamu ?? null) as string | null,
+    riadky: (data ?? []) as { kluc: string | null; ico: string | null; dic: string | null }[],
+  };
+}

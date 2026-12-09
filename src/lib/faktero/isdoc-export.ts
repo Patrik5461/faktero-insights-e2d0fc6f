@@ -7,6 +7,7 @@ import { sUctomFaktury } from "./platobny-ucet";
 import { riadkySoZlavou } from "./zlavy";
 import { odpoctyZapisatelne, suhrnOdpoctov, type OdpocetZalohy } from "./zalohy-odpocty";
 import { jeTestovacia } from "./testovacia-firma";
+import { isdocKodPlatby } from "./payment-method";
 
 /**
  * ISDOC — český národný formát elektronickej faktúry.
@@ -363,8 +364,23 @@ export function buildIsdoc(opts: {
     Bez rozpoznaného IBAN-u sa preto celá sekcia vynechá — neúplná by doklad
     zneplatnila a vymyslené číslo účtu je horšie než žiadne.
   */
-  const platba = ucet
-    ? `
+  const kodPlatby = isdocKodPlatby(invoice.payment_method);
+  /*
+    Iný spôsob ako prevod (hotovosť, karta, dobierka, zápočet, úhrada zálohou)
+    bankové údaje nepotrebuje — `Details` sú voliteľné a pri hotovosti by
+    chceli doklad o úhrade, ktorý nemáme. Ide len kód a suma.
+  */
+  const platba =
+    kodPlatby !== 42
+      ? `
+  <PaymentMeans>
+   <Payment>
+    <PaidAmount>${c2(rozdielZaklad + rozdielDan)}</PaidAmount>
+    <PaymentMeansCode>${kodPlatby}</PaymentMeansCode>
+   </Payment>
+  </PaymentMeans>`
+      : ucet
+        ? `
   <PaymentMeans>
    <Payment>
     <PaidAmount>${c2(rozdielZaklad + rozdielDan)}</PaidAmount>
@@ -382,7 +398,7 @@ export function buildIsdoc(opts: {
     </Details>
    </Payment>
   </PaymentMeans>`
-    : "";
+        : "";
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Invoice xmlns="http://isdoc.cz/namespace/2013" version="6.0.2">

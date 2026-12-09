@@ -122,6 +122,11 @@ const NAZOV_UHRADY: Record<string, string> = {
   bank_transfer: "Prevod",
   cash: "Hotovosť",
   card: "Karta",
+  cod: "Dobierka",
+  compensation: "Zápočet",
+  online: "Platba online",
+  paypal: "PayPal",
+  advance: "Uhradené zálohou",
 };
 
 /** Položka v tuzemskom prenesení — celá faktúra alebo len táto položka. */

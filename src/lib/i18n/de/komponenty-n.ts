@@ -474,6 +474,8 @@ export default {
   "Filter je uložený": "Filter gespeichert",
   Stĺpce: "Spalten",
   "Zobrazené stĺpce": "Angezeigte Spalten",
+  "IBAN je platný.": "Die IBAN ist gültig.",
+  "IBAN nie je platný — nesedí kontrolný súčet alebo dĺžka. Skontrolujte ho.": "Die IBAN ist ungültig — Prüfsumme oder Länge stimmen nicht. Bitte prüfen.",
   "IBAN nie je platný — skontrolujte ho, prosím.": "Die IBAN ist ungültig – bitte prüfen Sie sie.",
   "pripojený v Banke": "unter „Bank“ verbunden",
   "Účet je pripojený v Banke a pridal sa sem automaticky.":

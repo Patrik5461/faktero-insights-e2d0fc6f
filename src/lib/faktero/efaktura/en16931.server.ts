@@ -11,6 +11,7 @@ import { peppolId } from "./peppol-id";
 import { textOdpoctu, type OdpocetZalohy } from "../zalohy-odpocty";
 import { upravColnyKod, upravKrajinuPovodu } from "../colny-kod";
 import { domacaMena, domacejZaJednotku } from "../kurzy";
+import { ublJePrevod, ublKodPlatby } from "../payment-method";
 
 type CompanyRow = {
   id: string;
@@ -365,16 +366,25 @@ export function mapToEN16931(args: {
       ...(neplatitel ? { vatId: undefined } : {}),
     },
     buyer,
-    paymentMeans:
-      company.iban || invoice.variable_symbol
+    /*
+      Spôsob úhrady podľa faktúry (UNCL 4461, `ublKodPlatby`). Prevod (58/30)
+      nesie účet príjemcu (BR-61); iný spôsob — hotovosť, karta, brána,
+      zápočet, úhrada zálohou — účet nepotrebuje a ide vždy, aj bez IBAN-u.
+    */
+    paymentMeans: (() => {
+      const kod = ublKodPlatby(invoice.payment_method, company.iban);
+      if (!ublJePrevod(kod))
+        return { code: kod, reference: invoice.variable_symbol || invoice.invoice_number };
+      return company.iban || invoice.variable_symbol
         ? {
-            code: "58", // SEPA credit transfer
+            code: kod,
             iban: company.iban || undefined,
             bic: company.swift || undefined,
             accountName: company.name,
             reference: invoice.variable_symbol || invoice.invoice_number,
           }
-        : undefined,
+        : undefined;
+    })(),
     lines: buildLines(items, invoice, neplatitel),
     taxSubtotals: buildTaxSubtotals(items, invoice, neplatitel),
     totals: (() => {

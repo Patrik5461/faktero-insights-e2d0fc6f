@@ -298,6 +298,20 @@ describe("Pohoda XML — čo sa dá zaúčtovať zle", () => {
     expect(forma("nieco_ine").paymentType).toBe("draft");
   });
 
+  it("nové formy úhrady: dobierka, zápočet, brána, PayPal, záloha", () => {
+    const forma = (m: any) => posli({ ...faktura, payment_method: m }).invoiceHeader.paymentType;
+    expect(forma("cod").paymentType).toBe("delivery");
+    expect(forma("compensation").paymentType).toBe("compensation");
+    expect(forma("online").paymentType).toBe("creditcard");
+    expect(forma("paypal").paymentType).toBe("creditcard");
+    expect(forma("advance").paymentType).toBe("advance");
+    const surove = buildPohodaInvoiceXml({
+      company: firma,
+      invoices: [{ invoice: { ...faktura, payment_method: "cod" }, items: polozky }],
+    });
+    expect(surove).toContain("<typ:paymentType>delivery</typ:paymentType>");
+  });
+
   it("konštantný a špecifický symbol sa nesú ďalej", () => {
     // Kontroluje sa surové XML — v konštantnom symbole je vedúca nula, ktorú by
     // parser v teste zahodil, kým v súbore ostáva.

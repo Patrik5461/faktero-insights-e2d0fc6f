@@ -8,6 +8,8 @@
   značky (vlastný stav, štítky, komentár) zámok nepozná: do účtovníctva nejdú.
 */
 
+import { PAYMENT_METHODS } from "./payment-method";
+
 export type AgendaDokladu = "prijata" | "doklad" | "vystavena" | "ostatny";
 
 export type DovodZamku = "odovzdany" | "zamknuty" | "obdobie";
@@ -135,6 +137,13 @@ export function typyPlatby(agenda: AgendaDokladu): { kod: string; nazov: string 
       { kod: "bank_transfer", nazov: "Prevod" },
       { kod: "card", nazov: "Karta" },
       { kod: "cash", nazov: "Hotovosť" },
+      // Ďalšie spôsoby z formulára faktúry (dobierka, zápočet, brána…).
+      ...PAYMENT_METHODS.filter((m) => !["bank_transfer", "card", "cash"].includes(m.value)).map(
+        (m) => ({
+          kod: m.value as string,
+          nazov: m.label as string,
+        }),
+      ),
     ];
   return [
     { kod: "prevod", nazov: "Prevod" },

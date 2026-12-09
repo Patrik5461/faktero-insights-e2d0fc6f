@@ -177,7 +177,9 @@ function OknoZasielky({
   const [rucne, setRucne] = useState("");
   const [naAdresu, setNaAdresu] = useState(false);
   const [hmotnost, setHmotnost] = useState("1");
-  const [dobierka, setDobierka] = useState(inv.payment_method === "cash");
+  const [dobierka, setDobierka] = useState(
+    inv.payment_method === "cash" || inv.payment_method === "cod",
+  );
   const [telefon, setTelefon] = useState("");
   const [email, setEmail] = useState(inv.customer_email ?? "");
   const [busy, setBusy] = useState(false);

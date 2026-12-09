@@ -147,6 +147,8 @@ import { hodnotyPremennych } from "@/lib/faktero/email-sablony";
 import { VyberEmailSablony } from "@/components/faktero/VyberEmailSablony";
 import { useKrajinaDane } from "@/lib/faktero/krajina-firmy";
 import { VyberUctu } from "@/components/faktero/banka/VyberUctu";
+import { FsStitokUctu, FsVarovanieUctu, useFsUcty } from "@/components/faktero/banka/FsStavUctu";
+import { useJeAdminFirmy } from "@/lib/faktero/use-opravnenia";
 import { formatujIban, sUctomFaktury } from "@/lib/faktero/platobny-ucet";
 import { potvrd, zadaj } from "@/lib/potvrdenie";
 import { nastaveniaExportu } from "@/lib/faktero/export-nastavenia";
@@ -244,6 +246,9 @@ function InvoiceDetail() {
   const poslatOpravu = usePoslatOpravuDoPohody();
   // Kam faktúra odišla (Money, Omega…) — akcia „Poslať opravu“ nesmie tvrdiť Pohodu.
   const programOdovzdania = useProgramOdovzdaniaFaktury(inv?.id, Boolean(inv?.exported_at));
+  const jeAdminFirmy = useJeAdminFirmy();
+  // Komu je účet faktúry zverejnený vo FS (ds_dph_iban) — štítok pri IBAN-e.
+  const fsUctuFaktury = useFsUcty(inv?.company_id, [inv?.payment_iban ?? null]);
   const cloneFn = useServerFn(cloneInvoiceFn);
   const [exportBusy, setExportBusy] = useState(false);
   const [cloneBusy, setCloneBusy] = useState(false);
@@ -1623,8 +1628,14 @@ function InvoiceDetail() {
       <KomentarDokladu tabulka="invoices" id={inv.id} komentar={(inv as any).komentar} />
     </KomentarePanel>
   );
-  /* Iný účet aj na vystavenej faktúre — PDF a QR sa pregenerujú samé. */
-  const vyberUctu = inv.status !== "cancelled" && (
+  /*
+    Iný účet aj na vystavenej faktúre — PDF a QR sa pregenerujú samé. Na
+    vystavenej len správca (majiteľ, admin, účtovník); odovzdanú do
+    účtovníctva nie — IBAN je v odoslanom XML, zmena až po vrátení.
+  */
+  const vyberUctu = inv.status !== "cancelled" &&
+    !inv.exported_at &&
+    (inv.status === "draft" || jeAdminFirmy) && (
     <VyberUctu
       className="mt-2"
       predvyplnit={false}
@@ -1730,13 +1741,23 @@ function InvoiceDetail() {
           </div>
         ) : null}
         <div className="text-sm font-semibold text-muted-foreground">{t("Platba")}</div>
-        <div className="mt-2">
+        <div className="mt-2" data-forma-uhrady="">
+          {t("Forma úhrady:")} {t(paymentMethodLabel(inv.payment_method))}
+        </div>
+        <div>
           {t("IBAN:")}{" "}
           <Kopirovatelne hodnota={ibanFaktury ? ibanFaktury.replace(/\s+/g, "").toUpperCase() : null} popis={t("IBAN")}>
             <span className="font-mono">{ibanFaktury ? formatujIban(ibanFaktury) : "—"}</span>
           </Kopirovatelne>
+          {inv.payment_iban ? <FsStitokUctu fs={fsUctuFaktury} iban={inv.payment_iban} /> : null}
         </div>
+        {inv.payment_bank_name ? (
+          <div className="text-xs text-muted-foreground">{inv.payment_bank_name}</div>
+        ) : null}
         {vyberUctu}
+        {inv.payment_iban ? (
+          <FsVarovanieUctu fs={fsUctuFaktury} iban={inv.payment_iban} className="my-2" />
+        ) : null}
         <div>
           {t("Variabilný symbol:")}{" "}
           <Kopirovatelne hodnota={vsVystavenej(inv)} popis={t("Variabilný symbol")}>
@@ -1766,7 +1787,6 @@ function InvoiceDetail() {
           </Kopirovatelne>
         </div>
         {predlzenieSplatnosti}
-        <div>{t("Forma úhrady:")} {t(paymentMethodLabel(inv.payment_method))}</div>
         {chybaIban}
       </div>
     );
@@ -2170,6 +2190,12 @@ function InvoiceDetail() {
       platbaDoplnok={
         <>
           {vyberUctu}
+          {inv.payment_iban ? (
+            <div>
+              <FsStitokUctu fs={fsUctuFaktury} iban={inv.payment_iban} />
+            </div>
+          ) : null}
+          {inv.payment_iban ? <FsVarovanieUctu fs={fsUctuFaktury} iban={inv.payment_iban} /> : null}
           {predlzenieSplatnosti}
           {chybaIban}
         </>
@@ -2602,13 +2628,14 @@ function InvoiceDetail() {
         >
         {pdfRozlozenie ? (
           /*
-            Ako nespracovaný doklad: navrchu údaje, hneď pod nimi zaúčtovanie,
-            potom platba a záloha (daňový doklad k platbe, odpočet), zvyšok nižšie.
+            Ako nespracovaný doklad: navrchu údaje, pod nimi platba, potom
+            zaúčtovanie a záloha (daňový doklad k platbe, odpočet), zvyšok nižšie.
           */
           <div className="min-w-0 space-y-4">
-            <UdajePreUctovnika u={udajeUctovnika} />
-            {kartaZauctovanie}
+            <UdajePreUctovnika u={udajeUctovnika} bezFormyUhrady />
+            {/* Platba nad zaúčtovaním (Tony 9. 12.) — forma úhrady, IBAN, VS, splatnosť. */}
             {kartaPlatba(true)}
+            {kartaZauctovanie}
             {kartyZalohySklad}
             {kartaZasielkovna}
             {kartyOpravaSchvalovanie}

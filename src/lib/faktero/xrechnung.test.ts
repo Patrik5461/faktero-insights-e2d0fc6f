@@ -286,6 +286,31 @@ describe("XRechnung 3.0 (UBL)", () => {
     expect(t.validationErrors).toEqual([]);
   });
 
+  it("každý spôsob úhrady: kód UNCL 4461, IBAN len pri prevode, XSD aj BR-DE bez chýb", () => {
+    const ocakavane: Record<string, number> = {
+      bank_transfer: 58,
+      card: 1,
+      cash: 10,
+      cod: 10,
+      compensation: 97,
+      online: 68,
+      paypal: 68,
+      advance: 97,
+    };
+    for (const [kod, uncl] of Object.entries(ocakavane)) {
+      const z = generateXRechnung({
+        company: firma,
+        invoice: { ...faktura, payment_method: kod },
+        items: polozky,
+      });
+      const pm = parser.parse(z.xml).Invoice.PaymentMeans;
+      expect(pm.PaymentMeansCode, kod).toBe(uncl);
+      expect(Boolean(pm.PayeeFinancialAccount), kod).toBe(uncl === 58);
+      expect(platne(UBL_INVOICE, z.xml), kod).toBeNull();
+      expect(z.validationErrors, kod).toEqual([]);
+    }
+  });
+
   it("zaokrúhlenie sumy na úhradu ide do PayableRoundingAmount", () => {
     const z = generateXRechnung({
       company: firma,

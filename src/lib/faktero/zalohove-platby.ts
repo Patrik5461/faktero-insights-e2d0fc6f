@@ -1,4 +1,5 @@
 import { stavPlatby, type StavPlatby } from "./stav-platby";
+import { VYDANA_BEZ_PLATBY_NA_UCET } from "./payment-method";
 
 /**
  * Stav platby zálohových faktúr (vydaných aj prijatých) v zozname a detaile.
@@ -30,9 +31,13 @@ export function jeFilterPlatby(v: string | null | undefined): v is FilterPlatbyZ
   return v === "uhradene" || v === "navrh" || v === "bez";
 }
 
-/** Spôsoby úhrady, ktoré sa na účte neobjavia (nie je čo hľadať). */
+/**
+ * Spôsoby úhrady, ktoré sa na účte neobjavia (nie je čo hľadať). Pri vydanej
+ * aj zápočet, brána, PayPal a úhrada zálohou; dobierka nie — kuriér ju na
+ * účet pošle.
+ */
 const NA_MIESTE: Record<DruhZalohy, Set<string>> = {
-  vydana: new Set(["cash", "card"]),
+  vydana: VYDANA_BEZ_PLATBY_NA_UCET,
   prijata: new Set(["hotovost", "karta", "dobierka", "zapocet"]),
 };
 

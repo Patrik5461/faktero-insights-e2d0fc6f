@@ -83,7 +83,14 @@ export type UdajeUctovnika = {
  * dátumy, VS, sumy podľa sadzieb, režim DPH, úhrada a zaúčtovanie v hustej
  * mriežke štítok → hodnota. Spoločná pre vystavenú aj prijatú faktúru.
  */
-export function UdajePreUctovnika({ u }: { u: UdajeUctovnika }) {
+export function UdajePreUctovnika({
+  u,
+  bezFormyUhrady = false,
+}: {
+  u: UdajeUctovnika;
+  /** Forma úhrady je v karte Platba hneď pod údajmi — dvakrát pod sebou mätie. */
+  bezFormyUhrady?: boolean;
+}) {
   const { t, jazyk } = useT();
   /*
     Nemecká firma: Steuernummer je v poli DIČ a USt-IdNr. v IČ DPH
@@ -161,7 +168,7 @@ export function UdajePreUctovnika({ u }: { u: UdajeUctovnika }) {
         <Udaj popis={t("VS")} kopia={u.vs} kopiaPopis={t("VS")}>
           <span className="font-mono">{u.vs || "—"}</span>
         </Udaj>
-        <Udaj popis={t("Forma úhrady")}>{u.formaUhrady || "—"}</Udaj>
+        {bezFormyUhrady ? null : <Udaj popis={t("Forma úhrady")}>{u.formaUhrady || "—"}</Udaj>}
         <Udaj popis={t("Mena")}>
           {u.mena}
           {cudzia

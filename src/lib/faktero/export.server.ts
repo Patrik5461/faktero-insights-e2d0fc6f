@@ -7,6 +7,8 @@ import { vsVystavenej } from "@/lib/faktero/variabilny-symbol";
 import { icoPrePohodu } from "./ico-z-mena";
 import { sAdresamiPartnerov, zaciatokAdresyPartnera } from "./pohoda-adresa";
 import { kodStatu } from "./company-autofill";
+// Forma úhrady (aj ISDOC/UBL) je v payment-method.ts — nový spôsob úhrady len s ekvivalentom vo všetkých exportoch.
+import { pohodaFormaUhrady } from "./payment-method";
 import { VETA_25A_POHODA } from "./pohoda-citanie";
 
 /**
@@ -177,28 +179,6 @@ function priehradka(kod: KodSadzby): Priehradka {
   if (kod === "historyThird") return "third";
   return kod;
 }
-
-/**
- * Forma úhrady. Naše hodnoty sa v priebehu času menili (`prevod` aj
- * `bank_transfer`), preto sú tu obidve; neznáme padne na príkaz.
- */
-const FORMY_UHRADY: Record<string, string> = {
-  bank_transfer: "draft",
-  prevod: "draft",
-  transfer: "draft",
-  cash: "cash",
-  hotovost: "cash",
-  card: "creditcard",
-  karta: "creditcard",
-  cod: "delivery",
-  dobierka: "delivery",
-  compensation: "compensation",
-  zapocet: "compensation",
-  inkaso: "encashment",
-  encashment: "encashment",
-  zaloha: "advance",
-  advance: "advance",
-};
 
 /**
  * Dátum zaúčtovania pre doklad z uzamknutého obdobia: prvý deň po uzávierke.
@@ -1229,7 +1209,7 @@ export function polozkyFaktur(opts: {
         }${centre}${activity}`;
       };
 
-      const forma = FORMY_UHRADY[String(invoice.payment_method ?? "")] ?? "draft";
+      const forma = pohodaFormaUhrady(invoice.payment_method);
 
       // Faktúra v cudzej mene: sumy položiek idú v mene, súhrn s kurzom.
       const domacaMena = domacaMenaFirmy(company);
@@ -3277,7 +3257,7 @@ export function polozkyDokladov(opts: {
         }${
           p === "inv"
             ? `\n        <inv:paymentType><typ:paymentType>${
-                FORMY_UHRADY[platba] ?? "draft"
+                pohodaFormaUhrady(platba)
               }</typ:paymentType></inv:paymentType>`
             : ""
         }${

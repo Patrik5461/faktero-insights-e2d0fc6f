@@ -9,7 +9,7 @@ import QRCode from "qrcode";
 import { paymeOdkaz, textQrPlatby } from "./qr-platba";
 import { RobotoRegularBase64 } from "./fonts/Roboto-Regular";
 import { RobotoBoldBase64 } from "./fonts/Roboto-Bold";
-import { paymentMethodLabel } from "./payment-method";
+import { paymentMethodLabel, platbaNaUcetQrom } from "./payment-method";
 import { maZuctovanuZalohu, zostavaUhradit } from "./zaloha";
 import type { OdpocetZalohy } from "./zalohy-odpocty";
 import { rezimFirmy, type FirmaDph } from "./dph-rezim";
@@ -269,6 +269,11 @@ async function vykresliFakturu(
     if (["bank_transfer", "transfer", "prevod"].includes(k)) return t.uhradaPrevod;
     if (["card", "karta", "credit_card"].includes(k)) return t.uhradaKarta;
     if (["cash", "hotovost"].includes(k)) return t.uhradaHotovost;
+    if (["cod", "dobierka"].includes(k)) return t.uhradaDobierka;
+    if (["compensation", "zapocet", "offset"].includes(k)) return t.uhradaZapocet;
+    if (["online", "gopay"].includes(k)) return t.uhradaOnline;
+    if (k === "paypal") return "PayPal";
+    if (["advance", "zaloha"].includes(k)) return t.uhradaZalohou;
     return paymentMethodLabel(kod);
   };
 
@@ -839,7 +844,9 @@ async function vykresliFakturu(
   // Zaplatená zálohová sa tlačí ako výzva (bez boxu UHRADENÉ), ale bez QR a platobných údajov — inak by ju odberateľ mohol zaplatiť znova.
   const kresliPlatbu = !input.hidePayment && !isPaid && !lenOprava && invoice.status !== "paid";
   // Dobropis QR nemá nikdy (ani starší, kladne uložený) — pozri nižšie.
-  const kresliQr = Boolean(company.iban) && naUhradu > 0 && !dobropis;
+  // Ani pri dobierke, zápočte, úhrade zálohou, bráne či PayPale — QR by navádzal platiť druhýkrát.
+  const kresliQr =
+    Boolean(company.iban) && naUhradu > 0 && !dobropis && platbaNaUcetQrom(invoice.payment_method);
   /*
     Platobné údaje s QR sú vždy v karte vľavo vedľa súčtov (od 2026-11-06).
     Pod súčtami zaberala karta celú šírku a 150 bodov výšky — faktúra s

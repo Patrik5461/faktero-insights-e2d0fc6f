@@ -23,8 +23,9 @@
  *    EÚ = **K**; vývoz = **G**; trojstranný obchod § 25b = **AE** (daň platí
  *    posledný odberateľ). K tomu kódy VATEX a nemecké vety z `faktura-jazyk`.
  *  - **Platobné údaje** sú povinné (BR-DE-1): prevod 58 (SEPA) s IBAN-om,
- *    hotovosť 10. Karta (48) by chcela číslo karty (BR-DE-24-a), ktoré nemáme,
- *    tak ide ako „1 — nešpecifikované“.
+ *    hotovosť a dobierka 10, brána/PayPal 68, zápočet a úhrada zálohou 97
+ *    (`ublKodPlatby`). Karta (48) by chcela číslo karty (BR-DE-24-a), ktoré
+ *    nemáme, tak ide ako „1 — nešpecifikované“.
  *  - **Druh dokladu** len z povoleného zoznamu (BR-DE-17): ťarchopis 383 sa
  *    píše ako opravná faktúra 384 s odkazom na pôvodnú (BR-DE-26).
  *  - **Zaokrúhlenie** sumy na úhradu ide do BT-114, aby sedelo BR-CO-16.
@@ -50,6 +51,7 @@ import { krajinaDane } from "./vat-rates";
 import { pataFirmyDe } from "./firma-de";
 import { datumNaDoklade, vetyDe } from "./faktura-jazyk";
 import { platnyIban } from "./vyber-z-dokladu";
+import { ublJePrevod, ublKodPlatby } from "./payment-method";
 import { VETA_AUFBEWAHRUNG_DE, vetaUpravyDe, type OsobitnaUprava } from "./faktura-nalezitosti";
 import type { OdpocetZalohy } from "./zalohy-odpocty";
 
@@ -107,13 +109,13 @@ export function referenciaOdberatela(p: { invoice: any; customer?: any }): {
   return { hodnota: obj || "n/a", leitweg: false };
 }
 
+/**
+ * Kód platby (BT-81) podľa spoločného `ublKodPlatby`. Jediná odchýlka: karta
+ * (48) by chcela číslo karty (BR-DE-24-a), ktoré nemáme — ide ako „1“.
+ */
 function kodPlatby(metoda: unknown, iban: string | undefined): string {
-  const m = txt(metoda).toLowerCase();
-  if (["cash", "hotovost"].includes(m)) return "10";
-  if (["card", "karta", "credit_card"].includes(m)) return "1";
-  // SEPA prevod len na IBAN zo SEPA priestoru; inak všeobecný prevod 30.
-  if (iban && /^[A-Z]{2}/.test(iban)) return "58";
-  return "30";
+  const kod = ublKodPlatby(txt(metoda), iban);
+  return kod === "48" ? "1" : kod;
 }
 
 /**
@@ -216,9 +218,9 @@ export function mapToEN16931De(
   const kod = kodPlatby(invoice.payment_method, iban);
   dto.paymentMeans = {
     code: kod,
-    iban: kod === "58" || kod === "30" ? iban : undefined,
-    bic: kod === "58" || kod === "30" ? dto.paymentMeans?.bic : undefined,
-    accountName: kod === "58" || kod === "30" ? txt(company.name) : undefined,
+    iban: ublJePrevod(kod) ? iban : undefined,
+    bic: ublJePrevod(kod) ? dto.paymentMeans?.bic : undefined,
+    accountName: ublJePrevod(kod) ? txt(company.name) : undefined,
     reference: txt(invoice.variable_symbol) || txt(invoice.invoice_number),
   };
 

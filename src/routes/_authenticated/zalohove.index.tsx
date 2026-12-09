@@ -1,4 +1,5 @@
 import { OdovzdaneIkona } from "@/components/faktero/OdovzdaneIkona";
+import { VYDANA_BEZ_PLATBY_NA_UCET } from "@/lib/faktero/payment-method";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { NahladDokladuOkno, TlacidloNahladu, useNahladOkna } from "@/components/faktero/NahladDokladuOkno";
 import { getInvoicePdfSignedUrl } from "@/lib/faktero/pdf.functions";
@@ -59,6 +60,7 @@ import {
   filterExportu,
   filterPlatby,
   filterUhrady,
+  KODY_UHRADY_VYDANYCH,
   filterVymazanych,
 } from "@/lib/faktero/filtre-dokladov";
 
@@ -73,11 +75,7 @@ const STAVY_ZALOHOVYCH = [
 const JE_STAV_ZALOHOVEJ = new Set(STAVY_ZALOHOVYCH.map((s) => s.value));
 
 /** Filter „Úhrada“ → kódy `payment_method` (aj staršie zápisy); prázdny spôsob = prevod. */
-const KODY_UHRADY: Record<string, string[]> = {
-  hotovost: ["cash", "hotovost"],
-  karta: ["card", "karta", "credit_card"],
-  prevod: ["bank_transfer", "transfer", "prevod"],
-};
+const KODY_UHRADY = KODY_UHRADY_VYDANYCH;
 
 /*
   Filter „Platba“ (`?f[platba]=`) má voľby ako všade (spárovaná / nájdená /
@@ -168,8 +166,8 @@ function ProformaListPage() {
       else if (platbaFilter === "navrh")
         q = q.in("id", navrhIds.length ? navrhIds : [ZIADNE_ID]).not("status", "in", "(paid,draft,cancelled)");
       else if (platbaFilter === "nenajdena") {
-        // Hotovosť a karta sa na účte nehľadajú (rovnako ako ikonka v riadku).
-        q = q.not("status", "in", "(paid,draft,cancelled)").not("payment_method", "in", "(cash,card)");
+        // Hotovosť, karta, zápočet… sa na účte nehľadajú (rovnako ako ikonka v riadku).
+        q = q.not("status", "in", "(paid,draft,cancelled)").not("payment_method", "in", `(${[...VYDANA_BEZ_PLATBY_NA_UCET].join(",")})`);
         if (navrhIds.length) q = q.not("id", "in", `(${navrhIds.join(",")})`);
       }
       return q;
@@ -651,7 +649,7 @@ function ProformaListPage() {
             filterObdobia(["vystavenie", "dodanie", "splatnost"]),
             filterExportu(),
             filterPlatby("platba"),
-            filterUhrady(),
+            filterUhrady("uhrada", true),
             filterVymazanych(),
           ]}
         />

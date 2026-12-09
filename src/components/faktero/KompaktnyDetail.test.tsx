@@ -221,23 +221,27 @@ describe("VystavenaDetailKompaktna — rovnaké rozloženie ako nespracovaný do
     expect(kom).toBeLessThan(his);
   });
 
-  it("zaúčtovanie hneď za typom dokladu, polia v poradí, tlačidlá v pätičke", () => {
+  it("platba nad zaúčtovaním, polia v poradí, tlačidlá v pätičke", () => {
     const h = strom();
-    const [typ, pk, cl, kv, cislo] = pozicie(h, [
+    const [typ, cislo, forma, pk, cl, kv] = pozicie(h, [
       ">Typ dokladu<",
+      ">Číslo faktúry<",
+      ">Spôsob úhrady<",
       "Predkontácia (Pohoda)",
       "Členenie DPH (plnenie)",
       "Členenie KV DPH",
-      ">Číslo faktúry<",
     ]);
     expect(typ).toBeGreaterThan(-1);
-    expect(typ).toBeLessThan(pk);
+    expect(typ).toBeLessThan(cislo);
+    expect(cislo).toBeLessThan(forma);
+    expect(forma).toBeLessThan(pk);
     expect(pk).toBeLessThan(cl);
     expect(cl).toBeLessThan(kv);
-    expect(kv).toBeLessThan(cislo);
+    // Spôsob úhrady je v paneli len raz.
+    expect(h.split(">Spôsob úhrady<").length).toBe(2);
     expect(h).not.toContain("Kategória nákladu");
     // Sekcia so zaúčtovaním je kotva pre „Zaúčtovať“ v menu „…“.
-    expect(h).toMatch(/<section id="zauctovanie"[^>]*data-sekcia="Základné údaje"/);
+    expect(h).toMatch(/<section id="zauctovanie"[^>]*data-sekcia="Zaúčtovanie"/);
     expect(h).toContain("Nezaúčtovaná");
     const pata = h.slice(h.lastIndexOf("border-t border-border p-4"));
     expect(pata).toContain("Uložiť bez zaúčtovania");

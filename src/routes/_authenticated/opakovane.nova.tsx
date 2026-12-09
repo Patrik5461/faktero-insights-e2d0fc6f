@@ -1,3 +1,4 @@
+import { PAYMENT_METHODS } from "@/lib/faktero/payment-method";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { MriezkaDokladu, PoleDokladu, VSTUP_DOKLADU, bunka as bunkaDokladu } from "@/components/faktero/PoleDokladu";
 import { preloz } from "@/lib/i18n/jazyk";
@@ -29,12 +30,6 @@ type Item = {
   vat_rate: number;
 };
 const EMPTY: Item = { name: "", quantity: 1, unit: "ks", unit_price: 0, vat_rate: 23 };
-
-const PAYMENT_METHODS = [
-  { value: "bank_transfer", label: "Bankový prevod" },
-  { value: "cash", label: "Hotovosť" },
-  { value: "card", label: "Karta" },
-];
 
 /**
  * Šablóna opakovanej faktúry.
