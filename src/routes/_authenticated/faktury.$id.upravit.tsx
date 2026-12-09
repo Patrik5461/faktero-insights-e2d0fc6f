@@ -1,5 +1,6 @@
 import { PoznamkaPolozky } from "@/components/faktero/PoznamkaPolozky";
 import { normalizuj } from "@/lib/faktero/hladanie-text";
+import { ConstantSymbolCombobox } from "@/components/faktero/ConstantSymbolCombobox";
 import { vsNaUlozenie } from "@/lib/faktero/variabilny-symbol";
 import { MriezkaDokladu, PoleDokladu, SplatnostPole, VSTUP_DOKLADU, bunka } from "@/components/faktero/PoleDokladu";
 import { POPIS_DATUM_DPH, DatumDphOtaznik, DatumDphRozdiel } from "@/components/faktero/DatumDphInfo";
@@ -157,6 +158,9 @@ function EditInvoice() {
     delivery_date: "",
     due_date: "",
     variable_symbol: "",
+    constant_symbol: "",
+    specific_symbol: "",
+    order_number: "",
     currency: "EUR",
     payment_method: "bank_transfer",
     job_id: "",
@@ -275,6 +279,9 @@ function EditInvoice() {
         delivery_date: i.delivery_date ?? "",
         due_date: i.due_date ?? "",
         variable_symbol: i.variable_symbol ?? "",
+        constant_symbol: i.constant_symbol ?? "",
+        specific_symbol: i.specific_symbol ?? "",
+        order_number: i.order_number ?? "",
         currency: i.currency ?? "EUR",
         payment_method: i.payment_method ?? "bank_transfer",
         job_id: i.job_id ?? "",
@@ -514,6 +521,9 @@ function EditInvoice() {
         due_date: form.due_date,
         // Prázdny VS sa doplní z čísla faktúry, rovnako ako pri vystavení.
         variable_symbol: vsNaUlozenie(form.variable_symbol, form.invoice_number),
+        constant_symbol: form.constant_symbol.trim() || null,
+        specific_symbol: form.specific_symbol.trim() || null,
+        order_number: form.order_number.trim() || null,
         currency: form.currency,
         payment_method: form.payment_method,
         job_id: form.job_id || null,
@@ -889,6 +899,29 @@ function EditInvoice() {
                     id="vs-dokladu"
                     value={form.variable_symbol}
                     onChange={(e) => setForm({ ...form, variable_symbol: e.target.value })}
+                    className={VSTUP_DOKLADU}
+                  />
+                </PoleDokladu>
+                <PoleDokladu label={t("Konštantný symbol")} htmlFor="ks-dokladu" className={bunka.polovica}>
+                  <ConstantSymbolCombobox
+                    id="ks-dokladu"
+                    value={form.constant_symbol}
+                    onChange={(v) => setForm({ ...form, constant_symbol: v })}
+                  />
+                </PoleDokladu>
+                <PoleDokladu label={t("Špecifický symbol")} htmlFor="ss-dokladu" className={bunka.polovica}>
+                  <input
+                    id="ss-dokladu"
+                    value={form.specific_symbol}
+                    onChange={(e) => setForm({ ...form, specific_symbol: e.target.value })}
+                    className={VSTUP_DOKLADU}
+                  />
+                </PoleDokladu>
+                <PoleDokladu label={t("Číslo objednávky")} htmlFor="objednavka-dokladu" className={bunka.polovica}>
+                  <input
+                    id="objednavka-dokladu"
+                    value={form.order_number}
+                    onChange={(e) => setForm({ ...form, order_number: e.target.value })}
                     className={VSTUP_DOKLADU}
                   />
                 </PoleDokladu>
