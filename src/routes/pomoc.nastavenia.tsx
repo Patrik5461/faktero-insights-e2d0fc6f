@@ -141,7 +141,16 @@ const SEKCIE: HelpSection[] = [
         </p>
         <ul className="mt-3 list-disc space-y-1.5 pl-5">
           <li>
+            <strong>Vzhľad dokladov</strong> — Klasický (čierno-biely), Moderný (jemná farba firmy,
+            väčšia suma na úhradu) alebo Kompaktný (najmenej miesta, pre veľa položiek). Platí pre
+            faktúry, zálohové faktúry, dobropisy, ponuky aj dodacie listy.
+          </li>
+          <li>
             <strong>Logo firmy</strong> — nahrá sa raz a je na každom doklade.
+          </li>
+          <li>
+            <strong>Jazyk dokladov</strong> — predvolený jazyk nových dokladov. Prednosť má jazyk
+            zvolený na doklade, potom jazyk odberateľa z adresára.
           </li>
           <li>
             <strong>Farba akcentu</strong> — čiary a nadpisy v doklade.

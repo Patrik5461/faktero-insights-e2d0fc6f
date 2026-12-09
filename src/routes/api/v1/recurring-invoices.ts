@@ -20,6 +20,8 @@ const Input = z.object({
   payment_method: z.string().max(40).optional().default("bank_transfer"),
   notes: z.string().max(5000).optional().nullable(),
   active: z.boolean().optional().default(true),
+  /** Jazyk dokladu; bez neho rozhodne odberateľ, inak firma (spúšťač v databáze). */
+  language: z.enum(["sk", "cs", "en", "de", "hu"]).optional().nullable(),
   items: z.array(Item).min(1).max(200),
 });
 
@@ -97,6 +99,7 @@ export const Route = createFileRoute("/api/v1/recurring-invoices")({
               due_days: d.due_days,
               payment_method: d.payment_method,
               notes: d.notes,
+              ...(d.language ? { language: d.language } : {}),
               active: d.active,
               items: polozky as any,
               ...t,

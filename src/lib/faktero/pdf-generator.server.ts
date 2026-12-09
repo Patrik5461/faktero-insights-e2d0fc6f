@@ -22,7 +22,7 @@ import {
   popisky,
   datumNaDoklade,
   vetyDe,
-  predvolenyJazykFirmy,
+  jazykFirmyDokladov,
   jednotkaNaDoklade,
   type JazykDokladu,
   nazovKrajinyNaDoklade,
@@ -30,6 +30,7 @@ import {
 import { pataFirmyDe } from "./firma-de";
 import { textZapisuVRegistri } from "./zapis-v-registri";
 import { polozkyPaty, vlastnyTextPaty, menoVystavitela } from "./pata-dokladu";
+import { parametreVzhladu } from "./vzhlad-faktury";
 import { krajinaDane, sadzbyKrajiny, porovnajSadzby } from "./vat-rates";
 import { popisColnychUdajov } from "./colny-kod";
 
@@ -69,6 +70,15 @@ function darken(c: ReturnType<typeof rgb>, amount = 0.25) {
   return rgb(c.red * k, c.green * k, c.blue * k);
 }
 
+/** Farba zmiešaná s bielou — `podiel` 0,9 = 90 % bielej (jemný podklad). */
+function zosvetli(c: ReturnType<typeof rgb>, podiel = 0.9) {
+  return rgb(
+    c.red + (1 - c.red) * podiel,
+    c.green + (1 - c.green) * podiel,
+    c.blue + (1 - c.blue) * podiel,
+  );
+}
+
 export type InvoicePdfInput = {
   company: any;
   invoice: any;
@@ -99,6 +109,11 @@ export type InvoicePdfInput = {
    * z API, z opakovanej faktúry bez autora — sa vytlačí meno firmy.
    */
   vystavil?: string | null;
+  /**
+   * Firma platí za predplatné (`jeFirmaPlatiaca`) — pod pätičkou sa
+   * nevytlačí „Vystavené cez Faktero — faktero.sk“.
+   */
+  bezZnackyFaktero?: boolean;
 };
 
 /**
@@ -221,9 +236,9 @@ async function vykresliFakturu(
     popisky, nie údaje; názvy položiek a poznámky ostávajú tak, ako ich firma
     napísala.
   */
-  /* Bez jazyka na faktúre aj odberateľovi rozhoduje krajina firmy — nemecká fakturuje po nemecky. */
+  /* Bez jazyka na doklade rozhoduje jazyk firmy (Vzhľad faktúry), inak krajina — nemecká fakturuje po nemecky. */
   const jazyk = jazykDokladu(
-    (invoice as any).language || (input as any).language || predvolenyJazykFirmy(company.country),
+    (invoice as any).language || (input as any).language || jazykFirmyDokladov(company),
   );
   // Nemecké „RECHNUNGSKORREKTUR“ len pre firmu z Nemecka, inak „GUTSCHRIFT“ (dobropis-de.ts).
   const t = popisky(jazyk, krajinaDane(company.country));
@@ -312,12 +327,19 @@ async function vykresliFakturu(
   const margin = 44;
   const innerW = width - margin * 2;
 
-  // Palette — accent color is configurable per company (Vzhľad faktúry)
-  const accent = hexToRgb((company as any).invoice_accent_color) ?? rgb(0.071, 0.451, 0.318);
-  const primary = accent;
-  const primaryDark = darken(accent, 0.25);
-
+  /*
+    Vzhľad dokladu (vzhlad-faktury.ts): klasický je čierno-biely, moderný
+    s jemnou farbou firmy, kompaktný šetrí miesto. Farba akcentu sa
+    nastavuje vo Vzhľade faktúry.
+  */
+  const V = parametreVzhladu((company as any).invoice_vzhlad);
   const ink = rgb(0.067, 0.094, 0.118);
+  const accent = V.farebny
+    ? (hexToRgb((company as any).invoice_accent_color) ?? rgb(0.071, 0.451, 0.318))
+    : ink;
+  const primary = accent;
+  const primaryDark = V.farebny ? darken(accent, 0.25) : rgb(0, 0, 0);
+
   const sub = rgb(0.31, 0.36, 0.42);
   const muted = rgb(0.49, 0.54, 0.6);
   const hairline = rgb(0.88, 0.9, 0.92);
@@ -329,48 +351,25 @@ async function vykresliFakturu(
   // s platobnými údajmi rozhodovali o jednej strane práve tieto body.
   let y = height - margin + 8;
 
-  // ── Header: thin emerald accent bar + logo (L) / title block (R) ──
-  page.drawRectangle({ x: margin, y: y - 2, width: 56, height: 3, color: primary });
-  y -= 14;
-
-  // Logo
-  let headerLogoBottom = y;
-  if (input.logoBytes && input.logoMime && (company as any).invoice_show_logo !== false) {
+  /*
+    Hlavička: logo vľavo, nadpis a číslo vpravo. Zelená čiara nad hlavičkou
+    a názov firmy namiesto loga sú preč (Tony 9. 12. 2026) — názov je
+    v rámiku Dodávateľ a dvakrát pod sebou pôsobil ako chyba. Firma bez loga
+    má vľavo hore prázdno.
+  */
+  y -= 8;
+  const logoZapnute = Boolean(input.logoBytes && input.logoMime) && (company as any).invoice_show_logo !== false;
+  const vlozLogo = async () => {
+    if (!logoZapnute) return null;
     try {
-      const img = input.logoMime.includes("png")
-        ? await doc.embedPng(input.logoBytes)
-        : await doc.embedJpg(input.logoBytes);
-      const w = 96;
-      const h = (img.height / img.width) * w;
-      page.drawImage(img, { x: margin, y: y - h, width: w, height: h });
-      headerLogoBottom = y - h;
+      return input.logoMime!.includes("png")
+        ? await doc.embedPng(input.logoBytes!)
+        : await doc.embedJpg(input.logoBytes!);
     } catch {
-      /* ignore */
+      return null; /* poškodené logo nesmie zabrániť vystaveniu dokladu */
     }
-  } else if (company.name) {
-    page.drawText(san(company.name), { x: margin, y: y - 14, size: 14, font: bold, color: ink });
-    headerLogoBottom = y - 18;
-  }
-
-  // Title block, right aligned
-  // Dlhý nadpis („RECHNUNG – LIEFERSCHEIN“) sa zmenší, nech nevojde do loga.
-  const titleSize = Math.min(26, (innerW - 130) / Math.max(1, bold.widthOfTextAtSize(san(docLabel), 1)));
-  const titleW = bold.widthOfTextAtSize(san(docLabel), titleSize);
-  page.drawText(san(docLabel), {
-    x: width - margin - titleW,
-    y: y - 8,
-    size: titleSize,
-    font: bold,
-    color: ink,
-  });
-  const numW = font.widthOfTextAtSize(san(numberLabel), 12);
-  page.drawText(san(numberLabel), {
-    x: width - margin - numW,
-    y: y - 30,
-    size: 12,
-    font,
-    color: sub,
-  });
+  };
+  const logo = await vlozLogo();
 
   /*
     Pod číslom ide veta o vyhotovení odberateľom (samofaktúra) a číslo
@@ -385,21 +384,97 @@ async function vykresliFakturu(
   if (invoice.opravuje_cislo) podCislom.push(`${t.opravujeFakturu} ${invoice.opravuje_cislo}`);
   // § 25a ods. 9 — presné znenie, po slovensky bez ohľadu na jazyk dokladu.
   if (invoice.oprava_25a) podCislom.push(VETA_25A);
-  podCislom.forEach((riadok, i) => {
-    const w = bold.widthOfTextAtSize(san(riadok), 9);
-    page.drawText(san(riadok), {
-      x: width - margin - w,
-      y: y - 44 - i * 11,
-      size: 9,
+
+  if (V.hlavickaVPasiku) {
+    /*
+      Kompaktný: jeden nízky pásik — logo (najviac 26 bodov vysoké) vľavo,
+      „FAKTÚRA  č. 2026001“ na jednom riadku vpravo, vety pod číslom drobne
+      pod ním. Šetrí okolo 30 bodov oproti bežnej hlavičke.
+    */
+    const PASIK = 26;
+    let logoW = 0;
+    if (logo) {
+      const mierka = Math.min(90 / logo.width, PASIK / logo.height);
+      logoW = logo.width * mierka;
+      const lh = logo.height * mierka;
+      page.drawImage(logo, { x: margin, y: y - PASIK + (PASIK - lh) / 2, width: logoW, height: lh });
+    }
+    const cislo = san(numberLabel);
+    const cisloW = font.widthOfTextAtSize(cislo, 10);
+    const miesto = innerW - (logoW ? logoW + 16 : 0) - cisloW - 10;
+    const titleSize = Math.min(
+      V.nadpisVelkost,
+      miesto / Math.max(1, bold.widthOfTextAtSize(san(docLabel), 1)),
+    );
+    const titleW = bold.widthOfTextAtSize(san(docLabel), titleSize);
+    const zakladna = y - PASIK / 2 - titleSize * 0.35;
+    page.drawText(cislo, { x: width - margin - cisloW, y: zakladna, size: 10, font, color: sub });
+    page.drawText(san(docLabel), {
+      x: width - margin - cisloW - 10 - titleW,
+      y: zakladna,
+      size: titleSize,
       font: bold,
+      color: ink,
+    });
+    podCislom.forEach((riadok, i) => {
+      const w = bold.widthOfTextAtSize(san(riadok), 8);
+      page.drawText(san(riadok), {
+        x: width - margin - w,
+        y: y - PASIK - 8 - i * 10,
+        size: 8,
+        font: bold,
+        color: sub,
+      });
+    });
+    y -= PASIK + (podCislom.length ? podCislom.length * 10 + 4 : 0) + 8;
+  } else {
+    // Logo
+    let headerLogoBottom = y;
+    if (logo) {
+      const w = 96;
+      const h = (logo.height / logo.width) * w;
+      page.drawImage(logo, { x: margin, y: y - h, width: w, height: h });
+      headerLogoBottom = y - h;
+    }
+
+    // Title block, right aligned
+    // Dlhý nadpis („RECHNUNG – LIEFERSCHEIN“) sa zmenší, nech nevojde do loga.
+    const titleSize = Math.min(
+      V.nadpisVelkost,
+      (innerW - 130) / Math.max(1, bold.widthOfTextAtSize(san(docLabel), 1)),
+    );
+    const titleW = bold.widthOfTextAtSize(san(docLabel), titleSize);
+    page.drawText(san(docLabel), {
+      x: width - margin - titleW,
+      y: y - 8,
+      size: titleSize,
+      font: bold,
+      color: ink,
+    });
+    const numW = font.widthOfTextAtSize(san(numberLabel), 12);
+    page.drawText(san(numberLabel), {
+      x: width - margin - numW,
+      y: y - 30,
+      size: 12,
+      font,
       color: sub,
     });
-  });
-  const navyse = Math.max(0, podCislom.length - 1) * 11;
+    podCislom.forEach((riadok, i) => {
+      const w = bold.widthOfTextAtSize(san(riadok), 9);
+      page.drawText(san(riadok), {
+        x: width - margin - w,
+        y: y - 44 - i * 11,
+        size: 9,
+        font: bold,
+        color: sub,
+      });
+    });
+    const navyse = Math.max(0, podCislom.length - 1) * 11;
 
-  // Medzery v hlavičke sú úsporné (2026-11-06) — každý bod chýbal pri desiatich
-  // položkách na jednej strane.
-  y = Math.min(headerLogoBottom, y - 40 - (podCislom.length ? 8 : 0) - navyse) - 12;
+    // Medzery v hlavičke sú úsporné (2026-11-06) — každý bod chýbal pri desiatich
+    // položkách na jednej strane.
+    y = Math.min(headerLogoBottom, y - 40 - (podCislom.length ? 8 : 0) - navyse) - 12;
+  }
 
   // ── Parties: side-by-side cards ──
   const gap = 16;
@@ -439,7 +514,7 @@ async function vykresliFakturu(
     // Hlavný e-mail ako doteraz a za ním kópia adries „Uviesť na faktúre“ z vystavenia.
     emaily: emailyNaDoklade(invoice),
   };
-  const karta = (vlavo: boolean, rezim: { kresli: boolean; vyska?: number }) =>
+  const karta = (vlavo: boolean, rezim: { kresli: boolean; vyska?: number; husto?: boolean }) =>
     drawPartyCard(
       page,
       font,
@@ -453,9 +528,13 @@ async function vykresliFakturu(
       popisKarty,
       rezim,
     );
-  const vyskaKariet = Math.max(karta(true, { kresli: false }), karta(false, { kresli: false }));
-  const partyH = karta(true, { kresli: true, vyska: vyskaKariet });
-  const partyH2 = karta(false, { kresli: true, vyska: vyskaKariet });
+  const hustoKarty = V.hlavickaVPasiku;
+  const vyskaKariet = Math.max(
+    karta(true, { kresli: false, husto: hustoKarty }),
+    karta(false, { kresli: false, husto: hustoKarty }),
+  );
+  const partyH = karta(true, { kresli: true, vyska: vyskaKariet, husto: hustoKarty });
+  const partyH2 = karta(false, { kresli: true, vyska: vyskaKariet, husto: hustoKarty });
   // Medzery medzi blokmi sú úsporné — o pár bodov viac posielalo platobné
   // údaje bežnej faktúry s textom nad položkami na druhú stranu.
   y -= Math.max(partyH, partyH2) + 12;
@@ -489,7 +568,7 @@ async function vykresliFakturu(
           [t.variabilnySymbol, vsVystavenej(invoice) || "—"],
           [t.formaUhrady, sposobUhrady(invoice.payment_method)],
         ]);
-  const metaBoxH = 40;
+  const metaBoxH = V.metaVyska;
   page.drawRectangle({
     x: margin,
     y: y - metaBoxH,
@@ -502,8 +581,9 @@ async function vykresliFakturu(
   const metaW = innerW / meta.length;
   meta.forEach(([k, v], i) => {
     const x = margin + i * metaW + 12;
-    page.drawText(san(k.toUpperCase()), { x, y: y - 13, size: 7, font: bold, color: muted });
-    page.drawText(san(String(v)), { x, y: y - 27, size: 10.5, font: bold, color: ink });
+    const husto = V.hlavickaVPasiku;
+    page.drawText(san(k.toUpperCase()), { x, y: y - (husto ? 11 : 13), size: husto ? 6.5 : 7, font: bold, color: muted });
+    page.drawText(san(String(v)), { x, y: y - (husto ? 23 : 27), size: husto ? 9 : 10.5, font: bold, color: ink });
     if (i > 0) {
       page.drawLine({
         start: { x: margin + i * metaW, y: y - 8 },
@@ -521,10 +601,10 @@ async function vykresliFakturu(
   const PAD = 8;
   const FOOTER_RESERVE = 60; // pätička (čiara na 55) + medzera nad ňou
   const BOTTOM_LIMIT = FOOTER_RESERVE;
-  const NAME_SIZE = 10,
-    DESC_SIZE = 8.5,
-    ROW_LINE_H = 12;
-  const ROW_PAD_Y = husto ? 2.5 : 5.5;
+  const NAME_SIZE = V.polozkaNazov,
+    DESC_SIZE = V.polozkaPopis,
+    NUM_SIZE = V.polozkaCisla;
+  const ROW_PAD_Y = husto ? Math.min(2.5, V.riadokOdsadenie) : V.riadokOdsadenie;
 
   const pages: PDFPage[] = [page];
   let cur = page;
@@ -536,21 +616,24 @@ async function vykresliFakturu(
   };
 
   const drawTableHeader = (p: PDFPage, top: number): number => {
-    const headerH = 22;
+    const headerH = V.hlavickaTabulkyVyska;
+    // Moderný: hlavička tabuľky jemne vo farbe firmy; klasický a kompaktný sivá.
     p.drawRectangle({
       x: margin,
       y: top - headerH,
       width: innerW,
       height: headerH,
-      color: rgb(0.96, 0.97, 0.965),
+      color: V.tabulkaVoFarbe ? zosvetli(accent, 0.9) : rgb(0.96, 0.97, 0.965),
     });
-    const baseY = top - 14.5;
-    p.drawText(t.polozka, { x: cols.name.x + PAD, y: baseY, size: 8.5, font: bold, color: sub });
-    drawAligned(p, bold, t.mnozstvo, cols.qty.x + cols.qty.w - PAD, baseY, 8.5, sub, "right");
-    p.drawText(t.mj, { x: cols.unit.x + PAD, y: baseY, size: 8.5, font: bold, color: sub });
-    drawAligned(p, bold, t.cena, cols.price.x + cols.price.w - PAD, baseY, 8.5, sub, "right");
-    drawAligned(p, bold, t.dph, cols.vat.x + cols.vat.w - PAD, baseY, 8.5, sub, "right");
-    drawAligned(p, bold, t.celkom, cols.tot.x + cols.tot.w - PAD, baseY, 8.5, sub, "right");
+    const vel = V.hlavickaVPasiku ? 7.5 : 8.5;
+    const farba = V.tabulkaVoFarbe ? primaryDark : sub;
+    const baseY = top - headerH / 2 - vel * 0.35;
+    p.drawText(t.polozka, { x: cols.name.x + PAD, y: baseY, size: vel, font: bold, color: farba });
+    drawAligned(p, bold, t.mnozstvo, cols.qty.x + cols.qty.w - PAD, baseY, vel, farba, "right");
+    p.drawText(t.mj, { x: cols.unit.x + PAD, y: baseY, size: vel, font: bold, color: farba });
+    drawAligned(p, bold, t.cena, cols.price.x + cols.price.w - PAD, baseY, vel, farba, "right");
+    drawAligned(p, bold, t.dph, cols.vat.x + cols.vat.w - PAD, baseY, vel, farba, "right");
+    drawAligned(p, bold, t.celkom, cols.tot.x + cols.tot.w - PAD, baseY, vel, farba, "right");
     return top - headerH;
   };
 
@@ -639,7 +722,7 @@ async function vykresliFakturu(
     const textH =
       nameLines.length * (NAME_SIZE + 2) +
       (descLines.length ? 2 + descLines.length * (DESC_SIZE + 2) : 0);
-    const rowH = Math.max(husto ? 16 : 23, textH + ROW_PAD_Y * 2);
+    const rowH = Math.max(husto ? Math.min(16, V.riadokMin) : V.riadokMin, textH + ROW_PAD_Y * 2);
 
     // Page break if row would overflow the safe area
     if (y - rowH < BOTTOM_LIMIT) {
@@ -674,14 +757,14 @@ async function vykresliFakturu(
       fmtQty(it.quantity),
       cols.qty.x + cols.qty.w - PAD,
       numBaseline,
-      10,
+      NUM_SIZE,
       ink,
       "right",
     );
     cur.drawText(jednotkaNaDoklade(it.unit, jazyk), {
       x: cols.unit.x + PAD,
       y: numBaseline,
-      size: 10,
+      size: NUM_SIZE,
       font,
       color: ink,
     });
@@ -691,7 +774,7 @@ async function vykresliFakturu(
       fmtCenaJ(Number(it.unit_price), invoice.currency, Number(it.quantity)),
       cols.price.x + cols.price.w - PAD,
       numBaseline,
-      10,
+      NUM_SIZE,
       ink,
       "right",
     );
@@ -701,7 +784,7 @@ async function vykresliFakturu(
       rcNaDoklade || (it as any).prenesenie ? stitokPdp : `${Number(it.vat_rate)}%`,
       cols.vat.x + cols.vat.w - PAD,
       numBaseline,
-      10,
+      NUM_SIZE,
       ink,
       "right",
     );
@@ -711,7 +794,7 @@ async function vykresliFakturu(
       fmt(Number(it.total), invoice.currency),
       cols.tot.x + cols.tot.w - PAD,
       numBaseline,
-      10,
+      NUM_SIZE,
       ink,
       "right",
     );
@@ -819,7 +902,7 @@ async function vykresliFakturu(
     uhradenej faktúre veta o úhrade pod ním. Odhad s rezervou 12 bodov
     posielal blok súčtov na ďalšiu stranu, hoci sa zmestil.
   */
-  const HERO_H = 48;
+  const HERO_H = V.sumaVyska;
   const vyskaSuctov = (riadkovRozpisu: number) =>
     totalsRows * 18 +
     (riadkovRozpisu ? 11 + riadkovRozpisu * 11.5 + 17.5 : 0) +
@@ -1056,32 +1139,58 @@ async function vykresliFakturu(
   ty -= 4;
 
   const heroH = HERO_H;
-  cur.drawRectangle({
-    x: totalsX,
-    y: ty - heroH,
-    width: totalsBlockW,
-    height: heroH,
-    color: primary,
-  });
-  cur.drawRectangle({ x: totalsX, y: ty - heroH, width: 4, height: heroH, color: primaryDark });
+  /*
+    Rámik sumy na úhradu: moderný a kompaktný plný vo farbe firmy, klasický
+    len orámovaný čiernou — čierno-biely doklad bez plochy tlačiarenskej farby.
+  */
+  if (V.sumaPlnyRamik) {
+    cur.drawRectangle({
+      x: totalsX,
+      y: ty - heroH,
+      width: totalsBlockW,
+      height: heroH,
+      color: primary,
+    });
+    cur.drawRectangle({ x: totalsX, y: ty - heroH, width: 4, height: heroH, color: primaryDark });
+  } else {
+    cur.drawRectangle({
+      x: totalsX,
+      y: ty - heroH,
+      width: totalsBlockW,
+      height: heroH,
+      color: white,
+      borderColor: ink,
+      borderWidth: 1,
+    });
+  }
+  const heroPopis = V.sumaPlnyRamik ? rgb(0.85, 0.95, 0.9) : sub;
+  const heroSuma = V.sumaPlnyRamik ? white : ink;
   // Dobropis sa neuhrádza — kladná suma pod „K úhrade“ by vyzerala ako výzva zaplatiť.
-  cur.drawText(isPaid ? t.uhradene : typDokladu === "advance_payment" ? t.sumaNaUhradu : lenOprava || dobropis ? t.celkom : t.spoluKUhrade, {
-    x: totalsX + 16,
-    y: ty - 18,
-    size: 9,
-    font: bold,
-    color: rgb(0.85, 0.95, 0.9),
-  });
-  drawAligned(
-    cur,
-    bold,
-    fmt(naUhradu, invoice.currency),
-    totalsX + totalsBlockW - 16,
-    ty - 37,
-    16,
-    white,
-    "right",
-  );
+  const heroText = isPaid ? t.uhradene : typDokladu === "advance_payment" ? t.sumaNaUhradu : lenOprava || dobropis ? t.celkom : t.spoluKUhrade;
+  if (V.hlavickaVPasiku) {
+    // Kompaktný: popis a suma na jednom riadku.
+    const zakl = ty - heroH / 2 - V.sumaVelkost * 0.35;
+    cur.drawText(heroText, { x: totalsX + 12, y: ty - heroH / 2 - 3, size: 8.5, font: bold, color: heroPopis });
+    drawAligned(cur, bold, fmt(naUhradu, invoice.currency), totalsX + totalsBlockW - 12, zakl, V.sumaVelkost, heroSuma, "right");
+  } else {
+    cur.drawText(heroText, {
+      x: totalsX + 16,
+      y: ty - 18,
+      size: 9,
+      font: bold,
+      color: heroPopis,
+    });
+    drawAligned(
+      cur,
+      bold,
+      fmt(naUhradu, invoice.currency),
+      totalsX + totalsBlockW - 16,
+      ty - heroH + 11,
+      V.sumaVelkost,
+      heroSuma,
+      "right",
+    );
+  }
   if (isPaid) {
     const paidNote = `${t.uhradeneDna} ${datumNaDoklade(paidDate, jazyk)} · ${sposobUhrady(invoice.payment_method)}`;
     cur.drawText(san(paidNote), {
@@ -1611,9 +1720,15 @@ async function vykresliFakturu(
   */
   const zapisFirmy = textZapisuVRegistri(company);
   const pataZNastaveni = String(company.invoice_footer ?? "").trim();
+  /*
+    Platiacej firme sa „Vystavené cez Faktero — faktero.sk“ netlačí (Tony
+    9. 12. 2026); verzia zadarmo ho má, kým nemá vlastný text pätičky.
+  */
   const footerText = pataZNastaveni
     ? vlastnyTextPaty(pataZNastaveni, zapisFirmy)
-    : t.vystaveneCez;
+    : input.bezZnackyFaktero
+      ? ""
+      : t.vystaveneCez;
   /*
     Nemecká firma: Registergericht, HRB a Geschäftsführer patria na obchodné
     listy (§ 35a GmbHG, § 37a HGB) — v spodnom riadku, keď sú vyplnené.
@@ -1647,8 +1762,8 @@ async function vykresliFakturu(
     p.drawLine({
       start: { x: margin, y: PATA_CIARA_Y },
       end: { x: width - margin, y: PATA_CIARA_Y },
-      color: primary,
-      thickness: 1,
+      color: V.farebny ? primary : hairline,
+      thickness: V.farebny ? 1 : 0.7,
     });
     stlpce.forEach((s) => {
       p.drawText(san(s.popis), { x: s.x, y: PATA_POPIS_Y, size: 6.5, font, color: muted });
@@ -1921,19 +2036,21 @@ function drawPartyCard(
     kresli: false karta sa len zmeria (nič nenakreslí) — kvôli rovnakej výške
     oboch rámikov. vyska: najmenšia výška rámika.
   */
-  rezim: { kresli: boolean; vyska?: number } = { kresli: true },
+  rezim: { kresli: boolean; vyska?: number; husto?: boolean } = { kresli: true },
 ): number {
-  const padX = 16;
+  // Kompaktný vzhľad: menšie okraje, písmo a riadkovanie rámika.
+  const H = Boolean(rezim.husto);
+  const padX = H ? 10 : 16;
   const sirkaTextu = w - padX * 2;
   const pis: PDFPage["drawText"] = (text, o) => {
     if (rezim.kresli) page.drawText(text, o);
   };
-  const padTop = 14;
+  const padTop = H ? 9 : 14;
   let cy = y - padTop;
 
   // Label
-  pis(san(label), { x: x + padX, y: cy - 4, size: 8, font: bold, color: c.primary });
-  cy -= 16;
+  pis(san(label), { x: x + padX, y: cy - 4, size: H ? 7 : 8, font: bold, color: c.primary });
+  cy -= H ? 12 : 16;
 
   /*
     Názov sa zalomí podľa skutočnej šírky písma, nikdy nepretečie za rámik ani
@@ -1943,7 +2060,7 @@ function drawPartyCard(
   */
   const nazov = san(String(p.name ?? "").trim());
   if (nazov) {
-    const velkost = nazov.length > 40 ? 11 : 13;
+    const velkost = H ? (nazov.length > 40 ? 9.5 : 11) : nazov.length > 40 ? 11 : 13;
     const riadkovanie = velkost * 1.25;
     const riadky = wrapLines(nazov, bold, velkost, sirkaTextu);
     riadky.forEach((riadok, i) => {
@@ -1955,15 +2072,15 @@ function drawPartyCard(
         color: c.ink,
       });
     });
-    cy -= 18 + (riadky.length - 1) * riadkovanie;
+    cy -= (H ? 14 : 18) + (riadky.length - 1) * riadkovanie;
   }
 
   // Adresa — dlhá ulica sa zalomí do šírky rámika.
   p.lines
-    .flatMap((l) => wrapLines(san(l), font, 9.5, sirkaTextu))
+    .flatMap((l) => wrapLines(san(l), font, H ? 8.5 : 9.5, sirkaTextu))
     .forEach((l) => {
-      pis(l, { x: x + padX, y: cy - 10, size: 9.5, font, color: c.sub });
-      cy -= 12.5;
+      pis(l, { x: x + padX, y: cy - (H ? 9 : 10), size: H ? 8.5 : 9.5, font, color: c.sub });
+      cy -= H ? 10.5 : 12.5;
     });
 
   // Tax IDs (compact)
@@ -1972,7 +2089,7 @@ function drawPartyCard(
   if (p.dic) ids.push([popis.dic, String(p.dic)]);
   if (p.ic_dph) ids.push([popis.icDph, String(p.ic_dph)]);
   if (ids.length) {
-    cy -= 5;
+    cy -= H ? 3 : 5;
     if (rezim.kresli)
       page.drawLine({
         start: { x: x + padX, y: cy },
@@ -1982,7 +2099,7 @@ function drawPartyCard(
       });
     cy -= 3;
     ids.forEach(([k, v]) => {
-      pis(san(k), { x: x + padX, y: cy - 10, size: 8.5, font, color: c.muted });
+      pis(san(k), { x: x + padX, y: cy - (H ? 9 : 10), size: H ? 7.5 : 8.5, font, color: c.muted });
       /*
         Hodnota začína až za popiskom, nie na pevnej pozícii — nemecké
         „Firmenbuchnummer" je dlhšie než „IČO" a číslo sa naň lepilo bez
@@ -1992,12 +2109,12 @@ function drawPartyCard(
       const odsadenie = Math.max(48, sirkaPopisku + 8);
       pis(ellipsize(san(v), bold, 9.5, sirkaTextu - odsadenie), {
         x: x + padX + odsadenie,
-        y: cy - 10,
-        size: 9.5,
+        y: cy - (H ? 9 : 10),
+        size: H ? 8.5 : 9.5,
         font: bold,
         color: c.ink,
       });
-      cy -= 12.5;
+      cy -= H ? 10.5 : 12.5;
     });
   }
 
@@ -2026,7 +2143,7 @@ function drawPartyCard(
     });
   }
 
-  const cardH = Math.max(y - cy + 10, rezim.vyska ?? 0);
+  const cardH = Math.max(y - cy + (H ? 6 : 10), rezim.vyska ?? 0);
   if (!rezim.kresli) return cardH;
   // Background card (draw behind by overlay-rect with low cover? pdf-lib draws in z-order; we draw rect now ON TOP — workaround: draw lighter alt fill by using border only)
   page.drawRectangle({

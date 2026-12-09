@@ -29,6 +29,8 @@ import {
 } from "@/lib/faktero/zlavy";
 
 import { useRezimDph } from "@/lib/faktero/krajina-firmy";
+import { JAZYKY_DOKLADU, vyberJazykDokladu } from "@/lib/faktero/faktura-jazyk";
+import { useJazykFirmyDokladov } from "@/lib/faktero/jazyk-firmy-dokladov";
 import { PoznamkaRezimuDph } from "@/components/faktero/PoznamkaRezimuDph";
 import { zakladnaSadzbaRezimu } from "@/lib/faktero/dph-rezim";
 import { kontrolaPoloziekPonuky } from "@/lib/faktero/ponuka-polozky";
@@ -76,8 +78,22 @@ function NewQuote() {
     discount_value: 0,
     /* Číselný rad ponuky; prázdne = predvolený. */
     number_series_id: "",
+    /* Jazyk PDF ponuky — predvolí sa z odberateľa, inak z firmy (vyberJazykDokladu). */
+    language: "" as string,
   });
   const [items, setItems] = useState<Item[]>([{ ...EMPTY }]);
+  /*
+    Jazyk ponuky: ručná voľba > odberateľ > jazyk firmy (Vzhľad faktúry) >
+    krajina firmy. Ručne zvolený jazyk už výber odberateľa neprepíše.
+  */
+  const jazykFirmy = useJazykFirmyDokladov();
+  const jazykPevnyRef = useRef(false);
+  useEffect(() => {
+    if (jazykPevnyRef.current) return;
+    const odb = customers.find((c) => c.id === form.customer_id) ?? null;
+    const novy = vyberJazykDokladu({ odberatel: odb, firma: jazykFirmy.firma });
+    setForm((f) => (f.language === novy ? f : { ...f, language: novy }));
+  }, [form.customer_id, customers, jazykFirmy.jazyk]);
   useEffect(() => {
     const z = zakladnaSadzbaRezimu(rezim);
     setItems((a) =>
@@ -101,7 +117,7 @@ function NewQuote() {
     if (!cid) return;
     supabase
       .from("customers")
-      .select("id, name, ico, dic, ic_dph, street, city, zip, country, email")
+      .select("id, name, ico, dic, ic_dph, street, city, zip, country, email, invoice_language")
       .eq("company_id", cid)
       .is("deleted_at", null)
       .eq("odberatel", true)
@@ -253,6 +269,8 @@ function NewQuote() {
         issue_date: form.issue_date,
         valid_until: form.valid_until,
         currency: form.currency,
+        // Prázdny jazyk doplní spúšťač v databáze (odberateľ, inak firma).
+        language: form.language || null,
         customer_name: cust.name,
         customer_ico: cust.ico,
         customer_dic: cust.dic,
@@ -414,6 +432,24 @@ function NewQuote() {
                   <CisloDokladuOdznak cislo={cisloNahlad} />
                 </div>
               )}
+              <PoleDokladu label={t("Jazyk dokladu")} htmlFor="jazyk-ponuky" className={bunka.polovica}>
+                <select
+                  id="jazyk-ponuky"
+                  value={form.language}
+                  onChange={(e) => {
+                    jazykPevnyRef.current = true;
+                    setForm({ ...form, language: e.target.value });
+                  }}
+                  title={t("Prekladajú sa popisky v PDF, nie názvy položiek a poznámky.")}
+                  className={VSTUP_DOKLADU}
+                >
+                  {JAZYKY_DOKLADU.map((j) => (
+                    <option key={j.kod} value={j.kod}>
+                      {j.nazov}
+                    </option>
+                  ))}
+                </select>
+              </PoleDokladu>
             </MriezkaDokladu>
           </section>
           <div className="@container min-w-0 rounded-xl border border-border bg-card p-5">

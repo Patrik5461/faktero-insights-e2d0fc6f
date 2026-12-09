@@ -283,6 +283,12 @@ export const NASTROJE: Nastroj[] = [
           description:
             "Mena (EUR, CZK, USD…); bez nej mena firmy. Cudzia mena dostane kurz ECB/ČNB.",
         },
+        language: {
+          type: "string",
+          enum: ["sk", "cs", "en", "de", "hu"],
+          description:
+            "Jazyk faktúry (popisky v PDF); bez neho jazyk odberateľa, inak jazyk firmy.",
+        },
         notes: { type: "string" },
         reverse_charge: {
           type: "boolean",

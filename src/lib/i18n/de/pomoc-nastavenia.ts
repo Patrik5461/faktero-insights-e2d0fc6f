@@ -41,6 +41,10 @@ export default {
     "Rechnungen, die auf dem Telefon ohne Empfang ausgestellt werden, reservieren ihre Nummer im Voraus. Kommt eine solche Rechnung später an, fügt sie sich genau an ihrer Stelle ein.",
   "<0>Nastavenia → Vzhľad faktúry</0> mení PDF, ktoré vidí odberateľ:":
     "<0>Einstellungen → Rechnungslayout</0> ändert das PDF, das der Kunde sieht:",
+  "<0>Vzhľad dokladov</0> — Klasický (čierno-biely), Moderný (jemná farba firmy, väčšia suma na úhradu) alebo Kompaktný (najmenej miesta, pre veľa položiek). Platí pre faktúry, zálohové faktúry, dobropisy, ponuky aj dodacie listy.":
+    "<0>Layout der Belege</0> — Klassisch (schwarz-weiß), Modern (dezente Firmenfarbe, größerer Zahlbetrag) oder Kompakt (wenig Platz, für viele Positionen). Gilt für Rechnungen, Anzahlungsrechnungen, Gutschriften, Angebote und Lieferscheine.",
+  "<0>Jazyk dokladov</0> — predvolený jazyk nových dokladov. Prednosť má jazyk zvolený na doklade, potom jazyk odberateľa z adresára.":
+    "<0>Sprache der Belege</0> — Standardsprache neuer Belege. Vorrang hat die auf dem Beleg gewählte Sprache, danach die Sprache des Kunden im Adressbuch.",
   "<0>Logo firmy</0> — nahrá sa raz a je na každom doklade.":
     "<0>Firmenlogo</0> — wird einmal hochgeladen und erscheint auf jedem Beleg.",
   "<0>Farba akcentu</0> — čiary a nadpisy v doklade.":

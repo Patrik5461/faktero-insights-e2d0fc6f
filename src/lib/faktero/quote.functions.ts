@@ -67,12 +67,28 @@ export const convertQuoteToInvoice = createServerFn({ method: "POST" })
     const { dnesBratislava } = await import("./datum-vystavenia");
     const today = dnesBratislava();
     const { nextInvoiceNumberDetailed } = await import("./invoice-numbering.server");
-    const { data: firma } = await supabase
-      .from("companies")
-      .select("country")
-      .eq("id", quote.company_id)
-      .maybeSingle();
-    const { predvolenyJazykFirmy } = await import("./faktura-jazyk");
+    const [{ data: firma }, { data: odberatel }] = await Promise.all([
+      supabase
+        .from("companies")
+        .select("country, invoice_language")
+        .eq("id", quote.company_id)
+        .maybeSingle(),
+      quote.customer_id
+        ? supabase
+            .from("customers")
+            .select("invoice_language")
+            .eq("id", quote.customer_id)
+            .eq("company_id", quote.company_id)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+    // Jazyk faktúry = jazyk ponuky > odberateľ > firma > krajina firmy.
+    const { vyberJazykDokladu } = await import("./faktura-jazyk");
+    const jazykFaktury = vyberJazykDokladu({
+      rucne: (quote as any).language,
+      odberatel: odberatel as any,
+      firma,
+    });
     const { hlavickaZPonuky, polozkyZPonuky } = await import("./ponuka-na-fakturu");
     const { doplnovacKurzov } = await import("./kurz-dokladu.server");
     const doplnKurz = doplnovacKurzov(quote.company_id);
@@ -80,7 +96,7 @@ export const convertQuoteToInvoice = createServerFn({ method: "POST" })
     const { sOpakovanimPriKoliziiCisla } = await import("./kolizia-cisla");
     const { data: inv, error: insErr } = await sOpakovanimPriKoliziiCisla<any>(async () => {
       const cislo = await nextInvoiceNumberDetailed(quote.company_id, today);
-      const hlavicka = hlavickaZPonuky(quote, cislo, today, predvolenyJazykFirmy(firma?.country));
+      const hlavicka = hlavickaZPonuky(quote, cislo, today, jazykFaktury);
       // Cudzia mena: daň aj v domácej mene firmy (kurz ECB/ČNB).
       Object.assign(hlavicka, await doplnKurz("invoices", hlavicka));
       return supabase

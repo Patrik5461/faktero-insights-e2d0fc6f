@@ -35,6 +35,8 @@ const QuoteInput = z.object({
     .transform((m) => m.toUpperCase())
     .optional(),
   notes: z.string().max(5000).optional().nullable(),
+  /** Jazyk dokladu; bez neho rozhodne odberateľ, inak firma (spúšťač v databáze). */
+  language: z.enum(["sk", "cs", "en", "de", "hu"]).optional().nullable(),
   items: z.array(Item).min(1).max(200),
 });
 
@@ -152,6 +154,7 @@ export const Route = createFileRoute("/api/v1/quotes")({
               total: totals.total,
               notes: d.notes ?? null,
               external_id: d.external_id ?? null,
+              ...(d.language ? { language: d.language } : {}),
             })
             .select()
             .single();

@@ -41,6 +41,10 @@ export default {
     "Faktury vystavené v telefonu bez signálu si číslo rezervují dopředu. Když taková faktura dorazí později, zapadne přesně na své místo.",
   "<0>Nastavenia → Vzhľad faktúry</0> mení PDF, ktoré vidí odberateľ:":
     "<0>Nastavení → Vzhled faktury</0> mění PDF, které vidí odběratel:",
+  "<0>Vzhľad dokladov</0> — Klasický (čierno-biely), Moderný (jemná farba firmy, väčšia suma na úhradu) alebo Kompaktný (najmenej miesta, pre veľa položiek). Platí pre faktúry, zálohové faktúry, dobropisy, ponuky aj dodacie listy.":
+    "<0>Vzhled dokladů</0> — Klasický (černobílý), Moderní (jemná barva firmy, větší částka k úhradě) nebo Kompaktní (nejméně místa, pro mnoho položek). Platí pro faktury, zálohové faktury, dobropisy, nabídky i dodací listy.",
+  "<0>Jazyk dokladov</0> — predvolený jazyk nových dokladov. Prednosť má jazyk zvolený na doklade, potom jazyk odberateľa z adresára.":
+    "<0>Jazyk dokladů</0> — výchozí jazyk nových dokladů. Přednost má jazyk zvolený na dokladu, potom jazyk odběratele z adresáře.",
   "<0>Logo firmy</0> — nahrá sa raz a je na každom doklade.":
     "<0>Logo firmy</0> — nahraje se jednou a je na každém dokladu.",
   "<0>Farba akcentu</0> — čiary a nadpisy v doklade.":

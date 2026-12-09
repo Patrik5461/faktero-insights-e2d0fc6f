@@ -13,8 +13,8 @@ import { sumaNaZobrazenie } from "./dobropis-zobrazenie";
 import {
   datumNaDoklade,
   jazykDokladu,
+  jazykFirmyDokladov,
   localeDokladu,
-  predvolenyJazykFirmy,
   type JazykDokladu,
 } from "./faktura-jazyk";
 import { formatujMenu } from "./mena";
@@ -48,12 +48,15 @@ const MAILY: Record<JazykDokladu, Mail> = {
   },
 };
 
-/** Jazyk dokladu tak, ako ho určuje PDF: faktúra, inak krajina firmy. */
+/**
+ * Jazyk dokladu tak, ako ho určuje PDF: faktúra, inak jazyk dokladov firmy
+ * (`companies.invoice_language`, Vzhľad faktúry), inak krajina firmy.
+ */
 export function jazykFaktury(
   invoice: { language?: string | null } | null | undefined,
-  company: { country?: string | null } | null | undefined,
+  company: { country?: string | null; invoice_language?: string | null } | null | undefined,
 ): JazykDokladu {
-  return jazykDokladu(invoice?.language || predvolenyJazykFirmy(company?.country));
+  return jazykDokladu(invoice?.language || jazykFirmyDokladov(company));
 }
 
 /*

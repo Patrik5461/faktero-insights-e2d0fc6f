@@ -1,5 +1,5 @@
 {
- "vytvorene": "2026-12-08",
+ "vytvorene": "2026-12-09",
  "clanky": [
   {
    "cesta": "/pomoc/ai-asistent",
@@ -691,7 +691,7 @@
     },
     {
      "nadpis": "Vzhľad faktúry",
-     "text": "<>\nNastavenia → Vzhľad faktúry mení PDF, ktoré vidí odberateľ:\n-\nLogo firmy — nahrá sa raz a je na každom doklade.\n-\nFarba akcentu — čiary a nadpisy v doklade.\n-\nPätička dokladu — miesto na zápis v obchodnom registri, poznámku o\nprenesení daňovej povinnosti alebo poďakovanie.\nZmena sa prejaví na novo vygenerovaných PDF. Doklad, ktorý už odišiel e-mailom, sa spätne\nneprekresľuje."
+     "text": "<>\nNastavenia → Vzhľad faktúry mení PDF, ktoré vidí odberateľ:\n-\nVzhľad dokladov — Klasický (čierno-biely), Moderný (jemná farba firmy,\nväčšia suma na úhradu) alebo Kompaktný (najmenej miesta, pre veľa položiek). Platí pre\nfaktúry, zálohové faktúry, dobropisy, ponuky aj dodacie listy.\n-\nLogo firmy — nahrá sa raz a je na každom doklade.\n-\nJazyk dokladov — predvolený jazyk nových dokladov. Prednosť má jazyk\nzvolený na doklade, potom jazyk odberateľa z adresára.\n-\nFarba akcentu — čiary a nadpisy v doklade.\n-\nPätička dokladu — miesto na zápis v obchodnom registri, poznámku o\nprenesení daňovej povinnosti alebo poďakovanie.\nZmena sa prejaví na novo vygenerovaných PDF. Doklad, ktorý už odišiel e-mailom, sa spätne\nneprekresľuje."
     },
     {
      "nadpis": "E-mailové šablóny",

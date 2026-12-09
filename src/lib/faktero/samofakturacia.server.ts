@@ -112,9 +112,12 @@ export async function pdfSamofaktury(
   };
 
   const { generateInvoicePdfBytes } = await import("./pdf-generator.server");
+  // Samofaktúru vystavuje firma (odberateľ) — platiaca nemá v pätičke značku Faktero.
+  const { jeFirmaPlatiaca } = await import("./platiaci.server");
   const bytes = await generateInvoicePdfBytes({
     company: dodavatel,
     invoice: doklad,
+    bezZnackyFaktero: await jeFirmaPlatiaca(sf.company_id),
     /*
       Stĺpec „Celkom“ je na faktúre s DPH (ako `invoice_items.total`); položka
       samofaktúry si drží sumu bez DPH, tak sa daň pripočíta tu.

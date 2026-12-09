@@ -58,7 +58,7 @@ export async function runRecurring(id: string, runType: "manual" | "automatic" =
   */
   const { data: firma } = await supabaseAdmin
     .from("companies")
-    .select("country, vat_payer")
+    .select("country, vat_payer, invoice_language")
     .eq("id", rec.company_id)
     .maybeSingle();
   const { krajinaDane, zakladnaSadzba } = await import("./vat-rates");
@@ -73,8 +73,26 @@ export async function runRecurring(id: string, runType: "manual" | "automatic" =
   });
   // Značky obdobia ([MESIAC], [MINULY_MESIAC]…) podľa dňa vystavenia v jazyku krajiny firmy.
   const { doplnObdobie } = await import("./opakovane-premenne");
-  const { predvolenyJazykFirmy } = await import("./faktura-jazyk");
-  const jazyk = predvolenyJazykFirmy(firma?.country);
+  /*
+    Jazyk faktúry = jazyk šablóny (recurring_invoices.language) > odberateľ >
+    firma > krajina firmy. Do faktúry sa zapíše len jazyk šablóny — inak ho
+    doplní spúšťač v databáze (faktero_predvoleny_jazyk_dokladu). Značky
+    obdobia sa píšu v tom istom jazyku, aký bude mať faktúra.
+  */
+  const { jeJazykDokladu, vyberJazykDokladu } = await import("./faktura-jazyk");
+  const { data: odberatelJazyk } = rec.customer_id
+    ? await supabaseAdmin
+        .from("customers")
+        .select("invoice_language")
+        .eq("id", rec.customer_id)
+        .eq("company_id", rec.company_id)
+        .maybeSingle()
+    : { data: null };
+  const jazyk = vyberJazykDokladu({
+    rucne: rec.language,
+    odberatel: odberatelJazyk as any,
+    firma: firma as any,
+  });
   const obdobie = <T extends string | null | undefined>(x: T) => doplnObdobie(x, today, jazyk);
   const subtotal = +riadky.reduce((a: number, r: any) => a + r.line, 0).toFixed(2);
   const vatTotal = +riadky.reduce((a: number, r: any) => a + r.vat, 0).toFixed(2);
@@ -108,6 +126,7 @@ export async function runRecurring(id: string, runType: "manual" | "automatic" =
     // nepovedala, za čo je.
     intro_note: obdobie(rec.intro_note ?? null),
     status: "issued",
+    ...(jeJazykDokladu(rec.language) ? { language: rec.language } : {}),
     // Pätička „Vystavil“: faktúru z cronu podpisuje autor šablóny, nie systém.
     created_by: rec.created_by ?? null,
   };

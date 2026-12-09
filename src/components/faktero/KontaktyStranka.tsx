@@ -1,4 +1,5 @@
-import { JAZYKY_DOKLADU, predvolenyJazykFirmy } from "@/lib/faktero/faktura-jazyk";
+import { JAZYKY_DOKLADU } from "@/lib/faktero/faktura-jazyk";
+import { useJazykFirmyDokladov } from "@/lib/faktero/jazyk-firmy-dokladov";
 import { useKrajinaDane } from "@/lib/faktero/krajina-firmy";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -800,7 +801,8 @@ function CustomerDialog({
   useZatvorNaEscape(onClose);
   const { t: tr } = useT();
   const krajinaFirmy = useKrajinaDane();
-  const jazykFirmy = predvolenyJazykFirmy(krajinaFirmy);
+  /* Predvolený jazyk = jazyk dokladov firmy (Vzhľad faktúry), inak podľa jej krajiny. */
+  const { jazyk: jazykFirmy } = useJazykFirmyDokladov();
   const [c, setC] = useState<Customer>(() =>
     "dalsie_emaily" in initial
       ? { ...initial, dalsie_emaily: normalizujDalsieEmaily(initial.dalsie_emaily, initial.email) }
@@ -1124,7 +1126,7 @@ function CustomerDialog({
               </label>
               <label className="block">
                 <span className="text-sm font-semibold">{tr("Jazyk dokladov")}</span>
-                {/* Prázdne = jazyk podľa krajiny firmy (nemecká firma po nemecky, inak slovensky). */}
+                {/* Prázdne = jazyk dokladov firmy (Vzhľad faktúry), inak podľa jej krajiny. */}
                 <select
                   value={c.invoice_language ?? jazykFirmy}
                   onChange={(e) =>

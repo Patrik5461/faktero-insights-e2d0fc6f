@@ -67,6 +67,12 @@ type Popisky = {
   /** Samofaktúra — znenie podľa čl. 226 bod 10a smernice 2006/112/ES v jazyku dokladu. */
   vyhotovenieOdberatelom: string;
   cenovaPonuka: string;
+  /** Hlavička cenovej ponuky — dokedy ponuka platí, mena a stav. */
+  platnostDo: string;
+  mena: string;
+  stav: string;
+  /** Stavy cenovej ponuky (`quotes.status`) tak, ako ich číta odberateľ. */
+  stavyPonuky: Record<"draft" | "sent" | "accepted" | "rejected" | "expired" | "converted", string>;
   dodavatel: string;
   odberatel: string;
   ico: string;
@@ -176,6 +182,10 @@ const SK: Popisky = {
   opravujeFakturu: "Opravuje faktúru č.",
   vyhotovenieOdberatelom: "Vyhotovenie faktúry odberateľom",
   cenovaPonuka: "CENOVÁ PONUKA",
+  platnostDo: "Platnosť do",
+  mena: "Mena",
+  stav: "Stav",
+  stavyPonuky: { draft: "Koncept", sent: "Odoslaná", accepted: "Akceptovaná", rejected: "Zamietnutá", expired: "Expirovaná", converted: "Konvertovaná" },
   dodavatel: "DODÁVATEĽ",
   odberatel: "ODBERATEĽ",
   ico: "IČO",
@@ -254,6 +264,10 @@ const CS: Popisky = {
   opravujeFakturu: "Opravuje fakturu č.",
   vyhotovenieOdberatelom: "Vystaveno zákazníkem",
   cenovaPonuka: "CENOVÁ NABÍDKA",
+  platnostDo: "Platnost do",
+  mena: "Měna",
+  stav: "Stav",
+  stavyPonuky: { draft: "Koncept", sent: "Odeslaná", accepted: "Přijatá", rejected: "Zamítnutá", expired: "Prošlá", converted: "Převedená na fakturu" },
   dodavatel: "DODAVATEL",
   odberatel: "ODBĚRATEL",
   icDph: "DIČ (DPH)",
@@ -328,6 +342,10 @@ const EN: Popisky = {
   opravujeFakturu: "Corrects invoice No.",
   vyhotovenieOdberatelom: "Self-billing",
   cenovaPonuka: "QUOTATION",
+  platnostDo: "Valid until",
+  mena: "Currency",
+  stav: "Status",
+  stavyPonuky: { draft: "Draft", sent: "Sent", accepted: "Accepted", rejected: "Rejected", expired: "Expired", converted: "Invoiced" },
   dodavatel: "SUPPLIER",
   odberatel: "CUSTOMER",
   ico: "Company ID",
@@ -409,6 +427,10 @@ const DE: Popisky = {
   opravujeFakturu: "Berichtigt Rechnung Nr.",
   vyhotovenieOdberatelom: "Gutschrift",
   cenovaPonuka: "ANGEBOT",
+  platnostDo: "Gültig bis",
+  mena: "Währung",
+  stav: "Status",
+  stavyPonuky: { draft: "Entwurf", sent: "Versendet", accepted: "Angenommen", rejected: "Abgelehnt", expired: "Abgelaufen", converted: "In Rechnung gestellt" },
   dodavatel: "LIEFERANT",
   odberatel: "KUNDE",
   ico: "Firmenbuchnummer",
@@ -492,6 +514,10 @@ const HU: Popisky = {
   opravujeFakturu: "Helyesbíti a számlát, sz.",
   vyhotovenieOdberatelom: "Önszámlázás",
   cenovaPonuka: "ÁRAJÁNLAT",
+  platnostDo: "Érvényes eddig",
+  mena: "Pénznem",
+  stav: "Állapot",
+  stavyPonuky: { draft: "Piszkozat", sent: "Elküldve", accepted: "Elfogadva", rejected: "Elutasítva", expired: "Lejárt", converted: "Számlázva" },
   dodavatel: "SZÁLLÍTÓ",
   odberatel: "VEVŐ",
   ico: "Cégjegyzékszám",
@@ -760,6 +786,34 @@ export function vetaPreneseniaDe(
 export function predvolenyJazykFirmy(country: string | null | undefined): JazykDokladu {
   const k = krajinaDane(country);
   return k === "DE" ? "de" : k === "CZ" ? "cs" : VYCHODZI_JAZYK;
+}
+
+/**
+ * Predvolený jazyk všetkých dokladov firmy: nastavený vo Vzhľade faktúry
+ * (`companies.invoice_language`), inak podľa krajiny firmy.
+ */
+export function jazykFirmyDokladov(
+  company: { invoice_language?: string | null; country?: string | null } | null | undefined,
+): JazykDokladu {
+  const v = company?.invoice_language;
+  return jeJazykDokladu(v) ? v : predvolenyJazykFirmy(company?.country);
+}
+
+/**
+ * Jazyk nového dokladu (Tony 9. 12. 2026). Poradie: ručná voľba na doklade
+ * > jazyk odberateľa (`customers.invoice_language`) > jazyk firmy
+ * (`companies.invoice_language`) > krajina firmy (DE → de, CZ → cs, inak sk).
+ * Neplatná hodnota na ktoromkoľvek stupni sa preskočí.
+ */
+export function vyberJazykDokladu(v: {
+  rucne?: string | null;
+  odberatel?: { invoice_language?: string | null } | null;
+  firma?: { invoice_language?: string | null; country?: string | null } | null;
+}): JazykDokladu {
+  if (jeJazykDokladu(v.rucne)) return v.rucne;
+  const o = v.odberatel?.invoice_language;
+  if (jeJazykDokladu(o)) return o;
+  return jazykFirmyDokladov(v.firma);
 }
 
 /**

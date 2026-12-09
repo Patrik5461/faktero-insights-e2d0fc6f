@@ -51,11 +51,15 @@ export const ponukaPodlaTokenuFn = createServerFn({ method: "GET" })
     }
 
     const { company_id: _skryte, pdf_url: _cesta, id: _id, ...ponuka } = q as any;
+    // Platiaca firma nemá pod ponukou „Vystavené cez Faktero“ (ako v PDF).
+    const { jeFirmaPlatiaca } = await import("./platiaci.server");
+    const bezZnacky = await jeFirmaPlatiaca(q.company_id);
     return {
       ponuka,
       polozky: polozky ?? [],
       firma,
       pdf,
+      bezZnacky,
       prekazka: prekazkaOdpovede({
         stav: q.status as any,
         platiDo: q.valid_until,

@@ -3,6 +3,7 @@
   doplnok) aj napojenie na Shoptet. Jedna cesta, aby sa číslovanie, sadzby,
   presné sumy z obchodu a odberateľ správali všade rovnako.
 */
+import { jeJazykDokladu } from "./faktura-jazyk";
 import { normalizePaymentMethod } from "./payment-method";
 import { vsNaUlozenie } from "@/lib/faktero/variabilny-symbol";
 
@@ -61,6 +62,11 @@ export type VstupFaktury = {
   /** Zľava na celý doklad: percento alebo suma bez DPH. */
   discount_type?: "percent" | "amount" | null;
   discount_value?: number;
+  /**
+   * Jazyk dokladu (sk, cs, en, de, hu). Bez neho ho doplní spúšťač v databáze
+   * podľa odberateľa, inak podľa firmy (faktero_predvoleny_jazyk_dokladu).
+   */
+  language?: string | null;
   items: PolozkaFaktury[];
   /**
    * Ďalšie stĺpce faktúry z verejného API (dodaci_list, zobrazit_peciatku,
@@ -253,6 +259,7 @@ export async function vytvorFakturu(
         order_number: d.order_number ?? null,
         external_id: d.external_id ?? null,
         job_id: d.job_id ?? null,
+        ...(jeJazykDokladu(d.language) ? { language: d.language } : {}),
         ...(d.doplnky ?? {}),
         ...kurz,
         status: "issued",

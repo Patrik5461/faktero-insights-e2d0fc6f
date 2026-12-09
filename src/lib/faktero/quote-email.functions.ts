@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { menoOdosielatela } from "@/lib/bezpecny-text";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { hlavickaPdfPonuky, jazykPonuky, predvolenyMailPonuky } from "./ponuka-jazyk";
 
 const Input = z.object({
   quoteId: z.string().uuid(),
@@ -75,18 +76,23 @@ export const sendQuoteEmailFn = createServerFn({ method: "POST" })
       const logoMime = logo?.mime ?? null;
       const { generateInvoicePdfBytes } = await import("./pdf-generator.server");
       const { menoAutora } = await import("./invoice-pdf.server");
+      // Rovnaký nadpis a hlavička ako generateQuotePdf — v jazyku ponuky.
+      const hlavicka = hlavickaPdfPonuky(q as any, company as any);
       const bytes = await generateInvoicePdfBytes({
         company,
-        invoice: q,
+        invoice: { ...q, language: hlavicka.jazyk },
         vystavil: await menoAutora((q as any).created_by),
         items: items ?? [],
         logoBytes,
         logoMime,
         stampBytes: stamp?.bytes ?? null,
         stampMime: stamp?.mime ?? null,
-        documentLabel: "CENOVÁ PONUKA",
-        numberLabel: `č. ${q.quote_number}`,
+        documentLabel: hlavicka.documentLabel,
+        numberLabel: hlavicka.numberLabel,
         hidePayment: true,
+        // Platiaca firma nemá v pätičke „Vystavené cez Faktero“.
+        bezZnackyFaktero: await (await import("./platiaci.server")).jeFirmaPlatiaca(q.company_id),
+        metaOverride: hlavicka.metaOverride,
       });
       pdfPath = `${q.company_id}/quotes/${q.id}.pdf`;
       const { error: upErr } = await supabaseAdmin.storage
@@ -104,13 +110,13 @@ export const sendQuoteEmailFn = createServerFn({ method: "POST" })
     if (dlErr || !blob) throw new Error(dlErr?.message ?? "PDF sa nepodarilo načítať.");
     const pdfB64 = b64(await blob.arrayBuffer());
 
+    // Jazyk mailu = jazyk ponuky (ponuka > jazyk firmy > krajina firmy), ako PDF.
+    const jazyk = jazykPonuky(q as any, company as any);
     // Bez textu z okna (API, hromadné odoslanie) platí šablóna „Cenová ponuka“ firmy.
     let sablona: { predmet: string; text: string } | null = null;
     if (data.subject === undefined && data.message === undefined) {
       const { sablonaPreDoklad } = await import("./email-sablony.server");
-      const { predvolenyJazykFirmy } = await import("./faktura-jazyk");
       const { doplnPremenne, hodnotyPremennych } = await import("./email-sablony");
-      const jazyk = predvolenyJazykFirmy((company as any)?.country);
       const s = await sablonaPreDoklad(q.company_id, "ponuka", jazyk);
       if (s) {
         const h = hodnotyPremennych({
@@ -133,12 +139,12 @@ export const sendQuoteEmailFn = createServerFn({ method: "POST" })
     const subject = (
       data.subject ??
       sablona?.predmet ??
-      `Cenová ponuka ${q.quote_number}`
+      predvolenyMailPonuky(jazyk).predmet
     ).replaceAll("{quote_number}", q.quote_number);
     const message = (
       data.message ??
       sablona?.text ??
-      `V prílohe Vám posielame cenovú ponuku ${q.quote_number}.`
+      predvolenyMailPonuky(jazyk).text
     ).replaceAll("{quote_number}", q.quote_number);
     const senderName = menoOdosielatela(company?.email_sender_name || company?.name);
 
@@ -162,11 +168,7 @@ export const sendQuoteEmailFn = createServerFn({ method: "POST" })
       ? await prilohyMail.prilohyDoMailu("quote", q.company_id, q.id)
       : { prilohy: [], vynechane: [] as string[], odkaz: null };
     // Čo sa do mailu nezmestí, dostane príjemca ako podpísaný odkaz na stiahnutie.
-    const { predvolenyJazykFirmy: jazykPonuky } = await import("./faktura-jazyk");
-    const odkazPriloh = prilohyMail.odkazNaPrilohyDoMailu(
-      odkaz,
-      jazykPonuky((company as any)?.country),
-    );
+    const odkazPriloh = prilohyMail.odkazNaPrilohyDoMailu(odkaz, jazyk);
 
     const fromEmail = process.env.RESEND_FROM_EMAIL || "faktury@faktero.sk";
     // Ponuka ide z vlastného SMTP firmy, keď ho má zapnutý; inak Resend.

@@ -1624,6 +1624,8 @@ export type Database = {
           ico: string | null
           id: string
           invoice_accent_color: string
+          invoice_language: string | null
+          invoice_vzhlad: string | null
           invoice_footer: string | null
           invoice_number_format: string
           invoice_show_logo: boolean
@@ -1762,6 +1764,8 @@ export type Database = {
           ico?: string | null
           id?: string
           invoice_accent_color?: string
+          invoice_language?: string | null
+          invoice_vzhlad?: string | null
           invoice_footer?: string | null
           invoice_number_format?: string
           invoice_show_logo?: boolean
@@ -1900,6 +1904,8 @@ export type Database = {
           ico?: string | null
           id?: string
           invoice_accent_color?: string
+          invoice_language?: string | null
+          invoice_vzhlad?: string | null
           invoice_footer?: string | null
           invoice_number_format?: string
           invoice_show_logo?: boolean
@@ -7943,6 +7949,7 @@ export type Database = {
         Row: {
           customer_emaily_na_doklade: string[]
           company_id: string
+          language: string | null
           converted_at: string | null
           converted_invoice_id: string | null
           created_at: string
@@ -7985,6 +7992,7 @@ export type Database = {
         Insert: {
           customer_emaily_na_doklade?: string[]
           company_id: string
+          language?: string | null
           converted_at?: string | null
           converted_invoice_id?: string | null
           created_at?: string
@@ -8027,6 +8035,7 @@ export type Database = {
         Update: {
           customer_emaily_na_doklade?: string[]
           company_id?: string
+          language?: string | null
           converted_at?: string | null
           converted_invoice_id?: string | null
           created_at?: string
@@ -8156,6 +8165,7 @@ export type Database = {
         Row: {
           active: boolean
           company_id: string
+          language: string | null
           created_at: string
           created_by: string | null
           currency: string
@@ -8190,6 +8200,7 @@ export type Database = {
         Insert: {
           active?: boolean
           company_id: string
+          language?: string | null
           created_at?: string
           created_by?: string | null
           currency?: string
@@ -8224,6 +8235,7 @@ export type Database = {
         Update: {
           active?: boolean
           company_id?: string
+          language?: string | null
           created_at?: string
           created_by?: string | null
           currency?: string

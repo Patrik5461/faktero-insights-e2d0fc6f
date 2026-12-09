@@ -17,7 +17,7 @@ describe("jazyk dokladu", () => {
   it("každý jazyk má vyplnené všetky popisky", () => {
     const kluce = Object.keys(popisky("sk"));
     for (const j of JAZYKY_DOKLADU) {
-      const p = popisky(j.kod) as Record<string, string>;
+      const p = popisky(j.kod) as unknown as Record<string, unknown>;
       for (const k of kluce) {
         expect(p[k], `${j.kod}.${k}`).toBeTruthy();
       }

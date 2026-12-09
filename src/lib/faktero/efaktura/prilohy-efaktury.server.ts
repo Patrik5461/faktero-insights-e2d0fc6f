@@ -28,7 +28,7 @@ export type VolbyPriloh = {
 /** PDF faktúry tak, ako ide do mailu (aj so ZUGFeRD pri nemeckej firme). */
 export async function pdfFakturyNaPrilohu(
   invoice: { id: string; invoice_number?: string | null; language?: string | null },
-  company: { country?: string | null } | null,
+  company: { country?: string | null; invoice_language?: string | null } | null,
 ): Promise<{ nazov: string; bajty: Buffer; popis: string }> {
   const { ensureInvoicePdf, safePdfFileName } = await import("../invoice-pdf.server");
   const { path } = await ensureInvoicePdf(invoice.id);

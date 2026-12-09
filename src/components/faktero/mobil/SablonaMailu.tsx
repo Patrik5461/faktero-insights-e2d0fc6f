@@ -46,7 +46,7 @@ export function SablonaMailu({
       const [firma, s] = await Promise.all([
         supabase
           .from("companies")
-          .select("country")
+          .select("country, invoice_language")
           .eq("id", f.company_id)
           .maybeSingle()
           .then(

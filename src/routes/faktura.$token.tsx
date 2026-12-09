@@ -12,6 +12,7 @@ import { useT } from "@/lib/i18n/useT";
 import { preloz } from "@/lib/i18n/jazyk";
 import { pomenovanieDobropisu } from "@/lib/i18n/dobropis-de";
 import { polozkyPaty } from "@/lib/faktero/pata-dokladu";
+import { parametreVzhladu } from "@/lib/faktero/vzhlad-faktury";
 import { PataDokladu } from "@/components/faktero/PataDokladu";
 
 /**
@@ -47,7 +48,7 @@ const nacitajFakturu = createServerFn({ method: "POST" })
       supabaseAdmin
         .from("companies")
         .select(
-          "name, street, city, zip, country, ico, dic, ic_dph, vat_payer, vat_scheme, iban, email, phone",
+          "name, street, city, zip, country, ico, dic, ic_dph, vat_payer, vat_scheme, iban, email, phone, invoice_language",
         )
         .eq("id", (f as any).company_id)
         .maybeSingle(),
@@ -70,8 +71,13 @@ const nacitajFakturu = createServerFn({ method: "POST" })
     const pata = {
       zapis: textZapisuVRegistri(firmaVsetko as any),
       website: ((firmaVsetko as any)?.website as string | null) ?? null,
-      farba: ((firmaVsetko as any)?.invoice_accent_color as string | null) ?? null,
+      // Klasický vzhľad je čierno-biely — pätička bez farby akcentu (sivá čiara).
+      farba: parametreVzhladu((firmaVsetko as any)?.invoice_vzhlad).farebny
+        ? (((firmaVsetko as any)?.invoice_accent_color as string | null) ?? null)
+        : "#d1d5db",
       vystavil: (await menoAutora((f as any).created_by)) || ((firma as any)?.name ?? null),
+      // Platiaca firma nemá pod dokladom „Vystavené cez Faktero“ (ako v PDF).
+      bezZnacky: await (await import("@/lib/faktero/platiaci.server")).jeFirmaPlatiaca((f as any).company_id),
     };
 
     // `id` ani `company_id` sa von neposielajú — návštevník ich nepotrebuje.
@@ -520,15 +526,17 @@ function VerejnaFaktura() {
         ).map((p) => ({ ...p, popis: cudzi ? p.popis : tWebu(p.popis) }))}
       />
 
-      <p className="mt-6 text-center text-xs text-muted-foreground">
-        {cudzi ? (
-          P.vystaveneCez
-        ) : (
-          <>
-            {t("Vystavené cez")} <span className="font-medium">{t("Faktero")}</span>
-          </>
-        )}
-      </p>
+      {!pata.bezZnacky && (
+        <p className="mt-6 text-center text-xs text-muted-foreground">
+          {cudzi ? (
+            P.vystaveneCez
+          ) : (
+            <>
+              {t("Vystavené cez")} <span className="font-medium">{t("Faktero")}</span>
+            </>
+          )}
+        </p>
+      )}
     </Obal>
   );
 }

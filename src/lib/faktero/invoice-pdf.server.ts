@@ -52,8 +52,12 @@ export async function menoAutora(userId: string | null | undefined): Promise<str
     6 — 2026-11-22: doklad, ktorému na ďalšiu stranu pretiekol len chvost
         (vety o DPH, poznámka, podpisy dodacieho listu), sa nakreslí hustejšie
         a zmestí sa na jednu stranu (faktúra 262400001).
+    7 — 2026-12-09: bez zelenej čiary hore, firma bez loga má vľavo hore
+        prázdno (nie názov), tri vzhľady (klasický/moderný/kompaktný).
+        Samotný vzhľad je v riadku firmy (`invoice_vzhlad`), takže jeho
+        zmena vynúti nové PDF cez hash z databázy.
 */
-export const VERZIA_SABLONY_PDF = 6;
+export const VERZIA_SABLONY_PDF = 7;
 
 /*
   Dobropis sa od 2026-10 kreslí s kladnými sumami. Obsah faktúry sa nezmenil,
@@ -61,10 +65,16 @@ export const VERZIA_SABLONY_PDF = 6;
   ďalej. Značka v hashi ho pri dobropise raz pregeneruje; ostatné doklady
   ostávajú v pamäti, ako boli.
 */
-function hashSVerziou(
+export function hashSVerziou(
   hash: string | null,
   invoice: { type?: string | null },
   vystavil: string | null = null,
+  /*
+    Platiaca firma nemá v pätičke „Vystavené cez Faktero“. Predplatné je
+    v inej tabuľke, než pozerá hash z databázy — začiatok či koniec platenia
+    by inak uložené PDF nezmenil.
+  */
+  bezZnacky = false,
 ): string | null {
   if (!hash) return hash;
   const sDobropisom = invoice?.type === "credit_note" ? `${hash}:dobropis-kladne` : hash;
@@ -73,7 +83,7 @@ function hashSVerziou(
     by hash z databázy nezachytil. Ide do hashu len ako odtlačok.
   */
   const odtlacok = vystavil ? `:${createHash("md5").update(vystavil).digest("hex").slice(0, 8)}` : "";
-  return `${sDobropisom}:v${VERZIA_SABLONY_PDF}${odtlacok}`;
+  return `${sDobropisom}:v${VERZIA_SABLONY_PDF}${odtlacok}${bezZnacky ? ":bez-znacky" : ""}`;
 }
 
 async function objectExists(companyId: string, invoiceId: string) {
@@ -105,7 +115,9 @@ export async function ensureInvoicePdf(
   const fileName = safePdfFileName((invoice as any).invoice_number ?? "faktura");
   const path = invoicePdfPath(invoice.company_id, invoice.id);
   const vystavil = await menoAutora((invoice as any).created_by);
-  const hash = hashSVerziou(await computeHash(invoice.id), invoice, vystavil);
+  const { jeFirmaPlatiaca } = await import("./platiaci.server");
+  const bezZnackyFaktero = await jeFirmaPlatiaca(invoice.company_id);
+  const hash = hashSVerziou(await computeHash(invoice.id), invoice, vystavil, bezZnackyFaktero);
   const cachedHash = (invoice as any).pdf_source_hash as string | null;
 
   const cacheValid =
@@ -251,6 +263,7 @@ export async function ensureInvoicePdf(
     stampBytes: stamp?.bytes ?? null,
     stampMime: stamp?.mime ?? null,
     paymentLinkUrl,
+    bezZnackyFaktero,
   });
 
   /*
@@ -305,7 +318,7 @@ export async function ensureInvoicePdf(
   }
 
   // Re-read the hash: content may have changed while the PDF was rendering.
-  const finalHash = hashSVerziou(await computeHash(invoice.id), invoice, vystavil);
+  const finalHash = hashSVerziou(await computeHash(invoice.id), invoice, vystavil, bezZnackyFaktero);
   await supabaseAdmin
     .from("invoices")
     .update({ pdf_url: path, pdf_source_hash: finalHash } as any)

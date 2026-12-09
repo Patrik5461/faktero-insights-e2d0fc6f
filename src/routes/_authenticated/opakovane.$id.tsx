@@ -26,7 +26,8 @@ import { zakladnaSadzbaRezimu } from "@/lib/faktero/dph-rezim";
 import { MENY, KROK_CENY, formatujCislo, formatujMenu } from "@/lib/faktero/mena";
 import { TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 
-import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
+import { JAZYKY_DOKLADU, datumNaDoklade, vyberJazykDokladu } from "@/lib/faktero/faktura-jazyk";
+import { useJazykFirmyDokladov } from "@/lib/faktero/jazyk-firmy-dokladov";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { platnePolozkySablony } from "@/lib/faktero/polozky-sablony";
 /** Suma do schránky ako na doklade, bez meny (FAK-677). */
@@ -74,6 +75,31 @@ function RecurringDetail() {
   const [busy, setBusy] = useState<string | null>(null);
   const runFn = useServerFn(runRecurringNow);
   const toggleFn = useServerFn(toggleRecurring);
+  /*
+    Jazyk vystavených faktúr. Šablóna bez jazyka (staršie) dostane pri
+    vystavení jazyk odberateľa, inak firmy — ten sa tu ukáže ako predvolený.
+  */
+  const jazykFirmy = useJazykFirmyDokladov();
+  const [jazykOdberatela, setJazykOdberatela] = useState<string | null>(null);
+  useEffect(() => {
+    const cust = rec?.customer_id;
+    if (!cust) return setJazykOdberatela(null);
+    let zrusene = false;
+    supabase
+      .from("customers")
+      .select("invoice_language")
+      .eq("id", cust)
+      .maybeSingle()
+      .then(({ data }) => !zrusene && setJazykOdberatela(data?.invoice_language ?? null));
+    return () => {
+      zrusene = true;
+    };
+  }, [rec?.customer_id]);
+  const jazykSablony = vyberJazykDokladu({
+    rucne: rec?.language,
+    odberatel: { invoice_language: jazykOdberatela },
+    firma: jazykFirmy.firma,
+  });
 
   async function load() {
     /* Len šablóna aktívnej firmy — inak by sa dala upravovať šablóna inej vlastnej firmy. */
@@ -138,6 +164,8 @@ function RecurringDetail() {
           next_run: rec.next_run,
           currency: rec.currency,
           due_days: rec.due_days,
+          // Bez ručnej voľby ostáva prázdny — rozhodne odberateľ, inak firma.
+          language: rec.language || null,
           notes: rec.notes,
           intro_note: (rec.intro_note ?? "").trim() || null,
           items: riadky as any,
@@ -289,6 +317,21 @@ function RecurringDetail() {
                   {MENY.map((m) => (
                     <option key={m.code} value={m.code}>
                       {m.code} {m.symbol} — {t(m.name)}
+                    </option>
+                  ))}
+                </select>
+              </PoleDokladu>
+              <PoleDokladu label={t("Jazyk dokladu")} htmlFor="jazyk-dokladu" className={bunka.polovica}>
+                <select
+                  id="jazyk-dokladu"
+                  value={jazykSablony}
+                  onChange={(e) => setRec({ ...rec, language: e.target.value })}
+                  title={t("Prekladajú sa popisky v PDF, nie názvy položiek a poznámky.")}
+                  className={VSTUP_DOKLADU}
+                >
+                  {JAZYKY_DOKLADU.map((j) => (
+                    <option key={j.kod} value={j.kod}>
+                      {j.nazov}
                     </option>
                   ))}
                 </select>

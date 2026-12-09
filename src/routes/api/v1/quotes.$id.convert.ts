@@ -32,12 +32,28 @@ export const Route = createFileRoute("/api/v1/quotes/$id/convert")({
           const today = dnesBratislava();
           const { nextInvoiceNumberDetailed } =
             await import("@/lib/faktero/invoice-numbering.server");
-          const { data: firma } = await ctx.supabase
-            .from("companies")
-            .select("country")
-            .eq("id", ctx.company_id)
-            .maybeSingle();
-          const { predvolenyJazykFirmy } = await import("@/lib/faktero/faktura-jazyk");
+          const [{ data: firma }, { data: odberatel }] = await Promise.all([
+            ctx.supabase
+              .from("companies")
+              .select("country, invoice_language")
+              .eq("id", ctx.company_id)
+              .maybeSingle(),
+            q.customer_id
+              ? ctx.supabase
+                  .from("customers")
+                  .select("invoice_language")
+                  .eq("id", q.customer_id)
+                  .eq("company_id", ctx.company_id)
+                  .maybeSingle()
+              : Promise.resolve({ data: null }),
+          ]);
+          // Jazyk faktúry = jazyk ponuky > odberateľ > firma > krajina firmy.
+          const { vyberJazykDokladu } = await import("@/lib/faktero/faktura-jazyk");
+          const jazykFaktury = vyberJazykDokladu({
+            rucne: (q as any).language,
+            odberatel: odberatel as any,
+            firma,
+          });
           const { hlavickaZPonuky, polozkyZPonuky } =
             await import("@/lib/faktero/ponuka-na-fakturu");
           const { doplnovacKurzov } = await import("@/lib/faktero/kurz-dokladu.server");
@@ -50,7 +66,7 @@ export const Route = createFileRoute("/api/v1/quotes/$id/convert")({
               { ...q, company_id: ctx.company_id },
               cislo,
               today,
-              predvolenyJazykFirmy(firma?.country),
+              jazykFaktury,
             );
             Object.assign(hlavicka, await doplnKurz("invoices", hlavicka));
             return ctx.supabase

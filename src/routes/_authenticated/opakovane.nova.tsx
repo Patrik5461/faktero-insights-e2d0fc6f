@@ -4,7 +4,9 @@ import { MriezkaDokladu, PoleDokladu, VSTUP_DOKLADU, bunka as bunkaDokladu } fro
 import { preloz } from "@/lib/i18n/jazyk";
 import { useT } from "@/lib/i18n/useT";
 import { dnesBratislava, posunDni } from "@/lib/faktero/datum-vystavenia";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { JAZYKY_DOKLADU, vyberJazykDokladu } from "@/lib/faktero/faktura-jazyk";
+import { useJazykFirmyDokladov } from "@/lib/faktero/jazyk-firmy-dokladov";
 import { supabase } from "@/integrations/supabase/client";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
@@ -56,7 +58,21 @@ function NewRecurring() {
     active: true,
     /* Číselný rad faktúr z tejto šablóny; prázdne = predvolený. */
     number_series_id: "",
+    /* Jazyk vystavených faktúr — predvolí sa z odberateľa, inak z firmy. */
+    language: "" as string,
   });
+  /*
+    Jazyk šablóny: ručná voľba > odberateľ > jazyk firmy (Vzhľad faktúry) >
+    krajina firmy. Ručne zvolený jazyk výber odberateľa neprepíše.
+  */
+  const jazykFirmy = useJazykFirmyDokladov();
+  const jazykPevnyRef = useRef(false);
+  useEffect(() => {
+    if (jazykPevnyRef.current) return;
+    const odb = customers.find((c) => c.id === form.customer_id) ?? null;
+    const novy = vyberJazykDokladu({ odberatel: odb, firma: jazykFirmy.firma });
+    setForm((f) => (f.language === novy ? f : { ...f, language: novy }));
+  }, [form.customer_id, customers, jazykFirmy.jazyk]);
   /* Sadzby DPH podľa krajiny registrácie firmy. */
   const rezim = useRezimDph();
   const krajina = rezim.krajina;
@@ -77,7 +93,7 @@ function NewRecurring() {
     if (!cid) return;
     supabase
       .from("customers")
-      .select("id, name, ico, dic, ic_dph, street, city, zip, country, email")
+      .select("id, name, ico, dic, ic_dph, street, city, zip, country, email, invoice_language")
       .eq("company_id", cid)
       .is("deleted_at", null)
       .eq("odberatel", true)
@@ -151,6 +167,8 @@ function NewRecurring() {
         currency: form.currency,
         due_days: form.due_days,
         payment_method: form.payment_method,
+        // Prázdny jazyk doplní spúšťač v databáze (odberateľ, inak firma).
+        language: form.language || null,
         number_series_id: form.number_series_id || null,
         intro_note: form.intro_note.trim(),
         notes: form.notes,
@@ -221,8 +239,26 @@ function NewRecurring() {
                   onZmena={(id) => setForm({ ...form, number_series_id: id })}
                   label={t("Číselný rad faktúr")}
                   bezNahladu
-                  className={bunkaDokladu.cela}
+                  className={bunkaDokladu.polovica}
                 />
+                <PoleDokladu label={t("Jazyk dokladu")} htmlFor="jazyk-dokladu" className={bunkaDokladu.polovica}>
+                  <select
+                    id="jazyk-dokladu"
+                    value={form.language}
+                    onChange={(e) => {
+                      jazykPevnyRef.current = true;
+                      setForm({ ...form, language: e.target.value });
+                    }}
+                    title={t("Prekladajú sa popisky v PDF, nie názvy položiek a poznámky.")}
+                    className={VSTUP_DOKLADU}
+                  >
+                    {JAZYKY_DOKLADU.map((j) => (
+                      <option key={j.kod} value={j.kod}>
+                        {j.nazov}
+                      </option>
+                    ))}
+                  </select>
+                </PoleDokladu>
                 <PoleDokladu label={t("Spôsob platby")} htmlFor="sposob-platby" className={bunkaDokladu.polovica}>
                   <select
                     id="sposob-platby"

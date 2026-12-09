@@ -232,9 +232,11 @@ function PonukaPage() {
         )}
       </div>
 
-      <p className="mt-10 text-center text-xs text-muted-foreground">
-        {t("Vystavené cez")} <span className="font-medium">{t("Faktero")}</span>
-      </p>
+      {!data.bezZnacky && (
+        <p className="mt-10 text-center text-xs text-muted-foreground">
+          {t("Vystavené cez")} <span className="font-medium">{t("Faktero")}</span>
+        </p>
+      )}
     </Stranka>
   );
 }

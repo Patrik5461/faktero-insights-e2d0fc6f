@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { datumNaDoklade } from "./faktura-jazyk";
+import { hlavickaPdfPonuky } from "./ponuka-jazyk";
 
 const input = z.object({ quoteId: z.string().uuid() });
 
@@ -38,24 +38,23 @@ export const generateQuotePdf = createServerFn({ method: "POST" })
     const logoMime = logo?.mime ?? null;
     const { generateInvoicePdfBytes } = await import("./pdf-generator.server");
     const { menoAutora } = await import("./invoice-pdf.server");
+    // Nadpis a hlavička v jazyku ponuky (ponuka > jazyk firmy > krajina firmy).
+    const hlavicka = hlavickaPdfPonuky(quote as any, company as any);
     const bytes = await generateInvoicePdfBytes({
       company,
-      invoice: quote,
+      invoice: { ...quote, language: hlavicka.jazyk },
       vystavil: await menoAutora((quote as any).created_by),
       items: items ?? [],
       logoBytes,
       logoMime,
       stampBytes: stamp?.bytes ?? null,
       stampMime: stamp?.mime ?? null,
-      documentLabel: "CENOVÁ PONUKA",
-      numberLabel: `č. ${quote.quote_number}`,
+      documentLabel: hlavicka.documentLabel,
+      numberLabel: hlavicka.numberLabel,
       hidePayment: true,
-      metaOverride: [
-        ["Dátum vystavenia", datumNaDoklade(quote.issue_date)],
-        ["Platnosť do", datumNaDoklade(quote.valid_until)],
-        ["Mena", quote.currency ?? "EUR"],
-        ["Stav", labelForStatus(quote.status)],
-      ],
+      // Platiaca firma nemá v pätičke „Vystavené cez Faktero“.
+      bezZnackyFaktero: await (await import("./platiaci.server")).jeFirmaPlatiaca(quote.company_id),
+      metaOverride: hlavicka.metaOverride,
     });
 
     const path = `${quote.company_id}/quotes/${quote.id}.pdf`;
@@ -97,22 +96,3 @@ export const getQuotePdfSignedUrl = createServerFn({ method: "POST" })
     if (sErr || !signed) throw new Error(sErr?.message ?? "Chyba podpisu URL");
     return { signedUrl: signed.signedUrl };
   });
-
-function labelForStatus(s: string) {
-  switch (s) {
-    case "draft":
-      return "Koncept";
-    case "sent":
-      return "Odoslaná";
-    case "accepted":
-      return "Akceptovaná";
-    case "rejected":
-      return "Zamietnutá";
-    case "expired":
-      return "Expirovaná";
-    case "converted":
-      return "Konvertovaná";
-    default:
-      return s;
-  }
-}

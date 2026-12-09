@@ -73,6 +73,8 @@ const InvoiceInput = z.object({
   /** Zľava na celý doklad: `percent` (0–100) alebo `amount` (suma bez DPH). */
   discount_type: z.enum(["percent", "amount"]).optional().nullable(),
   discount_value: z.number().min(0).max(10000000).optional(),
+  /** Jazyk dokladu; bez neho rozhodne odberateľ, inak firma (spúšťač v databáze). */
+  language: z.enum(["sk", "cs", "en", "de", "hu"]).optional().nullable(),
   items: z.array(Item).min(1).max(200),
 });
 

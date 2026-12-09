@@ -33,8 +33,11 @@ import {
   JAZYKY_DOKLADU,
   UVOD_FAKTURY,
   jazykDokladu,
+  jazykFirmyDokladov,
+  jeJazykDokladu,
   jeUvodFaktury,
   predvolenyJazykFirmy,
+  vyberJazykDokladu,
 } from "@/lib/faktero/faktura-jazyk";
 import { getPriceContext } from "@/lib/faktero/ceny.functions";
 import {
@@ -266,6 +269,8 @@ function NewInvoice() {
   const [stockByProduct, setStockByProduct] = useState<Record<string, StockMeta>>({});
   const [warehouseName, setWarehouseName] = useState<string>("");
   const [company, setCompany] = useState<any>(null);
+  /* Firma pre predvolený jazyk dokladu — kým sa nenačíta, rozhoduje krajina. */
+  const firmaJazyka = company ?? { country: krajina };
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiPrompt, setAiPrompt] = useState("");
@@ -305,8 +310,8 @@ function NewInvoice() {
     osobitna_uprava: "",
     /* DE: upozornenie na úschovu 2 roky (§ 14 Abs. 4 Nr. 9 UStG) — stavba/pozemok pre súkromnú osobu. */
     de_hinweis_aufbewahrung: false,
-    /* Jazyk PDF dokladu; predvolí sa z odberateľa. */
-    language: "sk",
+    /* Jazyk PDF dokladu; predvolí sa z odberateľa, inak z firmy (vyberJazykDokladu). */
+    language: predvolenyJazykFirmy(krajina) as string,
     advance_invoice_id: "" as string | "",
     opravuje_fakturu_id: "" as string | "",
     advance_amount: 0,
@@ -856,11 +861,10 @@ function NewInvoice() {
     if (jazykOdberatelaRef.current === form.customer_id) return;
     jazykOdberatelaRef.current = form.customer_id;
     if (jazykPevnyRef.current) return;
+    // Odberateľ > jazyk firmy (Vzhľad faktúry) > krajina firmy.
     setForm((f) => ({
       ...f,
-      language: odb.invoice_language
-        ? jazykDokladu(odb.invoice_language)
-        : predvolenyJazykFirmy(krajina),
+      language: vyberJazykDokladu({ odberatel: odb, firma: firmaJazyka }),
     }));
   }, [form.customer_id, customers]);
 
@@ -920,18 +924,22 @@ function NewInvoice() {
   };
 
   /*
-    Bez jazyka pri odberateľovi rozhoduje krajina firmy — nemecká fakturuje po
-    nemecky. Krajina sa načíta až po otvorení formulára; prepíše sa len jazyk,
-    ktorý ešte nikto nezmenil (rovná sa predchádzajúcemu predvolenému).
+    Bez jazyka pri odberateľovi rozhoduje jazyk firmy (Nastavenia → Vzhľad
+    faktúry), inak jej krajina — nemecká fakturuje po nemecky. Firma aj
+    krajina sa načítajú až po otvorení formulára; prepíše sa len jazyk, ktorý
+    ešte nikto nezmenil (rovná sa predchádzajúcemu predvolenému) a ktorý
+    neurčil odberateľ s vlastným jazykom.
   */
-  const predvolenyJazykRef = useRef<string>(predvolenyJazykFirmy(krajina));
+  const jazykFirmy = jazykFirmyDokladov(firmaJazyka);
+  const predvolenyJazykRef = useRef<string>(jazykFirmy);
   useEffect(() => {
-    const novy = predvolenyJazykFirmy(krajina);
+    const novy = jazykFirmy;
     const stary = predvolenyJazykRef.current;
     predvolenyJazykRef.current = novy;
-    if (novy !== stary && !jazykPevnyRef.current)
-      setForm((f) => (f.language === stary ? { ...f, language: novy } : f));
-  }, [krajina]);
+    if (novy === stary || jazykPevnyRef.current) return;
+    if (jeJazykDokladu(odberatelFormulara?.invoice_language)) return;
+    setForm((f) => (f.language === stary ? { ...f, language: novy } : f));
+  }, [jazykFirmy]);
 
   /*
     Dobropis a ťarchopis majú vlastný úvod („Dobropis k faktúre č. …“), ktorý
