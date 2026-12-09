@@ -279,7 +279,7 @@ function ManualReservationDialog({
           </span>
           <input
             type="number"
-            step="0.001"
+            step="any"
             min="0.001"
             value={qty}
             onChange={(e) => setQty(e.target.value)}

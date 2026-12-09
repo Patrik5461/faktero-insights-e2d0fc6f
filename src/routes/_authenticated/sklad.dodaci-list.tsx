@@ -923,7 +923,7 @@ function DeliveryNoteScanPage() {
                         <BunkaPolozky popis={t("Množstvo")} uzky={4} poradie={2} ako="label">
                           <input
                             type="number"
-                            step="0.001"
+                            step="any"
                             value={r.quantity}
                             onChange={(e) => updateRow(i, { quantity: Number(e.target.value) })}
                             className={`${POLE_POLOZKY} text-right tabular-nums`}

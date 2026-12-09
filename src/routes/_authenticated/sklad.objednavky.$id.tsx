@@ -417,7 +417,7 @@ function PurchaseOrderDetail() {
                       {it.zostava > 0 ? (
                         <input
                           type="number"
-                          step="0.001"
+                          step="any"
                           min="0"
                           max={it.zostava}
                           value={prijem[it.id] ?? 0}

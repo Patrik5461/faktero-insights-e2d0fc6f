@@ -437,7 +437,7 @@ function NewPurchaseOrder() {
                     </span>
                     <input
                       type="number"
-                      step="0.001"
+                      step="any"
                       min="0"
                       value={it.quantity}
                       onChange={(e) => uprav(i, { quantity: Number(e.target.value) })}

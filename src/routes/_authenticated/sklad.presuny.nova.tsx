@@ -395,7 +395,7 @@ function NewTransferPage() {
                       </span>
                       <input
                         type="number"
-                        step="0.01"
+                        step="any"
                         min="0"
                         placeholder={t("Množstvo")}
                         aria-label={t("Množstvo")}

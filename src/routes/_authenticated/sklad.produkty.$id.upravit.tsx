@@ -475,7 +475,7 @@ function EditStockProduct() {
               <Field label="Minimálna zásoba">
                 <input
                   type="number"
-                  step="0.01"
+                  step="any"
                   min="0"
                   value={form.min_stock}
                   onChange={(e) => set("min_stock", Number(e.target.value))}
@@ -488,7 +488,7 @@ function EditStockProduct() {
               <Field label="Optimálna zásoba">
                 <input
                   type="number"
-                  step="0.01"
+                  step="any"
                   min="0"
                   value={form.optimal_stock}
                   onChange={(e) => set("optimal_stock", Number(e.target.value))}
