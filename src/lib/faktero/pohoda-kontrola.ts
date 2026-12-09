@@ -933,6 +933,9 @@ function bezPodkoduKv(
   // Ručné „nezahŕňať“ na faktúre vypne KV aj na položkách.
   if (kvSekcia(invoice?.kv_clenenie) === "X") return false;
   const zFaktury = pismenoPreneseniaKv(druh, pdp);
+  // Ručný podkód na faktúre (A2SP…) prejde aj na položky bez vlastného KV.
+  const podkodFaktury = kod(invoice?.kv_clenenie).toUpperCase();
+  if (podkodFaktury.startsWith(sekcia) && podkodFaktury.length > sekcia.length) return false;
   return pdp.some((it) => vseobecny(it?.kv_clenenie) && !(pismenoPreneseniaKv(druh, [it]) ?? zFaktury));
 }
 

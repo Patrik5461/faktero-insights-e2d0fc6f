@@ -137,7 +137,10 @@ export function kvPolozkyPrePohodu(o: {
   if (o.cz) return "";
   const vlastne = String(o.vlastne ?? "").trim();
   if (vlastne) return vlastne.toUpperCase() === "X" ? "" : vlastne;
-  if (String(o.rucneDokladu ?? "").trim().toUpperCase() === "X") return "";
+  const rucne = String(o.rucneDokladu ?? "").trim().toUpperCase();
+  if (rucne === "X") return "";
+  // Ručný podkód dokladu (napr. A2SP) platí aj pre položky v prenesení bez vlastného KV (Jarmila 9. 12.).
+  if (o.pdp && rucne.startsWith(o.pdp) && rucne.length > o.pdp.length) return rucne;
   if (o.pdp) return o.pdp;
   if (clenenieBezKv(o.clenenie)) return "";
   const zdedene = String(o.zdedene ?? "").trim();
