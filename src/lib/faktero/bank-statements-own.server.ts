@@ -15,6 +15,7 @@
  * nemáme, výpis nezostavíme, lebo by tiché diery vyzerali ako fakt.
  */
 
+import { textPohybuPrePohodu } from "./pohoda-text-banky";
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { vsetkyRiadky } from "./strankovanie";
 import fontkit from "@pdf-lib/fontkit";
@@ -231,7 +232,19 @@ function entry(t: OwnStatementTx, ccy: string): string {
     tag("AcctSvcrRef", t.transaction_reference, 35) +
     `<EndToEndId>${vs ? `/VS${vs}/SS/KS` : "NOTPROVIDED"}</EndToEndId>` +
     "</Refs>";
-  const text = cistyText(t.description, iban);
+  /*
+    Text pohybu, ktorý POHODA pri importe výpisu dá do stĺpca Text. Z notifikácií
+    VÚB chodí len „IBAN SK…“ — v POHODE potom stálo holé „IBAN“ (Jarmila,
+    BÝVAJLEPŠIE, 10. 12. 2026). Rovnako ako pri XML pre POHODU: protistrana,
+    účel bez bankových šablón, inak protiúčet a VS.
+  */
+  const text = textPohybuPrePohodu({
+    smer: credit ? "prijem" : "vydaj",
+    popis: cistyText(t.description, iban),
+    protistrana: t.counterparty,
+    protiucet: iban,
+    vs: t.variable_symbol,
+  });
   const rmt = text ? `<RmtInf>${tag("Ustrd", text, 140)}</RmtInf>` : "";
   // V schéme stojí `Purp` medzi stranami platby a textom — na poradí záleží.
   const purp = t.purpose?.cd
@@ -655,7 +668,7 @@ export async function zostavVypisUctu(
     supabaseAdmin
       .from("bank_transactions")
       .select(
-        "booking_date, amount, currency, variable_symbol, counterparty, counterparty_iban, description, transaction_reference",
+        "id, booking_date, amount, currency, variable_symbol, counterparty, counterparty_iban, description, transaction_reference, matched_invoice_id, matched_purchase_invoice_id",
       )
       .eq("bank_account_id", accountId)
       .gte("booking_date", start)
@@ -675,16 +688,33 @@ export async function zostavVypisUctu(
       .range(zac, kon),
   );
 
-  const transactions: OwnStatementTx[] = (txs ?? []).map((t: any) => ({
+  /*
+    Meno partnera, keď ho banka neposlala: spárovaná faktúra, inak podľa IBAN
+    v adresári a v prijatých faktúrach (to isté ako XML pre POHODU).
+  */
+  let doklady = new Map<string, { typ: string; cislo: string | null; partner: string | null }>();
+  try {
+    const { dokladyPohybov } = await import("./banka-pohoda.server");
+    doklady = (await dokladyPohybov(supabaseAdmin as never, (txs ?? []) as never, account.company_id)) as never;
+  } catch {
+    /* bez mien ostane text z banky */
+  }
+  const transactions: OwnStatementTx[] = (txs ?? []).map((t: any) => {
+    const d = doklady.get(String(t.id));
+    const popis = String(t.description ?? "").trim();
+    const bezTextu = !popis || /^IBAN\s+[A-Z]{2}\d{2}[0-9A-Z ]+$/i.test(popis);
+    return {
     booking_date: t.booking_date,
     amount: Number(t.amount),
     currency: t.currency,
     variable_symbol: t.variable_symbol,
-    counterparty: t.counterparty,
-    description: t.description,
+    counterparty: t.counterparty || d?.partner || null,
+    description:
+      bezTextu && d?.cislo ? `Úhrada ${d.typ} č. ${d.cislo}${popis ? ` · ${popis}` : ""}` : t.description,
     transaction_reference: t.transaction_reference,
     counterparty_iban: t.counterparty_iban,
-  }));
+    };
+  });
   // Výpis je účtovný doklad, takže sa počíta zo zaúčtovaného zostatku;
   // disponibilný v sebe nesie blokácie, ktoré na výpise nie sú.
   const sums = computeBalances(
