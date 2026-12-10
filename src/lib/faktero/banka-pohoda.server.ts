@@ -35,8 +35,20 @@ export const STLPCE_POHYBU =
  * Faktúry spárované s pohybmi (vydané FV, prijaté FP) — pohyb bez partnera,
  * VS či textu si ich vezme z faktúry (`pohybZTransakcie`). Kľúč je id pohybu.
  */
-export async function dokladyPohybov(supabase: Klient, txs: TransakciaBanky[]): Promise<Map<string, DokladPohybu>> {
+export async function dokladyPohybov(
+  supabase: Klient,
+  txs: TransakciaBanky[],
+  /** S firmou sa pre pohyb bez mena dohľadá partner podľa IBAN (adresár, prijaté faktúry). */
+  companyId?: string | null,
+): Promise<Map<string, DokladPohybu>> {
   const out = new Map<string, DokladPohybu>();
+  if (companyId) {
+    try {
+      await partneriPodlaIban(supabase, companyId, txs, out);
+    } catch {
+      /* bez mena partnera ostane text z banky — export sa kvôli tomu nezastaví */
+    }
+  }
   const idsFv = [...new Set(txs.map((t) => t.matched_invoice_id).filter(Boolean).map(String))];
   const idsFp = [...new Set(txs.map((t) => t.matched_purchase_invoice_id).filter(Boolean).map(String))];
   if (!idsFv.length && !idsFp.length) return out;
@@ -58,6 +70,56 @@ export async function dokladyPohybov(supabase: Klient, txs: TransakciaBanky[]): 
       out.set(String(t.id), { typ: "FP", cislo: pr.invoice_number ?? null, vs: pr.variable_symbol ?? null, partner: pr.supplier_name ?? null });
   }
   return out;
+}
+
+/** IBAN protistrany pohybu — z poľa, inak z textu („… IBAN SK…“ z bankových notifikácií). */
+export function ibanPohybu(t: TransakciaBanky): string | null {
+  const z = String(t.counterparty_iban ?? "").replace(/\s+/g, "").toUpperCase();
+  if (z) return z;
+  const m = /IBAN\s*:?\s*([A-Z]{2}\d{2}[0-9A-Z ]{10,36})/i.exec(String(t.description ?? ""));
+  return m ? m[1].replace(/\s+/g, "").toUpperCase() : null;
+}
+
+/*
+  Pohyby z notifikácií VÚB nesú len účet partnera — bez mena a bez popisu.
+  V POHODE potom v texte stálo „IBAN“ a nebolo vidieť, komu platba išla
+  (Jarmila, BÝVAJLEPŠIE, 10. 12. 2026). Meno sa dohľadá podľa IBAN
+  v adresári firmy a v prijatých faktúrach; spárovaná faktúra ho prepíše.
+*/
+async function partneriPodlaIban(
+  supabase: Klient,
+  companyId: string,
+  txs: TransakciaBanky[],
+  out: Map<string, DokladPohybu>,
+): Promise<void> {
+  const bezMena = txs.filter((t) => !String(t.counterparty ?? "").trim() && ibanPohybu(t));
+  if (!bezMena.length) return;
+  const ibany = [...new Set(bezMena.map((t) => ibanPohybu(t)!))];
+  const [adr, prij] = await Promise.all([
+    supabase.from("customers").select("name, iban").eq("company_id", companyId).not("iban", "is", null).limit(5000),
+    supabase
+      .from("purchase_invoices")
+      .select("supplier_name, supplier_iban, created_at")
+      .eq("company_id", companyId)
+      .not("supplier_iban", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(5000),
+  ]);
+  const mena = new Map<string, string>();
+  const norm = (v: unknown) => String(v ?? "").replace(/\s+/g, "").toUpperCase();
+  for (const r of ((prij?.data ?? []) as any[])) {
+    const i = norm(r.supplier_iban);
+    if (i && ibany.includes(i) && !mena.has(i) && String(r.supplier_name ?? "").trim()) mena.set(i, String(r.supplier_name).trim());
+  }
+  // Adresár má prednosť — je to meno, ktoré si firma sama uložila.
+  for (const r of ((adr?.data ?? []) as any[])) {
+    const i = norm(r.iban);
+    if (i && ibany.includes(i) && String(r.name ?? "").trim()) mena.set(i, String(r.name).trim());
+  }
+  for (const t of bezMena) {
+    const meno = mena.get(ibanPohybu(t)!);
+    if (meno) out.set(String(t.id), { typ: Number(t.amount) < 0 ? "FP" : "FV", cislo: null, vs: null, partner: meno });
+  }
 }
 
 /** Aktívne pravidlá automatického účtovania pre banku. */
@@ -222,7 +284,7 @@ export async function polozkySkupinBanky(
       s.mesiac,
       mesiac.map((t) => t.exported_at),
     );
-    const doklady = await dokladyPohybov(supabase, s.transakcie);
+    const doklady = await dokladyPohybov(supabase, s.transakcie, company?.id);
     const { pohyby, menaUctu } = await pohybyPrePohodu(company, s.ucet, s.transakcie, pravidla, poradie, doklady);
     out += polozkyBankovehoVypisu({
       company: company as never,

@@ -133,7 +133,7 @@ export const vypisPreXmlImportPohodyFn = createServerFn({ method: "POST" })
       banka,
       periodEnd: vypis.period_end,
       // Spárované faktúry doplnia partnera, VS a text pohybu, ktorý ich nemá.
-      doklady: await dokladyPohybov(supabaseAdmin, txs),
+      doklady: await dokladyPohybov(supabaseAdmin, txs, data.company_id),
     });
 
     /*

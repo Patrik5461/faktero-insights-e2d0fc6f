@@ -1,5 +1,6 @@
 // Server-only helpers for accounting exports.
 // Format strategies are pluggable so we can add Omega/Money/Alfa Plus later.
+import { textPohybuPrePohodu } from "./pohoda-text-banky";
 import { dokladBezDphNeplatitela } from "./neplatitel-export";
 import { bezZakazanychXml } from "@/lib/bezpecny-text";
 import { intNoteSEfakturou } from "./efaktura-odoslana";
@@ -1920,7 +1921,7 @@ export function polozkyBankovehoVypisu(opts: {
             „přednastavená hodnota je inland“).
           */
           `\n        <bnk:classificationVAT><typ:classificationVATType>nonSubsume</typ:classificationVATType></bnk:classificationVAT>`
-        }${el("bnk:text", popis || (druh === "receipt" ? "Príjem na účet" : "Platba z účtu"), "        ")}${
+        }${el("bnk:text", textPohybuPrePohodu({ ...p, popis }), "        ")}${
           p.protistrana
             ? `
         <bnk:partnerIdentity>

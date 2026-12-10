@@ -95,7 +95,7 @@
         <bnk:datePayment>2026-10-03</bnk:datePayment>
         <bnk:accounting><typ:ids>1Bank</typ:ids></bnk:accounting>
         <bnk:classificationVAT><typ:classificationVATType>nonSubsume</typ:classificationVATType></bnk:classificationVAT>
-        <bnk:text>Úhrada faktúry /VS20260001/SS77/KS0308</bnk:text>
+        <bnk:text>Odberateľ s.r.o. – Úhrada faktúry /VS20260001/SS77/KS0308</bnk:text>
         <bnk:partnerIdentity>
           <typ:address>
             <typ:company>Odberateľ s.r.o.</typ:company>
@@ -129,7 +129,7 @@
         <bnk:datePayment>2026-10-07</bnk:datePayment>
         <bnk:accounting><typ:ids>5Tel</typ:ids></bnk:accounting>
         <bnk:classificationVAT><typ:classificationVATType>nonSubsume</typ:classificationVATType></bnk:classificationVAT>
-        <bnk:text>Faktúra za telefón</bnk:text>
+        <bnk:text>Orange Slovensko – Faktúra za telefón</bnk:text>
         <bnk:partnerIdentity>
           <typ:address>
             <typ:company>Orange Slovensko</typ:company>

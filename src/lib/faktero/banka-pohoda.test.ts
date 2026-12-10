@@ -594,9 +594,9 @@ describe("pohyb spárovaný s faktúrou", () => {
       purchase_invoices: [{ id: "pi-1", invoice_number: "260101873", variable_symbol: null, supplier_name: "AUTOGLAS, s.r.o." }],
     });
     const r = await bankaPreDavku(d as any, { company: firma, od: "2026-11-01", dnes: new Date("2026-11-20T08:00:00Z") });
-    expect(r.entries).toContain("<bnk:text>Úhrada FV č. 20260077</bnk:text>");
+    expect(r.entries).toContain("<bnk:text>Odberateľ s.r.o. – Úhrada FV č. 20260077</bnk:text>");
     expect(r.entries).toContain("<bnk:symVar>20260077</bnk:symVar>");
-    expect(r.entries).toContain("<bnk:text>Úhrada FP č. 260101873</bnk:text>");
+    expect(r.entries).toContain("<bnk:text>AUTOGLAS, s.r.o. – Úhrada FP č. 260101873</bnk:text>");
     expect(r.entries).toContain("<typ:company>AUTOGLAS, s.r.o.</typ:company>");
     expect(r.entries).toContain("<bnk:symVar>260101873</bnk:symVar>");
   });

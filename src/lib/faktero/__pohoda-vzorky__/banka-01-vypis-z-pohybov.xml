@@ -17,7 +17,7 @@
         <bnk:datePayment>2026-10-12</bnk:datePayment>
         <bnk:accounting><typ:ids>1Bv</typ:ids></bnk:accounting>
         <bnk:classificationVAT><typ:classificationVATType>nonSubsume</typ:classificationVATType></bnk:classificationVAT>
-        <bnk:text>Úhrada FA2026001</bnk:text>
+        <bnk:text>Odberateľ a.s. – Úhrada FA2026001</bnk:text>
         <bnk:partnerIdentity>
           <typ:address>
             <typ:company>Odberateľ a.s.</typ:company>
