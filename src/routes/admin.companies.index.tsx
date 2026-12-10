@@ -52,13 +52,24 @@ function AdminCompaniesPage() {
   const doReactivate = useServerFn(reactivateCompany);
   const doExport = useServerFn(exportAdminCompanies);
   const [exportuje, setExportuje] = useState<"xml" | "pdf" | null>(null);
+  /** Označené firmy na export — platí naprieč stranami aj hľadaním. */
+  const [vybrane, setVybrane] = useState<Set<string>>(() => new Set());
+  const prepniVyber = (id: string, zapnut: boolean) =>
+    setVybrane((p) => {
+      const n = new Set(p);
+      if (zapnut) n.add(id);
+      else n.delete(id);
+      return n;
+    });
 
   /** Stiahne názvy firiem (aktuálne hľadanie a filter, všetky strany) ako XML alebo PDF. */
   async function exportuj(format: "xml" | "pdf") {
     if (exportuje) return;
     setExportuje(format);
     try {
-      const r = await doExport({ data: { q, suspended, format } });
+      const r = await doExport({
+        data: { q, suspended, format, ids: vybrane.size ? [...vybrane] : undefined },
+      });
       const bajty = Uint8Array.from(atob(r.base64), (c) => c.charCodeAt(0));
       const url = URL.createObjectURL(new Blob([bajty], { type: r.mime }));
       const a = document.createElement("a");
@@ -142,6 +153,17 @@ function AdminCompaniesPage() {
     }
   }
 
+  const vsetkyNaStrane = rows.length > 0 && rows.every((r) => vybrane.has(r.id));
+  const prepniStranu = (zapnut: boolean) =>
+    setVybrane((p) => {
+      const n = new Set(p);
+      for (const r of rows) {
+        if (zapnut) n.add(r.id);
+        else n.delete(r.id);
+      }
+      return n;
+    });
+
   const filterChips = useMemo(
     () => [
       { value: "all" as const, label: "Všetky" },
@@ -164,11 +186,17 @@ function AdminCompaniesPage() {
                 type="button"
                 onClick={() => void exportuj(f)}
                 disabled={!!exportuje}
-                title={`Stiahnuť názvy firiem (podľa hľadania a filtra) ako ${f.toUpperCase()}`}
+                title={
+                  vybrane.size
+                    ? `Stiahnuť ${vybrane.size} označených firiem ako ${f.toUpperCase()}`
+                    : `Stiahnuť názvy firiem (podľa hľadania a filtra) ako ${f.toUpperCase()}`
+                }
                 className="inline-flex h-9 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted/50 disabled:opacity-50"
               >
                 <Download className="h-4 w-4" />
-                {exportuje === f ? "Pripravujem…" : `Export ${f.toUpperCase()}`}
+                {exportuje === f
+                  ? "Pripravujem…"
+                  : `Export ${f.toUpperCase()}${vybrane.size ? ` (${vybrane.size})` : ""}`}
               </button>
             ))}
           </div>
@@ -208,6 +236,22 @@ function AdminCompaniesPage() {
           </div>
         )}
 
+        {vybrane.size > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
+            <span className="font-medium">
+              Označené: {vybrane.size} {vybrane.size === 1 ? "firma" : vybrane.size < 5 ? "firmy" : "firiem"}
+            </span>
+            <span className="text-muted-foreground">Export stiahne len označené.</span>
+            <button
+              type="button"
+              onClick={() => setVybrane(new Set())}
+              className="ml-auto rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-primary/10"
+            >
+              Zrušiť označenie
+            </button>
+          </div>
+        )}
+
         <ResponsiveTable
           items={rows}
           loading={loading}
@@ -217,6 +261,15 @@ function AdminCompaniesPage() {
               <table className="w-full text-sm">
                 <thead className="bg-muted/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
                   <tr>
+                    <th className="w-8 px-3 py-2">
+                      <input
+                        type="checkbox"
+                        aria-label="Označiť všetky firmy na tejto strane"
+                        checked={vsetkyNaStrane}
+                        onChange={(e) => prepniStranu(e.target.checked)}
+                        className="h-4 w-4 cursor-pointer accent-primary"
+                      />
+                    </th>
                     <th className="px-3 py-2">Názov</th>
                     <th className="px-3 py-2">IČO</th>
                     <th className="px-3 py-2">Vlastník</th>
@@ -233,19 +286,28 @@ function AdminCompaniesPage() {
                 <tbody>
                   {loading && rows.length === 0 ? (
                     <tr>
-                      <td className="px-3 py-6 text-center text-muted-foreground" colSpan={9}>
+                      <td className="px-3 py-6 text-center text-muted-foreground" colSpan={10}>
                         Načítavam…
                       </td>
                     </tr>
                   ) : rows.length === 0 ? (
                     <tr>
-                      <td className="px-3 py-6 text-center text-muted-foreground" colSpan={9}>
+                      <td className="px-3 py-6 text-center text-muted-foreground" colSpan={10}>
                         Žiadne firmy.
                       </td>
                     </tr>
                   ) : (
                     rows.map((r) => (
                       <KlikatelnyRiadok key={r.id} ciel={{ to: "/admin/companies/$id", params: { id: r.id } }} className="border-t border-border">
+                        <td className="w-8 px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            aria-label={`Označiť ${r.name}`}
+                            checked={vybrane.has(r.id)}
+                            onChange={(e) => prepniVyber(r.id, e.target.checked)}
+                            className="h-4 w-4 cursor-pointer accent-primary"
+                          />
+                        </td>
                         <td className="px-3 py-2 font-medium">
                           <Link
                             to="/admin/companies/$id"
@@ -305,6 +367,9 @@ function AdminCompaniesPage() {
           mobileCard={(r) => (
             <MobileListCard
               ciel={{ to: "/admin/companies/$id", params: { id: r.id } }}
+              vybrane={vybrane.has(r.id)}
+              onVyber={(z) => prepniVyber(r.id, z)}
+              vyberPopis={`Označiť ${r.name}`}
               title={r.name}
               subtitle={`IČO ${r.ico ?? "—"} · ${r.owner_email ?? "bez vlastníka"}`}
               status={<StatusBadge row={r} />}

@@ -247,6 +247,8 @@ export const exportAdminCompanies = createServerFn({ method: "POST" })
         q: z.string().max(120).optional().default(""),
         suspended: z.enum(["all", "active", "suspended"]).default("all"),
         format: z.enum(["xml", "pdf"]),
+        /** Označené firmy — keď sú, exportujú sa len ony (hľadanie a filter sa ignorujú). */
+        ids: z.array(z.string().uuid()).max(5000).optional(),
       })
       .parse(input),
   )
@@ -254,7 +256,19 @@ export const exportAdminCompanies = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await getAdmin(context);
     const { vsetkoAkoData } = await import("./strankovanie");
     const term = data.q.trim().replace(/[%_,]/g, "");
-    const r = await vsetkoAkoData((zac: number, kon: number) => {
+    let r: any;
+    if (data.ids?.length) {
+      const riadky: any[] = [];
+      for (let i = 0; i < data.ids.length; i += 200) {
+        const { data: d, error } = await supabaseAdmin
+          .from("companies")
+          .select("name, ico, dic, country")
+          .in("id", data.ids.slice(i, i + 200));
+        if (error) throw error;
+        riadky.push(...(d ?? []));
+      }
+      r = { data: riadky, error: null };
+    } else r = await vsetkoAkoData((zac: number, kon: number) => {
       let q = supabaseAdmin
         .from("companies")
         .select("name, ico, dic, country")
