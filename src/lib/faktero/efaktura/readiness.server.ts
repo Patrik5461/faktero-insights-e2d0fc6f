@@ -210,6 +210,20 @@ export function computeReadiness(args: {
     },
   ];
 
+  /*
+    Firma bez jedinej faktúry nemá z čoho vygenerovať testovacie XML ani
+    „aspoň jednu faktúru“ — tieto body sa splnia až pri prvej faktúre, preto
+    sa do skóre ani do nedostatkov nerátajú (Patrik 10. 12. 2026).
+  */
+  if (stats.invoiceCount === 0) {
+    for (const c of checks) {
+      if (!c.ok && (c.key === "xml.test_generated" || c.key === "process.has_invoices")) {
+        c.priPrvejFakture = true;
+        c.hint = "Splní sa pri prvej faktúre.";
+      }
+    }
+  }
+
   const groups: ReadinessReport["groups"] = {
     company: { score: 0, max: 0 },
     vat: { score: 0, max: 0 },
@@ -220,6 +234,7 @@ export function computeReadiness(args: {
   let totalScore = 0;
   let totalMax = 0;
   for (const c of checks) {
+    if (c.priPrvejFakture) continue;
     groups[c.group].max += c.weight;
     totalMax += c.weight;
     if (c.ok) {
@@ -235,7 +250,8 @@ export function computeReadiness(args: {
     checkedAt: new Date().toISOString(),
     groups,
     checks,
-    missing: checks.filter((c) => !c.ok),
-    blockers: checks.filter((c) => !c.ok && c.severity === "blocker"),
+    missing: checks.filter((c) => !c.ok && !c.priPrvejFakture),
+    blockers: checks.filter((c) => !c.ok && !c.priPrvejFakture && c.severity === "blocker"),
+    priPrvejFakture: checks.filter((c) => c.priPrvejFakture),
   };
 }

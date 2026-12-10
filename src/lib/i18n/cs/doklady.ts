@@ -1071,4 +1071,6 @@ export default {
     "— potvrzení, které Google pošle na tuto adresu, zachytíme a ukážeme vám ho zde jako žlutý pruh. Postup je v",
   "— stará prestane prijímať.": "— stará přestane přijímat.",
   "— vyberte —": "— vyberte —",
+  "Pri prvej faktúre sa ešte overí:": "Při první faktuře se ještě ověří:",
+  "Splní sa pri prvej faktúre.": "Splní se při první faktuře.",
 } satisfies Record<string, string>;

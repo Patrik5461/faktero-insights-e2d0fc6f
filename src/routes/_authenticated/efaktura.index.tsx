@@ -457,6 +457,12 @@ function EFakturaPage() {
                 </ul>
               </div>
             )}
+            {(readinessQuery.data.priPrvejFakture?.length ?? 0) > 0 && (
+              <p className="mt-3 text-sm text-muted-foreground">
+                {t("Pri prvej faktúre sa ešte overí:")}{" "}
+                {readinessQuery.data.priPrvejFakture!.map((m) => t(m.label)).join(", ")}.
+              </p>
+            )}
           </div>
         )}
         {readinessQuery.isError && (

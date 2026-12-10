@@ -22,6 +22,11 @@ export type ReadinessCheck = {
   weight: number; // 0–100 contribution when ok
   hint?: string;
   fixUrl?: string;
+  /**
+   * Dá sa splniť až pri prvej faktúre (firma ešte žiadnu nevystavila) — do
+   * skóre ani do nedostatkov sa nepočíta (Patrik 10. 12. 2026).
+   */
+  priPrvejFakture?: boolean;
 };
 
 export type ReadinessReport = {
@@ -32,6 +37,8 @@ export type ReadinessReport = {
   checks: ReadinessCheck[];
   missing: ReadinessCheck[];
   blockers: ReadinessCheck[];
+  /** Body, ktoré sa splnia pri prvej faktúre — len na zobrazenie, bez vplyvu na skóre. */
+  priPrvejFakture?: ReadinessCheck[];
 };
 
 /** EN 16931 normalized invoice DTO — single source of truth for the XML layer. */

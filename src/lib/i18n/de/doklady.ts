@@ -1093,4 +1093,6 @@ export default {
     "— die Bestätigung, die Google an diese Adresse sendet, fangen wir ab und zeigen sie Ihnen hier als gelben Balken. Die Anleitung finden Sie im",
   "— stará prestane prijímať.": "— die alte empfängt dann nichts mehr.",
   "— vyberte —": "— auswählen —",
+  "Pri prvej faktúre sa ešte overí:": "Bei der ersten Rechnung wird noch geprüft:",
+  "Splní sa pri prvej faktúre.": "Wird mit der ersten Rechnung erfüllt.",
 } satisfies Record<string, string>;
