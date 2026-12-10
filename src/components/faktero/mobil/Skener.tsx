@@ -217,6 +217,26 @@ export function Skener({
     setViacstranovy((v) => !v);
   }
 
+  /*
+    Strany sa dajú pridávať aj bez prepínača (cez „Pridať stranu"), takže pás
+    s počtom strán a „Hotovo" je vidieť, kým je aspoň jedna odfotená.
+  */
+  const viacStranAktivne = viacstranovy || sn.strany.length > 0;
+
+  /** Krížik v páse strán — zahodí odfotené strany (po potvrdení) a vypne režim. */
+  async function zrusViacstranovy() {
+    if (sn.strany.length) {
+      const ano = await potvrd(t("kamera.zahoditStrany", { pocet: sn.strany.length }), {
+        potvrdit: t("kamera.zahodit"),
+        zrusit: t("spolocne.zrusit"),
+        nebezpecne: true,
+      });
+      if (!ano) return;
+    }
+    sn.vynuluj();
+    setViacstranovy(false);
+  }
+
   function odovzdaj(strany: string[]) {
     sn.vynuluj();
     setViacstranovy(false);
@@ -271,7 +291,7 @@ export function Skener({
             ) : (
               <span className="w-11 shrink-0" />
             )}
-            {!(viacstranovy && fotimTu) && !chyba ? (
+            {!(viacStranAktivne && fotimTu) && !chyba ? (
               <p className="min-w-0 truncate rounded-full bg-black/50 px-3.5 py-2 text-center text-[13px] font-semibold text-white backdrop-blur">
                 {auto && fotimTu && ustalene >= 2 ? t("sken.drzte") : t("sken.qrSam")}
               </p>
@@ -294,7 +314,7 @@ export function Skener({
             )}
           </div>
           {/* Viacstranový doklad: koľko strán je odfotených a ako skončiť. */}
-          {viacstranovy && fotimTu && (
+          {viacStranAktivne && fotimTu && (
             <div
               data-viacstranovy
               className="mx-auto mt-1 flex w-fit max-w-[calc(100%-2rem)] items-center gap-1 rounded-full bg-black/65 py-1 pl-3 pr-1 text-[13px] text-white backdrop-blur"
@@ -317,7 +337,7 @@ export function Skener({
                 </button>
               )}
               <button
-                onClick={() => void prepniViacstranovy()}
+                onClick={() => void zrusViacstranovy()}
                 aria-label={t("kamera.zrusit")}
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/85"
               >
@@ -601,7 +621,12 @@ export function Skener({
           snimka={sn.snimka}
           strana={sn.strany.length + 1}
           odfotenych={sn.strany.length}
-          viacStran={viacstranovy}
+          /*
+            „Pridať stranu" vždy, nie len pri zapnutom prepínači Viacstranový
+            (Patrik 10. 12. 2026): kto prepínač nezapol, ukladal každú stranu
+            ako samostatný doklad. Strany sa pri uložení spoja do jedného PDF.
+          */
+          viacStran
           onZnova={sn.zahodSnimku}
           onPridatStranu={sn.pridaj}
           onUlozit={(s) => odovzdaj([...sn.strany, s])}
