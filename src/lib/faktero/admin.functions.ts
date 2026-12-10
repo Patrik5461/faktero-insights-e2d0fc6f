@@ -235,6 +235,62 @@ export const listAdminCompanies = createServerFn({ method: "POST" })
     };
   });
 
+/**
+ * Export zoznamu firiem (Admin → Firmy) do XML alebo PDF — ten istý výber
+ * ako zoznam (hľadanie, filter), ale všetky strany naraz.
+ */
+export const exportAdminCompanies = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input) =>
+    z
+      .object({
+        q: z.string().max(120).optional().default(""),
+        suspended: z.enum(["all", "active", "suspended"]).default("all"),
+        format: z.enum(["xml", "pdf"]),
+      })
+      .parse(input),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabaseAdmin } = await getAdmin(context);
+    const { vsetkoAkoData } = await import("./strankovanie");
+    const term = data.q.trim().replace(/[%_,]/g, "");
+    const r = await vsetkoAkoData((zac: number, kon: number) => {
+      let q = supabaseAdmin
+        .from("companies")
+        .select("name, ico, dic, country")
+        .is("testovacia_pre", null)
+        .order("name", { ascending: true })
+        .range(zac, kon);
+      if (term) q = q.or(`name.ilike.%${term}%,ico.ilike.%${term}%,dic.ilike.%${term}%`);
+      if (data.suspended === "active") q = q.is("suspended_at", null);
+      if (data.suspended === "suspended") q = q.not("suspended_at", "is", null);
+      return q;
+    });
+    if ((r as any).error) throw (r as any).error;
+    const firmy = (((r as any).data ?? []) as any[]).sort((a, b) =>
+      String(a.name ?? "").localeCompare(String(b.name ?? ""), "sk"),
+    );
+    const { firmyDoXml, firmyDoPdf } = await import("./admin-export-firiem.server");
+    const teraz = new Date();
+    const vytvorene = teraz.toLocaleString("sk-SK", { timeZone: "Europe/Bratislava" });
+    const den = teraz.toISOString().slice(0, 10);
+    if (data.format === "xml") {
+      return {
+        nazov: `firmy-${den}.xml`,
+        mime: "application/xml",
+        base64: Buffer.from(firmyDoXml(firmy, vytvorene), "utf8").toString("base64"),
+        pocet: firmy.length,
+      };
+    }
+    const pdf = await firmyDoPdf(firmy, vytvorene);
+    return {
+      nazov: `firmy-${den}.pdf`,
+      mime: "application/pdf",
+      base64: Buffer.from(pdf).toString("base64"),
+      pocet: firmy.length,
+    };
+  });
+
 export const getAdminCompany = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))

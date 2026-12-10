@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Search, Eye, PauseCircle, PlayCircle } from "lucide-react";
+import { Search, Eye, PauseCircle, PlayCircle, Download } from "lucide-react";
 import { ListPagination, useStoredPageSize } from "@/components/faktero/ListControls";
 import { AdminPageHeader, AdminPageBody } from "@/components/faktero/AdminShell";
 import { ResponsiveTable, MobileListCard } from "@/components/faktero/ResponsiveTable";
@@ -10,6 +10,7 @@ import { KlikatelnyRiadok } from "@/components/faktero/KlikatelnyRiadok";
 import { ResponsiveDialog } from "@/components/faktero/ResponsiveDialog";
 import {
   listAdminCompanies,
+  exportAdminCompanies,
   suspendCompany,
   reactivateCompany,
 } from "@/lib/faktero/admin.functions";
@@ -49,6 +50,31 @@ function AdminCompaniesPage() {
   const fetchList = useServerFn(listAdminCompanies);
   const doSuspend = useServerFn(suspendCompany);
   const doReactivate = useServerFn(reactivateCompany);
+  const doExport = useServerFn(exportAdminCompanies);
+  const [exportuje, setExportuje] = useState<"xml" | "pdf" | null>(null);
+
+  /** Stiahne názvy firiem (aktuálne hľadanie a filter, všetky strany) ako XML alebo PDF. */
+  async function exportuj(format: "xml" | "pdf") {
+    if (exportuje) return;
+    setExportuje(format);
+    try {
+      const r = await doExport({ data: { q, suspended, format } });
+      const bajty = Uint8Array.from(atob(r.base64), (c) => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bajty], { type: r.mime }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = r.nazov;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      toast.success(`Stiahnuté: ${r.pocet} firiem (${format.toUpperCase()})`);
+    } catch (e) {
+      toast.error((e as Error).message || "Export sa nepodaril");
+    } finally {
+      setExportuje(null);
+    }
+  }
 
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
@@ -127,7 +153,27 @@ function AdminCompaniesPage() {
 
   return (
     <>
-      <AdminPageHeader title="Firmy" description="Všetky účty registrované v Faktero." />
+      <AdminPageHeader
+        title="Firmy"
+        description="Všetky účty registrované v Faktero."
+        action={
+          <div className="flex gap-2">
+            {(["xml", "pdf"] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => void exportuj(f)}
+                disabled={!!exportuje}
+                title={`Stiahnuť názvy firiem (podľa hľadania a filtra) ako ${f.toUpperCase()}`}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted/50 disabled:opacity-50"
+              >
+                <Download className="h-4 w-4" />
+                {exportuje === f ? "Pripravujem…" : `Export ${f.toUpperCase()}`}
+              </button>
+            ))}
+          </div>
+        }
+      />
       <AdminPageBody>
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
