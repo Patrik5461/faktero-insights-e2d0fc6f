@@ -13,6 +13,7 @@
  * ďalšieho dotazu na FS.
  */
 import type { FilterDef } from "@/components/faktero/DocumentListToolbar";
+import type { EkasaDecoded } from "./ekasa";
 
 /** UID eKasa — rovnaký výraz ako v `cislo-blocku-fs.server.ts`. */
 const UID = /\bO-[0-9A-F]{16,}\b/i;
@@ -163,7 +164,8 @@ export const NAZOV_POLA: Record<PoleOverenia, string> = {
 
 /** Výsledok jedného dotazu na FS. */
 export type OdpovedFs =
-  | { druh: "najdeny"; fs: UdajeFs }
+  /** `doklad` = celý doklad z FS (dooverenie bločku uloženého bez FS); `fs` = údaje na porovnanie. */
+  | { druh: "najdeny"; fs: UdajeFs; doklad?: EkasaDecoded }
   | { druh: "nenajdeny"; dovod: string }
   /** FS obmedzila dotazy (HTTP 739 / errorCode -39) — prestať a pokračovať nabudúce. */
   | { druh: "limit" }

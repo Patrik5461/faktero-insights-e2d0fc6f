@@ -7,6 +7,8 @@ import { jeEetQr, parseEetQr } from "./eet-cz";
 import { firmaZAres } from "./ares.server";
 import { jeZalohovaFaktura } from "./zalohova-rozpoznanie";
 import { cisloBlocku } from "./cislo-blocku";
+import { danZFs, polozkyZFs, prevazujucaSadzba } from "./blocek-z-fs";
+import { uidZQr } from "./overenie-fs";
 
 /**
  * Prečítanie pokladničného dokladu (bločku).
@@ -48,6 +50,13 @@ export type BlocekPolozka = {
 export type BlocekVysledok = {
   zdroj: "ekasa" | "qr" | "foto" | "nic";
   overeny: boolean;
+  /**
+   * Prečo doklad nie je z Finančnej správy: `nenajdeny` = FS odpovedala, ale
+   * doklad nemá; `nedostupna` = FS neodpovedala (limit 739, chyba, timeout) —
+   * doklad pravdepodobne existuje a overovací beh ho neskôr doplní.
+   * Chýba, keď sa FS nepýtala (český bloček, QR bez identifikátora).
+   */
+  fs_stav?: "nenajdeny" | "nedostupna";
   /** Prečo sa nepodarilo prečítať z Finančnej správy — nech to netreba hádať. */
   poznamka?: string;
   supplier?: string;
@@ -95,6 +104,16 @@ export type BlocekVysledok = {
   items: BlocekPolozka[];
 };
 
+/*
+  Texty pri nedostupnej Finančnej správe (nie export — v `*.functions.ts`
+  smie byť exportovaný len createServerFn). Bloček s UID dooverí beh
+  `overenie-fs.server.ts`; offline doklad (OKP, bez UID) sa overiť nedá.
+*/
+const FS_NEDOSTUPNA_OVERIME =
+  "Finančná správa je teraz nedostupná — bloček uložíme a overíme ho sami, hneď ako bude dostupná.";
+const FS_NEDOSTUPNA_SKUSTE_ZNOVA =
+  "Finančná správa je teraz nedostupná — skúste bloček načítať znova o pár minút.";
+
 function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }
@@ -111,26 +130,12 @@ const Vstup = z.object({
   krajina: z.enum(["SK", "CZ", "DE"]).optional(),
 });
 
-/**
- * Prevažujúca sadzba — do hlavičky dokladu treba jednu, aj keď doklad nesie
- * viac sadzieb. Váži sa sumou riadku, nie počtom riadkov: jeden drahý tovar
- * v základnej sadzbe rozhoduje o doklade viac než tri drobnosti v zníženej.
- */
-function prevazujucaSadzba(items: BlocekPolozka[]): number | undefined {
-  if (!items.length) return undefined;
-  const podla = new Map<number, number>();
-  for (const p of items) {
-    const vaha = p.total ?? p.quantity * p.unit_price;
-    podla.set(p.vat_rate, (podla.get(p.vat_rate) ?? 0) + vaha);
-  }
-  return [...podla.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-}
-
 export const nacitajBlocekFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => Vstup.parse(d))
   .handler(async ({ data }): Promise<BlocekVysledok> => {
     let poznamka: string | undefined;
+    let fsStav: BlocekVysledok["fs_stav"];
 
     /*
      * Český bloček sa musí skúsiť skôr než eKasa — `processEkasaQr` by na
@@ -175,13 +180,9 @@ export const nacitajBlocekFn = createServerFn({ method: "POST" })
       const r = await processEkasaQr(data.qr.trim());
       if (r.ok && r.source === "ekasa") {
         const d = r.data;
-        const items: BlocekPolozka[] = d.polozky.map((p) => ({
-          name: p.name,
-          quantity: p.quantity,
-          unit_price: p.unit_price,
-          vat_rate: p.vat_rate,
-          total: p.total,
-        }));
+        // Rovnaké mapovanie ako dooverenie uloženého bločku (`blocek-z-fs.ts`).
+        const items: BlocekPolozka[] = polozkyZFs(d);
+        const dan = danZFs(d, items);
         return {
           zdroj: "ekasa",
           overeny: true,
@@ -195,18 +196,9 @@ export const nacitajBlocekFn = createServerFn({ method: "POST" })
           supplier_country: "SK",
           total: d.suma,
           vat_amount: d.dph,
-          // Základ bez zaokrúhlenia — to je samostatná položka bločku.
-          net_amount:
-            d.zaklad ??
-            (d.suma != null && d.dph != null
-              ? round2(d.suma - d.dph - zaokruhlenieZPoloziek(items))
-              : undefined),
-          // Do hlavičky ide sadzba s najvyšším základom; celý rozpis ide vedľa,
-          // lebo bloček býva zmiešaný a jedna sadzba ho nepopíše.
-          vat_rate: d.sadzby?.length
-            ? [...d.sadzby].sort((a, b) => b.zaklad - a.zaklad)[0].sadzba
-            : prevazujucaSadzba(items),
-          vat_breakdown: d.sadzby?.length ? d.sadzby : undefined,
+          net_amount: dan.net_amount,
+          vat_rate: dan.vat_rate,
+          vat_breakdown: dan.vat_breakdown,
           payment_method: d.uhrada,
           currency: d.mena ?? "EUR",
           date: d.datum,
@@ -217,6 +209,17 @@ export const nacitajBlocekFn = createServerFn({ method: "POST" })
         };
       }
 
+      /*
+        Prečo FS doklad nevydala: `nenajdeny` = odpovedala, ale doklad nemá;
+        `nedostupna` = limit dopytov (739), iná chyba, timeout, sieť. Pri
+        nedostupnej FS doklad pravdepodobne existuje — človeku sa to nesmie
+        podať ako „nenašiel sa". Bloček s UID overí a doplní overovací beh
+        (`overenie-fs.server.ts`); bez UID (offline doklad s OKP) to nevie.
+      */
+      if (r.ok) fsStav = r.fs;
+      const nedostupna = fsStav === "nedostupna";
+      const poznamkaNedostupna = uidZQr(data.qr) ? FS_NEDOSTUPNA_OVERIME : FS_NEDOSTUPNA_SKUSTE_ZNOVA;
+
       if (r.ok) {
         // QR sa prečítal, ale doklad Finančná správa nevydala. To, čo je priamo
         // v kóde, je aj tak lepšie než nič — a fotka to nižšie ešte doplní.
@@ -224,8 +227,11 @@ export const nacitajBlocekFn = createServerFn({ method: "POST" })
         const zQr: BlocekVysledok = {
           zdroj: "qr",
           overeny: false,
+          ...(fsStav ? { fs_stav: fsStav } : {}),
           qr_raw: data.qr!.trim(),
-          poznamka: "Doklad sa vo Finančnej správe nenašiel — údaje sú len z QR kódu.",
+          poznamka: nedostupna
+            ? poznamkaNedostupna
+            : "Doklad sa vo Finančnej správe nenašiel — údaje sú len z QR kódu.",
           supplier_ico: d.ico,
           supplier_ic_dph: d.ic_dph,
           supplier_country: "SK",
@@ -248,7 +254,9 @@ export const nacitajBlocekFn = createServerFn({ method: "POST" })
         if (zQr.total != null || zQr.items.length > 0) return zQr;
         // Inak sa ide na fotku — a poznámka to musí povedať tak, aby si
         // neodporovala s hlavičkou „odhadnuté z fotky".
-        poznamka = "Doklad sa vo Finančnej správe nenašiel, údaje sú prečítané z fotky.";
+        poznamka = nedostupna
+          ? poznamkaNedostupna
+          : "Doklad sa vo Finančnej správe nenašiel, údaje sú prečítané z fotky.";
       } else {
         poznamka = "QR kód sa nepodarilo prečítať, údaje sú prečítané z fotky.";
       }
@@ -258,6 +266,7 @@ export const nacitajBlocekFn = createServerFn({ method: "POST" })
       return {
         zdroj: "nic",
         overeny: false,
+        ...(fsStav ? { fs_stav: fsStav } : {}),
         poznamka: poznamka ?? "Nebolo z čoho čítať — chýba QR kód aj fotka.",
         items: [],
       };
@@ -271,6 +280,7 @@ export const nacitajBlocekFn = createServerFn({ method: "POST" })
       return {
         zdroj: "nic",
         overeny: false,
+        ...(fsStav ? { fs_stav: fsStav } : {}),
         poznamka:
           poznamka ??
           "Z fotky sa nepodarilo prečítať nič. Skúste doklad odfotiť zhora, celý a pri lepšom svetle.",
@@ -336,6 +346,7 @@ export const nacitajBlocekFn = createServerFn({ method: "POST" })
     const vysledok: BlocekVysledok = {
       zdroj: "foto",
       overeny: false,
+      ...(fsStav ? { fs_stav: fsStav } : {}),
       // Dátum v nejednoznačnom tvare (11/1/2026) — veta na kontrolu ide k poznámke.
       poznamka: [poznamka, ocr.kontrola_datumu].filter(Boolean).join(" ") || poznamka,
       qr_raw: data.qr?.trim() || undefined,

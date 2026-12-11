@@ -3,6 +3,7 @@ import { VyberZoZoznamu } from "@/components/faktero/VyberZoZoznamu";
 import { AutoZauctovanieOdznak } from "@/components/faktero/AutoZauctovanieOdznak";
 import { useT } from "@/lib/i18n/useT";
 import { zdrojSaZachova, zdrojVydavku } from "@/lib/faktero/zdroj-vydavku";
+import { uidZQr } from "@/lib/faktero/overenie-fs";
 import { chybaCislaBlocku } from "@/lib/faktero/cislo-blocku";
 import { HistoriaDokladu } from "@/components/faktero/HistoriaDokladu";
 import { KtoKedyDokladu } from "@/components/faktero/KtoKedyDokladu";
@@ -280,6 +281,7 @@ function NovyDokladPage() {
   const [ekasaBadge, setEkasaBadge] = useState<null | {
     source: BlocekVysledok["zdroj"];
     overeny: boolean;
+    fs?: BlocekVysledok["fs_stav"];
   }>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -862,7 +864,7 @@ function NovyDokladPage() {
         : null,
     );
 
-    setEkasaBadge({ source: r.zdroj, overeny: r.overeny });
+    setEkasaBadge({ source: r.zdroj, overeny: r.overeny, fs: r.fs_stav });
     if (opts?.ticho) return;
     if (r.zdroj === "ekasa")
       toast.success(
@@ -1584,10 +1586,22 @@ function NovyDokladPage() {
                       ✓ {t("Načítané z Finančnej správy")}
                     </span>
                   )}
-                  {ekasaBadge.source === "qr" && (
+                  {/*
+                    FS nedostupná (739, timeout) ≠ doklad sa nenašiel — doklad
+                    pravdepodobne existuje a overovací beh bloček doplní sám.
+                  */}
+                  {ekasaBadge.fs === "nedostupna" ? (
                     <span className="dk-pozor inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold">
-                      {t("Len z QR kódu — doklad sa vo Finančnej správe nenašiel")}
+                      {uidZQr(qrRaw)
+                        ? t("Finančná správa je teraz nedostupná — bloček uložíme a overíme ho sami, hneď ako bude dostupná.")
+                        : t("Finančná správa je teraz nedostupná — skúste bloček načítať znova o pár minút.")}
                     </span>
+                  ) : (
+                    ekasaBadge.source === "qr" && (
+                      <span className="dk-pozor inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold">
+                        {t("Len z QR kódu — doklad sa vo Finančnej správe nenašiel")}
+                      </span>
+                    )
                   )}
                   {ekasaBadge.source === "foto" && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground">

@@ -2,18 +2,23 @@
  * Overenie bločkov vo Finančnej správe (eKasa) — hook pre pg_cron a spúšťač.
  * Hlavička `x-faktero-cron-token: <FAKTERO_CRON_TOKEN>`.
  *
- *   POST {}            — beh cronu (každých 10 min): dávka 10 starších bločkov
+ *   POST {}            — beh cronu (každých 10 min): dávka 5 bločkov, prvé tie
+ *                        uložené bez údajov z FS (dooverenie)
  *   POST {"ids":[…]}   — okamžité overenie nových bločkov (spúšťač na
  *                        `expense_documents` po vložení / zmene QR)
  *   GET                — stav behu a počty podľa výsledku
  *
- * Odpovedá hneď (202) a overuje na pozadí — dávka s pauzou 3 s trvá vyše
- * 30 s a nginx by spojenie prerušil. Pri 739 z FS (alebo 739 za posledných 15 min kdekoľvek) sa beh zastaví či preskočí a pokračuje
- * ďalší beh cronu.
+ * Odpovedá hneď (202) a overuje na pozadí — dávka s pauzou 5 s trvá desiatky
+ * sekúnd a nginx by spojenie prerušil. Pri 739 z FS (alebo 739 za posledných
+ * 30 min kdekoľvek) sa beh zastaví či preskočí a pokračuje ďalší beh cronu.
  */
 import { createFileRoute } from "@tanstack/react-router";
 
-const DAVKA = 10;
+/*
+  5 (predtým 10): beh na pozadí nech ustúpi skenovaniu QR — limit FS je
+  spoločný pre celý server. Bločky uložené bez FS berie RPC prednostne.
+*/
+const DAVKA = 5;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const json = (d: unknown, status = 200) =>

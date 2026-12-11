@@ -217,6 +217,10 @@ export default {
   "Export zlyhal.": "Export selhal.",
   "Exportované doklady: {n}": "Exportované doklady: {n}",
   "Faktero doklad práve číta…": "Faktero doklad právě čte…",
+  "Finančná správa je teraz nedostupná — bloček uložíme a overíme ho sami, hneď ako bude dostupná.":
+    "Finanční správa SR je teď nedostupná — účtenku uložíme a ověříme ji sami, jakmile bude dostupná.",
+  "Finančná správa je teraz nedostupná — skúste bloček načítať znova o pár minút.":
+    "Finanční správa SR je teď nedostupná — zkuste účtenku načíst znovu za pár minut.",
   Faktúra: "Faktura",
   faktúra: "faktura",
   "Faktúra je odomknutá": "Faktura je odemčená",

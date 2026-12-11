@@ -10,6 +10,7 @@
  * Čítanie polí (dátum, sumy, položky) je v `./ekasa` — tam je aj sada testov.
  * Tu ostáva len to, čo potrebuje LZMA a sieť.
  */
+import { vyhodnotOdpovedFs } from "./overenie-fs";
 import {
   identifikatoryZQr,
   isEkasaQr,
@@ -24,8 +25,22 @@ import {
 export { isEkasaQr, parseEkasaXml, identifikatoryZQr };
 export type { EkasaDecoded, EkasaItem, EkasaHladanie };
 
+/**
+ * Prečo doklad nie je z Finančnej správy: `nenajdeny` = FS odpovedala, že ho
+ * nemá; `nedostupna` = FS neodpovedala použiteľne (739, iný stav, timeout,
+ * sieť, neplatná odpoveď) — o doklade nevieme nič.
+ */
+export type DovodFs = "nenajdeny" | "nedostupna";
+
 export type EkasaResult =
-  | { ok: true; source: "ekasa" | "lzma" | "qr"; overeny: boolean; data: EkasaDecoded }
+  | {
+      ok: true;
+      source: "ekasa" | "lzma" | "qr";
+      overeny: boolean;
+      data: EkasaDecoded;
+      /** Pri `lzma`/`qr`: prečo sa doklad nevzal z FS (chýba = FS sa nepýtala). */
+      fs?: DovodFs;
+    }
   | { ok: false; error: string; raw?: string };
 
 /** Base64 (aj URL-safe) → Uint8Array */
@@ -100,7 +115,7 @@ const FS_API = "https://ekasa.financnasprava.sk/mdu/api/v1/opd/receipt/find";
 
 export async function najdiDokladVEkase(
   hladanie: EkasaHladanie,
-): Promise<{ ok: true; data: EkasaDecoded } | { ok: false; dovod: string }> {
+): Promise<{ ok: true; data: EkasaDecoded } | { ok: false; druh: DovodFs; dovod: string }> {
   // Rozhranie je za ochranou, ktorá odmieta požiadavky bez hlavičiek
   // prehliadača — bez nich vráti stránku „Request Rejected", nie JSON.
   const telo =
@@ -130,20 +145,27 @@ export async function najdiDokladVEkase(
       body: JSON.stringify(telo),
       signal: controller.signal,
     });
-    if (res.status === 739) {
+    const json: any = await res.json().catch(() => null);
+    /*
+      Odpoveď sa číta rovnako ako pri overovaní bločkov (`vyhodnotOdpovedFs`):
+      len odpoveď bez dokladu a bez chyby znamená „doklad vo FS nie je“.
+      Limit (739 / errorCode -39 / 429), iný stav a neplatné telo = FS je
+      nedostupná, o doklade nevieme nič.
+    */
+    const o = vyhodnotOdpovedFs(res.status, json, mapujFsDoklad);
+    if (o.druh === "limit") {
       // Spoločný limit FS — zapamätať, aby dávkové overenie bločkov ustúpilo skenovaniu.
       void import("./fs-limit.server").then((m) => m.zaznamenaj739()).catch(() => {});
+      return { ok: false, druh: "nedostupna", dovod: `Finančná správa obmedzila dopyty (${res.status})` };
     }
-    if (!res.ok) return { ok: false, dovod: `Finančná správa odpovedala ${res.status}` };
-
-    const json: any = await res.json().catch(() => null);
-    if (!json) return { ok: false, dovod: "Finančná správa vrátila neplatnú odpoveď" };
-    if (!json.receipt) {
+    if (o.druh === "chyba") return { ok: false, druh: "nedostupna", dovod: o.dovod };
+    if (o.druh === "nenajdeny") {
       // `notification` hovorí, prečo doklad nie je — napríklad že ešte nebol
       // zaevidovaný alebo že je mimo rozsahu.
       return {
         ok: false,
-        dovod: json.notification
+        druh: "nenajdeny",
+        dovod: json?.notification
           ? `Doklad sa vo Finančnej správe nenašiel (${json.notification})`
           : "Doklad sa vo Finančnej správe nenašiel",
       };
@@ -152,6 +174,7 @@ export async function najdiDokladVEkase(
   } catch (e: any) {
     return {
       ok: false,
+      druh: "nedostupna",
       dovod: e?.name === "AbortError" ? "Finančná správa neodpovedala včas" : "Spojenie zlyhalo",
     };
   } finally {
@@ -164,19 +187,24 @@ export async function najdiDokladVEkase(
  *
  * Poradie je zámerné: najprv Finančná správa, lebo tá vydá doklad taký, aký je
  * naozaj zaevidovaný — aj s položkami a názvom predajcu, ktoré v QR nikdy nie
- * sú. Až keď sa doklad nenájde, skúsi sa dekódovať obsah samotného QR.
+ * sú. Až keď sa doklad nenájde (alebo FS neodpovedá), skúsi sa dekódovať
+ * obsah samotného QR. Dôvod ide von v `fs` — „nenašiel sa“ a „FS je
+ * nedostupná“ sú pre človeka dve rôzne správy.
  */
 export async function processEkasaQr(qrContent: string): Promise<EkasaResult> {
   const hladanie = identifikatoryZQr(qrContent);
+  let fs: DovodFs | undefined;
   if (hladanie) {
     const r = await najdiDokladVEkase(hladanie);
     if (r.ok) return { ok: true, source: "ekasa", overeny: true, data: r.data };
-    // Doklad sa nenašiel — nižšie ešte skúsime prečítať samotný QR.
+    // Doklad sa nenašiel alebo FS neodpovedala — nižšie ešte skúsime prečítať samotný QR.
+    fs = r.druh;
   }
+  const sDovodom = fs ? { fs } : {};
 
   const decoded = await decodeEkasaQr(qrContent);
   if (decoded && (decoded.cisloDokladu || decoded.suma || decoded.ico)) {
-    return { ok: true, source: "lzma", overeny: false, data: decoded };
+    return { ok: true, source: "lzma", overeny: false, data: decoded, ...sDovodom };
   }
 
   // Aspoň identifikátory, nech sa doklad dá dohľadať ručne.
@@ -185,6 +213,7 @@ export async function processEkasaQr(qrContent: string): Promise<EkasaResult> {
       ok: true,
       source: "qr",
       overeny: false,
+      ...sDovodom,
       data:
         "receiptId" in hladanie
           ? { uid: hladanie.receiptId, polozky: [] }

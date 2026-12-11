@@ -5,9 +5,15 @@
  * („Overovanie dokladu je pre Vás momentálne zablokované“). Čas posledného 739
  * sa zapisuje do `fs_ekasa_limit` (jeden riadok), aby ho videli všetky cesty:
  * skenovanie QR používateľom, overenie bločkov, cron. Dávkové overenie po
- * nedávnom 739 nebeží — skenovanie QR používateľmi má prednosť.
+ * nedávnom 739 (`PAUZA_PO_739_MS`) nebeží — skenovanie QR používateľmi má prednosť.
  */
-export const PAUZA_PO_739_MS = 15 * 60 * 1000;
+/*
+  30 minút (predtým 15): FS 739 opakovane vracala aj po 15 minútach a každý
+  dotaz overovacieho behu hneď po pauze ju predĺžil ľuďom pri skenovaní QR.
+  Pauza platí len pre beh na pozadí — skenovanie a ručné „Overiť znova“ sa
+  skúsia vždy.
+*/
+export const PAUZA_PO_739_MS = 30 * 60 * 1000;
 
 let posledny739 = 0;
 
@@ -24,7 +30,7 @@ export async function zaznamenaj739(): Promise<void> {
   }
 }
 
-/** Bol za posledných 15 minút 739 (z ktoréhokoľvek volania)? */
+/** Bol počas `PAUZA_PO_739_MS` 739 (z ktoréhokoľvek volania)? */
 export async function nedavny739(teraz = Date.now()): Promise<boolean> {
   if (teraz - posledny739 < PAUZA_PO_739_MS) return true;
   try {

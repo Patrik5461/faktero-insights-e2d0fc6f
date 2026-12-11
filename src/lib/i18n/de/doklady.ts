@@ -221,6 +221,10 @@ export default {
   "Export zlyhal.": "Export fehlgeschlagen.",
   "Exportované doklady: {n}": "Exportierte Belege: {n}",
   "Faktero doklad práve číta…": "Faktero liest den Beleg gerade aus…",
+  "Finančná správa je teraz nedostupná — bloček uložíme a overíme ho sami, hneď ako bude dostupná.":
+    "Die Finanzverwaltung ist gerade nicht erreichbar — wir speichern den Kassenbon und prüfen ihn selbst, sobald sie wieder erreichbar ist.",
+  "Finančná správa je teraz nedostupná — skúste bloček načítať znova o pár minút.":
+    "Die Finanzverwaltung ist gerade nicht erreichbar — lesen Sie den Kassenbon in wenigen Minuten erneut ein.",
   Faktúra: "Rechnung",
   faktúra: "Rechnung",
   "Faktúra je odomknutá": "Die Rechnung ist entsperrt",

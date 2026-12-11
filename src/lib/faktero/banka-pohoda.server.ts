@@ -96,11 +96,18 @@ async function partneriPodlaIban(
   if (!bezMena.length) return;
   const ibany = [...new Set(bezMena.map((t) => ibanPohybu(t)!))];
   const [adr, prij] = await Promise.all([
-    supabase.from("customers").select("name, iban").eq("company_id", companyId).not("iban", "is", null).limit(5000),
+    supabase
+      .from("customers")
+      .select("name, iban")
+      .eq("company_id", companyId)
+      .is("deleted_at", null)
+      .not("iban", "is", null)
+      .limit(5000),
     supabase
       .from("purchase_invoices")
       .select("supplier_name, supplier_iban, created_at")
       .eq("company_id", companyId)
+      .is("deleted_at", null)
       .not("supplier_iban", "is", null)
       .order("created_at", { ascending: false })
       .limit(5000),
