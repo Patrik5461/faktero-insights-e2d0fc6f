@@ -14,6 +14,10 @@ import { cn } from "@/lib/utils";
  *
  * Lepivé stĺpce (zaškrtávadlo, ikona `data-stlpec-ikona`, akcie) a
  * nezalamovanie buniek rieši CSS cez `data-tabulka-zoznamu` v `styles.css`.
+ *
+ * Lepivý riadok s názvami stĺpcov (thead pod hlavičkou aplikácie) tu nie je —
+ * `overflow-x-auto` by `sticky` prilepilo k tomuto obalu. Rieši ho pre všetky
+ * tabuľky naraz `lib/faktero/lepive-hlavicky.ts` (spúšťa AppShell/AdminShell).
  */
 export function TabulkaZoznamu({
   children,

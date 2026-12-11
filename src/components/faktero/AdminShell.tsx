@@ -1,6 +1,7 @@
 import { Logo } from "@/components/faktero/Logo";
 import { AdminDvojfaktorPas } from "@/components/faktero/AdminDvojfaktorPas";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { useLepiveHlavickyTabuliek } from "@/hooks/useLepiveHlavickyTabuliek";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useT } from "@/lib/i18n/useT";
 import {
@@ -73,6 +74,8 @@ function isActive(pathname: string, to: string, exact?: boolean) {
 export function AdminShell({ children }: { children: ReactNode }) {
   const { t } = useT();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const obsahRef = useRef<HTMLElement>(null);
+  useLepiveHlavickyTabuliek(obsahRef);
   return (
     <div className="flex min-h-screen w-full bg-background text-foreground">
       {/* Sidebar — desktop */}
@@ -157,7 +160,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </nav>
 
         <AdminDvojfaktorPas />
-        <main className="flex-1">{children}</main>
+        {/* `--vyska-hlavicky` pre lepivé hlavičky tabuliek: na počítači admin nemá lištu
+            hore (len bočný panel), pod lg je lišta 56 px + pás navigácie. */}
+        <main ref={obsahRef} className="flex-1 [--vyska-hlavicky:0px] max-lg:[--vyska-hlavicky:104px]">{children}</main>
       </div>
     </div>
   );

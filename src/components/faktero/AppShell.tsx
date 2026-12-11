@@ -114,6 +114,7 @@ import { jeAdminRola } from "@/lib/faktero/opravnenia";
 import { smieHlas } from "@/lib/faktero/hlas";
 import { HlasoveTlacidlo } from "./HlasoveOvladanie";
 import { GlobalneHladanie } from "./GlobalneHladanie";
+import { useLepiveHlavickyTabuliek } from "@/hooks/useLepiveHlavickyTabuliek";
 type Company = {
   id: string;
   name: string;
@@ -414,6 +415,9 @@ export function AppShell({
     s `top-20` pod ním zmizol hore.
   */
   const hlavickaRef = useRef<HTMLElement>(null);
+  /* Riadok s názvami stĺpcov sa vo všetkých tabuľkách obsahu lepí pod hlavičku. */
+  const obsahRef = useRef<HTMLElement>(null);
+  useLepiveHlavickyTabuliek(obsahRef);
   useEffect(() => {
     const el = hlavickaRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -872,7 +876,7 @@ export function AppShell({
           )}
         </header>
 
-        <main id="obsah" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
+        <main ref={obsahRef} id="obsah" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
           {/* Plánovaná aktualizácia (platformove_oznamy) — len web, appka má vlastné okná. */}
           {!nativna && <OznamAktualizacie />}
           {!nativna && <OdstavkyInstitucii />}

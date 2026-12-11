@@ -1341,7 +1341,8 @@ function InvoicesPage() {
           <div
             role="region"
             aria-label={t("Hromadné akcie")}
-            className="sticky top-16 z-20 mt-2 flex flex-wrap items-center gap-2 rounded-md border border-primary/40 bg-card/95 px-3 py-2 text-sm shadow-sm backdrop-blur"
+            data-lepiva-lista
+            className="sticky top-[var(--vyska-hlavicky)] z-20 mt-2 flex flex-wrap items-center gap-2 rounded-md border border-primary/40 bg-card/95 px-3 py-2 text-sm shadow-sm backdrop-blur"
           >
             {/*
               Jednotná lišta po označení: XML pre Pohodu → Hromadná akcia (aj PDF ZIP a

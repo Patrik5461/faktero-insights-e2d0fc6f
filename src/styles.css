@@ -888,6 +888,64 @@ main:has([data-plna-sirka]) :is([data-w-hlavicka-stranky], [data-obsah-stranky])
   box-shadow: inset 3px 0 0 var(--primary), 6px 0 6px -6px color-mix(in oklab, var(--foreground) 22%, transparent);
 }
 
+/*
+  Lepivá hlavička tabuľky (`lib/faktero/lepive-hlavicky.ts`). Tabuľky v obsahu
+  stránky dostanú `data-lepiva-hlavicka`; thead sa pri rolovaní posúva
+  `translateY` pod hlavičku aplikácie — `position: sticky` by sa v obale
+  s `overflow-x-auto` lepilo k obalu, nie k oknu (dôvody v tom súbore).
+  - Bunky hlavičky majú nepriehľadné pozadie (karta + jemný odtieň ako
+    doteraz), inak by cez ne presvitali riadky pod nimi. Platí aj v tmavom
+    režime — tokeny sa prepínajú samy.
+  - z-index 2: nad bunkami tela (lepivé stĺpce majú 1), pod lištou
+    hromadných akcií (20), hlavičkou aplikácie (40) a ponukami/oknami (50).
+*/
+/* Hneď po odlepení od tabuľky dostane hlavička tenkú čiaru dole, nech je
+   jasné, kde končí a kde idú riadky pod ňou. */
+@keyframes faktero-lepiva-hlavicka {
+  from {
+    transform: translateY(0);
+    filter: drop-shadow(0 1px 0 transparent);
+  }
+  1% {
+    filter: drop-shadow(0 1px 0 var(--border));
+  }
+  to {
+    transform: translateY(var(--lh-posun, 0px));
+    filter: drop-shadow(0 1px 0 var(--border));
+  }
+}
+table[data-lepiva-hlavicka] > thead {
+  position: relative;
+  z-index: 2;
+}
+/* Vo vrstve, nech vlastné pozadie bunky (utilita `bg-…` na `th`) vyhrá. */
+@layer components {
+  table[data-lepiva-hlavicka] > thead > tr > th {
+    --lh-odtien: color-mix(in oklab, var(--muted) 40%, transparent);
+    background-color: var(--card);
+    background-image: linear-gradient(var(--lh-odtien), var(--lh-odtien));
+  }
+  /* V zozname dokladov drží odtieň hlavičky (a lepivých stĺpcov) `--pozadie-riadka`. */
+  [data-tabulka-zoznamu] table[data-lepiva-hlavicka] > thead > tr > th {
+    --lh-odtien: var(--pozadie-riadka);
+  }
+}
+@supports (animation-timeline: view()) {
+  table[data-lepiva-hlavicka="os"] > thead {
+    animation: faktero-lepiva-hlavicka linear both;
+    animation-timeline: var(--lh-os);
+    animation-range: exit-crossing var(--lh-od, 0px) exit-crossing var(--lh-do, 0px);
+  }
+}
+@media print {
+  /* Na papieri sa hlavička opakuje na každej strane sama. */
+  table[data-lepiva-hlavicka] > thead {
+    animation: none !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}
+
 /* landing-modern */
 /*
   Nová úvodná stránka (src/routes/index.tsx + src/components/landing/*).

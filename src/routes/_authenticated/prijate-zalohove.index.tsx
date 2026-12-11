@@ -545,7 +545,8 @@ function PrijateZalohovePage() {
             <div
               role="region"
               aria-label={t("Hromadné akcie")}
-              className="sticky top-16 z-20 mb-2 flex flex-wrap items-center gap-2 rounded-md border border-primary/40 bg-card/95 px-3 py-2 text-sm shadow-sm backdrop-blur"
+              data-lepiva-lista
+              className="sticky top-[var(--vyska-hlavicky)] z-20 mb-2 flex flex-wrap items-center gap-2 rounded-md border border-primary/40 bg-card/95 px-3 py-2 text-sm shadow-sm backdrop-blur"
             >
               <span className="mr-1 font-semibold">
                 {t("Vybrané: {n}", { n: vybraneRiadky.length })}
