@@ -47,6 +47,7 @@ import {
   Mail,
   Phone,
   Scale,
+  Rocket,
 } from "lucide-react";
 import { VIDEO_NAVODY } from "@/lib/faktero/video-navody";
 import { hladajVManualoch, type Clanok, type Vysledok } from "@/lib/faktero/pomoc-hladanie";
@@ -550,7 +551,18 @@ function Page() {
       </PageHero>
 
       <Section padding="none" className="pb-6">
-        <CardGrid cols={2} as="ul">
+        <CardGrid cols={VIDEO_NAVODY.length > 0 ? 3 : 2} as="ul">
+          <LinkCard
+            as="li"
+            href="/zaciname"
+            icon={Rocket}
+            headingAs="h2"
+            title={t("Začíname s Fakterom")}
+            summary={t(
+              "Návod pre nových: firma podľa IČO, prvá faktúra, doklady, banka, účtovník a koniec roka.",
+            )}
+            cta={t("Prejsť návodom")}
+          />
           {VIDEO_NAVODY.length > 0 && (
             <LinkCard
               as="li"

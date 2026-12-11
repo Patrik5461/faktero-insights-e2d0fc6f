@@ -10,7 +10,7 @@ import { kanonicka } from "./kanonicka";
 
 const ROUTES = path.resolve(import.meta.dirname, "../../routes");
 const VEREJNE =
-  /^(index|cennik|kontakt|android|funkcie|efakturacia|uctovnici|vyvojari|blog|pravne|pomoc|objednavka|faktura-zadarmo|nastroje)[.]/;
+  /^(index|cennik|kontakt|android|funkcie|efakturacia|uctovnici|vyvojari|blog|pravne|pomoc|objednavka|faktura-zadarmo|nastroje|zaciname)[.]/;
 
 describe("kanonická adresa", () => {
   it("skladá adresu na www", () => {

@@ -62,7 +62,7 @@ export function vyslednyMotiv(volba: Motiv, systemTmavy: boolean): "svetly" | "t
  * (faktura/$token …) sem nepatria.
  */
 const VEREJNY_WEB_ZDROJ =
-  "^/(?:$|(?:funkcie|efakturacia|uctovnici|vyvojari|pomoc|pravne|blog|nastroje|docs)(?:/|$)|(?:cennik|kontakt|bezpecnost|android|faktura-zadarmo|objednavka)/?$)";
+  "^/(?:$|(?:funkcie|efakturacia|uctovnici|vyvojari|pomoc|pravne|blog|nastroje|docs)(?:/|$)|(?:cennik|kontakt|bezpecnost|android|faktura-zadarmo|objednavka|zaciname)/?$)";
 const VEREJNY_WEB = new RegExp(VEREJNY_WEB_ZDROJ);
 
 export function jeVerejnyWeb(cesta: string): boolean {

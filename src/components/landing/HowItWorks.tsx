@@ -2,6 +2,7 @@
  * Ako to funguje — tri karty s krokmi (návrh: číslo v mint štvorčeku,
  * názov, text a mono ukážka výsledku kroku).
  */
+import { ArrowRight } from "lucide-react";
 import { KROKY, KROKY_NADPIS } from "@/content/landing";
 import { useT } from "@/lib/i18n/useT";
 import { Card, Section, SectionHeading } from "./ui";
@@ -46,6 +47,16 @@ export function HowItWorks() {
           </Card>
         ))}
       </ol>
+      {/* Podrobný návod pre nového používateľa (/zaciname). */}
+      <p className="mt-8 text-center">
+        <a
+          href="/zaciname"
+          className="inline-flex items-center gap-1.5 rounded-full px-1 text-[15px] font-medium text-lm-accent underline-offset-4 hover:underline"
+        >
+          {t("Celý návod krok za krokom: Začíname s Fakterom")}
+          <ArrowRight aria-hidden="true" className="h-4 w-4" />
+        </a>
+      </p>
     </Section>
   );
 }

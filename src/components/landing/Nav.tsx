@@ -24,6 +24,7 @@ const SKUPINY: Skupina[] = [
     label: "Funkcie",
     href: "/funkcie",
     items: [
+      { label: "Začíname s Fakterom", href: "/zaciname" },
       { label: "Faktúry", href: "/funkcie/faktury" },
       { label: "Cenové ponuky", href: "/funkcie/cenove-ponuky" },
       { label: "Opakované faktúry", href: "/funkcie/opakovane-faktury" },

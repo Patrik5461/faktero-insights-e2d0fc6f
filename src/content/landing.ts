@@ -1193,6 +1193,7 @@ export const PATA_STLPCE = [
   {
     title: "Firma",
     links: [
+      { label: "Začíname s Fakterom", href: "/zaciname" },
       { label: "Návody a pomoc", href: "/pomoc" },
       { label: "Prihlásenie", href: "/prihlasenie" },
       { label: "Registrácia", href: "/registracia" },

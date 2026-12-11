@@ -71,6 +71,8 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/pravne/gopay-podmienky", priority: 0.4 },
           // Manuály. Sú to verejné stránky s návodmi — bez zápisu tu by ich
           // vyhľadávače našli len náhodou cez odkazy z centra pomoci.
+          // Návod pre nového používateľa — rozcestník do manuálov.
+          { path: "/zaciname", priority: 0.8 },
           { path: "/pomoc", priority: 0.7 },
           { path: "/pomoc/faktury", priority: 0.6 },
           { path: "/pomoc/videa", priority: 0.6 },

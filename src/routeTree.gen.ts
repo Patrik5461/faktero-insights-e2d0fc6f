@@ -34,6 +34,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as UctovniciRouteImport } from './routes/uctovnici'
 import { Route as VyvojariRouteImport } from './routes/vyvojari'
 import { Route as ZabudnuteHesloRouteImport } from './routes/zabudnute-heslo'
+import { Route as ZacinameRouteImport } from './routes/zaciname'
 import { Route as DotwellKnownOauthAuthorizationServerRouteImport } from './routes/[.]well-known.oauth-authorization-server'
 import { Route as DotwellKnownOauthProtectedResourceRouteImport } from './routes/[.]well-known.oauth-protected-resource'
 import { Route as DotwellKnownOpenidConfigurationRouteImport } from './routes/[.]well-known.openid-configuration'
@@ -544,6 +545,11 @@ const VyvojariRoute = VyvojariRouteImport.update({
 const ZabudnuteHesloRoute = ZabudnuteHesloRouteImport.update({
   id: '/zabudnute-heslo',
   path: '/zabudnute-heslo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ZacinameRoute = ZacinameRouteImport.update({
+  id: '/zaciname',
+  path: '/zaciname',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotwellKnownOauthAuthorizationServerRoute =
@@ -2699,6 +2705,7 @@ export interface FileRoutesByFullPath {
   '/uctovnici': typeof UctovniciRouteWithChildren
   '/vyvojari': typeof VyvojariRouteWithChildren
   '/zabudnute-heslo': typeof ZabudnuteHesloRoute
+  '/zaciname': typeof ZacinameRoute
   '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRouteWithChildren
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   '/.well-known/openid-configuration': typeof DotwellKnownOpenidConfigurationRoute
@@ -3106,6 +3113,7 @@ export interface FileRoutesByTo {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/zabudnute-heslo': typeof ZabudnuteHesloRoute
+  '/zaciname': typeof ZacinameRoute
   '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRouteWithChildren
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   '/.well-known/openid-configuration': typeof DotwellKnownOpenidConfigurationRoute
@@ -3518,6 +3526,7 @@ export interface FileRoutesById {
   '/uctovnici': typeof UctovniciRouteWithChildren
   '/vyvojari': typeof VyvojariRouteWithChildren
   '/zabudnute-heslo': typeof ZabudnuteHesloRoute
+  '/zaciname': typeof ZacinameRoute
   '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRouteWithChildren
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   '/.well-known/openid-configuration': typeof DotwellKnownOpenidConfigurationRoute
@@ -3933,6 +3942,7 @@ export interface FileRouteTypes {
     | '/uctovnici'
     | '/vyvojari'
     | '/zabudnute-heslo'
+    | '/zaciname'
     | '/.well-known/oauth-authorization-server'
     | '/.well-known/oauth-protected-resource'
     | '/.well-known/openid-configuration'
@@ -4340,6 +4350,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/zabudnute-heslo'
+    | '/zaciname'
     | '/.well-known/oauth-authorization-server'
     | '/.well-known/oauth-protected-resource'
     | '/.well-known/openid-configuration'
@@ -4751,6 +4762,7 @@ export interface FileRouteTypes {
     | '/uctovnici'
     | '/vyvojari'
     | '/zabudnute-heslo'
+    | '/zaciname'
     | '/.well-known/oauth-authorization-server'
     | '/.well-known/oauth-protected-resource'
     | '/.well-known/openid-configuration'
@@ -5166,6 +5178,7 @@ export interface RootRouteChildren {
   UctovniciRoute: typeof UctovniciRouteWithChildren
   VyvojariRoute: typeof VyvojariRouteWithChildren
   ZabudnuteHesloRoute: typeof ZabudnuteHesloRoute
+  ZacinameRoute: typeof ZacinameRoute
   DotwellKnownOauthAuthorizationServerRoute: typeof DotwellKnownOauthAuthorizationServerRouteWithChildren
   DotwellKnownOauthProtectedResourceRoute: typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   DotwellKnownOpenidConfigurationRoute: typeof DotwellKnownOpenidConfigurationRoute
@@ -5502,6 +5515,13 @@ declare module '@tanstack/react-router' {
       path: '/zabudnute-heslo'
       fullPath: '/zabudnute-heslo'
       preLoaderRoute: typeof ZabudnuteHesloRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/zaciname': {
+      id: '/zaciname'
+      path: '/zaciname'
+      fullPath: '/zaciname'
+      preLoaderRoute: typeof ZacinameRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/oauth-authorization-server': {
@@ -9057,6 +9077,7 @@ const rootRouteChildren: RootRouteChildren = {
   UctovniciRoute: UctovniciRouteWithChildren,
   VyvojariRoute: VyvojariRouteWithChildren,
   ZabudnuteHesloRoute: ZabudnuteHesloRoute,
+  ZacinameRoute: ZacinameRoute,
   DotwellKnownOauthAuthorizationServerRoute:
     DotwellKnownOauthAuthorizationServerRouteWithChildren,
   DotwellKnownOauthProtectedResourceRoute:
