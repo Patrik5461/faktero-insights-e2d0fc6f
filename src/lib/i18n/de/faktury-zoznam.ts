@@ -388,4 +388,6 @@ export default {
   "Žiadne po splatnosti faktúry s emailom.": "Keine überfälligen Rechnungen mit E-Mail-Adresse.",
   "Žiadne vymazané faktúry.": "Keine gelöschten Rechnungen.",
   "— vyberte —": "— auswählen —",
+  "Kópia faktúry {cislo}": "Kopie der Rechnung {cislo}",
+  "— upravujete novú faktúru {nove}. Pôvodná faktúra {cislo} sa nemení.": "— Sie bearbeiten die neue Rechnung {nove}. Die ursprüngliche Rechnung {cislo} bleibt unverändert.",
 } satisfies Record<string, string>;

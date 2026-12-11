@@ -1013,7 +1013,11 @@ function InvoiceDetail() {
     try {
       const r = await cloneFn({ data: { invoiceId: id } });
       toast.success(t("Faktúra bola skopírovaná"));
-      navigate({ to: "/faktury/$id/upravit", params: { id: r.id } });
+      navigate({
+        to: "/faktury/$id/upravit",
+        params: { id: r.id },
+        search: { kopia_z: inv?.invoice_number ?? "" } as any,
+      });
     } catch (e: any) {
       toast.error(t(friendlyError(e, e?.message ?? "Klonovanie zlyhalo")));
     } finally {

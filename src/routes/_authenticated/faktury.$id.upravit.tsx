@@ -59,6 +59,9 @@ import {
 } from "@/lib/faktero/dph-rezim";
 export const Route = createFileRoute("/_authenticated/faktury/$id/upravit")({
   head: ({ match }) => ({ meta: [{ title: preloz(match.context.jazyk, "Upraviť faktúru — Faktero") }] }),
+  /* `kopia_z` = číslo faktúry, z ktorej vznikol tento koncept klonovaním (len na zobrazenie). */
+  validateSearch: (s: Record<string, unknown>) =>
+    typeof s.kopia_z === "string" && s.kopia_z ? { kopia_z: s.kopia_z.slice(0, 40) } : {},
   component: EditInvoice,
 });
 
@@ -116,6 +119,7 @@ const EMPTY: Item = {
 };
 
 function EditInvoice() {
+  const kopiaZ = (Route.useSearch() as { kopia_z?: string }).kopia_z ?? null;
   const { t } = useT();
   const { id } = Route.useParams();
   const navigate = useNavigate();
@@ -687,6 +691,16 @@ function EditInvoice() {
             Koncept je interný, ale vystavenú faktúru už mohol odberateľ dostať.
             Nech je vidieť, že sa mení hotový doklad, nie rozpracovaný.
           */}
+          {/* Po klonovaní: aby bolo jasné, že sa upravuje kópia a pôvodná faktúra sa nemení (Tony 12. 12.). */}
+          {inv.status === "draft" && kopiaZ && (
+            <div className="rounded-xl border-2 border-primary/50 bg-primary/10 px-4 py-3 text-sm" data-kopia-faktury>
+              <strong>{t("Kópia faktúry {cislo}", { cislo: kopiaZ })}</strong>{" "}
+              {t("— upravujete novú faktúru {nove}. Pôvodná faktúra {cislo} sa nemení.", {
+                cislo: kopiaZ,
+                nove: inv.invoice_number,
+              })}
+            </div>
+          )}
           {inv.status === "draft" && (
             <div className="rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
               <strong>{t("Toto je koncept.")}</strong>{" "}
