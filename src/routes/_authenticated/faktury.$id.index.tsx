@@ -828,8 +828,16 @@ function InvoiceDetail() {
     // sends Content-Disposition: attachment. Opening it in a new tab triggers the
     // browser download even when running inside the sandboxed preview iframe.
     try {
-      const w = window.open(url, "_blank", "noopener,noreferrer");
-      if (w) return true;
+      /*
+        Bez „noopener“ vo vlastnostiach okna: s ním window.open vždy vráti
+        null, a tak sa pustila aj záloha nižšie — PDF sa otvorilo (stiahlo)
+        dvakrát (QA 11. 12. 2026). Väzbu na túto stránku preruší opener = null.
+      */
+      const w = window.open(url, "_blank");
+      if (w) {
+        w.opener = null;
+        return true;
+      }
     } catch (e) {
       console.error("PDF window.open failed", e);
     }
