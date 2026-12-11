@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   ArrowRight,
+  BookA,
   BookOpen,
   Building2,
   CalendarCheck,
@@ -247,6 +248,167 @@ const CASTI: Cast[] = [
   },
 ];
 
+
+/*
+  Základné pojmy — vlastné vysvetlenia, overené v manuáloch (pomoc.faktury,
+  pomoc.dph, pomoc.pokladna, pomoc.sklad, pomoc.doklady, pomoc.efaktura …).
+  Interný doklad tu zámerne nie je: Faktero ho ako vlastný druh dokladu nemá,
+  vzniká len pri prenose do Pohody.
+*/
+type Pojem = { pojem: string; text: string; odkazy: Odkaz[] };
+
+const POJMY: Pojem[] = [
+  {
+    pojem: "Faktúra (daňový doklad)",
+    text: "Doklad, ktorým od odberateľa žiadate zaplatiť za dodaný tovar alebo službu. Platiteľovi DPH slúži zároveň ako daňový doklad, z ktorého priznáva daň.",
+    odkazy: [
+      { label: "Nová faktúra", href: "/faktury/nova" },
+      { label: "Manuál Faktúry", href: "/pomoc/faktury" },
+    ],
+  },
+  {
+    pojem: "Zálohová faktúra",
+    text: "Výzva na zaplatenie preddavku pred dodaním. Nie je daňový doklad, do DPH ani do obratu sa nepočíta — zaplatenú zálohu odpočítate až v riadnej faktúre. Má vlastný rad čísel (ZF…).",
+    odkazy: [
+      { label: "Vydané zálohové faktúry", href: "/zalohove" },
+      { label: "Manuál", href: "/pomoc/faktury#zalohove" },
+    ],
+  },
+  {
+    pojem: "Daňový doklad k prijatej platbe",
+    text: "Platiteľovi DPH vzniká prijatím zálohy daňová povinnosť, preto do 15 dní vystaví tento doklad. Vo Fakteri ho vystavíte zo zaplatenej zálohovej faktúry tlačidlom Vystaviť daňový doklad, čísluje sa radom (DDP…).",
+    odkazy: [
+      { label: "Vydané daňové doklady", href: "/faktury?type=danove" },
+      { label: "Manuál", href: "/pomoc/faktury#doklad-k-platbe" },
+    ],
+  },
+  {
+    pojem: "Dobropis",
+    text: "Opravná faktúra, ktorá znižuje sumu už vystavenej faktúry — pri vrátení tovaru, zľave alebo chybe. Vystavíte ho z detailu pôvodnej faktúry a nesie jej číslo.",
+    odkazy: [
+      { label: "Dobropisy", href: "/faktury?type=credit" },
+      { label: "Manuál", href: "/pomoc/faktury#dobropis" },
+    ],
+  },
+  {
+    pojem: "Ťarchopis",
+    text: "Opak dobropisu: dodatočne zvyšuje cenu vystavenej faktúry, napríklad pri doúčtovaní. Zadávate v ňom len to, o koľko sa cena zvyšuje.",
+    odkazy: [{ label: "Manuál", href: "/pomoc/faktury#tarchopis" }],
+  },
+  {
+    pojem: "Cenová ponuka",
+    text: "Návrh ceny pre zákazníka ešte pred objednávkou. Odberateľ ju môže prijať priamo z e-mailu a prijatú ponuku premeníte na objednávku alebo faktúru.",
+    odkazy: [
+      { label: "Ponuky", href: "/ponuky" },
+      { label: "Manuál", href: "/pomoc/ponuky" },
+    ],
+  },
+  {
+    pojem: "Objednávka prijatá a u dodávateľa",
+    text: "Prijatá objednávka je záväzok odberateľa, že si tovar alebo prácu vezme — Faktero sleduje, čo ste z nej už vyfakturovali. Objednávka u dodávateľa je to, čo objednávate vy; tovar z nej prijmete na sklad.",
+    odkazy: [
+      { label: "Prijaté objednávky", href: "/objednavky" },
+      { label: "Objednávky u dodávateľov", href: "/sklad/objednavky" },
+      { label: "Manuál", href: "/pomoc/objednavky" },
+    ],
+  },
+  {
+    pojem: "Dodací list",
+    text: "Potvrdenie o odovzdaní tovaru, keď tovar odchádza skôr, ako ho fakturujete. Faktúra môže slúžiť zároveň ako dodací list — PDF potom nesie podpisy Odovzdal a Prevzal.",
+    odkazy: [
+      { label: "Dodacie listy", href: "/sklad/dodacie-listy" },
+      { label: "Manuál", href: "/pomoc/sklad#dodacie-listy" },
+    ],
+  },
+  {
+    pojem: "Prijatá faktúra",
+    text: "Faktúra od dodávateľa, ktorú máte zaplatiť. Faktero stráži jej splatnosť a úhrady a platiteľovi z nej počíta DPH na vstupe.",
+    odkazy: [
+      { label: "Prijaté faktúry", href: "/prijate-faktury" },
+      { label: "Manuál", href: "/pomoc/prijate-faktury" },
+    ],
+  },
+  {
+    pojem: "Bloček z eKasy",
+    text: "Pokladničný doklad z registračnej pokladnice predajcu. QR kód na slovenskom bločku nesie len identifikátor dokladu — Faktero si podľa neho vypýta celý doklad z Finančnej správy.",
+    odkazy: [
+      { label: "Doklady", href: "/doklady" },
+      { label: "Manuál", href: "/pomoc/doklady#ekasa" },
+    ],
+  },
+  {
+    pojem: "Iné doklady",
+    text: "Listy, zmluvy, predpisy poistného či exekučné príkazy — nie sú to faktúry ani bločky, ale účtovník ich potrebuje vidieť. Suma a lehota sú nepovinné.",
+    odkazy: [
+      { label: "Iné doklady", href: "/ostatne-doklady" },
+      { label: "Manuál", href: "/pomoc/doklady#ostatne" },
+    ],
+  },
+  {
+    pojem: "Príjmový a výdavkový pokladničný doklad",
+    text: "Záznam o hotovosti, ktorá prišla do pokladne alebo z nej odišla bez vlastného dokladu — vklad, odvod tržby do banky, drobný nákup. Hotovostný bloček sa do pokladne neprepisuje, započíta sa sám.",
+    odkazy: [
+      { label: "Pokladňa", href: "/pokladna" },
+      { label: "Manuál", href: "/pomoc/pokladna#doklady-pokladne" },
+    ],
+  },
+  {
+    pojem: "Opakovaná faktúra",
+    text: "Šablóna pre pravidelnú fakturáciu, ktorá sa nemení — paušál, nájom, servisná zmluva. Nastavíte ju raz a faktúry z nej vznikajú samy.",
+    odkazy: [
+      { label: "Opakované faktúry", href: "/opakovane" },
+      { label: "Manuál", href: "/pomoc/opakovane" },
+    ],
+  },
+  {
+    pojem: "Upomienka",
+    text: "E-mail odberateľovi, že faktúra je po splatnosti. Faktero posiela až tri stupne automaticky podľa nastavených dní a len tým, ktorí ešte nezaplatili.",
+    odkazy: [
+      { label: "Odoslané upomienky", href: "/faktury/upomienky" },
+      { label: "Manuál", href: "/pomoc/faktury#odoslane-upomienky" },
+    ],
+  },
+  {
+    pojem: "eFaktúra",
+    text: "Faktúra v štruktúrovanom XML podľa normy EN 16931, ktorá sa doručuje cez sieť Peppol, nie ako PDF v e-maile. Od 1. 1. 2027 ju na Slovensku musia používať platitelia DPH pri faktúrach medzi firmami.",
+    odkazy: [
+      { label: "eFaktúra", href: "/efaktura" },
+      { label: "Manuál", href: "/pomoc/efaktura" },
+    ],
+  },
+  {
+    pojem: "Variabilný, konštantný a špecifický symbol",
+    text: "Variabilný symbol označuje platbu, aby sa dala priradiť k faktúre — býva zhodný s číslom faktúry a podľa neho Faktero páruje úhrady. Konštantný a špecifický symbol sú doplnkové údaje k platbe, na faktúre ich vyplníte, keď ich treba.",
+    odkazy: [{ label: "Párovanie úhrad", href: "/pomoc/banka#transakcie" }],
+  },
+  {
+    pojem: "Dátum vystavenia, dodania (DUZP) a splatnosti",
+    text: "Dátum vystavenia je deň vyhotovenia faktúry a podľa neho sa prideľuje číslo. Dátum dodania (DUZP) je deň, keď ste tovar alebo službu dodali, a rozhoduje o období DPH. Splatnosť je posledný deň na zaplatenie.",
+    odkazy: [{ label: "Manuál", href: "/pomoc/faktury#vytvorenie" }],
+  },
+  {
+    pojem: "Platiteľ a neplatiteľ DPH",
+    text: "Platiteľ k cenám pripočítava DPH a z prijatých dokladov si ju odpočítava. Neplatiteľ fakturuje bez dane a na faktúre má vetu, prečo na nej daň nie je. Samotné IČ DPH o tom nerozhoduje — majú ho aj osoby registrované podľa § 7 a § 7a.",
+    odkazy: [
+      { label: "Manuál DPH", href: "/pomoc/dph#platitel" },
+      { label: "Nastavenie vo firme", href: "/pomoc/nastavenia#dph-nastavenie" },
+    ],
+  },
+  {
+    pojem: "Prenesenie daňovej povinnosti",
+    text: "Daň neodvádza dodávateľ, ale odberateľ — napríklad pri tuzemskom prenesení podľa § 69 alebo pri dodaní tovaru do inej krajiny EÚ. Faktúra ide bez DPH s príslušnou poznámkou a namiesto sadzby je na riadkoch PDP.",
+    odkazy: [{ label: "Manuál", href: "/pomoc/dph#prenesenie" }],
+  },
+  {
+    pojem: "Číselný rad",
+    text: "Šablóna, z ktorej doklady dostávajú čísla v nepretržitom poradí. Každý druh dokladu má svoj rad (faktúry, zálohové ZF…, pokladňa PD…) a dve faktúry vystavené naraz nedostanú rovnaké číslo.",
+    odkazy: [
+      { label: "Číselné rady", href: "/ciselne-rady" },
+      { label: "Manuál", href: "/pomoc/nastavenia#cislovanie" },
+    ],
+  },
+];
+
 const ODKAZ = "text-lm-accent underline underline-offset-2 hover:text-lm-text";
 
 function Page() {
@@ -302,12 +464,57 @@ function Page() {
             </li>
           ))}
         </ol>
+        <p className="mt-4 text-center text-sm">
+          <a href="#pojmy" className={`inline-flex items-center gap-1.5 ${ODKAZ}`}>
+            <BookA aria-hidden="true" className="h-4 w-4 shrink-0" />
+            {t("Najprv si prejdite základné pojmy — faktúra, záloha, dobropis, DUZP a ďalšie")}
+          </a>
+        </p>
       </Section>
 
       <div className="lm-container pb-16 md:pb-20">
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_240px] lg:gap-14">
           <div className="min-w-0 max-w-[780px]">
             <div className="flex flex-col gap-14 border-t border-lm-border pt-12">
+              <section id="pojmy" className="scroll-mt-28" aria-labelledby="pojmy-nadpis">
+                <div className="flex items-center gap-3.5">
+                  <IconBadge icon={BookA} size="md" />
+                  <div className="min-w-0">
+                    <p className="lm-mono text-[11px] uppercase tracking-[0.1em] text-lm-muted-2">
+                      {t("Skôr než začnete")}
+                    </p>
+                    <h2
+                      id="pojmy-nadpis"
+                      className="lm-plain text-[24px] leading-tight tracking-[-0.03em] text-lm-strong md:text-[28px]"
+                    >
+                      {t("Základné pojmy")}
+                    </h2>
+                  </div>
+                </div>
+                <p className="mt-4 text-[16px] leading-relaxed text-lm-soft">
+                  {t("Doklady a údaje, s ktorými sa vo Fakteri stretnete — čo znamenajú a kde ich nájdete.")}
+                </p>
+                <dl className="m-0 mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {POJMY.map((p) => (
+                    <div key={p.pojem} className="lm-card flex min-w-0 flex-col gap-2 rounded-xl px-4 py-3.5">
+                      <dt className="text-[15px] font-semibold leading-snug text-lm-strong">{t(p.pojem)}</dt>
+                      <dd className="m-0 text-[14px] leading-relaxed text-lm-text">{t(p.text)}</dd>
+                      <dd className="m-0 mt-auto flex flex-wrap gap-x-4 gap-y-1 pt-1 text-[13px]">
+                        {p.odkazy.map((o) => (
+                          <a key={o.href} href={o.href} className={`inline-flex items-center gap-1 ${ODKAZ}`}>
+                            {o.href.startsWith("/pomoc") ? (
+                              <BookOpen aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                            ) : (
+                              <ArrowRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                            )}
+                            {t(o.label)}
+                          </a>
+                        ))}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
               {CASTI.map((c, i) => (
                 <section key={c.id} id={c.id} className="scroll-mt-28" aria-labelledby={`${c.id}-nadpis`}>
                   <div className="flex items-center gap-3.5">
@@ -376,7 +583,10 @@ function Page() {
             <TocNav
               className="sticky top-28"
               title={t("Obsah")}
-              items={CASTI.map((c, i) => ({ id: c.id, label: `${i + 1}. ${t(c.nadpis)}` }))}
+              items={[
+                { id: "pojmy", label: t("Základné pojmy") },
+                ...CASTI.map((c, i) => ({ id: c.id, label: `${i + 1}. ${t(c.nadpis)}` })),
+              ]}
             />
           </aside>
         </div>

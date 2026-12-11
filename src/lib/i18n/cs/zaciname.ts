@@ -162,4 +162,81 @@ export default {
     "Návod pro nové: firma podle IČO, první faktura, doklady, banka, účetní a konec roku.",
   "Prejsť návodom":
     "Projít návodem",
+  // Základné pojmy
+  "Faktúra (daňový doklad)":
+    "Faktura (daňový doklad)",
+  "Doklad, ktorým od odberateľa žiadate zaplatiť za dodaný tovar alebo službu. Platiteľovi DPH slúži zároveň ako daňový doklad, z ktorého priznáva daň.":
+    "Doklad, kterým od odběratele žádáte zaplacení za dodané zboží nebo službu. Plátci DPH slouží zároveň jako daňový doklad, ze kterého přiznává daň.",
+  "Manuál Faktúry":
+    "Manuál Faktury",
+  "Výzva na zaplatenie preddavku pred dodaním. Nie je daňový doklad, do DPH ani do obratu sa nepočíta — zaplatenú zálohu odpočítate až v riadnej faktúre. Má vlastný rad čísel (ZF…).":
+    "Výzva k zaplacení zálohy před dodáním. Není daňový doklad, do DPH ani do obratu se nepočítá — zaplacenou zálohu odečtete až v řádné faktuře. Má vlastní řadu čísel (ZF…).",
+  "Platiteľovi DPH vzniká prijatím zálohy daňová povinnosť, preto do 15 dní vystaví tento doklad. Vo Fakteri ho vystavíte zo zaplatenej zálohovej faktúry tlačidlom Vystaviť daňový doklad, čísluje sa radom (DDP…).":
+    "Plátci DPH vzniká přijetím zálohy daňová povinnost, proto do 15 dní vystaví tento doklad. Ve Fakteru ho vystavíte ze zaplacené zálohové faktury tlačítkem Vystavit daňový doklad, čísluje se řadou (DDP…).",
+  "Opravná faktúra, ktorá znižuje sumu už vystavenej faktúry — pri vrátení tovaru, zľave alebo chybe. Vystavíte ho z detailu pôvodnej faktúry a nesie jej číslo.":
+    "Opravná faktura, která snižuje částku již vystavené faktury — při vrácení zboží, slevě nebo chybě. Vystavíte ho z detailu původní faktury a nese její číslo.",
+  "Opak dobropisu: dodatočne zvyšuje cenu vystavenej faktúry, napríklad pri doúčtovaní. Zadávate v ňom len to, o koľko sa cena zvyšuje.":
+    "Opak dobropisu: dodatečně zvyšuje cenu vystavené faktury, například při doúčtování. Zadáváte v něm jen to, o kolik se cena zvyšuje.",
+  "Návrh ceny pre zákazníka ešte pred objednávkou. Odberateľ ju môže prijať priamo z e-mailu a prijatú ponuku premeníte na objednávku alebo faktúru.":
+    "Návrh ceny pro zákazníka ještě před objednávkou. Odběratel ji může přijmout přímo z e-mailu a přijatou nabídku převedete na objednávku nebo fakturu.",
+  "Ponuky":
+    "Nabídky",
+  "Objednávka prijatá a u dodávateľa":
+    "Objednávka přijatá a u dodavatele",
+  "Prijatá objednávka je záväzok odberateľa, že si tovar alebo prácu vezme — Faktero sleduje, čo ste z nej už vyfakturovali. Objednávka u dodávateľa je to, čo objednávate vy; tovar z nej prijmete na sklad.":
+    "Přijatá objednávka je závazek odběratele, že si zboží nebo práci vezme — Faktero sleduje, co jste z ní už vyfakturovali. Objednávka u dodavatele je to, co objednáváte vy; zboží z ní přijmete na sklad.",
+  "Dodací list":
+    "Dodací list",
+  "Potvrdenie o odovzdaní tovaru, keď tovar odchádza skôr, ako ho fakturujete. Faktúra môže slúžiť zároveň ako dodací list — PDF potom nesie podpisy Odovzdal a Prevzal.":
+    "Potvrzení o předání zboží, když zboží odchází dříve, než ho fakturujete. Faktura může sloužit zároveň jako dodací list — PDF pak nese podpisy Předal a Převzal.",
+  "Faktúra od dodávateľa, ktorú máte zaplatiť. Faktero stráži jej splatnosť a úhrady a platiteľovi z nej počíta DPH na vstupe.":
+    "Faktura od dodavatele, kterou máte zaplatit. Faktero hlídá její splatnost a úhrady a plátci z ní počítá DPH na vstupu.",
+  "Bloček z eKasy":
+    "Účtenka z eKasy",
+  "Pokladničný doklad z registračnej pokladnice predajcu. QR kód na slovenskom bločku nesie len identifikátor dokladu — Faktero si podľa neho vypýta celý doklad z Finančnej správy.":
+    "Pokladní doklad z registrační pokladny prodejce. QR kód na slovenské účtence nese jen identifikátor dokladu — Faktero si podle něj vyžádá celý doklad z Finanční správy.",
+  "Listy, zmluvy, predpisy poistného či exekučné príkazy — nie sú to faktúry ani bločky, ale účtovník ich potrebuje vidieť. Suma a lehota sú nepovinné.":
+    "Dopisy, smlouvy, předpisy pojistného či exekuční příkazy — nejsou to faktury ani účtenky, ale účetní je potřebuje vidět. Částka a lhůta jsou nepovinné.",
+  "Príjmový a výdavkový pokladničný doklad":
+    "Příjmový a výdajový pokladní doklad",
+  "Záznam o hotovosti, ktorá prišla do pokladne alebo z nej odišla bez vlastného dokladu — vklad, odvod tržby do banky, drobný nákup. Hotovostný bloček sa do pokladne neprepisuje, započíta sa sám.":
+    "Záznam o hotovosti, která přišla do pokladny nebo z ní odešla bez vlastního dokladu — vklad, odvod tržby do banky, drobný nákup. Hotovostní účtenka se do pokladny nepřepisuje, započítá se sama.",
+  "Opakovaná faktúra":
+    "Opakovaná faktura",
+  "Šablóna pre pravidelnú fakturáciu, ktorá sa nemení — paušál, nájom, servisná zmluva. Nastavíte ju raz a faktúry z nej vznikajú samy.":
+    "Šablona pro pravidelnou fakturaci, která se nemění — paušál, nájem, servisní smlouva. Nastavíte ji jednou a faktury z ní vznikají samy.",
+  "E-mail odberateľovi, že faktúra je po splatnosti. Faktero posiela až tri stupne automaticky podľa nastavených dní a len tým, ktorí ešte nezaplatili.":
+    "E-mail odběrateli, že faktura je po splatnosti. Faktero posílá až tři stupně automaticky podle nastavených dní a jen těm, kdo ještě nezaplatili.",
+  "Faktúra v štruktúrovanom XML podľa normy EN 16931, ktorá sa doručuje cez sieť Peppol, nie ako PDF v e-maile. Od 1. 1. 2027 ju na Slovensku musia používať platitelia DPH pri faktúrach medzi firmami.":
+    "Faktura ve strukturovaném XML podle normy EN 16931, která se doručuje přes síť Peppol, ne jako PDF v e-mailu. Od 1. 1. 2027 ji na Slovensku musí používat plátci DPH u faktur mezi firmami.",
+  "Variabilný, konštantný a špecifický symbol":
+    "Variabilní, konstantní a specifický symbol",
+  "Variabilný symbol označuje platbu, aby sa dala priradiť k faktúre — býva zhodný s číslom faktúry a podľa neho Faktero páruje úhrady. Konštantný a špecifický symbol sú doplnkové údaje k platbe, na faktúre ich vyplníte, keď ich treba.":
+    "Variabilní symbol označuje platbu, aby se dala přiřadit k faktuře — bývá shodný s číslem faktury a podle něj Faktero páruje úhrady. Konstantní a specifický symbol jsou doplňkové údaje k platbě, na faktuře je vyplníte, když je potřeba.",
+  "Párovanie úhrad":
+    "Párování úhrad",
+  "Dátum vystavenia, dodania (DUZP) a splatnosti":
+    "Datum vystavení, dodání (DUZP) a splatnosti",
+  "Dátum vystavenia je deň vyhotovenia faktúry a podľa neho sa prideľuje číslo. Dátum dodania (DUZP) je deň, keď ste tovar alebo službu dodali, a rozhoduje o období DPH. Splatnosť je posledný deň na zaplatenie.":
+    "Datum vystavení je den vyhotovení faktury a podle něj se přiděluje číslo. Datum dodání (DUZP) je den, kdy jste zboží nebo službu dodali, a rozhoduje o období DPH. Splatnost je poslední den k zaplacení.",
+  "Platiteľ a neplatiteľ DPH":
+    "Plátce a neplátce DPH",
+  "Platiteľ k cenám pripočítava DPH a z prijatých dokladov si ju odpočítava. Neplatiteľ fakturuje bez dane a na faktúre má vetu, prečo na nej daň nie je. Samotné IČ DPH o tom nerozhoduje — majú ho aj osoby registrované podľa § 7 a § 7a.":
+    "Plátce k cenám připočítává DPH a z přijatých dokladů si ji odečítá. Neplátce fakturuje bez daně a na faktuře má větu, proč na ní daň není. Samotné IČ DPH o tom nerozhoduje — mají ho i osoby registrované podle § 7 a § 7a.",
+  "Manuál DPH":
+    "Manuál DPH",
+  "Nastavenie vo firme":
+    "Nastavení ve firmě",
+  "Daň neodvádza dodávateľ, ale odberateľ — napríklad pri tuzemskom prenesení podľa § 69 alebo pri dodaní tovaru do inej krajiny EÚ. Faktúra ide bez DPH s príslušnou poznámkou a namiesto sadzby je na riadkoch PDP.":
+    "Daň neodvádí dodavatel, ale odběratel — například při tuzemském přenesení podle § 69 nebo při dodání zboží do jiné země EU. Faktura jde bez DPH s příslušnou poznámkou a místo sazby je na řádcích PDP.",
+  "Šablóna, z ktorej doklady dostávajú čísla v nepretržitom poradí. Každý druh dokladu má svoj rad (faktúry, zálohové ZF…, pokladňa PD…) a dve faktúry vystavené naraz nedostanú rovnaké číslo.":
+    "Šablona, ze které doklady dostávají čísla v nepřetržitém pořadí. Každý druh dokladu má svou řadu (faktury, zálohové ZF…, pokladna PD…) a dvě faktury vystavené současně nedostanou stejné číslo.",
+  "Najprv si prejdite základné pojmy — faktúra, záloha, dobropis, DUZP a ďalšie":
+    "Nejdřív si projděte základní pojmy — faktura, záloha, dobropis, DUZP a další",
+  "Skôr než začnete":
+    "Než začnete",
+  "Základné pojmy":
+    "Základní pojmy",
+  "Doklady a údaje, s ktorými sa vo Fakteri stretnete — čo znamenajú a kde ich nájdete.":
+    "Doklady a údaje, se kterými se ve Fakteru setkáte — co znamenají a kde je najdete.",
 };

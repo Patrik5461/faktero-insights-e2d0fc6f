@@ -162,4 +162,81 @@ export default {
     "Anleitung für Einsteiger: Unternehmen per IČO, erste Rechnung, Belege, Bank, Buchhalter und Jahresende.",
   "Prejsť návodom":
     "Zur Anleitung",
+  // Základné pojmy
+  "Faktúra (daňový doklad)":
+    "Rechnung (Steuerbeleg)",
+  "Doklad, ktorým od odberateľa žiadate zaplatiť za dodaný tovar alebo službu. Platiteľovi DPH slúži zároveň ako daňový doklad, z ktorého priznáva daň.":
+    "Der Beleg, mit dem Sie vom Kunden die Bezahlung für gelieferte Waren oder Leistungen verlangen. Für umsatzsteuerpflichtige Unternehmen ist sie zugleich der Steuerbeleg, aus dem die Steuer erklärt wird.",
+  "Manuál Faktúry":
+    "Handbuch Rechnungen",
+  "Výzva na zaplatenie preddavku pred dodaním. Nie je daňový doklad, do DPH ani do obratu sa nepočíta — zaplatenú zálohu odpočítate až v riadnej faktúre. Má vlastný rad čísel (ZF…).":
+    "Eine Aufforderung zur Anzahlung vor der Lieferung. Sie ist kein Steuerbeleg und zählt weder zur MwSt. noch zum Umsatz — die bezahlte Anzahlung ziehen Sie erst in der regulären Rechnung ab. Sie hat einen eigenen Nummernkreis (ZF…).",
+  "Platiteľovi DPH vzniká prijatím zálohy daňová povinnosť, preto do 15 dní vystaví tento doklad. Vo Fakteri ho vystavíte zo zaplatenej zálohovej faktúry tlačidlom Vystaviť daňový doklad, čísluje sa radom (DDP…).":
+    "Mit Eingang einer Anzahlung entsteht für umsatzsteuerpflichtige Unternehmen die Steuerschuld, daher stellen sie innerhalb von 15 Tagen diesen Beleg aus. In Faktero erstellen Sie ihn aus der bezahlten Anzahlungsrechnung über die Schaltfläche Steuerbeleg ausstellen, nummeriert im Kreis (DDP…).",
+  "Opravná faktúra, ktorá znižuje sumu už vystavenej faktúry — pri vrátení tovaru, zľave alebo chybe. Vystavíte ho z detailu pôvodnej faktúry a nesie jej číslo.":
+    "Eine Korrekturrechnung, die den Betrag einer bereits ausgestellten Rechnung mindert — bei Rückgabe, Rabatt oder Fehler. Sie erstellen sie aus der Detailansicht der ursprünglichen Rechnung, deren Nummer sie trägt.",
+  "Opak dobropisu: dodatočne zvyšuje cenu vystavenej faktúry, napríklad pri doúčtovaní. Zadávate v ňom len to, o koľko sa cena zvyšuje.":
+    "Das Gegenteil einer Rechnungskorrektur zugunsten des Kunden: Sie erhöht nachträglich den Preis einer ausgestellten Rechnung, etwa bei einer Nachberechnung. Sie geben darin nur den Betrag ein, um den sich der Preis erhöht.",
+  "Návrh ceny pre zákazníka ešte pred objednávkou. Odberateľ ju môže prijať priamo z e-mailu a prijatú ponuku premeníte na objednávku alebo faktúru.":
+    "Ein Preisvorschlag für den Kunden noch vor der Bestellung. Der Kunde kann es direkt aus der E-Mail annehmen, und das angenommene Angebot wandeln Sie in eine Bestellung oder Rechnung um.",
+  "Ponuky":
+    "Angebote",
+  "Objednávka prijatá a u dodávateľa":
+    "Kundenbestellung und Lieferantenbestellung",
+  "Prijatá objednávka je záväzok odberateľa, že si tovar alebo prácu vezme — Faktero sleduje, čo ste z nej už vyfakturovali. Objednávka u dodávateľa je to, čo objednávate vy; tovar z nej prijmete na sklad.":
+    "Eine Kundenbestellung ist die Zusage des Kunden, Ware oder Leistung abzunehmen — Faktero verfolgt, was davon bereits in Rechnung gestellt wurde. Eine Lieferantenbestellung ist das, was Sie selbst bestellen; die Ware daraus buchen Sie ins Lager ein.",
+  "Dodací list":
+    "Lieferschein",
+  "Potvrdenie o odovzdaní tovaru, keď tovar odchádza skôr, ako ho fakturujete. Faktúra môže slúžiť zároveň ako dodací list — PDF potom nesie podpisy Odovzdal a Prevzal.":
+    "Die Bestätigung der Warenübergabe, wenn die Ware vor der Rechnung das Haus verlässt. Eine Rechnung kann zugleich als Lieferschein dienen — das PDF trägt dann die Unterschriftsfelder Übergeben und Übernommen.",
+  "Faktúra od dodávateľa, ktorú máte zaplatiť. Faktero stráži jej splatnosť a úhrady a platiteľovi z nej počíta DPH na vstupe.":
+    "Eine Rechnung des Lieferanten, die Sie bezahlen müssen. Faktero überwacht Fälligkeit und Zahlungen und berechnet für umsatzsteuerpflichtige Unternehmen die Vorsteuer daraus.",
+  "Bloček z eKasy":
+    "Kassenbon aus eKasa",
+  "Pokladničný doklad z registračnej pokladnice predajcu. QR kód na slovenskom bločku nesie len identifikátor dokladu — Faktero si podľa neho vypýta celý doklad z Finančnej správy.":
+    "Ein Kassenbeleg aus der Registrierkasse des Verkäufers. Der QR-Code auf einem slowakischen Kassenbon enthält nur die Belegkennung — damit ruft Faktero den vollständigen Beleg bei der Finanzverwaltung ab.",
+  "Listy, zmluvy, predpisy poistného či exekučné príkazy — nie sú to faktúry ani bločky, ale účtovník ich potrebuje vidieť. Suma a lehota sú nepovinné.":
+    "Briefe, Verträge, Beitragsbescheide oder Pfändungsbeschlüsse — weder Rechnungen noch Kassenbons, aber der Buchhalter muss sie sehen. Betrag und Frist sind optional.",
+  "Príjmový a výdavkový pokladničný doklad":
+    "Kassen-Einnahme- und -Ausgabebeleg",
+  "Záznam o hotovosti, ktorá prišla do pokladne alebo z nej odišla bez vlastného dokladu — vklad, odvod tržby do banky, drobný nákup. Hotovostný bloček sa do pokladne neprepisuje, započíta sa sám.":
+    "Ein Eintrag über Bargeld, das ohne eigenen Beleg in die Kasse kam oder sie verließ — Einlage, Einzahlung der Tageseinnahmen auf die Bank, Kleineinkauf. Ein bar bezahlter Kassenbon wird nicht abgetippt, er wird automatisch berücksichtigt.",
+  "Opakovaná faktúra":
+    "Wiederkehrende Rechnung",
+  "Šablóna pre pravidelnú fakturáciu, ktorá sa nemení — paušál, nájom, servisná zmluva. Nastavíte ju raz a faktúry z nej vznikajú samy.":
+    "Eine Vorlage für regelmäßige, gleichbleibende Abrechnungen — Pauschale, Miete, Wartungsvertrag. Sie richten sie einmal ein, die Rechnungen entstehen danach von selbst.",
+  "E-mail odberateľovi, že faktúra je po splatnosti. Faktero posiela až tri stupne automaticky podľa nastavených dní a len tým, ktorí ešte nezaplatili.":
+    "Eine E-Mail an den Kunden, dass die Rechnung überfällig ist. Faktero verschickt bis zu drei Stufen automatisch nach den eingestellten Tagen und nur an jene, die noch nicht bezahlt haben.",
+  "Faktúra v štruktúrovanom XML podľa normy EN 16931, ktorá sa doručuje cez sieť Peppol, nie ako PDF v e-maile. Od 1. 1. 2027 ju na Slovensku musia používať platitelia DPH pri faktúrach medzi firmami.":
+    "Eine Rechnung als strukturiertes XML nach der Norm EN 16931, zugestellt über das Peppol-Netz statt als PDF per E-Mail. Ab 1. 1. 2027 ist sie in der Slowakei für umsatzsteuerpflichtige Unternehmen bei Rechnungen zwischen Unternehmen Pflicht.",
+  "Variabilný, konštantný a špecifický symbol":
+    "Variabel-, Konstant- und Spezifisches Symbol",
+  "Variabilný symbol označuje platbu, aby sa dala priradiť k faktúre — býva zhodný s číslom faktúry a podľa neho Faktero páruje úhrady. Konštantný a špecifický symbol sú doplnkové údaje k platbe, na faktúre ich vyplníte, keď ich treba.":
+    "Das Variabelsymbol kennzeichnet die Zahlung, damit sie der Rechnung zugeordnet werden kann — es entspricht meist der Rechnungsnummer, und danach gleicht Faktero Zahlungen ab. Konstant- und Spezifisches Symbol sind ergänzende Zahlungsangaben, die Sie auf der Rechnung bei Bedarf ausfüllen.",
+  "Párovanie úhrad":
+    "Zahlungsabgleich",
+  "Dátum vystavenia, dodania (DUZP) a splatnosti":
+    "Ausstellungs-, Liefer- und Fälligkeitsdatum",
+  "Dátum vystavenia je deň vyhotovenia faktúry a podľa neho sa prideľuje číslo. Dátum dodania (DUZP) je deň, keď ste tovar alebo službu dodali, a rozhoduje o období DPH. Splatnosť je posledný deň na zaplatenie.":
+    "Das Ausstellungsdatum ist der Tag, an dem die Rechnung erstellt wird; danach wird die Nummer vergeben. Das Lieferdatum (DUZP) ist der Tag, an dem Sie die Ware oder Leistung erbracht haben, und bestimmt den MwSt.-Zeitraum. Die Fälligkeit ist der letzte Tag für die Zahlung.",
+  "Platiteľ a neplatiteľ DPH":
+    "Umsatzsteuerpflichtig oder nicht",
+  "Platiteľ k cenám pripočítava DPH a z prijatých dokladov si ju odpočítava. Neplatiteľ fakturuje bez dane a na faktúre má vetu, prečo na nej daň nie je. Samotné IČ DPH o tom nerozhoduje — majú ho aj osoby registrované podľa § 7 a § 7a.":
+    "Ein umsatzsteuerpflichtiges Unternehmen schlägt die MwSt. auf die Preise auf und zieht sie aus Eingangsbelegen als Vorsteuer ab. Ein nicht steuerpflichtiges Unternehmen rechnet ohne Steuer ab und hat auf der Rechnung einen Hinweis, warum keine Steuer ausgewiesen ist. Die USt-IdNr. allein entscheidet das nicht — auch nach § 7 und § 7a registrierte Personen haben sie.",
+  "Manuál DPH":
+    "Handbuch MwSt.",
+  "Nastavenie vo firme":
+    "Einstellung im Unternehmen",
+  "Daň neodvádza dodávateľ, ale odberateľ — napríklad pri tuzemskom prenesení podľa § 69 alebo pri dodaní tovaru do inej krajiny EÚ. Faktúra ide bez DPH s príslušnou poznámkou a namiesto sadzby je na riadkoch PDP.":
+    "Die Steuer führt nicht der Lieferant ab, sondern der Kunde — etwa beim inländischen Reverse-Charge nach § 69 oder bei Lieferungen in ein anderes EU-Land. Die Rechnung geht ohne MwSt. mit dem entsprechenden Hinweis, statt des Steuersatzes steht auf den Zeilen PDP.",
+  "Šablóna, z ktorej doklady dostávajú čísla v nepretržitom poradí. Každý druh dokladu má svoj rad (faktúry, zálohové ZF…, pokladňa PD…) a dve faktúry vystavené naraz nedostanú rovnaké číslo.":
+    "Eine Vorlage, aus der Belege fortlaufende Nummern erhalten. Jede Belegart hat ihren eigenen Kreis (Rechnungen, Anzahlungen ZF…, Kasse PD…), und zwei gleichzeitig ausgestellte Rechnungen erhalten nie dieselbe Nummer.",
+  "Najprv si prejdite základné pojmy — faktúra, záloha, dobropis, DUZP a ďalšie":
+    "Lesen Sie zuerst die Grundbegriffe — Rechnung, Anzahlung, Rechnungskorrektur, Lieferdatum und mehr",
+  "Skôr než začnete":
+    "Bevor Sie beginnen",
+  "Základné pojmy":
+    "Grundbegriffe",
+  "Doklady a údaje, s ktorými sa vo Fakteri stretnete — čo znamenajú a kde ich nájdete.":
+    "Belege und Angaben, denen Sie in Faktero begegnen — was sie bedeuten und wo Sie sie finden.",
 };
