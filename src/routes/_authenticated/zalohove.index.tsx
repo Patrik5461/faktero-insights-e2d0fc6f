@@ -54,6 +54,7 @@ import { PasVyberuFiltra, potvrdHromadneMazanie } from "@/components/faktero/Hro
 import { rozdelNaMazanie } from "@/lib/faktero/hromadny-vyber";
 import { usePlatbyZaloh } from "@/hooks/usePlatbyZaloh";
 import { IkonaPlatbyZalohy } from "@/components/faktero/PlatbaZalohy";
+import { VyberVzoruPdf } from "@/components/faktero/VyberVzoruPdf";
 import {
   filterStavu,
   filterObdobia,
@@ -407,6 +408,8 @@ function ProformaListPage() {
   const zmenDatumFn = useServerFn(zmenDatumVystaveniaNaDnesFn);
   const reminderFn = useServerFn(sendReminderFn);
   const pdfFn = useServerFn(generateInvoicePdf);
+  // Výber vzoru pred PDF ZIPom (Tony 11. 12. 2026).
+  const [vzorZipu, setVzorZipu] = useState(false);
   const [odosielam, setOdosielam] = useState(false);
   const [priebeh, setPriebeh] = useState<{ current: number; total: number } | null>(null);
   const zaneprazdnene = odosielam || exportujem;
@@ -533,7 +536,9 @@ function ProformaListPage() {
     list.reload();
   }
 
-  async function pdfZipVybranych() {
+  /** `vzor` — vzor pre všetky PDF v ZIPe; `null` = predvolený vzor firmy. */
+  async function pdfZipVybranych(vzor: string | null = null) {
+    setVzorZipu(false);
     const ids = list.selectedIds;
     if (!ids.length) return;
     setOdosielam(true);
@@ -545,7 +550,7 @@ function ProformaListPage() {
       const zip = new JSZip();
       for (let i = 0; i < ids.length; i++) {
         try {
-          const r = await pdfFn({ data: { invoiceId: ids[i] } });
+          const r = await pdfFn({ data: { invoiceId: ids[i], vzor } });
           const resp = await fetch(r.signedUrl);
           if (!resp.ok) throw new Error("PDF fetch failed");
           zip.file(r.fileName, new Uint8Array(await resp.arrayBuffer()));
@@ -592,6 +597,15 @@ function ProformaListPage() {
 
   return (
     <>
+      <VyberVzoruPdf
+        open={vzorZipu}
+        onOpenChange={setVzorZipu}
+        companyId={getActiveCompanyId()}
+        nadpis={t("Stiahnuť PDF ZIP pre {n} faktúr?", { n: list.selectedIds.length })}
+        popis={t("Vzor platí len pre tento ZIP. Predvolený vzor firmy sa nezmení.")}
+        potvrdit={t("Stiahnuť ZIP")}
+        onPotvrdit={(vzor) => void pdfZipVybranych(vzor)}
+      />
       {volbyExportu ? (
         <VolbyExportuOkno
           pocet={naExport.length}
@@ -678,7 +692,7 @@ function ProformaListPage() {
                   ? () => setVolbyExportu(true)
                   : undefined
               }
-              pdfZip={zaneprazdnene ? undefined : () => void pdfZipVybranych()}
+              pdfZip={zaneprazdnene ? undefined : () => setVzorZipu(true)}
               zmazat={() => void zmazatOznacene()}
             />
             <button

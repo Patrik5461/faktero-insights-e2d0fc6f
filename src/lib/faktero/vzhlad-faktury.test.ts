@@ -7,6 +7,9 @@ import {
   vzhladFaktury,
 } from "./vzhlad-faktury";
 import { jePlatiaci } from "./platiaci";
+import { chybajuceUdajeFaktury } from "./chybajuce-udaje-faktury";
+import { farbaVzoru, jeVzorSRozlozenim } from "./vzhlad-faktury";
+import { sumaSlovom } from "./suma-slovom";
 
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
 // PDF sa kreslí veľakrát — pri celej sade pod záťažou 5 s nestačí.
@@ -92,8 +95,17 @@ async function rozober(b: Uint8Array) {
 }
 
 describe("vzhlad-faktury — parametre", () => {
-  it("tri vzhľady, neznámy a prázdny = moderný (dnešný vzhľad existujúcich firiem)", () => {
-    expect(VZHLADY_FAKTURY.map((v) => v.kod)).toEqual(["klasicky", "moderny", "kompaktny"]);
+  it("osem vzhľadov, neznámy a prázdny = moderný (dnešný vzhľad existujúcich firiem)", () => {
+    expect(VZHLADY_FAKTURY.map((v) => v.kod)).toEqual([
+      "klasicky",
+      "moderny",
+      "kompaktny",
+      "ramikovy",
+      "minimalisticky",
+      "tabulkovy",
+      "farebny",
+      "pasovy",
+    ]);
     expect(vzhladFaktury(null)).toBe("moderny");
     expect(vzhladFaktury("nieco")).toBe("moderny");
     expect(vzhladFaktury("kompaktny")).toBe("kompaktny");
@@ -222,6 +234,256 @@ describe("značka „Vystavené cez Faktero“", () => {
     const a = hashSVerziou("abc", { type: "regular" }, null, false);
     const b = hashSVerziou("abc", { type: "regular" }, null, true);
     expect(a).not.toBe(b);
-    expect(a).toContain(":v7");
+    expect(a).toContain(":v8"); // VERZIA_SABLONY_PDF 8 (QR PAY by square 1.1.0, 9. 12. 2026)
+  });
+});
+
+/*
+  Päť vzorov s vlastným rozložením (Tony 11. 12. 2026, pdf-vzory.server.ts) —
+  povinné náležitosti, zálohová, dobropis, dlhá faktúra, prenesenie.
+*/
+const VZORY = ["ramikovy", "minimalisticky", "tabulkovy", "farebny", "pasovy"] as const;
+/** Popis stĺpca názvu položky v hlavičke tabuľky každého vzoru. */
+const HLAVICKA_TABULKY: Record<(typeof VZORY)[number], RegExp> = {
+  ramikovy: /Označenie dodávky/,
+  minimalisticky: /Názov a popis položky/,
+  tabulkovy: /Popis/,
+  farebny: /Označenie dodávky/,
+  pasovy: /Popis položky/,
+};
+
+async function obrazkovNaStrane(b: Uint8Array, strana = 1) {
+  const pdfjs: any = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const doc = await pdfjs.getDocument({ data: b }).promise;
+  const ops = await (await doc.getPage(strana)).getOperatorList();
+  return ops.fnArray.filter((f: number) => f === pdfjs.OPS.paintImageXObject).length as number;
+}
+
+async function textyStran(b: Uint8Array) {
+  const pdfjs: any = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const doc = await pdfjs.getDocument({ data: b }).promise;
+  const out: string[] = [];
+  for (let i = 1; i <= doc.numPages; i++)
+    out.push(
+      (await (await doc.getPage(i)).getTextContent()).items
+        .map((x: any) => x.str)
+        .join(" ")
+        .replace(/\s+/g, " "),
+    );
+  return out;
+}
+
+describe("päť vzorov s vlastným rozložením", () => {
+  it("kódy, názvy a popisy; bez názvov cudzích programov a služieb", async () => {
+    for (const v of VZORY) {
+      expect(vzhladFaktury(v)).toBe(v);
+      expect(jeVzorSRozlozenim(v)).toBe(true);
+      const z = VZHLADY_FAKTURY.find((x) => x.kod === v)!;
+      expect(z.nazov.length).toBeGreaterThan(3);
+      expect(z.popis.length).toBeGreaterThan(20);
+    }
+    expect(jeVzorSRozlozenim("moderny")).toBe(false);
+    const { readFileSync } = await import("node:fs");
+    const zdroj = [
+      JSON.stringify(VZHLADY_FAKTURY),
+      readFileSync(new URL("./pdf-vzory.server.ts", import.meta.url), "utf8"),
+    ]
+      .join(" ")
+      .toLowerCase();
+    for (const z of ["pohoda", "kros", "money", "superfakt", "idoklad", "maxiticket", "paliera"])
+      expect(zdroj, z).not.toContain(z);
+  });
+
+  it("farba vzoru: vlastná farba firmy má prednosť, predvolená zelená dá farbu predlohy", () => {
+    expect(farbaVzoru("farebny", "#AA0000")).toBe("#AA0000");
+    expect(farbaVzoru("farebny", "#0F7A4D")).toBe("#19A7D6");
+    expect(farbaVzoru("pasovy", null)).toBe("#4F86CF");
+    expect(farbaVzoru("ramikovy", "#0F7A4D")).toBe("#0F7A4D");
+  });
+
+  for (const v of VZORY) {
+    it(`${v}: faktúra má povinné náležitosti, rozpis DPH, QR a značku`, async () => {
+      const b = await generateInvoicePdfBytes(
+        vstup({
+          invoice_vzhlad: v,
+          registracia_text: "Obchodný register Okresného súdu Trnava, oddiel Sro, vložka 1/T",
+          swift: "GIBASKBX",
+        }),
+      );
+      const r = await rozober(b.slice());
+      expect(r.pocetStran, v).toBe(1);
+      expect(r.cely).toMatch(/faktúra/i);
+      for (const s of [
+        "2026001",
+        "Vzorová firma",
+        "12345678",
+        "2121733614",
+        "SK2121733614",
+        "Odberateľ a.s.",
+        "Okresného súdu Trnava",
+        "23. 12. 2026",
+        "246,00",
+        "46,00",
+        "faktero.sk",
+        "Strana 1 / 1",
+      ])
+        expect(r.cely, `${v}: ${s}`).toContain(s);
+      expect(r.cely.replace(/\s/g, ""), v).toContain("SK2909000000005220542779");
+      expect(await obrazkovNaStrane(b), v).toBeGreaterThan(0);
+    });
+
+    it(`${v}: zálohová faktúra má nadpis, vetu o daňovom doklade a QR`, async () => {
+      const z = vstup({ invoice_vzhlad: v });
+      z.invoice.type = "proforma";
+      const b = await generateInvoicePdfBytes(z);
+      const r = await rozober(b.slice());
+      expect(r.cely, v).toMatch(/zálohová faktúra/i);
+      expect(r.cely, v).toContain("nie je daňovým dokladom");
+      expect(r.cely, v).toContain("246,00");
+      expect(await obrazkovNaStrane(b), v).toBeGreaterThan(0);
+    });
+
+    it(`${v}: dobropis bez mínusov a bez QR, s odkazom na opravovanú faktúru`, async () => {
+      const d = vstup({ invoice_vzhlad: v });
+      d.invoice.type = "credit_note";
+      d.invoice.opravuje_cislo = "2026000";
+      d.invoice.total = -246;
+      d.invoice.subtotal = -200;
+      d.invoice.vat_total = -46;
+      d.items = d.items.map((x: any) => ({ ...x, quantity: -1, subtotal: -100, vat_amount: -23, total: -123 }));
+      const b = await generateInvoicePdfBytes(d);
+      const r = await rozober(b.slice());
+      expect(r.cely, v).toMatch(/dobropis/i);
+      expect(r.cely, v).toContain("2026000");
+      expect(r.cely, v).toContain("246,00");
+      expect(r.cely, v).not.toMatch(/-\s?246/);
+      expect(await obrazkovNaStrane(b), v).toBe(0);
+    });
+
+    it(`${v}: 30 položiek — hlavička tabuľky na každej strane s položkami, súčet na poslednej`, async () => {
+      const b = await generateInvoicePdfBytes(vstup({ invoice_vzhlad: v }, {}, 30));
+      const strany = await textyStran(b);
+      expect(strany.length, v).toBeGreaterThan(1);
+      strany.forEach((text, i) => {
+        if (/Služba \d/.test(text)) expect(text, `${v} strana ${i + 1}`).toMatch(HLAVICKA_TABULKY[v]);
+        expect(text).toContain(`Strana ${i + 1} / ${strany.length}`);
+      });
+      const vsetko = strany.join(" ");
+      for (let i = 1; i <= 30; i++) expect(vsetko, `${v}: Služba ${i}`).toMatch(new RegExp(`Služba ${i}(?!\\d)`));
+      expect(strany[strany.length - 1]).toMatch(/3\s690,00/);
+    }, 60_000);
+
+    it(`${v}: prenesenie daňovej povinnosti je na prvej strane aj pri dlhej faktúre`, async () => {
+      for (const pocet of [2, 30]) {
+        const rc = vstup({ invoice_vzhlad: v }, {}, pocet);
+        rc.invoice.reverse_charge = true;
+        rc.invoice.reverse_charge_type = "tuzemsko";
+        rc.invoice.vat_total = 0;
+        rc.invoice.total = 100 * pocet;
+        rc.items = rc.items.map((x: any) => ({ ...x, vat_amount: 0, total: 100 }));
+        const strany = await textyStran(await generateInvoicePdfBytes(rc));
+        expect(strany[0], `${v} ${pocet}`).toContain("Prenesenie daňovej povinnosti");
+      }
+    }, 60_000);
+
+    it(`${v}: uhradená faktúra – dodací list, cenová ponuka`, async () => {
+      const u = vstup({ invoice_vzhlad: v });
+      u.invoice.status = "paid";
+      u.invoice.paid_at = "2026-12-15";
+      u.invoice.dodaci_list = true;
+      const bu = await generateInvoicePdfBytes(u);
+      const ru = await rozober(bu.slice());
+      expect(ru.cely, v).toMatch(/dodací list/i);
+      expect(ru.cely, v).toContain("Prevzal");
+      expect(ru.cely, v).toContain("15. 12. 2026");
+      expect(await obrazkovNaStrane(bu), v).toBe(0);
+      const p = await rozober(
+        await generateInvoicePdfBytes(
+          vstup(
+            { invoice_vzhlad: v },
+            { documentLabel: "CENOVÁ PONUKA", hidePayment: true, metaOverride: [["Platnosť do", "31. 12. 2026"]] },
+          ),
+        ),
+      );
+      expect(p.cely, v).toMatch(/cenová ponuka/i);
+      expect(p.cely, v).toContain("31. 12. 2026");
+    });
+  }
+
+  it("farebné vzory berú farbu firmy, čierno-biele nie", async () => {
+    for (const v of ["farebny", "pasovy", "minimalisticky"])
+      expect((await rozober(await generateInvoicePdfBytes(vstup({ invoice_vzhlad: v })))).farby, v).toContain(
+        ACCENT.toLowerCase(),
+      );
+    for (const v of ["ramikovy", "tabulkovy"])
+      expect((await rozober(await generateInvoicePdfBytes(vstup({ invoice_vzhlad: v })))).farby, v).not.toContain(
+        ACCENT.toLowerCase(),
+      );
+  });
+
+  it("jednorazový vzor (vzhlad vo vstupe) prebije predvolený, neznámy sa ignoruje", async () => {
+    const pasovy = await rozober(
+      await generateInvoicePdfBytes(vstup({ invoice_vzhlad: "klasicky" }, { vzhlad: "pasovy" })),
+    );
+    expect(pasovy.cely).toContain("Uhradené zálohami");
+    const klasicky = await rozober(await generateInvoicePdfBytes(vstup({ invoice_vzhlad: "klasicky" })));
+    const nezmysel = await rozober(
+      await generateInvoicePdfBytes(vstup({ invoice_vzhlad: "klasicky" }, { vzhlad: "nieco" })),
+    );
+    expect(klasicky.cely).not.toContain("Uhradené zálohami");
+    expect(nezmysel.cely).toBe(klasicky.cely);
+  });
+
+  it("PDF jednorazového vzoru má vlastnú cestu — nikdy neprepíše uložené PDF", async () => {
+    const { invoicePdfPath, invoicePdfPathVzoru } = await import("./invoice-pdf.server");
+    const a = invoicePdfPath("firma", "fa");
+    const b = invoicePdfPathVzoru("firma", "fa", "pasovy");
+    expect(b).not.toBe(a);
+    expect(b).toBe("firma/fa--vzor-pasovy.pdf");
+    expect(invoicePdfPathVzoru("firma", "fa", "../X/y")).toBe("firma/fa--vzor-y.pdf");
+  });
+
+  it("suma slovom po slovensky", () => {
+    expect(sumaSlovom(2547)).toBe("dvetisíc päťstoštyridsaťsedem eur");
+    expect(sumaSlovom(1)).toBe("jeden eur");
+    expect(sumaSlovom(1000)).toBe("tisíc eur");
+    expect(sumaSlovom(15912.18)).toBe("pätnásťtisíc deväťstodvanásť eur 18/100");
+    expect(sumaSlovom(2_000_000)).toBe("dva milióny eur");
+    expect(sumaSlovom(0)).toBe("nula eur");
+  });
+});
+
+describe("chýbajúce údaje na faktúre", () => {
+  const plna = {
+    ...firma,
+    registracia_text: "Obchodný register Okresného súdu Trnava, oddiel Sro, vložka 1/T",
+    email: "info@vzor.sk",
+    logo_url: "x/logo.png",
+    stamp_url: "x/stamp.png",
+  };
+  it("vyplnená firma nemá nič", () => {
+    expect(chybajuceUdajeFaktury(plna)).toEqual([]);
+  });
+  it("platiteľ bez IČ DPH, s.r.o. bez zápisu, bez účtu, kontaktu, loga a pečiatky", () => {
+    const kody = chybajuceUdajeFaktury({
+      ...plna,
+      ic_dph: "",
+      registracia_text: "",
+      iban: null,
+      email: "",
+      logo_url: null,
+      stamp_url: null,
+    }).map((u) => u.kod);
+    expect(kody).toEqual(["ic_dph", "zapis", "ucet", "kontakt", "logo", "peciatka"]);
+  });
+  it("účet v zozname účtov stačí, neplatiteľ IČ DPH nepotrebuje", () => {
+    const kody = chybajuceUdajeFaktury({ ...plna, iban: null, ic_dph: null, vat_payer: false }, true).map(
+      (u) => u.kod,
+    );
+    expect(kody).toEqual([]);
+  });
+  it("každá položka má odkaz, kde sa dopĺňa", () => {
+    for (const u of chybajuceUdajeFaktury({ name: "Nová s.r.o.", registracia_text: "", vat_payer: true }))
+      expect("to" in u.kde ? u.kde.to : u.kde.kotva).toBeTruthy();
   });
 });

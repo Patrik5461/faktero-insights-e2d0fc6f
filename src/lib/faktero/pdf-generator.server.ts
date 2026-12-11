@@ -7,8 +7,6 @@ import { textPreneseniaDokladu } from "./veta-prenesenia";
 import fontkit from "@pdf-lib/fontkit";
 import QRCode from "qrcode";
 import { paymeOdkaz, textQrPlatby } from "./qr-platba";
-import { RobotoRegularBase64 } from "./fonts/Roboto-Regular";
-import { RobotoBoldBase64 } from "./fonts/Roboto-Bold";
 import { paymentMethodLabel, platbaNaUcetQrom } from "./payment-method";
 import { maZuctovanuZalohu, zostavaUhradit } from "./zaloha";
 import type { OdpocetZalohy } from "./zalohy-odpocty";
@@ -30,7 +28,8 @@ import {
 import { pataFirmyDe } from "./firma-de";
 import { textZapisuVRegistri } from "./zapis-v-registri";
 import { polozkyPaty, vlastnyTextPaty, menoVystavitela } from "./pata-dokladu";
-import { parametreVzhladu } from "./vzhlad-faktury";
+import { jeVzhladFaktury, jeVzorSRozlozenim, parametreVzhladu, vzhladFaktury } from "./vzhlad-faktury";
+import { vykresliVzor } from "./pdf-vzory.server";
 import { krajinaDane, sadzbyKrajiny, porovnajSadzby } from "./vat-rates";
 import { popisColnychUdajov } from "./colny-kod";
 
@@ -45,39 +44,24 @@ const POPIS_COLNYCH: Record<string, { kod: string; povod: string; hmotnost: stri
 };
 import { sUctomFaktury } from "./platobny-ucet";
 import { dokladNaZobrazenie, jeDobropisNaZobrazenie, polozkaNaZobrazenie } from "./dobropis-zobrazenie";
+import {
+  ROBOTO_BOLD_BYTES,
+  ROBOTO_REGULAR_BYTES,
+  addressLines,
+  cenaVJazyku,
+  darken,
+  drawAligned,
+  ellipsize,
+  fmtQty,
+  hexToRgb,
+  san,
+  sumaVJazyku,
+  wrapLines,
+  zalomHodnotuPaty,
+  zosvetli,
+} from "./pdf-pomocne";
 
-function b64ToBytes(b64: string): Uint8Array {
-  const bin =
-    typeof atob === "function" ? atob(b64) : Buffer.from(b64, "base64").toString("binary");
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-const ROBOTO_REGULAR_BYTES = b64ToBytes(RobotoRegularBase64);
-const ROBOTO_BOLD_BYTES = b64ToBytes(RobotoBoldBase64);
-
-/** "#0F7A4D" | "0F7A4D" -> pdf-lib rgb(); null on invalid input. */
-function hexToRgb(hex?: string | null) {
-  if (!hex) return null;
-  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex).trim());
-  if (!m) return null;
-  const n = parseInt(m[1], 16);
-  return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
-}
-
-function darken(c: ReturnType<typeof rgb>, amount = 0.25) {
-  const k = 1 - amount;
-  return rgb(c.red * k, c.green * k, c.blue * k);
-}
-
-/** Farba zmiešaná s bielou — `podiel` 0,9 = 90 % bielej (jemný podklad). */
-function zosvetli(c: ReturnType<typeof rgb>, podiel = 0.9) {
-  return rgb(
-    c.red + (1 - c.red) * podiel,
-    c.green + (1 - c.green) * podiel,
-    c.blue + (1 - c.blue) * podiel,
-  );
-}
+export { najmenejMiestCeny } from "./pdf-pomocne";
 
 export type InvoicePdfInput = {
   company: any;
@@ -114,78 +98,12 @@ export type InvoicePdfInput = {
    * nevytlačí „Vystavené cez Faktero — faktero.sk“.
    */
   bezZnackyFaktero?: boolean;
+  /**
+   * Vzhľad len pre toto PDF (výber pri tlači či stiahnutí) — predvolený
+   * vzhľad firmy (`companies.invoice_vzhlad`) sa tým nemení.
+   */
+  vzhlad?: string | null;
 };
-
-/**
- * Suma na doklade v jazyku dokladu.
- *
- * Nemec číta „1.234,56", Angličan „1,234.56" — s jedným formátom by si jeden
- * z nich prečítal sumu o tri rády vedľa. Oddeľovač tisícov je pevná medzera,
- * aby sa číslo nikdy nezlomilo na dva riadky.
- */
-function sumaVJazyku(n: number, currency = "EUR", jazyk: JazykDokladu = "sk") {
-  const v = Number.isFinite(n) ? n : 0;
-  const cislo = new Intl.NumberFormat(localeDokladu(jazyk), {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
-    .format(Math.abs(v))
-    .replace(/\u202F|\s/g, "\u00A0");
-  return `${v < 0 ? "-" : ""}${cislo}\u00A0${currency}`;
-}
-
-/**
- * Jednotková cena na doklade.
- *
- * Suma sa zaokrúhľuje na centy, jednotková cena nie — kto predáva po kusoch za
- * zlomky centa, má v cenníku päť desatinných miest a na faktúre by potom
- * „0,13 × 1 000 = 125,00" vyzeralo ako chyba v počítaní. Zobrazia sa len
- * miesta, ktoré cena naozaj má.
- */
-function cenaVJazyku(n: number, currency = "EUR", jazyk: JazykDokladu = "sk", mnozstvo?: number) {
-  const v0 = Number.isFinite(n) ? n : 0;
-  /*
-    Zvyšok po spätnom výpočte zo sumy s DPH (246 / 1,23 = 200,00001) nie je
-    cena v zlomkoch centa — od celých centov sa líši menej než o 0,00002.
-  */
-  const v = Math.abs(v0 - Math.round(v0 * 100) / 100) < 0.00002 ? Math.round(v0 * 100) / 100 : v0;
-  /*
-    Na doklade dve desatinné miesta (účtovníčka 3. 12. 2026: cena dopočítaná
-    zo sumy s DPH sa tlačila ako „6 504,06504“). Viac miest — najviac päť —
-    len vtedy, keď by s dvoma nesedel súčet riadku: 0,12345 € × 1 000 ks je
-    123,45 €, kým 0,12 × 1 000 by bolo 120,00.
-  */
-  const miest = najmenejMiestCeny(Math.abs(v), mnozstvo);
-  const cislo = new Intl.NumberFormat(localeDokladu(jazyk), {
-    minimumFractionDigits: Math.max(2, miest),
-    maximumFractionDigits: Math.max(2, miest),
-  })
-    .format(Math.abs(v))
-    .replace(/\u202F|\s/g, "\u00A0");
-  return `${v < 0 ? "-" : ""}${cislo}\u00A0${currency}`;
-}
-
-/**
- * Koľko desatinných miest (2 až 5) treba jednotkovej cene, aby s množstvom
- * dala tú istú sumu riadku na centy ako cena uložená v databáze. Bez
- * množstva sa berie 1 ks.
- */
-export function najmenejMiestCeny(cena: number, mnozstvo?: number): number {
-  const q = Math.abs(Number.isFinite(Number(mnozstvo)) && Number(mnozstvo) ? Number(mnozstvo) : 1);
-  const centy = (x: number) => Math.round(Number((x * 100).toFixed(6)));
-  const ciel = centy(cena * q);
-  for (let d = 2; d < 5; d++) {
-    const zaokr = Math.round(cena * 10 ** d) / 10 ** d;
-    if (centy(zaokr * q) === ciel) return d;
-  }
-  return 5;
-}
-
-// Unicode-safe — Roboto TTF embedded via fontkit supports full Slovak/Czech diacritics.
-function san(s: any): string {
-  if (s == null) return "";
-  return String(s);
-}
 
 export async function generateInvoicePdfBytes(input: InvoicePdfInput): Promise<Uint8Array> {
   /*
@@ -209,11 +127,13 @@ export async function generateInvoicePdfBytes(input: InvoicePdfInput): Promise<U
   return zaklad.bajty;
 }
 
-async function vykresliFakturu(
-  input: InvoicePdfInput,
-  prenesenieHore: boolean,
-  husto = false,
-): Promise<{ bajty: Uint8Array; prenesenieMimoPrvejStrany: boolean; pocetStran: number }> {
+/**
+ * Všetko, čo doklad obsahuje, bez ohľadu na vzhľad: nadpis, strany, dátumy,
+ * rozpis DPH, zálohy, suma na úhradu, vety, pätička. Kreslenie (základné aj
+ * vzory s vlastným rozložením, `pdf-vzory.server.ts`) z toho len skladá stranu,
+ * takže povinné náležitosti sú vo všetkých vzhľadoch rovnaké.
+ */
+export function pripravDoklad(input: InvoicePdfInput) {
   /*
     Dobropis je v databáze záporný; na doklade sa sumy píšu bez mínusu, že ide
     o zníženie, hovorí nadpis DOBROPIS a odkaz na opravovanú faktúru. Kreslí
@@ -318,6 +238,287 @@ async function vykresliFakturu(
     t.faktura;
   const numberLabel =
     input.numberLabel ?? `${t.cislo} ${invoice.invoice_number ?? invoice.quote_number ?? ""}`;
+  const podCislom: string[] = [];
+  if (invoice.samofakturacia && docLabel !== t.vyhotovenieOdberatelom.toUpperCase())
+    podCislom.push(t.vyhotovenieOdberatelom);
+  if (invoice.opravuje_cislo) podCislom.push(`${t.opravujeFakturu} ${invoice.opravuje_cislo}`);
+  // § 25a ods. 9 — presné znenie, po slovensky bez ohľadu na jazyk dokladu.
+  if (invoice.oprava_25a) podCislom.push(VETA_25A);
+  const kartaDodavatela = {
+    name: company.name,
+    lines: addressLines(
+      company.street,
+      company.zip,
+      company.city,
+      nazovKrajinyNaDoklade(company.country, jazyk),
+    ),
+    ico: company.ico,
+    dic: company.dic,
+    ic_dph: company.ic_dph,
+    // E-mail a telefón dodávateľa sú od 2026-11 v pätičke, zápis v OR tu.
+    zapis: textZapisuVRegistri(company),
+  };
+  const kartaOdberatela = {
+    name: invoice.customer_name,
+    lines: addressLines(
+      invoice.customer_street,
+      invoice.customer_zip,
+      invoice.customer_city,
+      nazovKrajinyNaDoklade(invoice.customer_country, jazyk),
+    ),
+    ico: invoice.customer_ico,
+    dic: invoice.customer_dic,
+    ic_dph: invoice.customer_ic_dph,
+    // Hlavný e-mail ako doteraz a za ním kópia adries „Uviesť na faktúre“ z vystavenia.
+    emaily: emailyNaDoklade(invoice),
+  };
+  const typDokladu = String((invoice as any).type ?? "");
+  const isPaid = invoice.status === "paid" && typDokladu !== "proforma" && typDokladu !== "advance_payment";
+  const paidDate = invoice.paid_at ? String(invoice.paid_at).slice(0, 10) : null;
+  const meta: [string, string][] =
+    input.metaOverride ??
+    (isPaid
+      ? [
+          [t.datumVystavenia, datumNaDoklade(invoice.issue_date, jazyk)],
+          [t.datumDodania, datumNaDoklade(invoice.delivery_date, jazyk)],
+          [t.datumUhrady, datumNaDoklade(paidDate, jazyk)],
+          [t.formaUhrady, sposobUhrady(invoice.payment_method)],
+        ]
+      : [
+          [t.datumVystavenia, datumNaDoklade(invoice.issue_date, jazyk)],
+          [t.datumDodania, datumNaDoklade(invoice.delivery_date, jazyk)],
+          [t.datumSplatnosti, datumNaDoklade(invoice.due_date, jazyk)],
+          [t.variabilnySymbol, vsVystavenej(invoice) || "—"],
+          [t.formaUhrady, sposobUhrady(invoice.payment_method)],
+        ]);
+  const cudziVystavovatel =
+    Boolean(invoice.samofakturacia) && String(company.country ?? "SK").toUpperCase() !== "SK";
+  // Veta o prenesení / oslobodení — spoločná s verejným odkazom (veta-prenesenia.ts).
+  const textPrenesenia = textPreneseniaDokladu({ invoice, company, items, jazyk });
+  const discount = Number(invoice.discount_total ?? invoice.discount ?? 0);
+  const zdaneneZalohy = dobropis
+    ? []
+    : (input.zalohy ?? []).filter((o) => o.doklad && o.riadky.length);
+  const sumaZdanenych = zdaneneZalohy.reduce((a, o) => a + Number(o.suma || 0), 0);
+  const rozpisDph = (() => {
+    const skupiny = new Map<
+      string,
+      { label: string; zaklad: number; dph: number; pdp: boolean; sadzba: number; odpocet?: string }
+    >();
+    for (const it of riadkySoZlavou(items as any[], discount)) {
+      const pdp = Boolean(rcNaDoklade || (it as any).prenesenie);
+      const sadzba = pdp ? 0 : Number(it.vat_rate ?? 0);
+      const kluc = pdp ? "pdp" : String(sadzba);
+      const s0 = skupiny.get(kluc) ?? { label: "", zaklad: 0, dph: 0, pdp, sadzba };
+      s0.zaklad += Number(it.subtotal ?? 0);
+      s0.dph += pdp ? 0 : Number(it.vat_amount ?? 0);
+      skupiny.set(kluc, s0);
+    }
+    // Rozpis ide na faktúru vždy, aj pri jedinej sadzbe — účtovník ho hľadá
+    // na jednom mieste (základ dane a DPH podľa sadzby, § 74 ods. 1).
+    // Zálohová faktúra nie je daňový doklad, tam stačí rozpis až pri viacerých sadzbách.
+    if (!skupiny.size || ((invoice as any).type === "proforma" && skupiny.size < 2)) return [];
+    /*
+      Všetky sadzby krajiny firmy (SK 23/19/5/0 %), aj s nulovými riadkami —
+      tak, ako ich účtovník pozná z Pohody a rozpisu DPH. Neplatiteľ DPH a
+      zálohová faktúra dostanú len sadzby, ktoré na doklade naozaj sú, rovnako
+      faktúra s prenesením daňovej povinnosti na celom doklade.
+    */
+    const platitel = (company as any).vat_payer !== false;
+    // Pri prenesení na celom doklade DPH nie je žiadna — nulové sadzby by len mýlili.
+    if (platitel && !rcNaDoklade && (invoice as any).type !== "proforma") {
+      const den = String((invoice as any).delivery_date || invoice.issue_date || "").slice(0, 10) || null;
+      for (const sadzba of sadzbyKrajiny(krajinaDane(company.country), den)) {
+        const kluc = String(sadzba);
+        if (!skupiny.has(kluc)) skupiny.set(kluc, { label: "", zaklad: 0, dph: 0, pdp: false, sadzba });
+      }
+    }
+    const zoradene = [...skupiny.values()].sort(
+      (a, b) => Number(a.pdp) - Number(b.pdp) || porovnajSadzby(a.sadzba, b.sadzba),
+    );
+    /*
+      Záloha zdanená dokladom k prijatej platbe: jej základ a daň sa v rozpise
+      odpočítajú zápornými riadkami (QA 30. 10.: vyúčtovanie NK20260046 ukazovalo
+      plnú DPH 69 €, hoci 23 € už bolo priznaných dokladom DDP20260003 —
+      odberateľ by si ich odpočítal dvakrát). eFaktúra a výkaz DPH to robili už predtým.
+    */
+    const odpocty = zdaneneZalohy.flatMap((o) =>
+      o.riadky.map((r) => ({
+        label: "",
+        zaklad: -Number(r.zaklad),
+        dph: -Number(r.dph),
+        pdp: false,
+        sadzba: Number(r.sadzba),
+        odpocet: o.doklad ?? o.zaloha,
+      })),
+    );
+    return [...zoradene, ...odpocty];
+  })();
+  const zalohaSpolu = maZuctovanuZalohu((invoice as any).advance_amount)
+    ? Number((invoice as any).advance_amount)
+    : 0;
+  const zalohaNezdanena = Math.round(Math.max(0, zalohaSpolu - sumaZdanenych) * 100) / 100;
+  const lenOprava = Boolean((invoice as any).oprava_25a);
+  const naUhradu = zostavaUhradit(invoice.total, zalohaSpolu);
+  // Platobné údaje (karta vľavo vedľa súčtov) a ich QR.
+  // Zaplatená zálohová sa tlačí ako výzva (bez boxu UHRADENÉ), ale bez QR a platobných údajov — inak by ju odberateľ mohol zaplatiť znova.
+  const kresliPlatbu = !input.hidePayment && !isPaid && !lenOprava && invoice.status !== "paid";
+  // Dobropis QR nemá nikdy (ani starší, kladne uložený) — pozri nižšie.
+  // Ani pri dobierke, zápočte, úhrade zálohou, bráne či PayPale — QR by navádzal platiť druhýkrát.
+  const kresliQr =
+    Boolean(company.iban) && naUhradu > 0 && !dobropis && platbaNaUcetQrom(invoice.payment_method);
+  const heroText = isPaid ? t.uhradene : typDokladu === "advance_payment" ? t.sumaNaUhradu : lenOprava || dobropis ? t.celkom : t.spoluKUhrade;
+  const peciatkaZapnuta =
+    typeof (invoice as any).zobrazit_peciatku === "boolean"
+      ? (invoice as any).zobrazit_peciatku
+      : (company as any).invoice_show_stamp !== false;
+  const kresliPeciatku = Boolean(input.stampBytes && input.stampMime && peciatkaZapnuta);
+  const vetyPodSuctami = [
+    ...vetyNaDoklad({
+      danZPrijatejPlatby: (company as any).dan_z_prijatej_platby,
+      osobitnaUprava: invoice.osobitna_uprava,
+      // Nemecká firma: § 14a Abs. 6 (Differenzbesteuerung) a § 14 Abs. 4 Nr. 9 UStG.
+      krajina: cudziVystavovatel ? null : krajinaDane(company.country),
+      upozornenieUschova: (invoice as any).de_hinweis_aufbewahrung,
+    }),
+    // Zálohová faktúra nie je daňový doklad — veta pod súčtami (účtovníčka 3. 12. 2026).
+    ...(proformaNieDanovy ? [t.zalohovaNieJeDanovyDoklad] : []),
+  ];
+  const rezimVystavovatela = rezimFirmy(company as FirmaDph);
+  const textDph =
+    Number(invoice.vat_total ?? 0) > 0
+      ? null
+      : rezimVystavovatela.schema === "de_kleinunternehmer"
+        ? vetyDe(jazyk).kleinunternehmer
+        : rezimVystavovatela.textNaDoklad;
+  const zapisFirmy = textZapisuVRegistri(company);
+  const pataZNastaveni = String(company.invoice_footer ?? "").trim();
+  /*
+    Platiacej firme sa „Vystavené cez Faktero — faktero.sk“ netlačí (Tony
+    9. 12. 2026); verzia zadarmo ho má, kým nemá vlastný text pätičky.
+  */
+  const footerText = pataZNastaveni
+    ? vlastnyTextPaty(pataZNastaveni, zapisFirmy)
+    : input.bezZnackyFaktero
+      ? ""
+      : t.vystaveneCez;
+  /*
+    Nemecká firma: Registergericht, HRB a Geschäftsführer patria na obchodné
+    listy (§ 35a GmbHG, § 37a HGB) — v spodnom riadku, keď sú vyplnené.
+  */
+  const pataDe = krajinaDane(company.country) === "DE" ? pataFirmyDe(company as any) : null;
+  const strana = ({ sk: "Strana", cs: "Strana", en: "Page", de: "Seite", hu: "Oldal" } as Record<string, string>)[jazyk] ?? "Strana";
+  const polozkyPata = polozkyPaty(
+    {
+      vystavil: input.vystavil?.trim() || menoVystavitela(null, company),
+      phone: company.phone,
+      email: company.email,
+      website: company.website,
+    },
+    jazyk,
+  );
+
+  /*
+    Daň v domácej mene firmy pri faktúre v cudzej mene (vysvetlenie pri
+    kreslení) — text, zalomí ho až kreslenie podľa šírky.
+  */
+  const textPrepoctuDph =
+    trebaPrepocet(invoice.currency, domacaMena(company.country)) &&
+    invoice.exchange_rate &&
+    invoice.vat_total_eur != null &&
+    Number(invoice.vat_total ?? 0) !== 0
+      ? textPrepoctu(
+          String(invoice.currency),
+          Number(invoice.exchange_rate),
+          String(invoice.exchange_rate_date ?? invoice.delivery_date ?? invoice.issue_date),
+          Number(invoice.vat_total_eur),
+          krajinaDane(company.country) === "CZ" ? "cz" : krajinaDane(company.country) === "DE" ? "de" : "sk",
+          krajinaKurzu(company.country),
+          (invoice as any).exchange_rate_source,
+        )
+      : null;
+  // Celková suma dane (§ 74 ods. 1) — bez dane zo zdanených záloh, tá je priznaná dokladom k platbe.
+  const dphNaDoklade =
+    Number(invoice.vat_total) -
+    zdaneneZalohy.reduce((a, o) => a + o.riadky.reduce((b, r) => b + Number(r.dph), 0), 0);
+  const dphPopis = proformaNieDanovy
+    ? t.dphInformativne
+    : rozpisDph.filter((r) => r.dph).length > 1
+      ? t.dphSpolu
+      : t.dph;
+  const logoZapnute =
+    Boolean(input.logoBytes && input.logoMime) && (company as any).invoice_show_logo !== false;
+  // Jednorazový vzor z tlače/stiahnutia má prednosť pred predvoleným vzhľadom firmy.
+  const vzhlad = vzhladFaktury(jeVzhladFaktury(input.vzhlad) ? input.vzhlad : (company as any).invoice_vzhlad);
+
+  return {
+    invoice, items, dobropis, company, jazyk, t, rcNaDoklade, oslobodenieDe, stitokPdp, fmt, fmtCenaJ,
+    proformaNieDanovy, sposobUhrady, dodaciList, docLabel, numberLabel, podCislom, kartaDodavatela,
+    kartaOdberatela, typDokladu, isPaid, paidDate, meta, cudziVystavovatel, textPrenesenia, discount,
+    zdaneneZalohy, sumaZdanenych, rozpisDph, zalohaSpolu, zalohaNezdanena, lenOprava, naUhradu,
+    kresliPlatbu, kresliQr, heroText, peciatkaZapnuta, kresliPeciatku, vetyPodSuctami, textDph,
+    textPrepoctuDph, footerText, pataDe, strana, polozkyPata, zapisFirmy, dphNaDoklade, dphPopis,
+    logoZapnute, vzhlad,
+  };
+}
+
+export type DokladPdf = ReturnType<typeof pripravDoklad>;
+
+/**
+ * QR na platbu (PAY by square / SPD podľa krajiny firmy) a odkaz PAYME —
+ * spoločné pre všetky vzhľady. Formát QR rieši qr-platba.ts; keď sa QR
+ * vyrobiť nedá, vyhodí chybu (kreslenie ho potom vynechá).
+ */
+export async function qrAPayme(m: DokladPdf): Promise<{ dataUrl: string; payme: string | null }> {
+  const { company, invoice, naUhradu, t } = m;
+  const qr = await textQrPlatby(
+    {
+      iban: company.iban,
+      suma: naUhradu,
+      mena: invoice.currency,
+      vs: vsVystavenej(invoice) || null,
+      sprava: `${t.spravaQr} ${invoice.invoice_number}`,
+      splatnost: invoice.due_date,
+      prijemca: company.name,
+      bic: company.swift,
+    },
+    company.country,
+  );
+  if (!qr) throw new Error("bez QR");
+  const dataUrl = await QRCode.toDataURL(qr.text, { margin: 0, width: 240 });
+  const payme =
+    krajinaDane(company.country) === "SK"
+      ? paymeOdkaz({
+          iban: company.iban,
+          suma: naUhradu,
+          mena: invoice.currency,
+          vs: vsVystavenej(invoice) || null,
+          sprava: `${t.spravaQr} ${invoice.invoice_number}`,
+          splatnost: invoice.due_date,
+          prijemca: company.name,
+        })
+      : null;
+  return { dataUrl, payme };
+}
+
+async function vykresliFakturu(
+  input: InvoicePdfInput,
+  prenesenieHore: boolean,
+  husto = false,
+): Promise<{ bajty: Uint8Array; prenesenieMimoPrvejStrany: boolean; pocetStran: number }> {
+  const m = pripravDoklad(input);
+  // Vzory s vlastným rozložením (Tony 11. 12. 2026) kreslí pdf-vzory.server.ts.
+  if (jeVzorSRozlozenim(m.vzhlad)) return vykresliVzor(m, input, prenesenieHore, husto);
+  const {
+    invoice, items, dobropis, company, jazyk, t, rcNaDoklade, oslobodenieDe, stitokPdp, fmt, fmtCenaJ,
+    proformaNieDanovy, sposobUhrady, dodaciList, docLabel, numberLabel, podCislom, kartaDodavatela,
+    kartaOdberatela, typDokladu, isPaid, paidDate, meta, cudziVystavovatel, textPrenesenia, discount,
+    zdaneneZalohy, sumaZdanenych, zalohaSpolu, zalohaNezdanena, lenOprava, naUhradu,
+    kresliPlatbu, kresliQr, heroText, peciatkaZapnuta, kresliPeciatku, vetyPodSuctami, textDph,
+    textPrepoctuDph, footerText, pataDe, strana, polozkyPata, zapisFirmy, dphNaDoklade, dphPopis,
+    logoZapnute, vzhlad,
+  } = m;
+  let { rozpisDph } = m;
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   const page = doc.addPage([595.28, 841.89]); // A4
@@ -332,7 +533,7 @@ async function vykresliFakturu(
     s jemnou farbou firmy, kompaktný šetrí miesto. Farba akcentu sa
     nastavuje vo Vzhľade faktúry.
   */
-  const V = parametreVzhladu((company as any).invoice_vzhlad);
+  const V = parametreVzhladu(vzhlad);
   const ink = rgb(0.067, 0.094, 0.118);
   const accent = V.farebny
     ? (hexToRgb((company as any).invoice_accent_color) ?? rgb(0.071, 0.451, 0.318))
@@ -358,7 +559,6 @@ async function vykresliFakturu(
     má vľavo hore prázdno.
   */
   y -= 8;
-  const logoZapnute = Boolean(input.logoBytes && input.logoMime) && (company as any).invoice_show_logo !== false;
   const vlozLogo = async () => {
     if (!logoZapnute) return null;
     try {
@@ -378,12 +578,6 @@ async function vykresliFakturu(
     rámikmi; každý ďalší hlavičku zvýši — vyššia hlavička by platobné údaje
     dvojpoložkovej faktúry odsunula na druhú stranu, preto čo najmenej.
   */
-  const podCislom: string[] = [];
-  if (invoice.samofakturacia && docLabel !== t.vyhotovenieOdberatelom.toUpperCase())
-    podCislom.push(t.vyhotovenieOdberatelom);
-  if (invoice.opravuje_cislo) podCislom.push(`${t.opravujeFakturu} ${invoice.opravuje_cislo}`);
-  // § 25a ods. 9 — presné znenie, po slovensky bez ohľadu na jazyk dokladu.
-  if (invoice.oprava_25a) podCislom.push(VETA_25A);
 
   if (V.hlavickaVPasiku) {
     /*
@@ -486,34 +680,6 @@ async function vykresliFakturu(
   */
   const farbyKarty = { ink, sub, muted, hairline, primary, surface };
   const popisKarty = { ico: t.ico, dic: t.dic, icDph: t.icDph };
-  const kartaDodavatela = {
-    name: company.name,
-    lines: addressLines(
-      company.street,
-      company.zip,
-      company.city,
-      nazovKrajinyNaDoklade(company.country, jazyk),
-    ),
-    ico: company.ico,
-    dic: company.dic,
-    ic_dph: company.ic_dph,
-    // E-mail a telefón dodávateľa sú od 2026-11 v pätičke, zápis v OR tu.
-    zapis: textZapisuVRegistri(company),
-  };
-  const kartaOdberatela = {
-    name: invoice.customer_name,
-    lines: addressLines(
-      invoice.customer_street,
-      invoice.customer_zip,
-      invoice.customer_city,
-      nazovKrajinyNaDoklade(invoice.customer_country, jazyk),
-    ),
-    ico: invoice.customer_ico,
-    dic: invoice.customer_dic,
-    ic_dph: invoice.customer_ic_dph,
-    // Hlavný e-mail ako doteraz a za ním kópia adries „Uviesť na faktúre“ z vystavenia.
-    emaily: emailyNaDoklade(invoice),
-  };
   const karta = (vlavo: boolean, rezim: { kresli: boolean; vyska?: number; husto?: boolean }) =>
     drawPartyCard(
       page,
@@ -549,25 +715,6 @@ async function vykresliFakturu(
   */
   // Zálohová faktúra je výzva na platbu a daňový doklad k prijatej platbe ukazuje sumu na úhradu
   // po zúčtovaní zálohy (0,00) — ani jeden nekreslí box „UHRADENÉ“ ani riadok o úhrade (Jarmila 8. 12. 2026).
-  const typDokladu = String((invoice as any).type ?? "");
-  const isPaid = invoice.status === "paid" && typDokladu !== "proforma" && typDokladu !== "advance_payment";
-  const paidDate = invoice.paid_at ? String(invoice.paid_at).slice(0, 10) : null;
-  const meta: [string, string][] =
-    input.metaOverride ??
-    (isPaid
-      ? [
-          [t.datumVystavenia, datumNaDoklade(invoice.issue_date, jazyk)],
-          [t.datumDodania, datumNaDoklade(invoice.delivery_date, jazyk)],
-          [t.datumUhrady, datumNaDoklade(paidDate, jazyk)],
-          [t.formaUhrady, sposobUhrady(invoice.payment_method)],
-        ]
-      : [
-          [t.datumVystavenia, datumNaDoklade(invoice.issue_date, jazyk)],
-          [t.datumDodania, datumNaDoklade(invoice.delivery_date, jazyk)],
-          [t.datumSplatnosti, datumNaDoklade(invoice.due_date, jazyk)],
-          [t.variabilnySymbol, vsVystavenej(invoice) || "—"],
-          [t.formaUhrady, sposobUhrady(invoice.payment_method)],
-        ]);
   const metaBoxH = V.metaVyska;
   page.drawRectangle({
     x: margin,
@@ -638,10 +785,6 @@ async function vykresliFakturu(
   };
 
   // Vystavovateľ mimo Slovenska (samofaktúra za dodávateľa z EÚ): odkaz na smernicu.
-  const cudziVystavovatel =
-    Boolean(invoice.samofakturacia) && String(company.country ?? "SK").toUpperCase() !== "SK";
-  // Veta o prenesení / oslobodení — spoločná s verejným odkazom (veta-prenesenia.ts).
-  const textPrenesenia = textPreneseniaDokladu({ invoice, company, items, jazyk });
 
   /*
     Veta o prenesení daňovej povinnosti musí byť na prvej strane — pri dlhšej
@@ -813,7 +956,6 @@ async function vykresliFakturu(
   // ── Totals (right-aligned block, full width below table) ──
   const totalsBlockW = 260;
   const totalsX = width - margin - totalsBlockW;
-  const discount = Number(invoice.discount_total ?? invoice.discount ?? 0);
 
   const ensureSpace = (need: number) => {
     if (y - need < BOTTOM_LIMIT) {
@@ -828,71 +970,9 @@ async function vykresliFakturu(
     sadzieb rozpočíta rovnako ako do exportov.
   */
   // Dobropis zálohy neodpočítava; nezdanená záloha ostáva len riadkom „Zúčtovaná záloha“.
-  const zdaneneZalohy = dobropis
-    ? []
-    : (input.zalohy ?? []).filter((o) => o.doklad && o.riadky.length);
-  const sumaZdanenych = zdaneneZalohy.reduce((a, o) => a + Number(o.suma || 0), 0);
-  let rozpisDph = (() => {
-    const skupiny = new Map<
-      string,
-      { label: string; zaklad: number; dph: number; pdp: boolean; sadzba: number; odpocet?: string }
-    >();
-    for (const it of riadkySoZlavou(items as any[], discount)) {
-      const pdp = Boolean(rcNaDoklade || (it as any).prenesenie);
-      const sadzba = pdp ? 0 : Number(it.vat_rate ?? 0);
-      const kluc = pdp ? "pdp" : String(sadzba);
-      const s0 = skupiny.get(kluc) ?? { label: "", zaklad: 0, dph: 0, pdp, sadzba };
-      s0.zaklad += Number(it.subtotal ?? 0);
-      s0.dph += pdp ? 0 : Number(it.vat_amount ?? 0);
-      skupiny.set(kluc, s0);
-    }
-    // Rozpis ide na faktúru vždy, aj pri jedinej sadzbe — účtovník ho hľadá
-    // na jednom mieste (základ dane a DPH podľa sadzby, § 74 ods. 1).
-    // Zálohová faktúra nie je daňový doklad, tam stačí rozpis až pri viacerých sadzbách.
-    if (!skupiny.size || ((invoice as any).type === "proforma" && skupiny.size < 2)) return [];
-    /*
-      Všetky sadzby krajiny firmy (SK 23/19/5/0 %), aj s nulovými riadkami —
-      tak, ako ich účtovník pozná z Pohody a rozpisu DPH. Neplatiteľ DPH a
-      zálohová faktúra dostanú len sadzby, ktoré na doklade naozaj sú, rovnako
-      faktúra s prenesením daňovej povinnosti na celom doklade.
-    */
-    const platitel = (company as any).vat_payer !== false;
-    // Pri prenesení na celom doklade DPH nie je žiadna — nulové sadzby by len mýlili.
-    if (platitel && !rcNaDoklade && (invoice as any).type !== "proforma") {
-      const den = String((invoice as any).delivery_date || invoice.issue_date || "").slice(0, 10) || null;
-      for (const sadzba of sadzbyKrajiny(krajinaDane(company.country), den)) {
-        const kluc = String(sadzba);
-        if (!skupiny.has(kluc)) skupiny.set(kluc, { label: "", zaklad: 0, dph: 0, pdp: false, sadzba });
-      }
-    }
-    const zoradene = [...skupiny.values()].sort(
-      (a, b) => Number(a.pdp) - Number(b.pdp) || porovnajSadzby(a.sadzba, b.sadzba),
-    );
-    /*
-      Záloha zdanená dokladom k prijatej platbe: jej základ a daň sa v rozpise
-      odpočítajú zápornými riadkami (QA 30. 10.: vyúčtovanie NK20260046 ukazovalo
-      plnú DPH 69 €, hoci 23 € už bolo priznaných dokladom DDP20260003 —
-      odberateľ by si ich odpočítal dvakrát). eFaktúra a výkaz DPH to robili už predtým.
-    */
-    const odpocty = zdaneneZalohy.flatMap((o) =>
-      o.riadky.map((r) => ({
-        label: "",
-        zaklad: -Number(r.zaklad),
-        dph: -Number(r.dph),
-        pdp: false,
-        sadzba: Number(r.sadzba),
-        odpocet: o.doklad ?? o.zaloha,
-      })),
-    );
-    return [...zoradene, ...odpocty];
-  })();
 
   // Estimate totals block height
   // Zúčtovaná záloha: zdanená je v rozpise, riadky „Spolu“ a „Zúčtovaná záloha“ nesú len nezdanenú časť.
-  const zalohaSpolu = maZuctovanuZalohu((invoice as any).advance_amount)
-    ? Number((invoice as any).advance_amount)
-    : 0;
-  const zalohaNezdanena = Math.round(Math.max(0, zalohaSpolu - sumaZdanenych) * 100) / 100;
   const totalsRows =
     (rozpisDph.length ? 1 : 2) + (discount > 0 ? 2 : 0) + (zalohaNezdanena > 0 ? 2 : 0);
   // Každý odpočet zálohy má nad sebou riadok s číslom dokladu k platbe.
@@ -921,15 +1001,6 @@ async function vykresliFakturu(
     (zníženie) alebo sa už zaplatilo (vrátenie). Bez „k úhrade“ a bez
     platobných údajov, inak by odberateľa naviedol zaplatiť ešte raz.
   */
-  const lenOprava = Boolean((invoice as any).oprava_25a);
-  const naUhradu = zostavaUhradit(invoice.total, zalohaSpolu);
-  // Platobné údaje (karta vľavo vedľa súčtov) a ich QR.
-  // Zaplatená zálohová sa tlačí ako výzva (bez boxu UHRADENÉ), ale bez QR a platobných údajov — inak by ju odberateľ mohol zaplatiť znova.
-  const kresliPlatbu = !input.hidePayment && !isPaid && !lenOprava && invoice.status !== "paid";
-  // Dobropis QR nemá nikdy (ani starší, kladne uložený) — pozri nižšie.
-  // Ani pri dobierke, zápočte, úhrade zálohou, bráne či PayPale — QR by navádzal platiť druhýkrát.
-  const kresliQr =
-    Boolean(company.iban) && naUhradu > 0 && !dobropis && platbaNaUcetQrom(invoice.payment_method);
   /*
     Platobné údaje s QR sú vždy v karte vľavo vedľa súčtov (od 2026-11-06).
     Pod súčtami zaberala karta celú šírku a 150 bodov výšky — faktúra s
@@ -1166,7 +1237,6 @@ async function vykresliFakturu(
   const heroPopis = V.sumaPlnyRamik ? rgb(0.85, 0.95, 0.9) : sub;
   const heroSuma = V.sumaPlnyRamik ? white : ink;
   // Dobropis sa neuhrádza — kladná suma pod „K úhrade“ by vyzerala ako výzva zaplatiť.
-  const heroText = isPaid ? t.uhradene : typDokladu === "advance_payment" ? t.sumaNaUhradu : lenOprava || dobropis ? t.celkom : t.spoluKUhrade;
   if (V.hlavickaVPasiku) {
     // Kompaktný: popis a suma na jednom riadku.
     const zakl = ty - heroH / 2 - V.sumaVelkost * 0.35;
@@ -1203,11 +1273,6 @@ async function vykresliFakturu(
   }
 
   /* Faktúra si môže pečiatku zapnúť či vypnúť sama; bez voľby rozhoduje nastavenie firmy. */
-  const peciatkaZapnuta =
-    typeof (invoice as any).zobrazit_peciatku === "boolean"
-      ? (invoice as any).zobrazit_peciatku
-      : (company as any).invoice_show_stamp !== false;
-  const kresliPeciatku = Boolean(input.stampBytes && input.stampMime && peciatkaZapnuta);
   /*
     Pečiatka firmy s čiarou a popisom „Pečiatka a podpis“. Obrázok stojí na
     `spodok + 16` a je vysoký najviac `maxH`, široký najviac 150 bodov; pomer
@@ -1248,34 +1313,8 @@ async function vykresliFakturu(
     banka, Slovenská sporiteľňa) — len slovenské firmy a eurá.
   */
   const pripravQr = async () => {
-    const qr = await textQrPlatby(
-      {
-        iban: company.iban,
-        suma: naUhradu,
-        mena: invoice.currency,
-        vs: vsVystavenej(invoice) || null,
-        sprava: `${t.spravaQr} ${invoice.invoice_number}`,
-        splatnost: invoice.due_date,
-        prijemca: company.name,
-        bic: company.swift,
-      },
-      company.country,
-    );
-    if (!qr) throw new Error("bez QR");
-    const dataUrl = await QRCode.toDataURL(qr.text, { margin: 0, width: 240 });
+    const { dataUrl, payme } = await qrAPayme(m);
     const png = await doc.embedPng(dataUrl);
-    const payme =
-      krajinaDane(company.country) === "SK"
-        ? paymeOdkaz({
-            iban: company.iban,
-            suma: naUhradu,
-            mena: invoice.currency,
-            vs: vsVystavenej(invoice) || null,
-            sprava: `${t.spravaQr} ${invoice.invoice_number}`,
-            splatnost: invoice.due_date,
-            prijemca: company.name,
-          })
-        : null;
     return { png, payme };
   };
   const PAYME_POPIS = t.paymeTlacidlo;
@@ -1413,24 +1452,6 @@ async function vykresliFakturu(
     Vety pod súčtami (§ 68d/§ 65/§ 66, režim DPH) a poznámky do voľného
     miesta vľavo vedľa súčtov, keď sa tam zmestia; inak idú pod blok súčtov.
   */
-  const vetyPodSuctami = [
-    ...vetyNaDoklad({
-      danZPrijatejPlatby: (company as any).dan_z_prijatej_platby,
-      osobitnaUprava: invoice.osobitna_uprava,
-      // Nemecká firma: § 14a Abs. 6 (Differenzbesteuerung) a § 14 Abs. 4 Nr. 9 UStG.
-      krajina: cudziVystavovatel ? null : krajinaDane(company.country),
-      upozornenieUschova: (invoice as any).de_hinweis_aufbewahrung,
-    }),
-    // Zálohová faktúra nie je daňový doklad — veta pod súčtami (účtovníčka 3. 12. 2026).
-    ...(proformaNieDanovy ? [t.zalohovaNieJeDanovyDoklad] : []),
-  ];
-  const rezimVystavovatela = rezimFirmy(company as FirmaDph);
-  const textDph =
-    Number(invoice.vat_total ?? 0) > 0
-      ? null
-      : rezimVystavovatela.schema === "de_kleinunternehmer"
-        ? vetyDe(jazyk).kleinunternehmer
-        : rezimVystavovatela.textNaDoklad;
   let poznamkyHotove = false;
   if (!lavyObsadeny) {
     const sirka = lavaSirka;
@@ -1463,26 +1484,7 @@ async function vykresliFakturu(
     Faktúra v cudzej mene musí mať daň vyčíslenú aj v domácej mene firmy
     (vysvetlenie pri kreslení nižšie).
   */
-  const riadkyPrepoctu =
-    trebaPrepocet(invoice.currency, domacaMena(company.country)) &&
-    invoice.exchange_rate &&
-    invoice.vat_total_eur != null &&
-    Number(invoice.vat_total ?? 0) !== 0
-      ? wrapLines(
-          textPrepoctu(
-            String(invoice.currency),
-            Number(invoice.exchange_rate),
-            String(invoice.exchange_rate_date ?? invoice.delivery_date ?? invoice.issue_date),
-            Number(invoice.vat_total_eur),
-            krajinaDane(company.country) === "CZ" ? "cz" : krajinaDane(company.country) === "DE" ? "de" : "sk",
-            krajinaKurzu(company.country),
-            (invoice as any).exchange_rate_source,
-          ),
-          font,
-          9,
-          innerW,
-        )
-      : [];
+  const riadkyPrepoctu = textPrepoctuDph ? wrapLines(textPrepoctuDph, font, 9, innerW) : [];
 
   y = Math.min(ty - heroH - (isPaid ? 38 : 18), platbaSpodok - 18);
 
@@ -1718,32 +1720,6 @@ async function vykresliFakturu(
     zápisu v OR, ten je v rámiku dodávateľa), inak „Vystavené cez Faktero“,
     a číslo strany vpravo. Všetko sa zmestí do FOOTER_RESERVE.
   */
-  const zapisFirmy = textZapisuVRegistri(company);
-  const pataZNastaveni = String(company.invoice_footer ?? "").trim();
-  /*
-    Platiacej firme sa „Vystavené cez Faktero — faktero.sk“ netlačí (Tony
-    9. 12. 2026); verzia zadarmo ho má, kým nemá vlastný text pätičky.
-  */
-  const footerText = pataZNastaveni
-    ? vlastnyTextPaty(pataZNastaveni, zapisFirmy)
-    : input.bezZnackyFaktero
-      ? ""
-      : t.vystaveneCez;
-  /*
-    Nemecká firma: Registergericht, HRB a Geschäftsführer patria na obchodné
-    listy (§ 35a GmbHG, § 37a HGB) — v spodnom riadku, keď sú vyplnené.
-  */
-  const pataDe = krajinaDane(company.country) === "DE" ? pataFirmyDe(company as any) : null;
-  const strana = ({ sk: "Strana", cs: "Strana", en: "Page", de: "Seite", hu: "Oldal" } as Record<string, string>)[jazyk] ?? "Strana";
-  const polozkyPata = polozkyPaty(
-    {
-      vystavil: input.vystavil?.trim() || menoVystavitela(null, company),
-      phone: company.phone,
-      email: company.email,
-      website: company.website,
-    },
-    jazyk,
-  );
   const PATA_CIARA_Y = 55;
   const PATA_POPIS_Y = 46;
   const PATA_HODNOTA_Y = 36.5;
@@ -1863,121 +1839,9 @@ function computeCols(innerW: number) {
   };
 }
 
-// Word-wrap with hard break for tokens longer than the column.
-function wrapLines(text: string, f: PDFFont, size: number, maxW: number): string[] {
-  if (!text) return [];
-  // Riadky, ktoré človek zalomil sám (rozpis položky, text nad položkami), ostávajú zalomené.
-  if (/\r?\n/.test(String(text)))
-    return String(text)
-      .split(/\r?\n/)
-      .flatMap((odstavec) => (odstavec.trim() ? wrapLines(odstavec, f, size, maxW) : [""]));
-  const words = String(text).split(/\s+/).filter(Boolean);
-  const out: string[] = [];
-  let line = "";
-  const widthOf = (s: string) => f.widthOfTextAtSize(s, size);
-  const hardSplit = (w: string): string[] => {
-    const parts: string[] = [];
-    let cur = "";
-    for (const ch of w) {
-      if (widthOf(cur + ch) > maxW && cur) {
-        parts.push(cur);
-        cur = ch;
-      } else cur += ch;
-    }
-    if (cur) parts.push(cur);
-    return parts;
-  };
-  for (const w of words) {
-    if (widthOf(w) > maxW) {
-      if (line) {
-        out.push(line);
-        line = "";
-      }
-      const chunks = hardSplit(w);
-      for (let i = 0; i < chunks.length - 1; i++) out.push(chunks[i]);
-      line = chunks[chunks.length - 1];
-      continue;
-    }
-    const trial = line ? `${line} ${w}` : w;
-    if (widthOf(trial) > maxW) {
-      out.push(line);
-      line = w;
-    } else line = trial;
-  }
-  if (line) out.push(line);
-  return out;
-}
 
-/**
- * Hodnota v stĺpci pätičky: zalomí sa na prirodzenom mieste (pred „@“, za
- * bodkou, pomlčkou, lomkou, medzerou), inak tvrdo podľa šírky. Viac riadkov,
- * než sa zmestí, sa skráti trojbodkou — do suseda nikdy nepretečie.
- */
-function zalomHodnotuPaty(text: string, f: PDFFont, size: number, maxW: number, maxRiadkov: number): string[] {
-  const out: string[] = [];
-  let zvysok = text.trim();
-  const sirka = (s: string) => f.widthOfTextAtSize(s, size);
-  while (zvysok && out.length < maxRiadkov) {
-    if (sirka(zvysok) <= maxW) {
-      out.push(zvysok);
-      zvysok = "";
-      break;
-    }
-    if (out.length === maxRiadkov - 1) {
-      out.push(ellipsize(zvysok, f, size, maxW));
-      zvysok = "";
-      break;
-    }
-    let najdlhsi = 0;
-    for (let i = 1; i < zvysok.length; i++) {
-      if (sirka(zvysok.slice(0, i)) > maxW) break;
-      najdlhsi = i;
-    }
-    // E-mail sa najradšej láme pred „@“ (meno / doména), keď to nenechá riadok poloprázdny.
-    const zavinac = zvysok.indexOf("@");
-    let zlom = zavinac > najdlhsi / 3 && zavinac <= najdlhsi ? zavinac : 0;
-    for (let i = najdlhsi; i > 0 && !zlom; i--) {
-      const ch = zvysok[i];
-      const pred = zvysok[i - 1];
-      if (ch === "@" || ch === " " || /[.\-/_]/.test(pred)) {
-        zlom = i;
-        break;
-      }
-    }
-    // Zlom príliš na začiatku by nechal pol riadka prázdneho — radšej podľa šírky.
-    if (zlom < najdlhsi / 2) zlom = Math.max(1, najdlhsi);
-    out.push(zvysok.slice(0, zlom).trimEnd());
-    zvysok = zvysok.slice(zlom).trimStart();
-  }
-  return out;
-}
 
-function ellipsize(text: string, f: PDFFont, size: number, maxW: number): string {
-  if (f.widthOfTextAtSize(text, size) <= maxW) return text;
-  const ell = "…";
-  let lo = 0,
-    hi = text.length;
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (f.widthOfTextAtSize(text.slice(0, mid) + ell, size) <= maxW) lo = mid;
-    else hi = mid - 1;
-  }
-  return text.slice(0, lo) + ell;
-}
 
-function drawAligned(
-  page: PDFPage,
-  font: PDFFont,
-  text: string,
-  x: number,
-  y: number,
-  size: number,
-  color: any,
-  align: "left" | "right",
-) {
-  const w = font.widthOfTextAtSize(text, size);
-  page.drawText(text, { x: align === "right" ? x - w : x, y, size, font, color });
-}
 
 function drawTotalRow(
   page: PDFPage,
@@ -1994,19 +1858,7 @@ function drawTotalRow(
   drawAligned(page, font, san(value), x + w, y, 10.5, ink, "right");
 }
 
-function addressLines(street?: string, zip?: string, city?: string, country?: string): string[] {
-  const lines: string[] = [];
-  if (street) lines.push(String(street));
-  const cityLine = [zip, city].filter(Boolean).join(" ");
-  if (cityLine) lines.push(cityLine);
-  if (country) lines.push(String(country));
-  return lines;
-}
 
-function fmtQty(q: any): string {
-  const n = Number(q);
-  return Number.isInteger(n) ? String(n) : n.toFixed(2);
-}
 
 function drawPartyCard(
   page: PDFPage,

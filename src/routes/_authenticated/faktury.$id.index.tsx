@@ -9,6 +9,7 @@ import { preloz, lokalJazyka } from "@/lib/i18n/jazyk";
 import { useT } from "@/lib/i18n/useT";
 import { importDphNeplatitela } from "@/lib/faktero/dph-neplatitel-import";
 import { NahladPdfOkno } from "@/components/faktero/NahladPdfOkno";
+import { VyberVzoruPdf } from "@/components/faktero/VyberVzoruPdf";
 import { DetailSNahladom, useNahladVDetaile, type SuborNahladu } from "@/components/faktero/BocnyNahlad";
 import { UdajePreUctovnika, type UdajeUctovnika } from "@/components/faktero/UdajePreUctovnika";
 import { datumDphDokladu, datumDphSaLisiOdDodania } from "@/lib/faktero/datum-dph";
@@ -71,6 +72,7 @@ import {
   Receipt,
   FileText,
   RefreshCw,
+  LayoutTemplate,
   Mail,
   FileCode2,
   Trash2,
@@ -200,6 +202,8 @@ function InvoiceDetail() {
   const [zakazka, setZakazka] = useState<any>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [nahladUrl, setNahladUrl] = useState<string | null>(null);
+  // Výber vzoru pre jedno PDF (Tony 11. 12. 2026) — predvolený vzor firmy sa nemení.
+  const [vzorOkno, setVzorOkno] = useState(false);
   // PDF stále vľavo vedľa údajov — pri účtovaní ho netreba otvárať zvlášť.
   const nahladDetail = useNahladVDetaile();
   // Kompaktné rozloženie má vlastné usporiadanie detailu (jeden stĺpec kariet).
@@ -904,6 +908,23 @@ function InvoiceDetail() {
       const url = await odkazNaPdf();
       if (!url) return toast.error(t("PDF sa nepodarilo pripraviť."));
       setNahladUrl(url);
+    } catch (e: any) {
+      toast.error(e?.message ?? t("PDF sa nepodarilo pripraviť."));
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
+  /** PDF vo zvolenom vzore — náhľad alebo stiahnutie; `null` = predvolený vzor firmy. */
+  async function pdfVoVzore(vzor: string | null, akcia: "nahlad" | "stiahni") {
+    setPdfBusy(true);
+    try {
+      const url = vzor ? (await getPdf({ data: { invoiceId: id, vzor } }))?.signedUrl : await odkazNaPdf();
+      if (!url) return toast.error(t("PDF sa nepodarilo pripraviť."));
+      setVzorOkno(false);
+      if (akcia === "nahlad") setNahladUrl(url);
+      else if (!triggerBrowserDownload(url, `${inv.invoice_number ?? "faktura"}.pdf`))
+        toast.error(t("PDF sa nepodarilo stiahnuť."));
     } catch (e: any) {
       toast.error(e?.message ?? t("PDF sa nepodarilo pripraviť."));
     } finally {
@@ -2231,6 +2252,14 @@ function InvoiceDetail() {
           onExport={exportujDoPohody}
         />
       ) : null}
+      <VyberVzoruPdf
+        open={vzorOkno}
+        onOpenChange={setVzorOkno}
+        companyId={inv.company_id}
+        busy={pdfBusy}
+        onNahlad={(vzor) => void pdfVoVzore(vzor, "nahlad")}
+        onPotvrdit={(vzor) => void pdfVoVzore(vzor, "stiahni")}
+      />
       {nahladUrl && (
         <NahladPdfOkno
           url={nahladUrl}
@@ -2536,6 +2565,9 @@ function InvoiceDetail() {
             <MenuSkupina label={t("Export")}>
               <MenuAkcia ikona={RefreshCw} onClick={handleGenerate} disabled={pdfBusy}>
                 {t("Pregenerovať PDF")}
+              </MenuAkcia>
+              <MenuAkcia ikona={LayoutTemplate} onClick={() => setVzorOkno(true)} disabled={pdfBusy}>
+                {t("PDF v inom vzore…")}
               </MenuAkcia>
               {/* Nemecká firma Pohodu nemá — panel zaúčtovania tlačidlo tiež skrýva. */}
               {akcie.exportPohoda && (

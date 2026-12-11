@@ -1,11 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import { PoleSKopirovanim } from "@/components/faktero/Kopirovat";
 import { toast } from "sonner";
-import { ImageUp, Loader2, Save, Trash2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ImageUp, Loader2, Save, Trash2 } from "lucide-react";
 import { krajinaDane, zakladnaSadzba } from "@/lib/faktero/vat-rates";
 import { formatujMenu, formatujCislo } from "@/lib/faktero/mena";
 import { useT } from "@/lib/i18n/useT";
@@ -15,6 +15,8 @@ import { polozkyPaty, vlastnyTextPaty } from "@/lib/faktero/pata-dokladu";
 import { textZapisuVRegistri } from "@/lib/faktero/zapis-v-registri";
 import {
   VZHLADY_FAKTURY,
+  jeVzorSRozlozenim,
+  PREDVOLENA_FARBA_AKCENTU,
   farbaZPixelov,
   parametreVzhladu,
   vzhladFaktury,
@@ -24,6 +26,8 @@ import { JAZYKY_DOKLADU, jeJazykDokladu, predvolenyJazykFirmy } from "@/lib/fakt
 import { getCompanyPlan } from "@/lib/faktero/plan-enforcement";
 import { jePlatiaci } from "@/lib/faktero/platiaci";
 import { Pipette } from "lucide-react";
+import { chybajuceUdajeFaktury } from "@/lib/faktero/chybajuce-udaje-faktury";
+import { obrazokVzoru } from "@/components/faktero/VyberVzoruPdf";
 
 export const Route = createFileRoute("/_authenticated/nastavenia/vzhlad-faktury")({
   head: ({ match }) => {
@@ -93,6 +97,8 @@ function InvoiceAppearancePage() {
   const [uploading, setUploading] = useState<Obrazok | null>(null);
   // Platiaca firma nemá na dokladoch „Vystavené cez Faktero“ — náhľad to ukáže.
   const [platiaci, setPlatiaci] = useState(false);
+  // Bankový účet môže byť aj len v zozname účtov firmy (nie v companies.iban).
+  const [maBankovyUcet, setMaBankovyUcet] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const stampRef = useRef<HTMLInputElement>(null);
 
@@ -104,6 +110,15 @@ function InvoiceAppearancePage() {
       .eq("id", companyId!)
       .single()
       .then(({ data }) => setC(data));
+  }, [companyId]);
+
+  useEffect(() => {
+    if (!companyId) return;
+    supabase
+      .from("company_bank_accounts")
+      .select("id", { count: "exact", head: true })
+      .eq("company_id", companyId)
+      .then(({ count }) => setMaBankovyUcet((count ?? 0) > 0));
   }, [companyId]);
 
   useEffect(() => {
@@ -156,6 +171,7 @@ function InvoiceAppearancePage() {
   // Klasický vzhľad je čierno-biely — náhľad kreslí čiernou namiesto akcentu.
   const farbaNahladu = V.farebny ? accent : "#111827";
   const jazykPodlaKrajiny = predvolenyJazykFirmy(c.country);
+  const chybajuce = chybajuceUdajeFaktury(c, maBankovyUcet);
 
   /** Farba akcentu z loga — najčastejší sýty odtieň (biele pozadie a text sa preskočia). */
   async function farbaZLoga() {
@@ -270,7 +286,7 @@ function InvoiceAppearancePage() {
               <div
                 role="radiogroup"
                 aria-label={t("Vzhľad dokladov")}
-                className="mt-4 grid gap-3 sm:grid-cols-3"
+                className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
               >
                 {VZHLADY_FAKTURY.map((v) => {
                   const vybrany = vzhlad === v.kod;
@@ -295,8 +311,58 @@ function InvoiceAppearancePage() {
               </div>
             </section>
 
+            {/* Chýbajúce údaje firmy, ktoré by na faktúre mali byť. */}
+            <section
+              data-chybajuce-udaje
+              className="rounded-xl border border-border bg-card p-5 sm:p-6"
+            >
+              <h2 className="text-base font-semibold">{t("Chýbajúce údaje na faktúre")}</h2>
+              {chybajuce.length ? (
+                <>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {t("Tieto údaje firmy nie sú vyplnené a na faktúre by mali byť.")}
+                  </p>
+                  <ul className="mt-3 divide-y divide-border rounded-lg border border-border">
+                    {chybajuce.map((u) => (
+                      <li
+                        key={u.kod}
+                        data-chybajuci-udaj={u.kod}
+                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <AlertTriangle className="h-4 w-4 shrink-0 text-warning" aria-hidden />
+                          <span className="min-w-0">{t(u.nazov)}</span>
+                        </span>
+                        {"to" in u.kde ? (
+                          <Link
+                            to={u.kde.to}
+                            hash={u.kde.hash}
+                            className="text-sm font-semibold text-primary underline-offset-2 hover:underline"
+                          >
+                            {t(u.odkaz)}
+                          </Link>
+                        ) : (
+                          <a
+                            href={`#${u.kde.kotva}`}
+                            className="text-sm font-semibold text-primary underline-offset-2 hover:underline"
+                          >
+                            {t(u.odkaz)}
+                          </a>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p className="mt-2 flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
+                  {t("Všetky údaje pre faktúru sú vyplnené.")}
+                </p>
+              )}
+            </section>
+
             {/* Logo */}
-            <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+            <section id="logo-firmy" className="scroll-mt-24 rounded-xl border border-border bg-card p-5 sm:p-6">
               <h2 className="text-base font-semibold">{t("Logo firmy")}</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 {t("PNG alebo JPG, max. 2 MB. Zobrazí sa v ľavom hornom rohu dokladu.")}
@@ -359,7 +425,7 @@ function InvoiceAppearancePage() {
             </section>
 
             {/* Pečiatka */}
-            <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+            <section id="peciatka-firmy" className="scroll-mt-24 rounded-xl border border-border bg-card p-5 sm:p-6">
               <h2 className="text-base font-semibold">{t("Pečiatka a podpis")}</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 {t(
@@ -429,9 +495,14 @@ function InvoiceAppearancePage() {
               <p className="mt-1 text-sm text-muted-foreground">
                 {t("Používa sa na linky, hlavičku tabuľky a sumu k úhrade.")}
               </p>
+              {V.farebny && jeVzorSRozlozenim(vzhlad) && accent.toUpperCase() === PREDVOLENA_FARBA_AKCENTU && (
+                <p className="mt-2 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+                  {t("Kým farbu nezmeníte, tento vzor použije svoju farbu z predlohy.")}
+                </p>
+              )}
               {!V.farebny && (
                 <p className="mt-2 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-                  {t("Klasický vzhľad je čierno-biely — farba sa použije až pri vzhľade Moderný alebo Kompaktný.")}
+                  {t("Tento vzhľad je čierno-biely — farba sa použije pri farebných vzhľadoch (Moderný, Kompaktný, Minimalistický s pásom, Farebný s bočnými popismi, Farebné pásy).")}
                 </p>
               )}
               <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -572,9 +643,13 @@ function InvoiceAppearancePage() {
             <div
               data-nahlad-vzhlad={vzhlad}
               className={`mt-3 rounded-lg border border-border bg-white p-4 text-slate-900 ${
-                V.hlavickaVPasiku ? "text-[9px] leading-snug" : "text-[10px] leading-relaxed"
+                V.hlavickaVPasiku
+                  ? "text-[9px] leading-snug"
+                  : "text-[10px] leading-relaxed"
               }`}
             >
+              {!jeVzorSRozlozenim(vzhlad) ? (
+                <>
               {/* Bez loga ostáva vľavo hore prázdno — názov firmy je v rámiku Dodávateľ. */}
               <div
                 className={`flex justify-between gap-3 ${V.hlavickaVPasiku ? "items-center" : "items-start"}`}
@@ -664,8 +739,25 @@ function InvoiceAppearancePage() {
                   <img src={stampPreview} alt={t("Náhľad pečiatky")} className="h-12 object-contain" />
                 </div>
               )}
+                </>
+              ) : (
+                /*
+                  Vzory s vlastným rozložením: ukážka z ozajstného PDF (vymyslená
+                  firma). Vaše logo, farba a údaje sa doplnia do skutočného PDF.
+                */
+                <figure data-nahlad-vzor={vzhlad} className="-m-2">
+                  <img
+                    src={obrazokVzoru(vzhlad)}
+                    alt={t(VZHLADY_FAKTURY.find((v) => v.kod === vzhlad)!.nazov)}
+                    className="w-full rounded border border-slate-200"
+                  />
+                  <figcaption className="mt-1 text-[10px] text-slate-500">
+                    {t("Ukážka s vymyslenými údajmi — na faktúre budú vaše údaje, logo a farba.")}
+                  </figcaption>
+                </figure>
+              )}
               {/* Pätička ako v PDF: Vystavil · Telefón · E-mail · Web pod čiarou (v klasickom sivou). */}
-              <PataDokladu
+              {!jeVzorSRozlozenim(vzhlad) && <PataDokladu
                 className="mt-3"
                 male
                 farba={V.farebny ? accent : "#d1d5db"}
@@ -675,7 +767,7 @@ function InvoiceAppearancePage() {
                   email: c.email,
                   website: c.website,
                 }).map((p) => ({ ...p, popis: t(p.popis) }))}
-              />
+              />}
               {vlastnyTextPaty(c.invoice_footer, textZapisuVRegistri(c)) ? (
                 <div className="mt-1 text-[8px] text-slate-500">
                   {vlastnyTextPaty(c.invoice_footer, textZapisuVRegistri(c))}
@@ -705,6 +797,14 @@ function MiniaturaVzhladu({ vzhlad, farba }: { vzhlad: VzhladFaktury; farba: str
   const V = parametreVzhladu(vzhlad);
   const f = V.farebny ? farba : "#111827";
   const riadkov = V.hlavickaVPasiku ? 7 : 4;
+  if (jeVzorSRozlozenim(vzhlad)) {
+    // Vzory s vlastným rozložením — horná časť ukážky z ozajstného PDF.
+    return (
+      <div aria-hidden className="h-24 overflow-hidden rounded border border-slate-200 bg-white">
+        <img src={obrazokVzoru(vzhlad)} alt="" loading="lazy" className="w-full object-cover object-top" />
+      </div>
+    );
+  }
   return (
     <div aria-hidden className="h-24 overflow-hidden rounded border border-slate-200 bg-white p-1.5">
       <div className={`flex justify-end ${V.hlavickaVPasiku ? "" : "pb-1"}`}>

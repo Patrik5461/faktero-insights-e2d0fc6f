@@ -3,14 +3,30 @@
  *
  * Jeden generátor (`pdf-generator.server.ts`) kreslí faktúry, zálohové
  * faktúry, dobropisy, daňové doklady k platbe, cenové ponuky aj faktúry –
- * dodacie listy. Vzhľad mení len farby a hustotu, nie obsah ani poradie
- * blokov — povinné náležitosti sú vo všetkých troch rovnaké.
+ * dodacie listy. Vzhľad mení farby, hustotu a rozloženie, nie obsah —
+ * povinné náležitosti sú vo všetkých vzhľadoch rovnaké (pripravDoklad).
  *
  *  - klasicky  — čierno-biely, bez farby akcentu; vhodný na tlač,
  *  - moderny   — jemná farba firmy (hlavička tabuľky, rámik súčtu), väčšia
  *                suma na úhradu; to je dnešný vzhľad bez zelenej čiary hore,
  *  - kompaktny — hlavička v jednom pásiku, menšie písmo a riadkovanie
  *                položiek; na doklady s veľa položkami.
+ *
+ * Päť vzorov s vlastným rozložením (Tony 11. 12. 2026, podľa predlôh, ktoré
+ * poslal) kreslí `pdf-vzory.server.ts`:
+ *
+ *  - ramikovy      — rámiky dodávateľ / symboly / odberateľ / banka, dátumy
+ *                    v rámčekoch, rekapitulácia, dole Prevzal a Pečiatka,
+ *  - minimalisticky — bodkované delenie, veľký nadpis, dole pás s IBAN, VS,
+ *                    splatnosťou a sumou,
+ *  - tabulkovy     — veľký rámik s poštovou adresou, mriežka dátumov,
+ *                    zvýraznený platobný rámik, tabuľka s plnou mriežkou,
+ *  - farebny       — zvislé popisky sekcií vo farbe firmy, farebné pásy
+ *                    s platobnými údajmi a sumou k úhrade,
+ *  - pasovy        — farebné pásy: nadpis, IBAN, tri dlaždice dátumov,
+ *                    hlavička tabuľky a box „K úhrade“ so sumou slovom.
+ *
+ * Kopírujú rozloženie, nie značky — žiadne cudzie logá ani texty.
  *
  * Existujúce firmy majú v stĺpci NULL a kreslia sa ako „moderny“, aby sa im
  * vzhľad zmenil čo najmenej; nové firmy dostanú z databázy „klasicky“.
@@ -32,6 +48,31 @@ export const VZHLADY_FAKTURY = [
     nazov: "Kompaktný",
     popis: "Čo najmenej miesta — hlavička v jednom pásiku, menšie písmo položiek. Pre doklady s veľa položkami.",
   },
+  {
+    kod: "ramikovy",
+    nazov: "Rámikový účtovný",
+    popis: "Klasická účtovná faktúra v rámikoch — dodávateľ, symboly, odberateľ, banka, dátumy v rámčekoch, rekapitulácia DPH a miesto na prevzatie a pečiatku.",
+  },
+  {
+    kod: "minimalisticky",
+    nazov: "Minimalistický s pásom",
+    popis: "Vzdušný, bodkované delenie, veľký nadpis. Dole tmavý pás s IBAN, variabilným symbolom, splatnosťou a sumou na úhradu.",
+  },
+  {
+    kod: "tabulkovy",
+    nazov: "Tabuľkový rámikový",
+    popis: "Veľký rámik s poštovou adresou, mriežka dátumov, zvýraznený rámik s účtom a symbolmi, položky v plnej mriežke.",
+  },
+  {
+    kod: "farebny",
+    nazov: "Farebný s bočnými popismi",
+    popis: "Zvislé popisky sekcií vo farbe firmy, farebný pás s platobnými údajmi a QR, zvýraznený súčet k úhrade.",
+  },
+  {
+    kod: "pasovy",
+    nazov: "Farebné pásy",
+    popis: "Nadpis, IBAN, dátumy a hlavička tabuľky vo farebných pásoch, box „K úhrade“ so sumou slovom.",
+  },
 ] as const;
 
 export type VzhladFaktury = (typeof VZHLADY_FAKTURY)[number]["kod"];
@@ -40,6 +81,40 @@ export type VzhladFaktury = (typeof VZHLADY_FAKTURY)[number]["kod"];
 export const VZHLAD_EXISTUJUCICH_FIRIEM: VzhladFaktury = "moderny";
 /** Predvolený vzhľad novej firmy (default stĺpca v databáze). */
 export const VZHLAD_NOVYCH_FIRIEM: VzhladFaktury = "klasicky";
+
+/** Vzory s vlastným rozložením strany (`pdf-vzory.server.ts`). */
+export const VZORY_S_ROZLOZENIM = ["ramikovy", "minimalisticky", "tabulkovy", "farebny", "pasovy"] as const;
+export type VzorSRozlozenim = (typeof VZORY_S_ROZLOZENIM)[number];
+
+export function jeVzorSRozlozenim(v: unknown): v is VzorSRozlozenim {
+  return (VZORY_S_ROZLOZENIM as readonly unknown[]).includes(v);
+}
+
+/** Predvolená farba akcentu v stĺpci `companies.invoice_accent_color`. */
+export const PREDVOLENA_FARBA_AKCENTU = "#0F7A4D";
+
+/*
+  Farba vzoru, keď si firma farbu nezmenila (má predvolenú zelenú): farebný
+  vzor tyrkysovú, pásový modrú — ako predlohy. Vlastná farba firmy má vždy
+  prednosť.
+*/
+const FARBA_VZORU: Partial<Record<VzhladFaktury, string>> = {
+  minimalisticky: "#0B2A8A",
+  farebny: "#19A7D6",
+  pasovy: "#4F86CF",
+};
+
+export function farbaVzoru(vzhlad: VzhladFaktury, farbaFirmy: string | null | undefined): string {
+  const f = String(farbaFirmy ?? "").trim();
+  const vlastna = /^#?[0-9a-f]{6}$/i.test(f) && f.replace("#", "").toUpperCase() !== PREDVOLENA_FARBA_AKCENTU.slice(1);
+  if (vlastna) return f.startsWith("#") ? f : `#${f}`;
+  return FARBA_VZORU[vzhlad] ?? (/^#?[0-9a-f]{6}$/i.test(f) ? (f.startsWith("#") ? f : `#${f}`) : PREDVOLENA_FARBA_AKCENTU);
+}
+
+/** Vzhľady, ktoré farbu akcentu nepoužívajú (čierno-biele). */
+export function vzhladBezFarby(v: VzhladFaktury): boolean {
+  return v === "klasicky" || v === "ramikovy" || v === "tabulkovy";
+}
 
 export function jeVzhladFaktury(v: unknown): v is VzhladFaktury {
   return VZHLADY_FAKTURY.some((x) => x.kod === v);
@@ -92,6 +167,8 @@ export function parametreVzhladu(v: unknown): ParametreVzhladu {
     metaVyska: 40,
     tabulkaVoFarbe: false,
   };
+  // Vzory s vlastným rozložením majú parametre v pdf-vzory.server.ts; tu len farba.
+  if (jeVzorSRozlozenim(vzhlad)) return { ...zaklad, farebny: !vzhladBezFarby(vzhlad) };
   if (vzhlad === "klasicky") return { ...zaklad, farebny: false, sumaPlnyRamik: false };
   if (vzhlad === "moderny") return { ...zaklad, sumaVelkost: 20, tabulkaVoFarbe: true };
   return {

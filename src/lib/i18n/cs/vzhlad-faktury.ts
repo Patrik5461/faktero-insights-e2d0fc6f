@@ -28,4 +28,44 @@ export default {
     "Máte placené předplatné — doklady jsou bez značky Faktero.",
   "Vo verzii zadarmo je pod dokladom „Vystavené cez Faktero“. S plateným predplatným zmizne.":
     "Ve verzi zdarma je pod dokladem „Vystaveno ve Faktero“. S placeným předplatným zmizí.",
+  // Päť vzorov s vlastným rozložením, výber vzoru pri PDF a chýbajúce údaje (11. 12. 2026).
+  "Rámikový účtovný": "Rámečkový účetní",
+  "Minimalistický s pásom": "Minimalistický s pruhem",
+  "Tabuľkový rámikový": "Tabulkový rámečkový",
+  "Farebný s bočnými popismi": "Barevný s bočními popisky",
+  "Farebné pásy": "Barevné pruhy",
+  "Klasická účtovná faktúra v rámikoch — dodávateľ, symboly, odberateľ, banka, dátumy v rámčekoch, rekapitulácia DPH a miesto na prevzatie a pečiatku.":
+    "Klasická účetní faktura v rámečcích — dodavatel, symboly, odběratel, banka, data v rámečcích, rekapitulace DPH a místo pro převzetí a razítko.",
+  "Vzdušný, bodkované delenie, veľký nadpis. Dole tmavý pás s IBAN, variabilným symbolom, splatnosťou a sumou na úhradu.":
+    "Vzdušný, tečkované dělení, velký nadpis. Dole tmavý pruh s IBAN, variabilním symbolem, splatností a částkou k úhradě.",
+  "Veľký rámik s poštovou adresou, mriežka dátumov, zvýraznený rámik s účtom a symbolmi, položky v plnej mriežke.":
+    "Velký rámeček s poštovní adresou, mřížka dat, zvýrazněný rámeček s účtem a symboly, položky v plné mřížce.",
+  "Zvislé popisky sekcií vo farbe firmy, farebný pás s platobnými údajmi a QR, zvýraznený súčet k úhrade.":
+    "Svislé popisky sekcí v barvě firmy, barevný pruh s platebními údaji a QR, zvýrazněný součet k úhradě.",
+  "Nadpis, IBAN, dátumy a hlavička tabuľky vo farebných pásoch, box „K úhrade“ so sumou slovom.":
+    "Nadpis, IBAN, data a hlavička tabulky v barevných pruzích, box „K úhradě“ s částkou slovy.",
+  "Tento vzhľad je čierno-biely — farba sa použije pri farebných vzhľadoch (Moderný, Kompaktný, Minimalistický s pásom, Farebný s bočnými popismi, Farebné pásy).":
+    "Tento vzhled je černobílý — barva se použije u barevných vzhledů (Moderní, Kompaktní, Minimalistický s pruhem, Barevný s bočními popisky, Barevné pruhy).",
+  "Kým farbu nezmeníte, tento vzor použije svoju farbu z predlohy.":
+    "Dokud barvu nezměníte, tento vzor použije svou barvu z předlohy.",
+  "Ukážka s vymyslenými údajmi — na faktúre budú vaše údaje, logo a farba.":
+    "Ukázka s vymyšlenými údaji — na faktuře budou vaše údaje, logo a barva.",
+  "PDF v inom vzore": "PDF v jiném vzoru",
+  "PDF v inom vzore…": "PDF v jiném vzoru…",
+  "Vzor platí len pre toto PDF. Predvolený vzor firmy sa nezmení.":
+    "Vzor platí jen pro toto PDF. Výchozí vzor firmy se nezmění.",
+  "Vzor platí len pre tento ZIP. Predvolený vzor firmy sa nezmení.":
+    "Vzor platí jen pro tento ZIP. Výchozí vzor firmy se nezmění.",
+  "Zmeniť predvolený vzor": "Změnit výchozí vzor",
+  "Vzor faktúry": "Vzor faktury",
+  Predvolený: "Výchozí",
+  "Chýbajúce údaje na faktúre": "Chybějící údaje na faktuře",
+  "Tieto údaje firmy nie sú vyplnené a na faktúre by mali byť.":
+    "Tyto údaje firmy nejsou vyplněné a na faktuře by měly být.",
+  "Všetky údaje pre faktúru sú vyplnené.": "Všechny údaje pro fakturu jsou vyplněné.",
+  "IČ DPH (firma je platiteľ DPH)": "DIČ (firma je plátce DPH)",
+  "Adresa sídla (ulica, mesto, PSČ)": "Adresa sídla (ulice, město, PSČ)",
+  "Bankový účet (IBAN)": "Bankovní účet (IBAN)",
+  "E-mail alebo telefón": "E-mail nebo telefon",
+  "Pridať bankový účet": "Přidat bankovní účet",
 };

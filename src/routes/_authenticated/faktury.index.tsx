@@ -61,6 +61,7 @@ import { potvrd } from "@/lib/potvrdenie";
 import { rozhodniOStarychDatumoch } from "@/lib/faktero/stary-datum-volba";
 import { sendReminderFn } from "@/lib/faktero/reminders.functions";
 import { generateInvoicePdf, getInvoicePdfSignedUrl } from "@/lib/faktero/pdf.functions";
+import { VyberVzoruPdf } from "@/components/faktero/VyberVzoruPdf";
 import { toast } from "sonner";
 import { usePagedList } from "@/hooks/usePagedList";
 import { SELECT_VYSTAVENYCH } from "@/lib/faktero/stlpce-zoznamov";
@@ -1012,7 +1013,8 @@ function InvoicesPage() {
     list.reload();
   }
 
-  async function runBulkZip() {
+  /** `vzor` — vzor pre všetky PDF v ZIPe; `null` = predvolený vzor firmy. */
+  async function runBulkZip(vzor: string | null = null) {
     setBulkAction(null);
     const ids = list.selectedIds;
     setBusy(true);
@@ -1023,7 +1025,7 @@ function InvoicesPage() {
       fail = 0;
     for (let i = 0; i < ids.length; i++) {
       try {
-        const r = await pdfFn({ data: { invoiceId: ids[i] } });
+        const r = await pdfFn({ data: { invoiceId: ids[i], vzor } });
         const resp = await fetch(r.signedUrl);
         if (!resp.ok) throw new Error("PDF fetch failed");
         const bytes = new Uint8Array(await resp.arrayBuffer());
@@ -1858,8 +1860,19 @@ function InvoicesPage() {
         onCancel={() => setVyprazdnitKos(false)}
         onConfirm={confirmVyprazdnitKos}
       />
+      {/* PDF ZIP: pred stiahnutím sa dá zvoliť vzor (predvolený je vzor firmy). */}
+      <VyberVzoruPdf
+        open={bulkAction === "zip"}
+        onOpenChange={(v) => !v && setBulkAction(null)}
+        companyId={getActiveCompanyId()}
+        nadpis={confirmMessages.zip.title}
+        popis={`${confirmMessages.zip.message} ${t("Vzor platí len pre tento ZIP. Predvolený vzor firmy sa nezmení.")}`}
+        potvrdit={confirmMessages.zip.confirmLabel}
+        busy={busy}
+        onPotvrdit={(vzor) => void runBulkZip(vzor)}
+      />
       <ConfirmDialog
-        open={!!bulkAction}
+        open={!!bulkAction && bulkAction !== "zip"}
         title={bulkAction ? confirmMessages[bulkAction].title : ""}
         message={bulkAction ? confirmMessages[bulkAction].message : ""}
         confirmLabel={bulkAction ? confirmMessages[bulkAction].confirmLabel : ""}

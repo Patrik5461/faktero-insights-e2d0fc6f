@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { jeVzhladFaktury, vzhladFaktury } from "./vzhlad-faktury";
 
 export function safePdfFileName(s: string): string {
   return `${String(s || "faktura").replace(/[^A-Za-z0-9._-]+/g, "_")}.pdf`;
@@ -7,6 +8,16 @@ export function safePdfFileName(s: string): string {
 
 export function invoicePdfPath(companyId: string, invoiceId: string) {
   return `${companyId}/${invoiceId}.pdf`;
+}
+
+/**
+ * PDF v inom vzore, než má firma predvolený (výber pri tlači či stiahnutí).
+ * Leží vedľa uloženého PDF pod vlastným menom — uložené PDF predvoleného
+ * vzoru (a jeho hash v `invoices.pdf_source_hash`) sa ním nikdy neprepíše
+ * a nikdy sa nevráti namiesto neho.
+ */
+export function invoicePdfPathVzoru(companyId: string, invoiceId: string, vzor: string) {
+  return `${companyId}/${invoiceId}--vzor-${vzor.replace(/[^a-z_]/g, "")}.pdf`;
 }
 
 async function computeHash(invoiceId: string): Promise<string | null> {
@@ -102,7 +113,13 @@ async function objectExists(companyId: string, invoiceId: string) {
  */
 export async function ensureInvoicePdf(
   invoiceId: string,
-  opts: { force?: boolean } = {},
+  /*
+    vzor: vzhľad len pre toto PDF (Tony 11. 12. 2026). Keď sa líši od
+    predvoleného vzhľadu firmy, PDF sa vždy nakreslí nanovo do vlastného
+    súboru (`invoicePdfPathVzoru`) — bez pamäte, aby sa nikdy nevrátilo PDF
+    iného vzoru. Zhodný s predvoleným ide bežnou cestou s pamäťou.
+  */
+  opts: { force?: boolean; vzor?: string | null } = {},
 ): Promise<{ path: string; fileName: string; regenerated: boolean }> {
   const { data: invoice, error } = await supabaseAdmin
     .from("invoices")
@@ -115,7 +132,18 @@ export async function ensureInvoicePdf(
   }
 
   const fileName = safePdfFileName((invoice as any).invoice_number ?? "faktura");
-  const path = invoicePdfPath(invoice.company_id, invoice.id);
+  let jednorazovyVzor: string | null = null;
+  if (opts.vzor && jeVzhladFaktury(opts.vzor)) {
+    const { data: f } = await supabaseAdmin
+      .from("companies")
+      .select("invoice_vzhlad")
+      .eq("id", invoice.company_id)
+      .maybeSingle();
+    if (vzhladFaktury((f as any)?.invoice_vzhlad) !== opts.vzor) jednorazovyVzor = opts.vzor;
+  }
+  const path = jednorazovyVzor
+    ? invoicePdfPathVzoru(invoice.company_id, invoice.id, jednorazovyVzor)
+    : invoicePdfPath(invoice.company_id, invoice.id);
   const vystavil = await menoAutora((invoice as any).created_by);
   const { jeFirmaPlatiaca } = await import("./platiaci.server");
   const bezZnackyFaktero = await jeFirmaPlatiaca(invoice.company_id);
@@ -124,6 +152,7 @@ export async function ensureInvoicePdf(
 
   const cacheValid =
     !opts.force &&
+    !jednorazovyVzor &&
     Boolean(invoice.pdf_url) &&
     Boolean(hash) &&
     cachedHash === hash &&
@@ -266,6 +295,7 @@ export async function ensureInvoicePdf(
     stampMime: stamp?.mime ?? null,
     paymentLinkUrl,
     bezZnackyFaktero,
+    vzhlad: jednorazovyVzor,
   });
 
   /*
@@ -318,6 +348,9 @@ export async function ensureInvoicePdf(
     console.error("[pdf] upload failed", path, upErr);
     throw new Error(`PDF sa nepodarilo nahrať: ${upErr.message}`);
   }
+
+  // Jednorazový vzor sa do faktúry nezapisuje — uložené PDF ostáva PDF predvoleného vzoru.
+  if (jednorazovyVzor) return { path, fileName, regenerated: true };
 
   // Re-read the hash: content may have changed while the PDF was rendering.
   const finalHash = hashSVerziou(await computeHash(invoice.id), invoice, vystavil, bezZnackyFaktero);
