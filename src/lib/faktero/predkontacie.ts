@@ -837,8 +837,22 @@ export function ponuka(
     nepatrí. Kód bez smeru (z Pohody, ručný) sa ponúka všade ako doteraz.
   */
   const smer = druh === "clenenie_dph" || druh === "kv_clenenie" ? smerDokladu(preDoklad) : null;
+  /*
+    Predkontácia z agendy opačného smeru sa dokladu neponúkne: vydanej faktúre
+    nepatrí „Spotreba materiálu“ z Prijatých faktúr a naopak (Tony 12. 12. —
+    výber vydanej faktúry ponúkal predkontácie prijatých). Kód bez agendy a
+    agendy bez smeru (interné doklady, banka) ostávajú.
+  */
+  const smerPredkontacie = druh === "predkontacia" ? smerDokladu(preDoklad) : null;
+  const NAKLADOVE = ["receivedInvoice", "receivedAdvanceInvoice", "commitment", "cashPaid", "bankIssued"];
+  const VYNOSOVE = ["issuedInvoice", "issuedAdvanceInvoice", "claim", "cashReceived", "bankReceived"];
+  const opacnaAgenda = (agenda: string | null | undefined) =>
+    !!agenda &&
+    ((smerPredkontacie === "vydane" && NAKLADOVE.includes(agenda)) ||
+      (smerPredkontacie === "prijate" && VYNOSOVE.includes(agenda)));
   return zaznamy
     .filter((z) => z.druh === druh && z.aktivne !== false)
+    .filter((z) => !opacnaAgenda(z.agenda))
     .filter((z) => !preDoklad || !z.druhy_dokladov?.length || z.druhy_dokladov.includes(preDoklad))
     .filter((z) => !smer || !(z.typ_dokladu === "vydane" || z.typ_dokladu === "prijate") || z.typ_dokladu === smer)
     .sort((a, b) => vhodne(a) - vhodne(b) || a.kod.localeCompare(b.kod, "sk"))

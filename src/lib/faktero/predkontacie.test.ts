@@ -271,3 +271,22 @@ describe("zákazky a bankové účty z Pohody", () => {
     });
   });
 });
+
+import { ponuka as ponukaSmer } from "./predkontacie";
+describe("ponuka predkontácií podľa smeru dokladu", () => {
+  const z = (kod: string, agenda: string) => ({ kod, popis: kod, agenda, ucet_md: null, ucet_d: null, druh: "predkontacia" });
+  const ciselnik = [z("1V", "issuedInvoice"), z("SM", "receivedInvoice"), z("ZV", "issuedAdvanceInvoice"), z("ID", "internalDocument"), z("X", "")];
+  it("vydaná faktúra nevidí predkontácie prijatých", () => {
+    const k = ponukaSmer(ciselnik as any, "predkontacia", ["issuedInvoice"], "faktura").map((m) => m.kod);
+    expect(k).toContain("1V");
+    expect(k).not.toContain("SM");
+    expect(k).toContain("ID");
+    expect(k).toContain("X");
+  });
+  it("prijatá faktúra nevidí predkontácie vydaných", () => {
+    const k = ponukaSmer(ciselnik as any, "predkontacia", ["receivedInvoice"], "prijata").map((m) => m.kod);
+    expect(k).toContain("SM");
+    expect(k).not.toContain("1V");
+    expect(k).not.toContain("ZV");
+  });
+});
