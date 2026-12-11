@@ -9,7 +9,8 @@ import { preloz, lokalJazyka } from "@/lib/i18n/jazyk";
 import { useT } from "@/lib/i18n/useT";
 import { importDphNeplatitela } from "@/lib/faktero/dph-neplatitel-import";
 import { NahladPdfOkno } from "@/components/faktero/NahladPdfOkno";
-import { VyberVzoruPdf } from "@/components/faktero/VyberVzoruPdf";
+import { VyberVzoruPdf, VzorPdfVolba } from "@/components/faktero/VyberVzoruPdf";
+import type { VzhladFaktury } from "@/lib/faktero/vzhlad-faktury";
 import { DetailSNahladom, useNahladVDetaile, type SuborNahladu } from "@/components/faktero/BocnyNahlad";
 import { UdajePreUctovnika, type UdajeUctovnika } from "@/components/faktero/UdajePreUctovnika";
 import { datumDphDokladu, datumDphSaLisiOdDodania } from "@/lib/faktero/datum-dph";
@@ -213,6 +214,8 @@ function InvoiceDetail() {
   /* Koľko príloh doklad má — podľa toho sa v maile ponúkne, či ich priložiť. */
   const [pocetPriloh, setPocetPriloh] = useState(0);
   const [posielatPrilohy, setPosielatPrilohy] = useState(true);
+  // Vzor PDF len pre tento e-mail; `null` = predvolený vzor firmy (Tony 11. 12. 2026).
+  const [emailVzor, setEmailVzor] = useState<VzhladFaktury | null>(null);
   const [reminderOpen, setReminderOpen] = useState(false);
   useZatvorNaEscape(emailOpen ? () => setEmailOpen(false) : null);
   useZatvorNaEscape(reminderOpen ? () => setReminderOpen(false) : null);
@@ -1186,6 +1189,7 @@ function InvoiceDetail() {
       subject: predvolenyMail.predmet,
       message: predvolenyMail.text,
     });
+    setEmailVzor(null);
     setEmailOpen(true);
   }
   openEmailRef.current = openEmail;
@@ -1205,6 +1209,8 @@ function InvoiceDetail() {
           s_prilohami: pocetPriloh > 0 && posielatPrilohy,
           potvrdeny_stary_datum: potvrdenyStaryDatum || undefined,
           cislo_v_okne: cisloVOkneRef.current ?? undefined,
+          // Len príloha tohto e-mailu; predvolený vzor ide bez parametra (uložené PDF).
+          vzor: emailVzor ?? undefined,
         },
       });
       toast.success(t("E-mail odoslaný"));
@@ -2819,6 +2825,7 @@ function InvoiceDetail() {
                 </span>
               </label>
             )}
+            <VzorPdfVolba companyId={inv.company_id} hodnota={emailVzor} onChange={setEmailVzor} />
             <p className="text-xs text-muted-foreground">
               {t("PDF faktúry sa pripojí automaticky. Ak ešte neexistuje, vygeneruje sa pred odoslaním.")}
             </p>

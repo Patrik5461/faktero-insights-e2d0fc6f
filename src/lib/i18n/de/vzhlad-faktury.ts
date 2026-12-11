@@ -68,4 +68,8 @@ export default {
   "Bankový účet (IBAN)": "Bankkonto (IBAN)",
   "E-mail alebo telefón": "E-Mail oder Telefon",
   "Pridať bankový účet": "Bankkonto hinzufügen",
+  // Vzor PDF v okne „Odoslať e-mailom“ (11. 12. 2026).
+  "Vzor PDF": "PDF-Vorlage",
+  "Vzor platí len pre tento e-mail. Predvolený vzor firmy sa nezmení.":
+    "Die Vorlage gilt nur für diese E-Mail. Die Standardvorlage der Firma bleibt unverändert.",
 };

@@ -33,6 +33,13 @@ export type SendInvoiceEmailInput = {
    * medzitým zmenilo, nahradí sa v nich aktuálnym (`cislo-v-maile.ts`).
    */
   cislo_v_okne?: string | null;
+  /**
+   * Vzor PDF len pre prílohu tohto e-mailu (okno odoslania, Tony 11. 12. 2026).
+   * Iný než predvolený vzor firmy sa kreslí do vlastného súboru ako jednorazové
+   * PDF — uložené PDF ani jeho hash sa nemenia, verejná stránka faktúry
+   * ostáva v predvolenom vzore. Neznámy kód sa ignoruje.
+   */
+  vzor?: string | null;
 };
 
 function applyVars(s: string, inv: any, company: any) {
@@ -176,7 +183,7 @@ export async function sendInvoiceEmail(input: SendInvoiceEmailInput) {
 
     // Ensure a fresh PDF exists (regenerates when the cached copy is stale)
     const { ensureInvoicePdf } = await import("./invoice-pdf.server");
-    const { path: pdfPath } = await ensureInvoicePdf(invoice.id);
+    const { path: pdfPath } = await ensureInvoicePdf(invoice.id, { vzor: input.vzor ?? null });
 
     const { data: pdfBlob, error: dlErr } = await supabaseAdmin.storage
       .from("invoice-pdfs")

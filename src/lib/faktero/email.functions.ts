@@ -18,6 +18,8 @@ const Input = z.object({
   potvrdeny_stary_datum: z.boolean().optional(),
   /** Číslo faktúry, s ktorým sa predvyplnil predmet a text okna. */
   cislo_v_okne: z.string().max(100).optional(),
+  /** Vzor PDF len pre prílohu tohto e-mailu; predvolený vzor firmy sa nemení. */
+  vzor: z.string().max(40).nullish(),
 });
 
 export const sendInvoiceEmailFn = createServerFn({ method: "POST" })
@@ -44,6 +46,7 @@ export const sendInvoiceEmailFn = createServerFn({ method: "POST" })
       s_prilohami: data.s_prilohami,
       potvrdeny_stary_datum: data.potvrdeny_stary_datum,
       cislo_v_okne: data.cislo_v_okne,
+      vzor: data.vzor ?? null,
       user_id: context.userId,
     });
   });

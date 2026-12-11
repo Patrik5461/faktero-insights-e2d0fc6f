@@ -140,3 +140,56 @@ export function VyberVzoruPdf({
     </ResponsiveDialog>
   );
 }
+
+/*
+  Nenápadný výber vzoru PDF v okne „Odoslať e-mailom“ (Tony 11. 12. 2026).
+  Predvyplnený predvoleným vzorom firmy; iný vzor platí len pre prílohu tohto
+  e-mailu (server ho kreslí do vlastného súboru ako jednorazové PDF).
+  `hodnota` aj `onChange` majú `null` pre predvolený vzor — taký sa na server
+  neposiela a príloha ide z uloženého PDF ako doteraz.
+*/
+export function VzorPdfVolba({
+  companyId,
+  hodnota,
+  onChange,
+}: {
+  companyId: string | null | undefined;
+  hodnota: VzhladFaktury | null;
+  onChange: (vzor: VzhladFaktury | null) => void;
+}) {
+  const { t } = useT();
+  const predvoleny = usePredvolenyVzor(companyId);
+  const vybrany = hodnota ?? predvoleny ?? "moderny";
+  const iny = hodnota !== null && hodnota !== predvoleny;
+  return (
+    <div className="flex items-center gap-3 text-sm" data-vzor-email>
+      <img
+        src={obrazokVzoru(vybrany)}
+        alt=""
+        className="h-14 w-10 shrink-0 rounded border border-border bg-white object-cover object-top"
+      />
+      <label className="block min-w-0 flex-1">
+        <span className="font-medium">{t("Vzor PDF")}</span>
+        <select
+          value={vybrany}
+          onChange={(e) => {
+            const v = vzhladFaktury(e.target.value);
+            onChange(v === predvoleny ? null : v);
+          }}
+          className="mt-1 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm"
+        >
+          {VZHLADY_FAKTURY.map((v) => (
+            <option key={v.kod} value={v.kod}>
+              {v.kod === predvoleny ? `${t(v.nazov)} (${t("predvolený")})` : t(v.nazov)}
+            </option>
+          ))}
+        </select>
+        {iny && (
+          <span className="mt-1 block text-xs text-muted-foreground">
+            {t("Vzor platí len pre tento e-mail. Predvolený vzor firmy sa nezmení.")}
+          </span>
+        )}
+      </label>
+    </div>
+  );
+}
