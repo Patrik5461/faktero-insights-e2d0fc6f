@@ -179,7 +179,7 @@ describe("camt.053 v tvare Tatra banky (POHODA)", () => {
     expect(xml).toContain("<ToDtTm>2026-10-31T00:00:00.0+01:00</ToDtTm>");
     expect(xml).toContain("<EndToEndId>/VS2026001/SS/KS</EndToEndId>");
     expect(xml).toContain("<DbtrAcct><Id><IBAN>SK1975002000020008264692</IBAN></Id></DbtrAcct>");
-    expect(xml).toContain("<Ustrd>Faktúra 2026001</Ustrd>");
+    expect(xml).toContain("<Ustrd>Odberateľ s.r.o. – Faktúra 2026001</Ustrd>");
     expect(xml).toContain('<Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">100.00</Amt>');
     expect(xml).toContain('<Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">150.00</Amt>');
     expect(xml).not.toMatch(/<NtryRef>[^<]*:/);
