@@ -1462,4 +1462,5 @@ export default {
   "Z cenníka / skladu": "Z ceníku / skladu",
   "Hľadať položku…": "Hledat položku…",
   "Nič sa nenašlo": "Nic se nenašlo",
+  "Premenovať účty": "Přejmenovat účty",
 } satisfies Record<string, string>;

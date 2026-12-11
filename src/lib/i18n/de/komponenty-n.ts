@@ -1495,4 +1495,5 @@ export default {
   "Z cenníka / skladu": "Aus Preisliste / Lager",
   "Hľadať položku…": "Position suchen…",
   "Nič sa nenašlo": "Nichts gefunden",
+  "Premenovať účty": "Konten umbenennen",
 } satisfies Record<string, string>;

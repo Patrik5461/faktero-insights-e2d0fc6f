@@ -39,10 +39,13 @@ export function useUctyFirmy(companyId: string | null | undefined) {
 }
 
 export function popisUctu(u: UcetFirmy): string {
+  const skratka = String(u.pohoda_skratka ?? "").trim();
   return [
     u.name || u.bank_name || "Účet",
     formatujIban(u.iban),
     u.currency !== "EUR" ? u.currency : null,
+    // Skratka účtu v POHODE — aby bolo pri výbere jasné, kam doklad v účtovníctve pôjde (Tony 11. 12.).
+    skratka ? `POHODA: ${skratka}` : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -76,7 +79,13 @@ export function VyberUctu({
   if (!ucty || ucty.length < 2) return null;
   return (
     <label className={`block text-sm ${className}`}>
-      <span className="mb-1 block text-xs text-muted-foreground">{t("Účet na úhradu")}</span>
+      <span className="mb-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>{t("Účet na úhradu")}</span>
+        {/* Názov účtu a skratku pre POHODU si firma nastaví pri bankových účtoch. */}
+        <a href="/firma#bankove-ucty" className="font-medium text-primary hover:underline">
+          {t("Premenovať účty")}
+        </a>
+      </span>
       <VyberZoZoznamu
         value={value ?? ""}
         ariaLabel={t("Účet na úhradu")}
