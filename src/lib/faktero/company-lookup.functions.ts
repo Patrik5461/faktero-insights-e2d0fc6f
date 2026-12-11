@@ -57,3 +57,27 @@ export const findCustomerByIcoFn = createServerFn({ method: "POST" })
     const m = rows?.[0];
     return { match: m ? { id: m.id, name: m.name, ico: m.ico, email: m.email } : null };
   });
+
+/**
+ * Nový partner podľa IČO / DIČ / IČ DPH (hľadanie odberateľa na faktúre,
+ * Adresár): register + zverejnené účty z FS. Pozri `partner-dohladanie.server`.
+ */
+export const dohladajPartneraFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    (input: { ico?: string | null; dic?: string | null; ic_dph?: string | null; krajina?: string | null }) => {
+      if (!input || typeof input !== "object") throw new Error("invalid_input");
+      const str = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 40) : null);
+      const k = String(input.krajina ?? "").trim().toUpperCase();
+      return {
+        ico: str(input.ico),
+        dic: str(input.dic),
+        ic_dph: str(input.ic_dph),
+        krajina: k === "CZ" || k === "SK" ? (k as "CZ" | "SK") : null,
+      };
+    },
+  )
+  .handler(async ({ data, context }) => {
+    const { dohladajPartnera } = await import("./partner-dohladanie.server");
+    return dohladajPartnera({ supabase: context.supabase, userId: context.userId }, data);
+  });

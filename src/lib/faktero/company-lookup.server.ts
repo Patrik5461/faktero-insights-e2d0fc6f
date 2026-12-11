@@ -6,6 +6,7 @@ import {
   isRegistryConfigured,
   type NormalizedCompany,
 } from "./company-registry.server";
+import { kontaktyZRaw, type KontaktyZRegistra } from "./partner-zo-vstupu";
 
 export type LookupResult =
   | {
@@ -17,6 +18,8 @@ export type LookupResult =
       zdroj: "ares" | "finstat";
       /** Tá istá IČO v druhej krajine (SK/CZ) — formulár ju ponúkne. */
       alternativa?: NormalizedCompany;
+      /** Verejné kontakty a zverejnený účet, ak ich odpoveď registra obsahuje. */
+      kontakty?: KontaktyZRegistra;
     }
   | { status: "not_found"; provider: "finstat"; cached: boolean }
   | { status: "error"; message: string; provider: "finstat" };
@@ -70,6 +73,7 @@ export async function lookupCompanyByIco(
       cached: res.cached,
       zdroj: (res.raw as any)?.zdroj === "ares" ? "ares" : "finstat",
       ...(res.alternativa ? { alternativa: res.alternativa } : {}),
+      kontakty: kontaktyZRaw(res.raw),
     };
   if (res.status === "not_found")
     return { status: "not_found", provider: "finstat", cached: res.cached };

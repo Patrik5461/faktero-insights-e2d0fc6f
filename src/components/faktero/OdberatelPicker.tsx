@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Search, User, UserPlus } from "lucide-react";
 import { NewCustomerModal } from "@/components/faktero/NewCustomerModal";
 import { useT } from "@/lib/i18n/useT";
+import { rozpoznajIdentifikator } from "@/lib/faktero/partner-zo-vstupu";
 
 /**
  * Výber odberateľa s vyhľadávaním.
@@ -45,10 +46,18 @@ export function CustomerSearch({
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
 
+  // IČO / DIČ / IČ DPH sa porovnáva bez medzier („36 421 928“ = „36421928“).
+  const identifikator = rozpoznajIdentifikator(q);
+  const cisla = identifikator ? q.replace(/[^0-9]/g, "") : "";
   const filtered = q
     ? customers
-        .filter((c) =>
-          `${c.name} ${c.ico ?? ""} ${c.email ?? ""}`.toLowerCase().includes(q.toLowerCase()),
+        .filter(
+          (c) =>
+            `${c.name} ${c.ico ?? ""} ${c.email ?? ""}`.toLowerCase().includes(q.toLowerCase()) ||
+            (cisla !== "" &&
+              [c.ico, c.dic, c.ic_dph].some((v) =>
+                String(v ?? "").replace(/[^0-9]/g, "").includes(cisla),
+              )),
         )
         .slice(0, 8)
     : customers.slice(0, 8);
@@ -94,6 +103,11 @@ export function CustomerSearch({
                 >
                   <UserPlus className="h-4 w-4" /> {t("Vytvoriť nového {kto}", { kto: t(kto) })}
                 </button>
+                {identifikator && (
+                  <div className="mt-2 text-xs text-muted-foreground">
+                    {t("Údaje firmy dohľadáme v registri podľa zadaného čísla.")}
+                  </div>
+                )}
               </li>
             )}
             {filtered.map((c) => (

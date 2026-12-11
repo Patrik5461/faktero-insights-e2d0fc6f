@@ -10,6 +10,9 @@ import { CompanyNameAutocomplete } from "@/components/faktero/CompanyNameAutocom
 import { mergeCompanyAutofill } from "@/lib/faktero/company-autofill";
 import { findCustomerByIcoFn } from "@/lib/faktero/company-lookup.functions";
 import { useServerFn } from "@tanstack/react-start";
+import { useDohladaniePartnera } from "@/hooks/useDohladaniePartnera";
+import { StavDohladaniaPartnera } from "@/components/faktero/StavDohladaniaPartnera";
+import { predvyplnZVstupu } from "@/lib/faktero/partner-zo-vstupu";
 import { useT } from "@/lib/i18n/useT";
 import { DalsieEmailyEditor } from "@/components/faktero/DalsieEmaily";
 import {
@@ -19,6 +22,10 @@ import {
 } from "@/lib/faktero/dalsie-emaily";
 
 type Props = {
+  /**
+   * Text z hľadania. IČO / DIČ / IČ DPH ide do svojho poľa a firma sa hneď
+   * dohľadá v registri; iný text sa predvyplní ako názov.
+   */
   defaultName?: string;
   onClose: () => void;
   onCreated: (customer: any) => void;
@@ -35,19 +42,23 @@ export function NewCustomerModal({ defaultName, onClose, onCreated }: Props) {
     email: string | null;
   }>(null);
   const findDup = useServerFn(findCustomerByIcoFn);
-  const [f, setF] = useState({
-    name: defaultName ?? "",
-    ico: "",
+  const [vstup] = useState(() => predvyplnZVstupu(defaultName, { nazov: true }));
+  const [f, setF] = useState(() => ({
+    name: vstup.name ?? "",
+    ico: vstup.ico ?? "",
     typ: "firma",
-    dic: "",
-    ic_dph: "",
+    dic: vstup.dic ?? "",
+    ic_dph: vstup.ic_dph ?? "",
     email: "",
     phone: "",
+    iban: "",
     street: "",
     city: "",
     zip: "",
-    country: "SK",
-  });
+    country: (vstup.country ?? "SK") as string,
+  }));
+  const startDohladania = vstup.name === undefined && (vstup.ico || vstup.dic) ? vstup : null;
+  const dohladanie = useDohladaniePartnera(startDohladania, setF);
   const [dalsie, setDalsie] = useState<DalsiEmail[]>([]);
 
   useEffect(() => {
@@ -98,6 +109,7 @@ export function NewCustomerModal({ defaultName, onClose, onCreated }: Props) {
         ic_dph: fyzicka ? null : f.ic_dph.trim() || null,
         email: f.email.trim() || null,
         phone: f.phone.trim() || null,
+        iban: f.iban.replace(/\s+/g, "").toUpperCase() || null,
         street: f.street.trim() || null,
         city: f.city.trim() || null,
         zip: f.zip.trim() || null,
@@ -174,6 +186,7 @@ export function NewCustomerModal({ defaultName, onClose, onCreated }: Props) {
               </button>
             ))}
           </div>
+          <StavDohladaniaPartnera s={dohladanie} className="-mt-1 mb-1" />
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={fyzicka ? "Meno a priezvisko *" : "Názov firmy *"}>
               {fyzicka ? (
@@ -208,6 +221,9 @@ export function NewCustomerModal({ defaultName, onClose, onCreated }: Props) {
                   />
                   <IcoLookupButton
                     ico={f.ico}
+                    // Prvé dohľadanie robí okno samo (aj účet z FS) — tlačidlo
+                    // sa automaticky ozve až po zmene IČO.
+                    autoLookup={!startDohladania || f.ico !== (startDohladania.ico ?? "")}
                     krajina={f.country}
                     onResult={(d, { auto }) =>
                       setF((prev) =>
@@ -254,6 +270,14 @@ export function NewCustomerModal({ defaultName, onClose, onCreated }: Props) {
               <input
                 value={f.phone}
                 onChange={(e) => setF({ ...f, phone: e.target.value })}
+                className={input}
+              />
+            </Field>
+            <Field label="IBAN" className="sm:col-span-2">
+              <input
+                value={f.iban}
+                onChange={(e) => setF({ ...f, iban: e.target.value.toUpperCase() })}
+                placeholder="SK.."
                 className={input}
               />
             </Field>

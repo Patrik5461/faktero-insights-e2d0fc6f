@@ -2,7 +2,7 @@ import { JAZYKY_DOKLADU } from "@/lib/faktero/faktura-jazyk";
 import { useJazykFirmyDokladov } from "@/lib/faktero/jazyk-firmy-dokladov";
 import { useKrajinaDane } from "@/lib/faktero/krajina-firmy";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
@@ -40,6 +40,9 @@ import {
   zabudniFsPartnerov,
 } from "@/components/faktero/FsZoznamy";
 import { fsPartneriFn } from "@/lib/faktero/fs-zoznamy.functions";
+import { predvyplnZVstupu } from "@/lib/faktero/partner-zo-vstupu";
+import { useDohladaniePartnera } from "@/hooks/useDohladaniePartnera";
+import { StavDohladaniaPartnera } from "@/components/faktero/StavDohladaniaPartnera";
 import { rizikaPartnera, zavaznostRizik } from "@/lib/faktero/fs-zoznamy";
 import { DalsieEmailyEditor, DalsieEmailyZoznam } from "@/components/faktero/DalsieEmaily";
 import {
@@ -180,6 +183,27 @@ export function KontaktyStranka({
     filterKey: `fs:${fsFilter}:${fs.kluc}`,
   });
   const [editing, setEditing] = useState<Customer | null>(null);
+  /*
+    Nový kontakt z hľadania: IČO / DIČ / IČ DPH ide do svojho poľa (formulár
+    ho hneď dohľadá v registri), iný text do názvu — ten len vtedy, keď sa
+    nič nenašlo.
+  */
+  const novyZHladania = (): Customer => {
+    const v = list.showDeleted
+      ? {}
+      : predvyplnZVstupu(list.search, { nazov: !list.loading && list.rows.length === 0 });
+    return { ...PRAZDNY, ...v } as Customer;
+  };
+  const akciaPrazdneho =
+    !list.showDeleted && list.search.trim() ? (
+      <button
+        type="button"
+        onClick={() => setEditing(novyZHladania())}
+        className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover"
+      >
+        <Plus className="h-4 w-4" /> {t(T.novy)}
+      </button>
+    ) : undefined;
   const klik = useKlikNaRiadok();
   const [rowDelete, setRowDelete] = useState<any | null>(null);
   const [bulkDelete, setBulkDelete] = useState(false);
@@ -358,7 +382,7 @@ export function KontaktyStranka({
               <Upload className="h-4 w-4" /> {t("Importovať")}
             </button>
             <button
-              onClick={() => setEditing(PRAZDNY)}
+              onClick={() => setEditing(novyZHladania())}
               className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover"
             >
               <Plus className="h-4 w-4" /> {t(T.novy)}
@@ -464,6 +488,7 @@ export function KontaktyStranka({
                       <EmptyState
                         icon={Users}
                         title={list.showDeleted ? T.ziadniVymazani : T.ziadni}
+                        action={akciaPrazdneho}
                       />
                     </td>
                   </tr>
@@ -541,7 +566,11 @@ export function KontaktyStranka({
             )}
             {!list.loading && list.rows.length === 0 && (
               <li>
-                <EmptyState icon={Users} title={list.showDeleted ? T.ziadniVymazani : T.ziadni} />
+                <EmptyState
+                  icon={Users}
+                  title={list.showDeleted ? T.ziadniVymazani : T.ziadni}
+                  action={akciaPrazdneho}
+                />
               </li>
             )}
             {list.rows.map((c) => {
@@ -808,6 +837,21 @@ function CustomerDialog({
       ? { ...initial, dalsie_emaily: normalizujDalsieEmaily(initial.dalsie_emaily, initial.email) }
       : initial,
   );
+  // Nový kontakt otvorený z hľadania s IČO / DIČ — dohľadá sa hneď po otvorení.
+  const [startDohladania] = useState(() =>
+    !initial.id && !String(initial.name ?? "").trim() && (initial.ico || initial.dic)
+      ? {
+          ico: initial.ico ?? undefined,
+          dic: initial.dic ?? undefined,
+          ic_dph: initial.ic_dph ?? undefined,
+          country: initial.country === "CZ" ? ("CZ" as const) : ("SK" as const),
+        }
+      : null,
+  );
+  const dohladanie = useDohladaniePartnera(startDohladania, setC as any);
+  // Pole IBAN pri odberateľovi ostane, aj keď ho človek vymaže (nezmizne pod rukou).
+  const ibanVidiet = useRef(false);
+  if (c.iban) ibanVidiet.current = true;
   /*
     Leitweg-ID len pre nemeckú firmu — a až keď stĺpec v databáze existuje
     (migrácia PENDING_erechnung), inak by uloženie kontaktu zlyhalo.
@@ -885,6 +929,7 @@ function CustomerDialog({
             className="mt-3"
           />
         )}
+        <StavDohladaniaPartnera s={dohladanie} className="mt-2" />
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -987,6 +1032,8 @@ function CustomerDialog({
                 <IcoLookupButton
                   ico={c.ico ?? ""}
                   krajina={c.country}
+                  // Prvé dohľadanie robí formulár sám (aj účet z FS).
+                  autoLookup={!startDohladania || (c.ico ?? "") !== (startDohladania.ico ?? "")}
                   onResult={(d, { auto }) =>
                     setC(
                       (prev) =>
@@ -1047,6 +1094,17 @@ function CustomerDialog({
               value={c.leitweg_id ?? ""}
               onChange={(v) => f("leitweg_id", v)}
             />
+          )}
+          {/* Odberateľovi sa IBAN ukáže, keď ho má (napr. zverejnený účet z FS). */}
+          {!c.dodavatel && ibanVidiet.current && (
+            <label className="block">
+              <span className="text-sm font-semibold">IBAN</span>
+              <input
+                value={c.iban ?? ""}
+                onChange={(e) => f("iban", e.target.value.toUpperCase().replace(/\s+/g, "") || null)}
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              />
+            </label>
           )}
           {c.dodavatel && (
             <>
