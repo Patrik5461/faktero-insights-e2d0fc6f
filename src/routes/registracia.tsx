@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { track } from "@/lib/faktero/track";
 import { PoleHesla } from "@/components/faktero/PoleHesla";
 import { useWebRedizajn } from "@/lib/faktero/web-redizajn";
 import { useEffect, useState } from "react";
@@ -149,6 +150,8 @@ function RegisterPage() {
     */
     if (!vysledok.suhlasyZapisane) odlozSuhlasy();
     stashPlan();
+    // Konverzia „Registrácia“ — až keď je účet naozaj založený (nie klik na tlačidlo).
+    track("sign_up", { method: "email" });
     if (!vysledok.emailOdoslany) {
       toast.error(
         t(

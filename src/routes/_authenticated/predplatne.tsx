@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { nahlasZaplatenePlatby } from "@/lib/faktero/track";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -136,6 +137,8 @@ function PredplatnePage() {
   const queryClient = useQueryClient();
 
   const [companyId, setCompanyId] = useState<string | null>(null);
+  /** Návrat z GoPay — čaká sa na potvrdenie platby kvôli konverzii `purchase`. */
+  const [cakamNaPlatbu, setCakamNaPlatbu] = useState(false);
   const [billing, setBilling] = useState<any>(null);
   /** Platiteľ DPH z iného štátu EÚ — predplatné bez DPH s prenesením (overí sa vo VIES pri platbe). */
   const [bezDph, setBezDph] = useState(false);
@@ -153,8 +156,39 @@ function PredplatnePage() {
     if (p === "return") {
       toast.info(t("Spracúvame výsledok platby. Stav sa aktualizuje po potvrdení z GoPay."));
       window.history.replaceState({}, "", window.location.pathname);
+      setCakamNaPlatbu(true);
     }
   }, []);
+
+  /*
+    Konverzia „Objednávka predplatného“: po návrate z GoPay sa histórie platieb
+    pýtame niekoľkokrát (potvrdenie z brány príde s oneskorením) a `purchase`
+    sa pošle len za platbu, ktorá je naozaj PAID. Zrušená platba sa vracia na
+    tú istú adresu, preto nestačí samotný návrat.
+  */
+  useEffect(() => {
+    if (!cakamNaPlatbu || !companyId) return;
+    let pokus = 0;
+    let zrusene = false;
+    const over = async () => {
+      if (zrusene) return;
+      try {
+        const h = (await fetchHistory({ data: { companyId } })) as any[];
+        if (nahlasZaplatenePlatby(h) > 0) {
+          setHistory(h);
+          return setCakamNaPlatbu(false);
+        }
+      } catch {
+        /* skúsi sa znova */
+      }
+      if (++pokus < 12) setTimeout(over, 5000);
+      else setCakamNaPlatbu(false);
+    };
+    void over();
+    return () => {
+      zrusene = true;
+    };
+  }, [cakamNaPlatbu, companyId, fetchHistory]);
 
   // Príchod z objednávky s vybraným plánom. Kartu zvýrazníme a zrolujeme na ňu;
   // platbu nespúšťame sami, potvrdiť ju musí používateľ kliknutím.
