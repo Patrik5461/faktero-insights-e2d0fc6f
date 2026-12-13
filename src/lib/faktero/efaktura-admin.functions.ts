@@ -94,6 +94,13 @@ export type EfakturaPrehlad = {
   ziadosti: ZiadostFsAdmin[];
   odmietnute: OdmietnutaFsAdmin[];
   webhooky: WebhookAdmin[];
+  /** Celkový počet a suma odoslaných a prijatých eFaktúr (bez testovacích firiem). */
+  suhrn: SuhrnEfaktur;
+};
+
+export type SuhrnEfaktur = {
+  odoslane: { pocet: number; sumy: { mena: string; suma: number }[]; neuspesne: number };
+  prijate: { pocet: number; sumy: { mena: string; suma: number }[] };
 };
 
 export type OdmietnutaFsAdmin = {
@@ -149,7 +156,9 @@ export const adminEfakturaPrehladFn = createServerFn({ method: "POST" })
         .eq("kluc", "onboarding_webhook")
         .maybeSingle(),
     ]);
+    const suhrn = await suhrnEfaktur(db);
     return {
+      suhrn,
       nastavene: {
         pdsTajomstvo: Boolean(process.env.EFAKTURA_PDS_SECRET),
         epostakProdukcia: (process.env.EPOSTAK_ENV ?? "sandbox").toLowerCase() === "production",
@@ -546,3 +555,56 @@ export const adminEfakturaPrehladPdfFn = createServerFn({ method: "POST" })
       nazov: `firmy-efaktura-${new Date().toISOString().slice(0, 10)}.pdf`,
     };
   });
+
+
+/*
+  Súhrn eFaktúr pre admina (Patrik 13. 12. 2026). Odoslaná = doklad, ktorý
+  má aspoň jedno doručenie „delivered“ alebo „accepted“ (opakované pokusy sa
+  rátajú raz); neúspešné = doklady, ktoré majú len zamietnuté doručenia.
+  Sumy po menách, testovacie firmy (náhľady) sa nerátajú.
+*/
+async function suhrnEfaktur(db: any): Promise<SuhrnEfaktur> {
+  const { vsetkyRiadky } = await import("./strankovanie");
+  const [dorucenia, prijate, testovacie] = await Promise.all([
+    vsetkyRiadky<any>((a, b) =>
+      db.from("efaktura_deliveries").select("document_id, status, company_id").order("created_at").range(a, b),
+    ),
+    vsetkyRiadky<any>((a, b) =>
+      db.from("efaktura_received_documents").select("total, currency, company_id").order("created_at").range(a, b),
+    ),
+    vsetkyRiadky<any>((a, b) =>
+      db.from("companies").select("id").not("testovacia_pre", "is", null).order("id").range(a, b),
+    ),
+  ]);
+  const test = new Set(testovacie.map((c: any) => String(c.id)));
+  const uspesne = new Set<string>();
+  const vsetky = new Set<string>();
+  for (const d of dorucenia) {
+    if (!d.document_id || test.has(String(d.company_id))) continue;
+    vsetky.add(String(d.document_id));
+    if (d.status === "delivered" || d.status === "accepted") uspesne.add(String(d.document_id));
+  }
+  const ids = [...uspesne];
+  const sumyOdoslanych = new Map<string, number>();
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await db.from("efaktura_documents").select("id, total, currency").in("id", ids.slice(i, i + 200));
+    for (const d of data ?? []) {
+      const m = String(d.currency || "EUR").toUpperCase();
+      sumyOdoslanych.set(m, (sumyOdoslanych.get(m) ?? 0) + Number(d.total ?? 0));
+    }
+  }
+  const sumyPrijatych = new Map<string, number>();
+  let pocetPrijatych = 0;
+  for (const r of prijate) {
+    if (test.has(String(r.company_id))) continue;
+    pocetPrijatych++;
+    const m = String(r.currency || "EUR").toUpperCase();
+    sumyPrijatych.set(m, (sumyPrijatych.get(m) ?? 0) + Number(r.total ?? 0));
+  }
+  const naPole = (m: Map<string, number>) =>
+    [...m.entries()].map(([mena, suma]) => ({ mena, suma: Math.round(suma * 100) / 100 })).sort((a, b) => b.suma - a.suma);
+  return {
+    odoslane: { pocet: uspesne.size, sumy: naPole(sumyOdoslanych), neuspesne: vsetky.size - uspesne.size },
+    prijate: { pocet: pocetPrijatych, sumy: naPole(sumyPrijatych) },
+  };
+}

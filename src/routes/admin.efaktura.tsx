@@ -179,6 +179,36 @@ function Page() {
         <PrehladPdf />
       </div>
 
+      {data?.suhrn && (
+        <div className="grid gap-3 sm:grid-cols-2" data-suhrn-efaktur>
+          {(
+            [
+              ["Odoslané eFaktúry", data.suhrn.odoslane, Send],
+              ["Prijaté eFaktúry", data.suhrn.prijate, CheckCircle2],
+            ] as const
+          ).map(([nazov, s, Ikona]) => (
+            <div key={nazov} className="rounded-lg border border-border bg-card p-4">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Ikona className="h-4 w-4" /> {nazov}
+              </div>
+              <div className="mt-1 text-2xl font-semibold tabular-nums">{s.pocet}</div>
+              <div className="mt-1 text-sm tabular-nums">
+                {s.sumy.length
+                  ? s.sumy
+                      .map((x) => x.suma.toLocaleString("sk-SK", { style: "currency", currency: x.mena }))
+                      .join(" · ")
+                  : "—"}
+              </div>
+              {"neuspesne" in s && s.neuspesne > 0 && (
+                <div className="mt-1 text-xs text-muted-foreground">
+                  Nedoručené (len zamietnuté pokusy): {s.neuspesne}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
       {data && (
         <div className="grid gap-3 sm:grid-cols-3">
           <Stav
