@@ -31,7 +31,8 @@ export async function posliOznamenieSplatnosti(v: {
   const { posliMailFirmy } = await import("./odoslanie-mailu.server");
   try {
     await posliMailFirmy(v.f.company_id, {
-      from: `${nazov.replace(/[<>"]/g, "")} cez Faktero <${process.env.RESEND_FROM_NOREPLY || "noreply@faktero.sk"}>`,
+      // Platiaca firma (aj zadarmo navždy) bez „cez Faktero“ v mene odosielateľa — ako päta na dokladoch.
+      from: `${nazov.replace(/[<>"]/g, "")}${(await (await import("./platiaci.server")).jeFirmaPlatiaca(v.f.company_id)) ? "" : " cez Faktero"} <${process.env.RESEND_FROM_NOREPLY || "noreply@faktero.sk"}>`,
       fromName: nazov,
       to: [v.f.customer_email],
       reply_to: firma?.email || undefined,
