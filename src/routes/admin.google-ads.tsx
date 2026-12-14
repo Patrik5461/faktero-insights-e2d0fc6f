@@ -5,6 +5,17 @@ import { RefreshCw, AlertTriangle } from "lucide-react";
 import { AdminPageHeader, AdminPageBody } from "@/components/faktero/AdminShell";
 import { getAdminGoogleAds } from "@/lib/faktero/admin-google-ads.functions";
 import { formatujMenu } from "@/lib/faktero/mena";
+import {
+  Bar,
+  CartesianGrid,
+  ComposedChart,
+  Legend,
+  Line,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
 export const Route = createFileRoute("/admin/google-ads")({
   head: () => ({ meta: [{ title: "Google Ads — Admin" }] }),
@@ -197,6 +208,11 @@ function AdminGoogleAdsPage() {
             </section>
 
             <section>
+              <h2 className="mb-2 text-base font-semibold">Graf po dňoch</h2>
+              <GrafPoDnoch od={data.od} do={data.do} dni={data.dni} mena={mena} />
+            </section>
+
+            <section>
               <h2 className="mb-2 text-base font-semibold">Po dňoch</h2>
               {data.dni.length === 0 ? (
                 <p className="text-sm text-muted-foreground">V tomto období sa reklamy nezobrazovali.</p>
@@ -277,6 +293,67 @@ function Upozornenie({ text }: { text: string }) {
     <div className="mb-4 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
       <span>{text}</span>
+    </div>
+  );
+}
+
+type DenGrafu = { datum: string; zobrazenia: number; kliky: number; cena: number; konverzie: number };
+
+/** Doplní chýbajúce dni nulami — inak by graf obdobie bez zobrazení jednoducho preskočil. */
+function vsetkyDni(od: string, do_: string, dni: DenGrafu[]): DenGrafu[] {
+  const mapa = new Map(dni.map((d) => [d.datum, d]));
+  const out: DenGrafu[] = [];
+  const d = new Date(`${od}T12:00:00Z`);
+  const koniec = new Date(`${do_}T12:00:00Z`);
+  while (d <= koniec) {
+    const k = d.toISOString().slice(0, 10);
+    out.push(mapa.get(k) ?? { datum: k, zobrazenia: 0, kliky: 0, cena: 0, konverzie: 0 });
+    d.setUTCDate(d.getUTCDate() + 1);
+  }
+  return out;
+}
+
+function GrafPoDnoch({ od, do: do_, dni, mena }: { od: string; do: string; dni: DenGrafu[]; mena: string }) {
+  const body = vsetkyDni(od, do_, dni);
+  const kratkyDatum = (d: string) => `${Number(d.slice(8, 10))}. ${Number(d.slice(5, 7))}.`;
+  return (
+    <div className="h-72 w-full rounded-lg border border-border bg-card p-3" data-google-ads-graf>
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart data={body} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <CartesianGrid stroke="var(--border)" strokeOpacity={0.8} vertical={false} />
+          <XAxis
+            dataKey="datum"
+            tickFormatter={kratkyDatum}
+            stroke="var(--muted-foreground)"
+            tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+            minTickGap={16}
+          />
+          <YAxis
+            yAxisId="cena"
+            stroke="var(--muted-foreground)"
+            tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+            tickFormatter={(v: number) => `${v} €`}
+            width={48}
+          />
+          <YAxis
+            yAxisId="kliky"
+            orientation="right"
+            allowDecimals={false}
+            stroke="var(--muted-foreground)"
+            tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+            width={32}
+          />
+          <Tooltip
+            labelFormatter={(d: string) => new Date(d).toLocaleDateString("sk-SK")}
+            formatter={(v: number, nazov: string) => (nazov === "Cena" ? formatujMenu(v, mena) : v.toLocaleString("sk-SK"))}
+            contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8, color: "var(--popover-foreground)" }}
+          />
+          <Legend wrapperStyle={{ fontSize: 12 }} />
+          <Bar yAxisId="cena" dataKey="cena" name="Cena" fill="var(--chart-1)" radius={[3, 3, 0, 0]} maxBarSize={28} />
+          <Line yAxisId="kliky" type="monotone" dataKey="kliky" name="Kliky" stroke="var(--foreground)" strokeWidth={2} dot={false} />
+          <Line yAxisId="kliky" type="monotone" dataKey="konverzie" name="Konverzie" stroke="var(--chart-2)" strokeWidth={2} dot={false} />
+        </ComposedChart>
+      </ResponsiveContainer>
     </div>
   );
 }
