@@ -40,7 +40,7 @@ import {
   jeZalozkaDokladov,
   type ZalozkaDokladov,
 } from "@/lib/faktero/doklad-stav";
-import { CheckCircle2, Download, FolderOpen, Paperclip, Plus, Trash2, Undo2 } from "lucide-react";
+import { CheckCircle2, Download, FolderOpen, Landmark, Paperclip, Plus, Trash2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { potvrd, zadaj } from "@/lib/potvrdenie";
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
@@ -768,6 +768,7 @@ function OstatneDokladyPage() {
                           </button>
                         ))}
                         <ZdrojovyMailTlacidlo druh="ostatny" id={r.id} inboxMessageId={r.inbox_message_id} ikona />
+                        <TlacidloUveru r={r} kompaktne={false} />
                         {r.status === "new" && (
                           <button
                             onClick={() => zmenStav([r.id], "processed")}
@@ -945,6 +946,7 @@ function OstatneDokladyPage() {
                                       r.status,
                                   )}
                                 </StavOdznak>
+                                <TlacidloUveru r={r} kompaktne />
                                 {r.status === "new" && (
                                   <button
                                     onClick={() => zmenStav([r.id], "processed")}
@@ -990,5 +992,35 @@ function OstatneDokladyPage() {
         {!loading && zobrazene.length > 0 ? strankovanie.stranky() : null}
       </PageBody>
     </>
+  );
+}
+
+/**
+ * Doklad „Leasing, úver a kontokorent“: z neho sa dá založiť zmluva (formulár
+ * Nový úver s prečítaným PDF dokladu), alebo už prepojená zmluva otvoriť.
+ */
+function TlacidloUveru({ r, kompaktne }: { r: any; kompaktne: boolean }) {
+  const { t } = useT();
+  if (r.kind !== "leasing_uver") return null;
+  const trieda = kompaktne
+    ? "inline-flex h-6 items-center gap-1 rounded-md border border-input bg-card px-2 text-xs font-semibold text-primary-hover hover:bg-accent"
+    : "inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-semibold text-primary-hover hover:bg-primary/10";
+  if (r.financing_contract_id) {
+    return (
+      <Link to="/financovanie/$id" params={{ id: r.financing_contract_id }} className={trieda} onClick={(e) => e.stopPropagation()}>
+        <Landmark className="h-3.5 w-3.5" /> {t("Otvoriť úver")}
+      </Link>
+    );
+  }
+  return (
+    <Link
+      to="/financovanie/nova"
+      search={{ druh: "uver", doklad: r.id }}
+      className={trieda}
+      title={t("Založí úver alebo leasing s kalendárom prečítaným z tohto dokladu")}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <Landmark className="h-3.5 w-3.5" /> {t("Vytvoriť úver")}
+    </Link>
   );
 }

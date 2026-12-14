@@ -302,6 +302,13 @@ export default {
   "Splátkový kalendár s rozpadom na istinu, úrok a DPH, aj kontokorentné úvery. Platby z banky sa k splátkam a úroky ku kontokorentu párujú samy.":
     "Splátkový kalendář s rozpadem na jistinu, úrok a DPH, i kontokorentní úvěry. Platby z banky se ke splátkám a úroky ke kontokorentu párují samy.",
   "Nová zmluva": "Nová smlouva",
+  "Otvoriť úver": "Otevřít úvěr",
+  "Vytvoriť úver": "Vytvořit úvěr",
+  "Založí úver alebo leasing s kalendárom prečítaným z tohto dokladu": "Založí úvěr nebo leasing s kalendářem přečteným z tohoto dokladu",
+  "doklad z Ostatných dokladov": "doklad z Ostatních dokladů",
+  "Zmluva je uložená, ale doklad sa s ňou nepodarilo prepojiť.": "Smlouva je uložená, ale doklad se s ní nepodařilo propojit.",
+  "Doklad nemá PDF ani fotku zmluvy.": "Doklad nemá PDF ani fotku smlouvy.",
+  "Súbor dokladu sa nepodarilo načítať.": "Soubor dokladu se nepodařilo načíst.",
   "Zmluva s číslom {cislo} už vo firme existuje:": "Smlouva s číslem {cislo} už ve firmě existuje:",
   "založená": "založena",
   "Ak je to tá istá zmluva, neukladajte ju znova — vznikol by druhý splátkový kalendár a splátky by mohli ísť do Pohody dvakrát.": "Pokud jde o tutéž smlouvu, neukládejte ji znovu — vznikl by druhý splátkový kalendář a splátky by mohly jít do Pohody dvakrát.",

@@ -309,6 +309,13 @@ export default {
   "Splátkový kalendár s rozpadom na istinu, úrok a DPH, aj kontokorentné úvery. Platby z banky sa k splátkam a úroky ku kontokorentu párujú samy.":
     "Ratenplan mit Aufteilung in Tilgung, Zinsen und MwSt. sowie Kontokorrentkredite. Bankzahlungen werden den Raten und Zinsen dem Kontokorrent automatisch zugeordnet.",
   "Nová zmluva": "Neuer Vertrag",
+  "Otvoriť úver": "Kredit öffnen",
+  "Vytvoriť úver": "Kredit anlegen",
+  "Založí úver alebo leasing s kalendárom prečítaným z tohto dokladu": "Legt einen Kredit oder Leasing mit dem aus diesem Beleg gelesenen Plan an",
+  "doklad z Ostatných dokladov": "Beleg aus Sonstige Belege",
+  "Zmluva je uložená, ale doklad sa s ňou nepodarilo prepojiť.": "Der Vertrag ist gespeichert, der Beleg konnte aber nicht verknüpft werden.",
+  "Doklad nemá PDF ani fotku zmluvy.": "Der Beleg hat kein PDF und kein Foto des Vertrags.",
+  "Súbor dokladu sa nepodarilo načítať.": "Die Belegdatei konnte nicht geladen werden.",
   "Zmluva s číslom {cislo} už vo firme existuje:": "Ein Vertrag mit der Nummer {cislo} existiert in der Firma bereits:",
   "založená": "angelegt am",
   "Ak je to tá istá zmluva, neukladajte ju znova — vznikol by druhý splátkový kalendár a splátky by mohli ísť do Pohody dvakrát.": "Wenn es derselbe Vertrag ist, speichern Sie ihn nicht erneut — es entstünde ein zweiter Tilgungsplan und die Raten könnten doppelt an Pohoda gehen.",

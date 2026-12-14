@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { FileUp, Loader2 } from "lucide-react";
-import { spustiCitanieZmluvyFn, stavCitaniaZmluvyFn } from "@/lib/faktero/financovanie.functions";
+import { citajZmluvuZDokladuFn, spustiCitanieZmluvyFn, stavCitaniaZmluvyFn } from "@/lib/faktero/financovanie.functions";
 import { spojPrecitane, type PrecitanaZmluva } from "@/lib/faktero/financovanie-citanie";
 import type { SplatkaZoZmluvy, ZmluvaNaUpravu } from "./FormularZmluvy";
 import { useT } from "@/lib/i18n/useT";
@@ -48,12 +48,16 @@ async function naDataUrl(f: File): Promise<string> {
 export function NahratieZmluvy({
   companyId,
   onPrecitane,
+  zDokladu,
 }: {
   companyId: string;
   onPrecitane: (d: PrecitanyDokument) => void;
+  /** Id dokladu z Ostatných dokladov — zmluva sa prečíta z jeho súboru hneď po otvorení. */
+  zDokladu?: string;
 }) {
   const { t } = useT();
   const spusti = useServerFn(spustiCitanieZmluvyFn);
+  const zDokladuFn = useServerFn(citajZmluvuZDokladuFn);
   const stav = useServerFn(stavCitaniaZmluvyFn);
   const vstup = useRef<HTMLInputElement>(null);
   const [pracujem, setPracujem] = useState(false);
@@ -80,6 +84,30 @@ export function NahratieZmluvy({
   }
 
   async function spracuj(subory: File[]) {
+    return spracujZdroje(
+      subory.map((f) => ({
+        nazov: f.name,
+        spusti: async () =>
+          (await spusti({ data: { company_id: companyId, subor: await naDataUrl(f), nazov: f.name } })) as any,
+      })),
+    );
+  }
+
+  /* Doklad z Ostatných dokladov: prečíta sa raz, hneď po otvorení stránky. */
+  const spustenyDoklad = useRef<string | null>(null);
+  useEffect(() => {
+    if (!zDokladu || spustenyDoklad.current === zDokladu) return;
+    spustenyDoklad.current = zDokladu;
+    void spracujZdroje([
+      {
+        nazov: t("doklad z Ostatných dokladov"),
+        spusti: async () => (await zDokladuFn({ data: { company_id: companyId, document_id: zDokladu } })) as any,
+      },
+    ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zDokladu, companyId]);
+
+  async function spracujZdroje(subory: { nazov: string; spusti: () => Promise<{ document_path: string }> }[]) {
     if (!subory.length) return;
     setPracujem(true);
     setSekundy(0);
@@ -89,17 +117,14 @@ export function NahratieZmluvy({
       const zlyhane: string[] = [];
       for (const f of subory) {
         try {
-          const subor = await naDataUrl(f);
-          const zaciatok: any = await spusti({
-            data: { company_id: companyId, subor, nazov: f.name },
-          });
+          const zaciatok = await f.spusti();
           const zmluva = await pockajNaVysledok(zaciatok.document_path);
           precitane.push({ zmluva, cesta: zaciatok.document_path });
         } catch (e: unknown) {
           // Jeden nečitateľný dokument nesmie zahodiť aj ten, ktorý sa
           // prečítal — kalendár býva ten druhý a je z nich cennejší.
           zlyhane.push(
-            `${f.name}: ${e instanceof Error ? t(e.message) : t("nepodarilo sa prečítať")}`,
+            `${f.nazov}: ${e instanceof Error ? t(e.message) : t("nepodarilo sa prečítať")}`,
           );
         }
         setKolko((k) => ({ ...k, hotovych: k.hotovych + 1 }));
@@ -123,7 +148,7 @@ export function NahratieZmluvy({
           kind: r.kind ?? "leasing",
           // Názov v zmluve nebýva — nech je aspoň podľa čoho ju v zozname spoznať.
           name:
-            [r.provider_name, r.contract_number].filter(Boolean).join(" ") || subory[0]?.name || "",
+            [r.provider_name, r.contract_number].filter(Boolean).join(" ") || subory[0]?.nazov || "",
           provider_name: r.provider_name,
           // Veriteľ (leasingovka/banka) — server ho už doplnil z registra podľa IČO.
           provider_ico: r.provider_ico,

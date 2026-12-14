@@ -7,11 +7,16 @@ import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { FormularZmluvy, type ZmluvaNaUpravu } from "@/components/faktero/FormularZmluvy";
 import { NahratieZmluvy, type PrecitanyDokument } from "@/components/faktero/NahratieZmluvy";
+import { useServerFn } from "@tanstack/react-start";
+import { prepojDokladSoZmluvouFn } from "@/lib/faktero/financovanie.functions";
 
 export const Route = createFileRoute("/_authenticated/financovanie/nova")({
   // Z menu: leasing pri Vozovom parku, úver pri Banke — predvolený druh formulára.
-  validateSearch: (s: Record<string, unknown>): { druh?: "leasing" | "uver" | "kontokorent" } =>
-    s.druh === "leasing" || s.druh === "uver" || s.druh === "kontokorent" ? { druh: s.druh } : {},
+  // `doklad` = id dokladu z Ostatných dokladov, z ktorého sa zmluva prečíta (Vytvoriť úver).
+  validateSearch: (s: Record<string, unknown>): { druh?: "leasing" | "uver" | "kontokorent"; doklad?: string } => ({
+    ...(s.druh === "leasing" || s.druh === "uver" || s.druh === "kontokorent" ? { druh: s.druh } : {}),
+    ...(typeof s.doklad === "string" && /^[0-9a-f-]{36}$/i.test(s.doklad) ? { doklad: s.doklad } : {}),
+  }),
   head: ({ match }) => ({
     meta: [{ title: preloz(match.context.jazyk ?? "sk", "Nová zmluva o financovaní — Faktero") }],
   }),
@@ -23,7 +28,8 @@ function Stranka() {
   const navigate = useNavigate();
   const cid = getActiveCompanyId();
   const [precitane, setPrecitane] = useState<PrecitanyDokument | null>(null);
-  const { druh } = Route.useSearch();
+  const { druh, doklad } = Route.useSearch();
+  const prepoj = useServerFn(prepojDokladSoZmluvouFn);
 
   return (
     <>
@@ -34,7 +40,7 @@ function Stranka() {
       <PageBody>
         {cid ? (
           <>
-            <NahratieZmluvy companyId={cid} onPrecitane={setPrecitane} />
+            <NahratieZmluvy companyId={cid} onPrecitane={setPrecitane} zDokladu={doklad} />
             <FormularZmluvy
               /*
                * Kľúč prinúti formulár vzniknúť odznova. Polia sa napĺňajú pri
@@ -56,7 +62,15 @@ function Stranka() {
                     }
                   : null
               }
-              onUlozene={(id, splatok) => {
+              onUlozene={async (id, splatok) => {
+                // Zmluva z Ostatných dokladov: doklad sa s ňou prepojí a označí ako spracovaný.
+                if (doklad) {
+                  try {
+                    await prepoj({ data: { company_id: cid, document_id: doklad, contract_id: id } });
+                  } catch {
+                    toast.warning(t("Zmluva je uložená, ale doklad sa s ňou nepodarilo prepojiť."));
+                  }
+                }
                 toast.success(
                   splatok > 0
                     ? t("Zmluva uložená, kalendár má {n} splátok.", { n: splatok })

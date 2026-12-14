@@ -1112,3 +1112,59 @@ export const stavCitaniaZmluvyFn = createServerFn({ method: "POST" })
     const obsah = JSON.parse(await subor.text());
     return { hotovo: true as const, ...obsah };
   });
+
+const ZDokladu = z.object({ company_id: z.string().uuid(), document_id: z.string().uuid() });
+
+/**
+ * Zmluva z dokladu v Ostatných dokladoch (druh „Leasing, úver a kontokorent“).
+ * Súbor sa prekopíruje k zmluvám a prečíta rovnako ako nahratý cez Nový úver —
+ * formulár potom čaká na výsledok cez `stavCitaniaZmluvyFn`.
+ */
+export const citajZmluvuZDokladuFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => ZDokladu.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    await overClena(context, data.company_id);
+    const { data: subory } = await (supabase as any)
+      .from("other_document_files")
+      .select("path, mime, name, size, position")
+      .eq("company_id", data.company_id)
+      .eq("document_id", data.document_id)
+      .order("position");
+    const subor = (subory ?? []).find((s: any) => /^(application\/pdf|image\/(png|jpe?g|webp|heic))$/i.test(s.mime));
+    if (!subor) throw new Error("Doklad nemá PDF ani fotku zmluvy.");
+    if (subor.size > MAX_DOKUMENT) throw new Error("Súbor je väčší než 15 MB.");
+    const { data: blob, error: dlErr } = await supabase.storage.from("other-docs").download(subor.path);
+    if (dlErr || !blob) throw new Error("Súbor dokladu sa nepodarilo načítať.");
+    const bajty = Buffer.from(await blob.arrayBuffer());
+    const mime = subor.mime as string;
+    const pripona = mime === "application/pdf" ? "pdf" : mime.split("/")[1]!.replace("jpeg", "jpg");
+    const cesta = `${data.company_id}/${crypto.randomUUID()}.${pripona}`;
+    const { error: upErr } = await supabase.storage
+      .from("financing-documents")
+      .upload(cesta, bajty, { contentType: mime, upsert: false });
+    if (upErr) throw new Error(`Dokument sa nepodarilo uložiť: ${upErr.message}`);
+    void citajNaPozadi(supabase, data.company_id, cesta, bajty.toString("base64"), mime);
+    return { document_path: cesta, nazov_suboru: subor.name as string };
+  });
+
+/** Po uložení zmluvy z dokladu: doklad sa s ňou prepojí a označí ako spracovaný. */
+export const prepojDokladSoZmluvouFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => ZDokladu.extend({ contract_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await overClena(context, data.company_id);
+    const { error } = await (context.supabase as any)
+      .from("other_documents")
+      .update({
+        financing_contract_id: data.contract_id,
+        status: "processed",
+        processed_at: new Date().toISOString(),
+        processed_by: context.userId,
+      })
+      .eq("id", data.document_id)
+      .eq("company_id", data.company_id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
