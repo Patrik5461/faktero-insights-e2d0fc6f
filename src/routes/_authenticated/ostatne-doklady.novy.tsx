@@ -34,6 +34,7 @@ import { MENY } from "@/lib/faktero/mena";
 import { CheckCircle2, Loader2, Paperclip, Save, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { potvrd } from "@/lib/potvrdenie";
+import { ostatnyDoNespracovanychFn } from "@/lib/faktero/nespracovane.functions";
 import { StitkyDokladu } from "@/components/faktero/StitkyDokladu";
 import { KtoKedyDokladu } from "@/components/faktero/KtoKedyDokladu";
 import { HistoriaDokladu } from "@/components/faktero/HistoriaDokladu";
@@ -113,6 +114,24 @@ function OstatnyDokladPage() {
   const { t } = useT();
   const navigate = useNavigate();
   const search = Route.useSearch();
+  const doNespracovanych = useServerFn(ostatnyDoNespracovanychFn);
+  async function vratDoNespracovanych() {
+    if (!search.id) return;
+    if (
+      !(await potvrd(
+        t("Vrátiť doklad do Nespracovaných dokladov? Zmizne z Iných dokladov a Faktero ho prečíta znova."),
+        { potvrdit: t("Vrátiť do Nespracovaných"), zrusit: t("Späť") },
+      ))
+    )
+      return;
+    try {
+      const r = await doNespracovanych({ data: { id: search.id } });
+      toast.success(t("Doklad je v Nespracovaných dokladoch"));
+      navigate({ to: "/nespracovane/$id", params: { id: r.id } });
+    } catch (e: any) {
+      toast.error(e?.message ?? t("Chyba"));
+    }
+  }
   const detailFn = useServerFn(detailOstatnehoFn);
   const ulozFn = useServerFn(ulozOstatnyFn);
   const stavFn = useServerFn(nastavStavOstatnychFn);
@@ -784,6 +803,16 @@ function OstatnyDokladPage() {
               >
                 {t("Zrušiť")}
               </button>
+              {!novy && search.id && stav === "new" && (
+                <button
+                  onClick={() => void vratDoNespracovanych()}
+                  disabled={ukladam}
+                  title={t("Doklad sa presunie do Nespracovaných a prečíta znova — napr. keď je to bloček alebo faktúra")}
+                  className="rounded-md border border-border px-4 py-2 text-sm hover:bg-secondary disabled:opacity-50"
+                >
+                  {t("Vrátiť do Nespracovaných")}
+                </button>
+              )}
               {(novy || stav === "new") && (
                 <button
                   onClick={() => uloz(true)}

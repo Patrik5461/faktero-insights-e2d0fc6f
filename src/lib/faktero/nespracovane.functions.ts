@@ -767,3 +767,75 @@ export const hromadneNespracovaneFn = createServerFn({ method: "POST" })
     }
     return { zmenene, preskocene: (rows ?? []).length - zmenene };
   });
+
+/**
+ * Iný doklad späť do Nespracovaných — keď sa zle zaradil (napr. doklad
+ * o úhrade, ktorý je bloček). Súbor sa presunie a doklad sa prečíta znova
+ * ako novo nahratý. Odovzdaný do účtovníctva sa vrátiť nedá.
+ * (Jarmila 14. 12. 2026, Mirka 3. 12. 2026.)
+ */
+export const ostatnyDoNespracovanychFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const supabase = context.supabase as any;
+    const { data: o } = await supabase
+      .from("other_documents")
+      .select("*, other_document_files(id, name, mime, size, position, path)")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (!o) throw new Error("Doklad sa nenašiel.");
+    if (o.exported_at) throw new Error("Doklad je odovzdaný do účtovníctva — najprv ho vráťte z Pohody.");
+    const { data: parovany } = await supabase
+      .from("bank_transactions")
+      .select("id")
+      .eq("matched_other_document_id", o.id)
+      .limit(1);
+    if (parovany?.length) throw new Error("Doklad je spárovaný s pohybom v banke — najprv zrušte párovanie.");
+    const subory = [...(o.other_document_files ?? [])].sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0));
+    const prvy = subory[0];
+    const id = crypto.randomUUID();
+    let cesta: string | null = null;
+    if (prvy?.path) {
+      const { data: subor } = await supabase.storage.from("other-docs").download(prvy.path);
+      if (subor) {
+        const pripona = String(prvy.path).split(".").pop()?.toLowerCase().slice(0, 5) || "pdf";
+        cesta = `${o.company_id}/${id}.${pripona}`;
+        const up = await supabase.storage
+          .from("nespracovane")
+          .upload(cesta, new Uint8Array(await subor.arrayBuffer()), { contentType: prvy.mime ?? subor.type });
+        if (up.error) throw new Error(`Súbor sa nepodarilo presunúť: ${up.error.message}`);
+      }
+    }
+    const { prazdneUdaje } = await import("./nespracovane");
+    const udaje = prazdneUdaje();
+    udaje.dodavatel.nazov = String(o.sender ?? "");
+    udaje.vs = String(o.variable_symbol ?? "");
+    udaje.poznamka = [o.note, o.subject].filter(Boolean).join("\n");
+    const { error } = await supabase.from("nespracovane_doklady").insert({
+      id,
+      company_id: o.company_id,
+      created_by: o.created_by ?? context.userId,
+      zdroj: "nahratie",
+      stav: cesta ? "cita" : "vytazene",
+      file_path: cesta,
+      file_name: prvy?.name ?? null,
+      file_mime: prvy?.mime ?? null,
+      file_size: prvy?.size ?? null,
+      udaje,
+    });
+    if (error) {
+      if (cesta) await supabase.storage.from("nespracovane").remove([cesta]);
+      throw new Error(error.message);
+    }
+    // Prečíta sa znova ako novo nahratý — na pozadí, detail sa otvorí hneď.
+    if (cesta) {
+      const { vytazNespracovany } = await import("./nespracovane.server");
+      void vytazNespracovany(id);
+    }
+    const { error: eDel } = await supabase.from("other_documents").delete().eq("id", o.id);
+    if (eDel) throw new Error(`Doklad v Nespracovaných je, ale z Iných dokladov sa nezmazal: ${eDel.message}`);
+    const cesty = subory.map((s: any) => s.path).filter(Boolean);
+    if (cesty.length) await supabase.storage.from("other-docs").remove(cesty);
+    return { id };
+  });
