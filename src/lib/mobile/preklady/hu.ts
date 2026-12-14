@@ -535,6 +535,7 @@ export const hu: Partial<Record<Kluc, string>> = {
   "faktury.splatna": "Esedékes",
   "faktury.uhradena": "Kifizetve",
   "faktury.odoslana": "Elküldve",
+  "faktury.odoslanaViackrat": "{n}× · utoljára {kedy}",
   "faktury.cisloOstava":
     "Eltűnik a listáról, a száma pedig felszabadul — a következő kiállított számla kapja meg, így a számsorban nem keletkezik lyuk.",
   "jazdy.nacitavam": "Utak betöltése…",

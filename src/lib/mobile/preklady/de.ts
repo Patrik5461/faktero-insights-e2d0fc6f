@@ -539,6 +539,7 @@ export const de: Partial<Record<Kluc, string>> = {
   "faktury.splatna": "Fällig",
   "faktury.uhradena": "Bezahlt",
   "faktury.odoslana": "Gesendet",
+  "faktury.odoslanaViackrat": "{n}× · zuletzt {kedy}",
   "faktury.cisloOstava":
     "Sie verschwindet aus der Liste und ihre Nummer wird frei — die nächste ausgestellte Rechnung erhält sie, sodass in der Reihe keine Lücke entsteht.",
   "jazdy.nacitavam": "Fahrten werden geladen…",

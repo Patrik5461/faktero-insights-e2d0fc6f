@@ -533,6 +533,7 @@ export const cs: Partial<Record<Kluc, string>> = {
   "faktury.splatna": "Splatná",
   "faktury.uhradena": "Uhrazena",
   "faktury.odoslana": "Odeslána",
+  "faktury.odoslanaViackrat": "{n}× · naposledy {kedy}",
   "faktury.cisloOstava":
     "Zmizí ze seznamu a její číslo se uvolní — dostane ho další vystavená faktura, takže v číselné řadě nevznikne díra.",
   "jazdy.nacitavam": "Načítám jízdy…",

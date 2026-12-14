@@ -546,6 +546,7 @@ export const sk = {
   "faktury.splatna": "Splatná",
   "faktury.uhradena": "Uhradená",
   "faktury.odoslana": "Odoslaná",
+  "faktury.odoslanaViackrat": "{n}× · naposledy {kedy}",
   "faktury.cisloOstava":
     "Zmizne zo zoznamu a jej číslo sa uvoľní — dostane ho ďalšia vystavená faktúra, takže v číselnom rade nevznikne diera.",
   "jazdy.nacitavam": "Načítavam jazdy…",

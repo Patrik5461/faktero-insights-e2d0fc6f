@@ -468,6 +468,9 @@ function DetailFaktury({
   const upomienkaFn = useOperacia("faktura-upomienka");
   /* Koľká upomienka je na rade — text sa s každou ďalšou pritvrdzuje. */
   const [poslanych, setPoslanych] = useState(0);
+  /* Odoslania e-mailom (invoice_email_logs) — faktúru sa dá poslať aj viackrát. */
+  const [odoslania, setOdoslania] = useState<{ kedy: string; komu: string }[]>([]);
+  const [ukazOdoslania, setUkazOdoslania] = useState(false);
   /** Iná e-mailová šablóna než tá, ktorú by server vybral sám. */
   const [sablona, setSablona] = useState<VybranaSablona>(null);
   /** Komentár, stav a štítky — zoznam ich nenesie, dočítajú sa pri otvorení. */
@@ -507,6 +510,22 @@ function DetailFaktury({
     };
   }, [faktura.id, faktura.customer_email]);
   const komu = adresati.length > 1 ? adresati.join(", ") : (faktura.customer_email ?? "");
+
+  useEffect(() => {
+    supabase
+      .from("invoice_email_logs")
+      .select("sent_at, recipient_email")
+      .eq("invoice_id", faktura.id)
+      .eq("status", "sent")
+      .order("sent_at", { ascending: false })
+      .then(
+        ({ data }) =>
+          setOdoslania(
+            (data ?? []).filter((r) => r.sent_at).map((r) => ({ kedy: r.sent_at as string, komu: r.recipient_email })),
+          ),
+        () => setOdoslania([]),
+      );
+  }, [faktura.id, faktura.sent_at]);
 
   useEffect(() => {
     supabase
@@ -700,8 +719,35 @@ function DetailFaktury({
           {faktura.paid_at && (
             <Riadok label={t("faktury.uhradena")} value={datum(faktura.paid_at, loc)} />
           )}
-          {faktura.sent_at && (
+          {faktura.sent_at && odoslania.length <= 1 && (
             <Riadok label={t("faktury.odoslana")} value={datum(faktura.sent_at, loc)} />
+          )}
+          {odoslania.length > 1 && (
+            <div>
+              <button
+                type="button"
+                onClick={() => setUkazOdoslania((v) => !v)}
+                aria-expanded={ukazOdoslania}
+                className="flex w-full justify-between gap-4 text-left"
+              >
+                <span className="text-app-text-2">{t("faktury.odoslana")}</span>
+                <span className="text-right font-medium">
+                  {t("faktury.odoslanaViackrat", { n: odoslania.length, kedy: datum(odoslania[0].kedy, loc) })}
+                </span>
+              </button>
+              {ukazOdoslania && (
+                <ul className="mt-2 space-y-1 text-[13px] text-app-text-2">
+                  {odoslania.map((o, i) => (
+                    <li key={i} className="flex justify-between gap-3">
+                      <span className="min-w-0 truncate">{o.komu}</span>
+                      <span className="shrink-0">
+                        {new Date(o.kedy).toLocaleString(loc, { dateStyle: "short", timeStyle: "short" })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
         </div>
 
