@@ -4,6 +4,7 @@ import { sFirmouAktivnej } from "@/lib/faktero/nazov-suboru-aktivnej-firmy";
 import { textClenenia, textZauctovania } from "@/lib/faktero/clenenie-text";
 import { preloz } from "@/lib/i18n/jazyk";
 import { useT } from "@/lib/i18n/useT";
+import { ObalkaOdoslania, useOdoslaneEmailom } from "@/components/faktero/ObalkaOdoslania";
 import { NahladDokladuOkno, TlacidloNahladu, useNahladOkna } from "@/components/faktero/NahladDokladuOkno";
 import { OdovzdaneIkona } from "@/components/faktero/OdovzdaneIkona";
 import { useExportDoProgramu } from "@/hooks/useExportDoProgramu";
@@ -331,6 +332,8 @@ function InvoicesPage() {
     // Po načítaní práve exportovaných (obnovenie stránky) sa filter Neexportované načíta znova.
     filterKey: `${podla}|${obdobieOd}|${obdobieDo}|${exportovane}${exportovane === "nie" && poExp.nacitane ? "+po" : ""}|${stavFaktury}|${zauctovane}|${uhrada}|${stavFiltra}|${stitokFiltra}|${neuhradene ? 1 : 0}|${poSplatnosti ? 1 : 0}|${overdueNoReminder ? 1 : 0}|${today}`,
   });
+  // Zelená/červená obálka v riadku — odoslanie e-mailom podľa invoice_email_logs.
+  const odoslaneEmailom = useOdoslaneEmailom(useMemo(() => list.rows.map((r: any) => r.id as string), [list.rows]));
   // Predkontácie, vlastné stavy, štítky a uzávierka — raz za firmu, nie za riadok.
   const cis = useCiselnikyDokladov(getActiveCompanyId(), "vystavena");
   // „+ Pridať predkontáciu“ vo výbere v riadku — právo sa zistí raz za stránku, nie v každom riadku.
@@ -1503,6 +1506,7 @@ function InvoicesPage() {
                   </button>
                 ) : (
                   <div className="flex gap-1">
+                    <ObalkaOdoslania odoslanie={odoslaneEmailom.mapa.get(i.id)} nacitane={odoslaneEmailom.nacitane} stav={i.status} />
                     <TlacidloNahladu popis={i.invoice_number} onClick={() => okno.otvor(i.id)} />
                     <button
                       onClick={() => cloneRow(i.id)}
@@ -1755,6 +1759,7 @@ function InvoicesPage() {
                           </button>
                         ) : (
                           <div className="flex justify-end gap-1">
+                            <ObalkaOdoslania odoslanie={odoslaneEmailom.mapa.get(i.id)} nacitane={odoslaneEmailom.nacitane} stav={i.status} />
                             <TlacidloNahladu popis={i.invoice_number} onClick={() => okno.otvor(i.id)} />
                             <button
                               title={t("Klonovať")}

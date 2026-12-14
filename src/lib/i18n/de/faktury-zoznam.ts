@@ -156,6 +156,8 @@ export default {
   "Odoslaných {ok}, zlyhalo {fail}": "Gesendet: {ok}, fehlgeschlagen: {fail}",
   Odoslať: "Senden",
   "Odoslať e-mailom": "Per E-Mail senden",
+  "Odoslaná e-mailom {kedy} na {komu}": "Per E-Mail gesendet am {kedy} an {komu}",
+  "Neodoslaná e-mailom": "Nicht per E-Mail gesendet",
   "Odoslať e-mailom {n} faktúr?": "{n} Rechnungen per E-Mail senden?",
   "Odoslať upomienky": "Mahnungen senden",
   "Odoslať upomienky pre {n} faktúr?": "Mahnungen für {n} Rechnungen senden?",
