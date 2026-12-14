@@ -83,6 +83,9 @@ každú sadzbu vrátane 0 %; keď tabuľka chýba, zrátaj ho z položiek podľa
 len vtedy, keď je na doklade jediná sadzba, inak null. Sadzbu ber vždy z dokladu — nikdy nedopĺňaj
 predvolenú a nikdy nedávaj celý základ jednej sadzbe, keď doklad má viac sadzieb.
 "unit_price" položky je cena za kus S DPH, tak ako je vytlačená.
+Zľava na bločku (pod položkou „Zľava", „Zľava 10 %", „Akcia", „Kupón", „Zľava za vernosť" so zápornou
+sumou, alebo zľava na celý nákup v súčte) je samostatná položka so ZÁPORNOU "unit_price" (s DPH),
+"quantity" 1 a "vat_rate" zľavnenej položky. Pridaj ju LEN keď je zľava na bločku výslovne vytlačená.
 "document_number" je ${POKYN_CISLA_BLOCKU_TELO}
 Do JSON pridaj aj "date_text" a "date_format".${pokynDatumov(["date"])}`
 }

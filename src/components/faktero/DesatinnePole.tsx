@@ -17,16 +17,16 @@ export function precitajCislo(text: string): number | null {
 
 const naText = (v: number | null | undefined) => (v == null ? "" : String(v).replace(".", ","));
 
-export function DesatinnePole({
+export function DesatinnePole<P extends number | null = number>({
   hodnota,
   naZmenu,
-  prazdne = 0,
+  prazdne = 0 as P,
   ...rest
 }: {
   hodnota: number | null | undefined;
-  /** Dostane číslo; prázdne pole = `prazdne` (predvolene 0). */
-  naZmenu: (v: number) => void;
-  prazdne?: number;
+  /** Dostane číslo; prázdne pole = `prazdne` (predvolene 0, môže byť aj `null`). */
+  naZmenu: (v: number | P) => void;
+  prazdne?: P;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type">) {
   const [text, setText] = useState(naText(hodnota));
   useEffect(() => {

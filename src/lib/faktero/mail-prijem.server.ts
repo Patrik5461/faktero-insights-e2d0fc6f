@@ -184,6 +184,14 @@ Do "items" daj riadky tabuľky dokladu v poradí, v akom sú na papieri; keď do
 položky nemá, vráť prázdne pole. Súčty, zaokrúhlenie ani „spolu" nie sú položka.
 ZÁPORNÉ riadky (zľava, dobropisovaná položka, vrátenie obalu či zálohy na obal) sú položky —
 daj ich do "items" so ZÁPORNOU sumou ("total", "unit_price") tak, ako sú na doklade.
+ZĽAVA NA CELÝ DOKLAD: keď je zľava uvedená mimo tabuľky položiek, v súhrne pod medzisúčtom
+(„Zľava", „Zľava 20 %", „Rabat", „Sleva", „Discount", napr. „Medzisúčet 450,00 / Zľava (20%) -90,00
+/ Bez DPH 360,00"), pridaj ju na koniec "items" ako samostatný riadok: "name" ako na doklade
+(„Zľava (20%)"), "quantity" 1, "total" a "unit_price" ZÁPORNE a v tom istom tvare ako ostatné
+položky (bez DPH, keď sú položky bez DPH), "vat_rate" ako položky, ku ktorým patrí. Pri viacerých
+sadzbách DPH ju rozdeľ do riadkov po sadzbách podľa súhrnu DPH. Zľavu NIKDY nevymýšľaj — riadok
+pridaj LEN vtedy, keď je zľava na doklade výslovne napísaná. "vat_breakdown" a súčty ostávajú
+po zľave, ako sú na doklade.
 ODPOČET ZÁLOHY: riadok „Predplatba", „Záloha", „Odpočet zálohy", „Uhradené zálohou",
 „Zálohová platba", „Zaplatené zálohou", „Uhradené preddavky", „Odpočítané na zálohách", „ZF č. …"
 (napr. „Predplatba: (Záloh. fak. č. 20260037) -900,00", „ZF 9180431, 14.10.2026 0% -14 980,00") NIE JE položka — nedávaj ho do "items", ale do "advance_deduction":

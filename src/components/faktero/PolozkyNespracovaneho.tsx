@@ -19,13 +19,9 @@ import {
 } from "@/lib/faktero/nespracovane";
 import { useT } from "@/lib/i18n/useT";
 import { zoradSadzby } from "@/lib/faktero/vat-rates";
+import { DesatinnePole } from "@/components/faktero/DesatinnePole";
 
 type Polozka = UdajeNespracovaneho["polozky"][number];
-
-const cislo = (v: string) => {
-  const n = Number(v.replace(",", ".").replace(/\s/g, ""));
-  return Number.isFinite(n) ? n : null;
-};
 
 /**
  * Položky nespracovaného dokladu: sadzba DPH a prenesenie daňovej
@@ -108,11 +104,11 @@ export function PolozkyNespracovaneho({
                 />
               </BunkaPolozky>
               <BunkaPolozky popis={t("Počet")} uzky={2} poradie={3}>
-                <input
+                <DesatinnePole
                   aria-label={t("Počet položky {n}", { n: i + 1 })}
-                  inputMode="decimal"
-                  value={p.quantity ?? ""}
-                  onChange={(e) => zmen(i, { quantity: cislo(e.target.value) })}
+                  hodnota={p.quantity}
+                  prazdne={null}
+                  naZmenu={(v) => zmen(i, { quantity: v })}
                   className={`${POLE_POLOZKY} text-right tabular-nums`}
                 />
               </BunkaPolozky>
@@ -136,11 +132,11 @@ export function PolozkyNespracovaneho({
                 </select>
               </BunkaPolozky>
               <BunkaPolozky popis={t("Suma")} uzky={4} poradie={5}>
-                <input
+                <DesatinnePole
                   aria-label={t("Suma položky {n}", { n: i + 1 })}
-                  inputMode="decimal"
-                  value={p.total ?? ""}
-                  onChange={(e) => zmen(i, { total: cislo(e.target.value) })}
+                  hodnota={p.total}
+                  prazdne={null}
+                  naZmenu={(v) => zmen(i, { total: v })}
                   className={`${POLE_POLOZKY} text-right tabular-nums`}
                 />
               </BunkaPolozky>
