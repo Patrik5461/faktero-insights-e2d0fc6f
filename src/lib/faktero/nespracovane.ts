@@ -509,7 +509,8 @@ export function udajeZAi(
     email: t(ai.supplier_email, 120),
   };
   u.cislo = t(ai.invoice_number, 60);
-  u.popis = t(ai.description, 240);
+  // Úvodný text faktúry doslovne („Fakturujeme Vám…“), inak krátky popis plnenia od AI.
+  u.popis = t(ai.intro_text, 240) || t(ai.description, 240);
   u.vs = vsDokladu(ai.variable_symbol, u.cislo);
   u.ks = t(ai.constant_symbol, 4).replace(/\D/g, "");
   u.ss = t(ai.specific_symbol, 10).replace(/\D/g, "");

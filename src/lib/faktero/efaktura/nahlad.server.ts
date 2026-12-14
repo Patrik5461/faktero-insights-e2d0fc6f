@@ -298,7 +298,7 @@ export async function nahladZXmlPrijatej(
 ): Promise<{ hotovo: boolean; dovod?: string }> {
   const { data: f } = await supabase
     .from("purchase_invoices")
-    .select("file_path, file_mime, created_by")
+    .select("file_path, file_mime, created_by, intro_note")
     .eq("id", invoiceId)
     .eq("company_id", companyId)
     .maybeSingle();
@@ -348,5 +348,34 @@ export async function nahladZXmlPrijatej(
     .eq("id", invoiceId)
     .eq("file_path", cestaXml);
   if (error) return { hotovo: false, dovod: error.message };
+  /*
+    Úvodný text („Fakturujeme Vám…“) do textu v Pohode: z poznámky XML, inak
+    ho prečíta AI z PDF (bývá len vo vloženom PDF, nie v údajoch XML).
+  */
+  if (!String(f?.intro_note ?? "").trim()) {
+    // Na pozadí — čítanie z PDF trvá aj vyše 30 s a detail na to nečaká.
+    void doplnUvodnyText(supabase, invoiceId, xml, pdf);
+  }
   return { hotovo: true };
+}
+
+async function doplnUvodnyText(supabase: any, invoiceId: string, xml: string, pdf: Uint8Array): Promise<void> {
+  {
+    try {
+      const { rozoberPrijatuUbl } = await import("./prijata-z-ubl");
+      let uvod = rozoberPrijatuUbl(xml)?.poznamka ?? null;
+      if (!uvod) {
+        const { precitajDoklad } = await import("../mail-prijem.server");
+        const ai = await precitajDoklad(Buffer.from(pdf).toString("base64"), "application/pdf", null, {
+          ucel: "nespracovane",
+        } as any);
+        const t = String((ai as any)?.intro_text ?? "").trim();
+        uvod = t.length >= 20 ? t.slice(0, 240) : null;
+      }
+      if (uvod)
+        await supabase.from("purchase_invoices").update({ intro_note: uvod }).eq("id", invoiceId).is("intro_note", null);
+    } catch {
+      /* bez úvodného textu ide do Pohody text z položiek */
+    }
+  }
 }

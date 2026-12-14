@@ -120,6 +120,10 @@ a "buyer_iban" (len účet odberateľa/platiteľa, nikdy účet dodávateľa na 
 Pridaj ADRESU DODÁVATEĽA: "supplier_street" (ulica a číslo), "supplier_city", "supplier_zip",
 "supplier_country" (kód štátu, napr. SK) a "description" — jednou vetou, čo sa fakturuje
 (napr. „Stavebné práce za október"), bez názvu dodávateľa.
+"intro_text" = úvodný text faktúry DOSLOVNE, tak ako je na doklade — veta nad tabuľkou položiek,
+napr. „Fakturujeme Vám na základe Zmluvy o vedení účtovníctva č. SFC/2023/1303 paušál účtovné
+služby za mesiac 10/2026" (bez úvodzoviek, riadky spoj medzerou, najviac 240 znakov). Nie názvy
+položiek, nie súčty, nie platobné údaje. Keď na doklade taký text nie je, null.
 Dátumy vždy v tvare YYYY-MM-DD; splatnosť ("due_date") hľadaj aj pod „Dátum splatnosti",
 „Splatné do", „Splatnosť".
 Číslo faktúry ("invoice_number") hľadaj pod „Číslo faktúry", „Faktúra č.", „Číslo dokladu", „Doklad č.",

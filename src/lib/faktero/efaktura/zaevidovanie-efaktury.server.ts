@@ -59,6 +59,7 @@ function rozober(doklad: Record<string, any>): PrijataZUbl {
     druh: druhZRozobratia(p),
     typKod: p.typeCode ?? null,
     cislo: doklad.document_number ?? null,
+    poznamka: null,
     vystavenie: doklad.issue_date ?? null,
     dodanie: null,
     splatnost: doklad.due_date ?? null,

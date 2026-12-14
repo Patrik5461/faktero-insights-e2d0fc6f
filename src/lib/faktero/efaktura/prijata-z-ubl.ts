@@ -48,6 +48,8 @@ export type PrijataZUbl = {
   druh: DruhPrijatejEfaktury;
   typKod: string | null;
   cislo: string | null;
+  /** Poznámka faktúry (`cbc:Note`) — úvodný text „Fakturujeme Vám…“, ide do textu v Pohode. */
+  poznamka: string | null;
   vystavenie: string | null;
   dodanie: string | null;
   splatnost: string | null;
@@ -309,6 +311,7 @@ export function rozoberPrijatuUbl(xml: string): PrijataZUbl | null {
     druh,
     typKod,
     cislo: text(koren, "cbc:ID"),
+    poznamka: poznamkaUbl(koren),
     vystavenie: text(koren, "cbc:IssueDate"),
     dodanie:
       text(koren, "cac:Delivery/cbc:ActualDeliveryDate") ??
@@ -446,6 +449,7 @@ export function prijataZUbl(
     // Zo zálohovej faktúry sa daň neodpočítava.
     odpocet: r.druh !== "zalohova",
     opravuje_cislo: r.druh === "dobropis" ? r.opravuje : null,
+    intro_note: r.poznamka,
     items: polozky.length ? polozky : null,
     ...(r.prenesenie ? { reverse_charge: true, dph_rezim: "samozdanenie" } : {}),
     note: poznamka.join(" "),
@@ -474,6 +478,7 @@ export function udajeNespracovanehoZUbl(
       psc: s(r.dodavatel.psc),
     },
     cislo: s(r.cislo),
+    popis: s(r.poznamka),
     vs: s(vsPrijatej(r)),
     objednavka: s(r.objednavka),
     datumVystavenia: s(r.vystavenie),
@@ -505,4 +510,19 @@ export function druhNespracovanehoZUbl(
 ): "faktura" | "zalohova" | "dobropis" | null {
   if (druh === "faktura" || druh === "zalohova" || druh === "dobropis") return druh;
   return null;
+}
+
+/**
+ * Poznámky faktúry (`cbc:Note`, aj viac za sebou) ako jeden text. Technické
+ * značky typu „#AAI#“ (kód predmetu poznámky podľa UNTDID 4451) sa odstránia.
+ */
+function poznamkaUbl(koren: Parameters<typeof vsetky>[0]): string | null {
+  const t = vsetky(koren, "cbc:Note")
+    .map((n) => (text(n) ?? "").replace(/^#[A-Z]{3}#/, "").trim())
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+  // Krátke technické poznámky („Faktúra odoslaná“) nie sú úvodný text faktúry.
+  return t.length >= 20 ? t.slice(0, 240) : null;
 }
