@@ -33,7 +33,7 @@ import { useVzhladNespracovanych } from "@/hooks/useVzhladNespracovanych";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, Plus, Trash2, RefreshCw, ChevronDown, ChevronUp } from "lucide-react";
+import { Loader2, Plus, Trash2, RefreshCw, ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/faktero/AppShell";
 import { SchvalovaniePanel } from "@/components/faktero/SchvalovaniePanel";
 import { NahladSVyberom, poleZPrvku, zablikajPole } from "@/components/faktero/NahladSVyberom";
@@ -681,6 +681,28 @@ function Detail() {
   // Prepínač rozloženia — voľba sa pamätá v účte používateľa.
   const prepinac = (
     <div className="flex flex-wrap items-center gap-2">
+      <span className="inline-flex items-center gap-1" role="group" aria-label={t("Prechod medzi dokladmi")}>
+        <button
+          type="button"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-card hover:bg-secondary disabled:opacity-40"
+          disabled={!d.susedia?.predosly}
+          onClick={() => d.susedia?.predosly && navigate({ to: "/nespracovane/$id", params: { id: d.susedia.predosly } })}
+          title={t("Predošlý doklad")}
+          aria-label={t("Predošlý doklad")}
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-card hover:bg-secondary disabled:opacity-40"
+          disabled={!d.susedia?.dalsi}
+          onClick={() => d.susedia?.dalsi && navigate({ to: "/nespracovane/$id", params: { id: d.susedia.dalsi } })}
+          title={t("Ďalší doklad")}
+          aria-label={t("Ďalší doklad")}
+        >
+          <ChevronRight className="h-4 w-4" />
+        </button>
+      </span>
       <NahraleNespracovane d={d} />
       <ZdrojovyMailTlacidlo druh="nespracovany" id={d.id} inboxMessageId={d.inboxMessageId} />
       {d.subor.url && d.stav !== "cita" ? (

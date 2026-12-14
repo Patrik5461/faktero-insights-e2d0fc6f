@@ -310,6 +310,15 @@ export const detailNespracovanehoFn = createServerFn({ method: "POST" })
       .lt("created_at", r.created_at)
       .order("created_at", { ascending: false })
       .limit(1);
+    // Predošlý (novší) — šípka ‹ v hlavičke; zoznam je od najnovšieho.
+    const { data: predosly } = await supabase
+      .from("nespracovane_doklady")
+      .select("id")
+      .eq("company_id", r.company_id)
+      .neq("id", r.id)
+      .gt("created_at", r.created_at)
+      .order("created_at", { ascending: true })
+      .limit(1);
     const { varovaniaNespracovaneho } = await import("./nespracovane.server");
     const { data: firma } = await supabase
       .from("companies")
@@ -427,6 +436,11 @@ export const detailNespracovanehoFn = createServerFn({ method: "POST" })
       subor: { url, nazov: r.file_name as string | null, mime: r.file_mime as string | null },
       udaje,
       dalsiId: nastavenia.dalsi ? ((dalsi?.[0]?.id as string | undefined) ?? null) : null,
+      /* Šípky ‹ › v hlavičke — bez ohľadu na nastavenie „pokračovať ďalším“. */
+      susedia: {
+        predosly: (predosly?.[0]?.id as string | undefined) ?? null,
+        dalsi: (dalsi?.[0]?.id as string | undefined) ?? null,
+      },
       /** Kto doklad nahral a predmet mailu — podľa nich vyberajú pravidlá automatického účtovania. */
       createdBy: (r.created_by ?? null) as string | null,
       /** Kedy bol doklad nahratý — „Nahraté: …“ v detaile. */

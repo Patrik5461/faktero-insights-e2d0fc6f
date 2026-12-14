@@ -32,6 +32,7 @@ export default {
   "Komentár uložený": "Komentář uložen",
   Komentár: "Komentář",
   "Predošlý doklad": "Předchozí doklad",
+  "Prechod medzi dokladmi": "Přechod mezi doklady",
   "Ďalší doklad": "Další doklad",
   "Taký stav už máte": "Takový stav už máte",
   "Zmazať stav „{nazov}“? Doklady s ním ostanú bez stavu.":
