@@ -494,6 +494,29 @@ export function ponukaKvFirmy(
  * inak systémový zoznam. Hodnota uložená na doklade, ktorá v ponuke nie je,
  * sa pridá, aby ju select ukázal.
  */
+/**
+ * Text možnosti „kód — názov“ bez zdvojeného kódu. Názvy z Pohody kód už nesú
+ * („B1 — Prijaté faktúry…“), takže „kód — názov“ dávalo „B1 — B1 — …“.
+ */
+export function popisKv(k: { kod: string; nazov: string }, preloz: (s: string) => string = (s) => s): string {
+  const zvysok = bezKoduVNazve(k.kod, k.nazov);
+  return zvysok ? `${k.kod} — ${preloz(zvysok)}` : k.kod;
+}
+
+/** „B1 — Prijaté…“ → „Prijaté…“; názov rovný kódu → prázdny. */
+export function bezKoduVNazve(kod: string, nazov: string | null | undefined): string {
+  const n = String(nazov ?? "").trim();
+  const k = String(kod ?? "").trim();
+  if (!k) return n;
+  let out = n;
+  for (let i = 0; i < 3; i++) {
+    const m = out.match(new RegExp(`^${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*(?:[—–-]\\s*|:\\s*|$)`, "i"));
+    if (!m) break;
+    out = out.slice(m[0].length).trim();
+  }
+  return out;
+}
+
 export function moznostiKv(
   firmy: MoznostKv[] | null | undefined,
   systemove: readonly MoznostKv[],

@@ -24,7 +24,7 @@ import {
 } from "@/lib/faktero/financovanie-pohoda.functions";
 import { KV_PRIJATE } from "@/lib/faktero/kv-clenenie";
 import { zauctovanieKalendaraZmenene } from "@/lib/faktero/financovanie-pohoda";
-import { moznostiKv } from "@/lib/faktero/ciselnik-obrazok";
+import { moznostiKv, popisKv } from "@/lib/faktero/ciselnik-obrazok";
 import { stiahniBajty } from "@/lib/faktero/cennik-data";
 import type { MoznostKodu } from "@/lib/faktero/predkontacie";
 
@@ -95,7 +95,7 @@ function PoliaKodov({
           <option value="">{ako(zaloha?.kv) ?? t("bez členenia KV")}</option>
           {kvPonuka.map((k) => (
             <option key={k.kod} value={k.kod}>
-              {k.kod} — {t(k.nazov)}
+              {popisKv(k, t)}
             </option>
           ))}
         </select>
@@ -194,7 +194,7 @@ function RozuctovanieZloziek({
                 <option value="">{ako(kluc, "kv")}</option>
                 {moznostiKv(navrhy?.kv, KV_PRIJATE, hodnoty[kluc].kv).map((k) => (
                   <option key={k.kod} value={k.kod}>
-                    {k.kod} — {t(k.nazov)}
+                    {popisKv(k, t)}
                   </option>
                 ))}
               </select>
