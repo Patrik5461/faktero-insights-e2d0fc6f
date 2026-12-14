@@ -53,7 +53,7 @@ export function chybaCislaBlocku(hodnota: unknown): string | null {
 
 /** Čo je číslo dokladu bločku — pokyn pre AI bez úvodu (pole sa volá v každom čítaní inak). */
 export const POKYN_CISLA_BLOCKU_TELO =
-  "poradové číslo dokladu tak, ako je vytlačené " +
+  "poradové číslo dokladu tak, ako je vytlačené, aj s nulami na začiatku (03000 ostáva 03000) " +
   "(„Poradové číslo dokladu“, „Poradové číslo účtu“, „Číslo dokladu“, „Č. dokladu“, „Doklad č.“, " +
   "napr. 1237). NIKDY tam nedávaj identifikátor z pokladnice eKasa: ID/UID dokladu „O-…“ " +
   "(32 znakov), OKP (overovací kód podnikateľa), kód pokladnice (17 číslic) ani DKP. " +

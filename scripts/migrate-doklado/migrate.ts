@@ -1196,6 +1196,7 @@ async function zapisFirmy(a: {
         else if (!fs.ok) log(`  bloček ${id}: poradové číslo z Finančnej správy nie je (${fs.dovod})`, false);
       }
       const subory = await suboryDokladu(db, doklado, cid, id, "expense-receipts", s);
+      m.document_number = await cisloSNulami(m.document_number, m.supplier_ico, subory.obsahHlavneho);
       const { data: novy, error } = await db
         .from("expense_documents")
         .insert({
@@ -1431,6 +1432,7 @@ async function suboryDokladu(
 ) {
   const hlavny: Record<string, unknown> = {};
   const dalsie: { file_path: string; file_mime: string; file_size: number }[] = [];
+  let obsahHlavneho: { bajty: Uint8Array; mime: string } | null = null;
   let prilohy: Awaited<ReturnType<DokladoKlient["prilohy"]>> = [];
   try {
     prilohy = await doklado.prilohy(id);
@@ -1445,6 +1447,8 @@ async function suboryDokladu(
       const cesta = `${cid}/doklado/${id}/${i}-${menoSuboru(p.fileName, `subor-${i}`)}`;
       await nahraj(db, kos, cesta, sub.bajty, sub.mime);
       s.prilohy++;
+      if (!obsahHlavneho && (p.fileType !== "secondary" || !prilohy.some((x) => x.fileType !== "secondary")))
+        obsahHlavneho = { bajty: sub.bajty, mime: sub.mime };
       if (p.fileType !== "secondary" && !hlavny.file_path) {
         Object.assign(hlavny, {
           file_path: cesta,
@@ -1461,6 +1465,7 @@ async function suboryDokladu(
   if (!hlavny.file_path && dalsie.length) Object.assign(hlavny, dalsie.shift());
   return {
     hlavny,
+    obsahHlavneho,
     dalsie: dalsie.length
       ? `Ďalšie súbory z Doklada (${kos}): ${dalsie.map((d) => d.file_path).join(", ")}`
       : null,
@@ -1471,3 +1476,41 @@ main().catch((e) => {
   log(`ZLYHANIE: ${(e as Error).stack ?? e}`);
   process.exit(1);
 });
+
+/*
+  Nuly na začiatku poradového čísla bločku (Timotea 14. 12.: „03000“ prišlo ako
+  „3000“). Doklado aj Finančná správa majú číslo ako číslo a nulu nepoznajú;
+  vytlačený tvar vie len čítanie fotky. Pokladnica jedného predajcu tlačí
+  číslo vždy v rovnakej šírke, preto sa z fotky prečíta len prvý bloček
+  predajcu (IČO) a ďalším sa nuly doplnia do tej istej šírky.
+  Čítanie potrebuje alias `@` — prenos spúšťať s JITI_ALIAS; bez neho sa krok
+  preskočí a číslo ostane ako doteraz.
+*/
+const sirkaCislaPredajcu = new Map<string, number>();
+let citanieFotkyNejde = false;
+async function cisloSNulami(
+  cislo: unknown,
+  ico: unknown,
+  obsah: { bajty: Uint8Array; mime: string } | null,
+): Promise<any> {
+  const c = String(cislo ?? "").trim();
+  if (!/^\d{1,9}$/.test(c)) return cislo;
+  const kluc = String(ico ?? "").replace(/\s/g, "");
+  if (kluc && sirkaCislaPredajcu.has(kluc)) {
+    const sirka = sirkaCislaPredajcu.get(kluc)!;
+    return sirka > c.length ? c.padStart(sirka, "0") : c;
+  }
+  if (!obsah || citanieFotkyNejde || !/^(image\/|application\/pdf)/.test(obsah.mime)) return cislo;
+  try {
+    const { ocrBlocek } = await import("../../src/lib/faktero/blocek-ocr.server");
+    const ocr = await ocrBlocek(`data:${obsah.mime};base64,${Buffer.from(obsah.bajty).toString("base64")}`);
+    const z = String(ocr?.document_number ?? "").replace(/\s/g, "");
+    const sirka = /^0+\d+$/.test(z) && Number(z) === Number(c) ? z.length : 0;
+    if (kluc) sirkaCislaPredajcu.set(kluc, sirka);
+    return sirka > c.length ? c.padStart(sirka, "0") : c;
+  } catch (e) {
+    citanieFotkyNejde = true;
+    log(`  čítanie čísla bločku z fotky preskočené (${(e as Error).message}) — spustite prenos s JITI_ALIAS`, false);
+    return cislo;
+  }
+}
