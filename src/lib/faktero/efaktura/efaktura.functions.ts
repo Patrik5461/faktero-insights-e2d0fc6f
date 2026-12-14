@@ -1078,3 +1078,20 @@ export const vydajMigracnyKodFn = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     return vydajMigracnyKod(supabaseAdmin, { companyId: data.company_id, userId, rola });
   });
+
+/**
+ * Detail prijatej faktúry, ktorej súbor je len XML eFaktúry: vyrobí PDF náhľad
+ * a XML presunie medzi prílohy (raz — potom už súbor XML nie je).
+ */
+export const nahladZXmlPrijatejFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { company_id: string; id: string }) => {
+    const uuid = /^[0-9a-f-]{36}$/i;
+    if (!uuid.test(String(d?.company_id)) || !uuid.test(String(d?.id))) throw new Error("Neplatná požiadavka.");
+    return d;
+  })
+  .handler(async ({ data, context }) => {
+    await assertCompanyMember(context.supabase as Sb, data.company_id, context.userId);
+    const { nahladZXmlPrijatej } = await import("./nahlad.server");
+    return await nahladZXmlPrijatej(context.supabase, data.company_id, data.id);
+  });

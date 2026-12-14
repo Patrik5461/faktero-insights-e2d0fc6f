@@ -85,6 +85,7 @@ import { usePoslatOpravuDoPohody } from "@/components/faktero/PoslatOpravuDoPoho
 import { useProgramOdovzdania } from "@/components/faktero/OdovzdanieDokladu";
 import { popisPoslatOpravu, textPoslatOpravu } from "@/lib/faktero/stav-odovzdania";
 import { prijataDoNespracovanychFn } from "@/lib/faktero/nespracovane.functions";
+import { nahladZXmlPrijatejFn } from "@/lib/faktero/efaktura/efaktura.functions";
 import { HistoriaDokladu } from "@/components/faktero/HistoriaDokladu";
 import { KtoKedyDokladu } from "@/components/faktero/KtoKedyDokladu";
 import { StitkyDokladu } from "@/components/faktero/StitkyDokladu";
@@ -198,6 +199,7 @@ function PurchaseInvoiceDetail() {
   // Kam faktúra odišla (Money, Omega…) — akcia „Poslať opravu“ nesmie tvrdiť Pohodu.
   const programOdovzdania = useProgramOdovzdania(row?.export_job_id, Boolean(row?.exported_at));
   const refreshPayment = useServerFn(refreshPaymentStatus);
+  const nahladZXml = useServerFn(nahladZXmlPrijatejFn);
   const uhradyFaktury = useUhradyPrijatej(row);
   /*
     Daňový doklad k prijatej platbe (od dodávateľa, k zaplatenej zálohe):
@@ -216,6 +218,21 @@ function PurchaseInvoiceDetail() {
     setNenajdene(!data);
     setRow(data);
     if (data?.id) nacitajUhradu(data.id);
+    /*
+      Súbor je len XML eFaktúry (napr. prenos z Doklada) — náhľad XML nevie.
+      Server z neho raz vyrobí PDF a XML dá medzi prílohy, potom sa načíta znova.
+    */
+    if (data?.id && /\.xml$/i.test(String(data.file_path ?? ""))) {
+      try {
+        const r = await nahladZXml({ data: { company_id: data.company_id, id: data.id } });
+        if (r?.hotovo) {
+          const { data: znova } = await supabase.from("purchase_invoices").select("*").eq("id", id).maybeSingle();
+          if (znova) setRow(znova);
+        }
+      } catch {
+        /* bez náhľadu sa dá pracovať ďalej */
+      }
+    }
   }
   useEffect(() => {
     load();
