@@ -302,6 +302,10 @@ export default {
   "Splátkový kalendár s rozpadom na istinu, úrok a DPH, aj kontokorentné úvery. Platby z banky sa k splátkam a úroky ku kontokorentu párujú samy.":
     "Splátkový kalendář s rozpadem na jistinu, úrok a DPH, i kontokorentní úvěry. Platby z banky se ke splátkám a úroky ke kontokorentu párují samy.",
   "Nová zmluva": "Nová smlouva",
+  "Zmluva s číslom {cislo} už vo firme existuje:": "Smlouva s číslem {cislo} už ve firmě existuje:",
+  "založená": "založena",
+  "Ak je to tá istá zmluva, neukladajte ju znova — vznikol by druhý splátkový kalendár a splátky by mohli ísť do Pohody dvakrát.": "Pokud jde o tutéž smlouvu, neukládejte ji znovu — vznikl by druhý splátkový kalendář a splátky by mohly jít do Pohody dvakrát.",
+  "Aj tak uložiť": "Přesto uložit",
   "Zatiaľ tu nie je žiadny leasing ani úver": "Zatím zde není žádný leasing ani úvěr",
   "Zapíšte zmluvu raz — Faktero z nej vyrobí splátkový kalendár a platby z banky si k splátkam bude párovať samo.":
     "Zapište smlouvu jednou — Faktero z ní vytvoří splátkový kalendář a platby z banky si ke splátkám bude párovat samo.",

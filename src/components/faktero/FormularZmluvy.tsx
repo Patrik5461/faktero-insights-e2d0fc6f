@@ -35,6 +35,7 @@ import {
 } from "@/lib/faktero/pohybliva-sadzba";
 import { dnesBratislava } from "@/lib/faktero/datum-vystavenia";
 import { Button } from "@/components/ui/button";
+import { potvrd } from "@/lib/potvrdenie";
 import { PoliaVeritela, veritelZoZmluvy } from "@/components/faktero/VeritelZmluvy";
 import type { VeritelZmluvy } from "@/lib/faktero/financovanie-veritel";
 const DATUM = /^\d{4}-\d{2}-\d{2}$/;
@@ -355,12 +356,44 @@ export function FormularZmluvy({
     return true;
   }
 
+
+  /**
+   * Nová zmluva s číslom, ktoré už firma má — najčastejšie tá istá zmluva
+   * nahratá druhýkrát (PDF). Bez upozornenia vznikne druhý kalendár s inou
+   * sumou „zostáva“ a splátky sa môžu do Pohody poslať dvakrát.
+   */
+  async function potvrdDuplicitu(): Promise<boolean> {
+    const cislo = contractNumber.trim();
+    if (zmluva?.id || !cislo) return true;
+    const norm = (v: string) => v.replace(/[\s./-]/g, "").toLowerCase();
+    const { data } = await supabase
+      .from("financing_contracts")
+      .select("id, name, created_at, contract_number, status")
+      .eq("company_id", companyId)
+      .ilike("contract_number", `%${cislo.replace(/[%_]/g, "")}%`)
+      .limit(20);
+    const rovnake = (data ?? []).filter((z) => z.contract_number && norm(z.contract_number) === norm(cislo));
+    if (!rovnake.length) return true;
+    const zoznam = rovnake
+      .map((z) => `• ${z.name} (${t("založená")} ${new Date(z.created_at).toLocaleDateString("sk-SK")})`)
+      .join("\n");
+    return potvrd(
+      t("Zmluva s číslom {cislo} už vo firme existuje:", { cislo }) +
+        "\n" +
+        zoznam +
+        "\n\n" +
+        t("Ak je to tá istá zmluva, neukladajte ju znova — vznikol by druhý splátkový kalendár a splátky by mohli ísť do Pohody dvakrát."),
+      { potvrdit: t("Aj tak uložiť"), zrusit: t("Späť") },
+    );
+  }
+
   async function odosliKontokorent() {
     if (cislo(limit) <= 0) {
       toast.error(t("Zadajte úverový rámec (limit)."));
       return;
     }
     if (!sadzbaJeVyplnena()) return;
+    if (!(await potvrdDuplicitu())) return;
     setUkladam(true);
     try {
       const r = await uloz({
@@ -415,6 +448,7 @@ export function FormularZmluvy({
       return;
     }
     if (!sadzbaJeVyplnena()) return;
+    if (!(await potvrdDuplicitu())) return;
     setUkladam(true);
     try {
       const r = await uloz({

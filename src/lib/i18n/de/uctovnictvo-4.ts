@@ -309,6 +309,10 @@ export default {
   "Splátkový kalendár s rozpadom na istinu, úrok a DPH, aj kontokorentné úvery. Platby z banky sa k splátkam a úroky ku kontokorentu párujú samy.":
     "Ratenplan mit Aufteilung in Tilgung, Zinsen und MwSt. sowie Kontokorrentkredite. Bankzahlungen werden den Raten und Zinsen dem Kontokorrent automatisch zugeordnet.",
   "Nová zmluva": "Neuer Vertrag",
+  "Zmluva s číslom {cislo} už vo firme existuje:": "Ein Vertrag mit der Nummer {cislo} existiert in der Firma bereits:",
+  "založená": "angelegt am",
+  "Ak je to tá istá zmluva, neukladajte ju znova — vznikol by druhý splátkový kalendár a splátky by mohli ísť do Pohody dvakrát.": "Wenn es derselbe Vertrag ist, speichern Sie ihn nicht erneut — es entstünde ein zweiter Tilgungsplan und die Raten könnten doppelt an Pohoda gehen.",
+  "Aj tak uložiť": "Trotzdem speichern",
   "Zatiaľ tu nie je žiadny leasing ani úver": "Noch kein Leasing und kein Kredit vorhanden",
   "Zapíšte zmluvu raz — Faktero z nej vyrobí splátkový kalendár a platby z banky si k splátkam bude párovať samo.":
     "Erfassen Sie den Vertrag einmal — Faktero erstellt daraus den Ratenplan und gleicht Bankzahlungen automatisch mit den Raten ab.",
