@@ -3,7 +3,7 @@ import { Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/i18n/useT";
 
-export type OdoslanieEmailom = { kedy: string; komu: string };
+export type OdoslanieEmailom = { kedy: string; komu: string; pocet: number; vsetky: { kedy: string; komu: string }[] };
 
 /**
  * Posledné úspešné odoslanie faktúry e-mailom pre riadky zoznamu.
@@ -32,8 +32,14 @@ export function useOdoslaneEmailom(ids: string[]) {
         .eq("status", "sent")
         .order("sent_at", { ascending: true });
       if (zrusene) return;
+      // Zoradené od najstaršieho — posledný zápis je posledné odoslanie.
       const m = new Map<string, OdoslanieEmailom>();
-      for (const r of data ?? []) if (r.sent_at) m.set(r.invoice_id, { kedy: r.sent_at, komu: r.recipient_email });
+      for (const r of data ?? []) {
+        if (!r.sent_at) continue;
+        const pred = m.get(r.invoice_id);
+        const vsetky = [...(pred?.vsetky ?? []), { kedy: r.sent_at, komu: r.recipient_email }];
+        m.set(r.invoice_id, { kedy: r.sent_at, komu: r.recipient_email, pocet: vsetky.length, vsetky });
+      }
       setMapa(m);
       setNacitane(true);
     })();
@@ -57,21 +63,34 @@ export function ObalkaOdoslania({
   const { t } = useT();
   if (stav === "draft" || stav === "cancelled") return <span className="inline-block w-7" aria-hidden />;
   if (!nacitane) return <span className="inline-block w-7" aria-hidden />;
-  const popis = odoslanie
-    ? t("Odoslaná e-mailom {kedy} na {komu}", {
-        kedy: new Date(odoslanie.kedy).toLocaleString("sk-SK", { dateStyle: "short", timeStyle: "short" }),
-        komu: odoslanie.komu,
-      })
-    : t("Neodoslaná e-mailom");
+  const cas = (k: string) => new Date(k).toLocaleString("sk-SK", { dateStyle: "short", timeStyle: "short" });
+  const popis = !odoslanie
+    ? t("Neodoslaná e-mailom")
+    : odoslanie.pocet > 1
+      ? t("Odoslaná e-mailom {n}×:", { n: odoslanie.pocet }) +
+        "\n" +
+        // Najviac 10 posledných — inak by popis zaplnil obrazovku.
+        odoslanie.vsetky
+          .slice(-10)
+          .reverse()
+          .map((o) => `• ${cas(o.kedy)} – ${o.komu}`)
+          .join("\n") +
+        (odoslanie.pocet > 10 ? `\n${t("… a ďalšie ({n})", { n: odoslanie.pocet - 10 })}` : "")
+      : t("Odoslaná e-mailom {kedy} na {komu}", { kedy: cas(odoslanie.kedy), komu: odoslanie.komu });
   return (
     <span
       role="img"
       aria-label={popis}
       title={popis}
       data-odoslana-emailom={odoslanie ? "ano" : "nie"}
-      className={`inline-flex rounded p-1.5 ${odoslanie ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}
+      className={`relative inline-flex rounded p-1.5 ${odoslanie ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}
     >
       <Mail className="h-4 w-4" />
+      {odoslanie && odoslanie.pocet > 1 ? (
+        <span className="absolute -right-0.5 -top-0.5 min-w-[1rem] rounded-full bg-emerald-600 px-1 text-center text-[10px] font-semibold leading-4 text-white dark:bg-emerald-500">
+          {odoslanie.pocet > 99 ? "99+" : odoslanie.pocet}
+        </span>
+      ) : null}
     </span>
   );
 }

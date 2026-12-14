@@ -154,6 +154,8 @@ export default {
   "Odoslať e-mailom": "Odeslat e-mailem",
   "Odoslaná e-mailom {kedy} na {komu}": "Odesláno e-mailem {kedy} na {komu}",
   "Neodoslaná e-mailom": "Neodesláno e-mailem",
+  "Odoslaná e-mailom {n}×:": "Odesláno e-mailem {n}×:",
+  "… a ďalšie ({n})": "… a další ({n})",
   "Odoslať e-mailom {n} faktúr?": "Odeslat e-mailem {n} faktur?",
   "Odoslať upomienky": "Odeslat upomínky",
   "Odoslať upomienky pre {n} faktúr?": "Odeslat upomínky pro {n} faktur?",
