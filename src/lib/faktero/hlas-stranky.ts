@@ -124,6 +124,7 @@ export const NAZVY_MIMO_MENU: Record<string, string> = {
   "/admin/banky": "Administrácia — bankové pripojenia",
   "/admin/legal": "Administrácia — právne dokumenty",
   "/admin/seo": "Administrácia — SEO",
+  "/admin/google-ads": "Administrácia — Google Ads",
   "/admin/ucty-zdarma": "Administrácia — účty zadarmo",
   "/admin/partnersky-program": "Administrácia — partnerský program",
   "/admin/partneri": "Administrácia — partneri (logá na webe)",

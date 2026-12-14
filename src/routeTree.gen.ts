@@ -68,6 +68,7 @@ import { Route as AdminAuditLogRouteImport } from './routes/admin.audit-log'
 import { Route as AdminBankyRouteImport } from './routes/admin.banky'
 import { Route as AdminEfakturaRouteImport } from './routes/admin.efaktura'
 import { Route as AdminErrorsRouteImport } from './routes/admin.errors'
+import { Route as AdminGoogleAdsRouteImport } from './routes/admin.google-ads'
 import { Route as AdminGopayRouteImport } from './routes/admin.gopay'
 import { Route as AdminHealthRouteImport } from './routes/admin.health'
 import { Route as AdminIntegrationsRouteImport } from './routes/admin.integrations'
@@ -725,6 +726,11 @@ const AdminEfakturaRoute = AdminEfakturaRouteImport.update({
 const AdminErrorsRoute = AdminErrorsRouteImport.update({
   id: '/errors',
   path: '/errors',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminGoogleAdsRoute = AdminGoogleAdsRouteImport.update({
+  id: '/google-ads',
+  path: '/google-ads',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminGopayRoute = AdminGopayRouteImport.update({
@@ -2738,6 +2744,7 @@ export interface FileRoutesByFullPath {
   '/admin/banky': typeof AdminBankyRoute
   '/admin/efaktura': typeof AdminEfakturaRoute
   '/admin/errors': typeof AdminErrorsRoute
+  '/admin/google-ads': typeof AdminGoogleAdsRoute
   '/admin/gopay': typeof AdminGopayRoute
   '/admin/health': typeof AdminHealthRoute
   '/admin/integrations': typeof AdminIntegrationsRoute
@@ -3144,6 +3151,7 @@ export interface FileRoutesByTo {
   '/admin/banky': typeof AdminBankyRoute
   '/admin/efaktura': typeof AdminEfakturaRoute
   '/admin/errors': typeof AdminErrorsRoute
+  '/admin/google-ads': typeof AdminGoogleAdsRoute
   '/admin/gopay': typeof AdminGopayRoute
   '/admin/health': typeof AdminHealthRoute
   '/admin/integrations': typeof AdminIntegrationsRoute
@@ -3559,6 +3567,7 @@ export interface FileRoutesById {
   '/admin/banky': typeof AdminBankyRoute
   '/admin/efaktura': typeof AdminEfakturaRoute
   '/admin/errors': typeof AdminErrorsRoute
+  '/admin/google-ads': typeof AdminGoogleAdsRoute
   '/admin/gopay': typeof AdminGopayRoute
   '/admin/health': typeof AdminHealthRoute
   '/admin/integrations': typeof AdminIntegrationsRoute
@@ -3975,6 +3984,7 @@ export interface FileRouteTypes {
     | '/admin/banky'
     | '/admin/efaktura'
     | '/admin/errors'
+    | '/admin/google-ads'
     | '/admin/gopay'
     | '/admin/health'
     | '/admin/integrations'
@@ -4381,6 +4391,7 @@ export interface FileRouteTypes {
     | '/admin/banky'
     | '/admin/efaktura'
     | '/admin/errors'
+    | '/admin/google-ads'
     | '/admin/gopay'
     | '/admin/health'
     | '/admin/integrations'
@@ -4795,6 +4806,7 @@ export interface FileRouteTypes {
     | '/admin/banky'
     | '/admin/efaktura'
     | '/admin/errors'
+    | '/admin/google-ads'
     | '/admin/gopay'
     | '/admin/health'
     | '/admin/integrations'
@@ -5753,6 +5765,13 @@ declare module '@tanstack/react-router' {
       path: '/errors'
       fullPath: '/admin/errors'
       preLoaderRoute: typeof AdminErrorsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/google-ads': {
+      id: '/admin/google-ads'
+      path: '/google-ads'
+      fullPath: '/admin/google-ads'
+      preLoaderRoute: typeof AdminGoogleAdsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/gopay': {
@@ -8641,6 +8660,7 @@ interface AdminRouteChildren {
   AdminBankyRoute: typeof AdminBankyRoute
   AdminEfakturaRoute: typeof AdminEfakturaRoute
   AdminErrorsRoute: typeof AdminErrorsRoute
+  AdminGoogleAdsRoute: typeof AdminGoogleAdsRoute
   AdminGopayRoute: typeof AdminGopayRoute
   AdminHealthRoute: typeof AdminHealthRoute
   AdminIntegrationsRoute: typeof AdminIntegrationsRoute
@@ -8674,6 +8694,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminBankyRoute: AdminBankyRoute,
   AdminEfakturaRoute: AdminEfakturaRoute,
   AdminErrorsRoute: AdminErrorsRoute,
+  AdminGoogleAdsRoute: AdminGoogleAdsRoute,
   AdminGopayRoute: AdminGopayRoute,
   AdminHealthRoute: AdminHealthRoute,
   AdminIntegrationsRoute: AdminIntegrationsRoute,

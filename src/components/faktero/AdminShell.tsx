@@ -31,6 +31,7 @@ import {
   Landmark,
   BadgePercent,
   CalendarClock,
+  TrendingUp,
 } from "lucide-react";
 
 const NAV = [
@@ -55,6 +56,7 @@ const NAV = [
   { to: "/admin/audit-log", label: "Audit log", icon: ScrollText },
   { to: "/admin/legal", label: "Právne dokumenty", icon: FileText },
   { to: "/admin/seo", label: "SEO", icon: Search },
+  { to: "/admin/google-ads", label: "Google Ads", icon: TrendingUp },
   { to: "/admin/ucty-zdarma", label: "Účty zadarmo", icon: Gift },
   { to: "/admin/partnersky-program", label: "Partnerský program", icon: BadgePercent },
   { to: "/admin/partneri", label: "Partneri (logá na webe)", icon: Handshake },

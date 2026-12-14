@@ -169,6 +169,7 @@ export const TRASY_ADMINA = [
   "/admin/companies/$id",
   "/admin/efaktura",
   "/admin/errors",
+  "/admin/google-ads",
   "/admin/gopay",
   "/admin/health",
   "/admin/integrations",
