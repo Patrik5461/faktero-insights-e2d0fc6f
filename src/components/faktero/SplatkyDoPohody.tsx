@@ -26,6 +26,7 @@ import { KV_PRIJATE } from "@/lib/faktero/kv-clenenie";
 import { zauctovanieKalendaraZmenene } from "@/lib/faktero/financovanie-pohoda";
 import { moznostiKv, popisKv } from "@/lib/faktero/ciselnik-obrazok";
 import { stiahniBajty } from "@/lib/faktero/cennik-data";
+import { dnesBratislava } from "@/lib/faktero/datum-vystavenia";
 import type { MoznostKodu } from "@/lib/faktero/predkontacie";
 
 type Navrhy = {
@@ -261,6 +262,9 @@ export function SplatkyDoPohody({
     };
   }, [cid, nacitajNavrhy]);
 
+  /* „Celý kalendár“ exportuje len splátky do konca bežného roka (S11) — tlačidlo to musí povedať. */
+  const rok = dnesBratislava().slice(0, 4);
+  const NAJPRV_OZNACTE = t("Najprv označte splátky v tabuľke nižšie (políčko v hlavičke označí všetky).");
   const zmenene = zauctovanieKalendaraZmenene(zmluva, { ...kody, rad, rozuctovanie: rozuct });
 
   async function urob(praca: () => Promise<unknown>) {
@@ -311,7 +315,13 @@ export function SplatkyDoPohody({
         let aj: boolean;
         if (r.nove > 0) {
           const lenNove = await potvrd(
-            t("Splátok už v Pohode: {n}. Exportovať len nové ({m})?", { n: r.uz_exportovane, m: r.nove }) +
+            (lenVybrane
+            ? t("Splátok už v Pohode: {n}. Exportovať len nové ({m})?", { n: r.uz_exportovane, m: r.nove })
+            : t("Splátky do konca roka {rok}: v Pohode už je {n}. Exportovať len nové ({m})?", {
+                rok,
+                n: r.uz_exportovane,
+                m: r.nove,
+              })) +
               "\n" +
               t(
                 "Už exportované by Pohoda s kontrolou duplicity odmietla. Ak ste ich v Pohode zmazali, najprv ich vyberte a použite Vrátiť z Pohody.",
@@ -322,7 +332,14 @@ export function SplatkyDoPohody({
           aj = false;
         } else {
           const znova = await potvrd(
-            t("Všetky splátky ({n}) už boli exportované. Stiahnuť súbor znova?", { n: r.uz_exportovane }) +
+            (lenVybrane
+            ? t("Všetky splátky ({n}) už boli exportované. Stiahnuť súbor znova?", { n: r.uz_exportovane })
+            : t("Všetky splátky so splatnosťou do konca roka {rok} ({n}) už boli exportované. Stiahnuť súbor znova?", {
+                rok,
+                n: r.uz_exportovane,
+              }) +
+              "\n" +
+              t("Splátky na ďalšie roky exportujte výberom v tabuľke a tlačidlom Export vybraných.")) +
               "\n" +
               t(
                 "Súbor pôjde s tým istým označením — Pohoda s kontrolou duplicity nič nezdvojí. Ak ste ich v Pohode zmazali, použite Vrátiť z Pohody.",
@@ -408,10 +425,14 @@ export function SplatkyDoPohody({
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
-        <Button onClick={() => void stiahni(false)} disabled={busy || pocetSplatok === 0}>
-          <FileDown className="h-4 w-4" /> {t("Export celého kalendára")}
+        <Button
+          onClick={() => void stiahni(false)}
+          disabled={busy || pocetSplatok === 0}
+          title={t("Splátky so splatnosťou do 31. 12. {rok}. Ďalšie roky exportujte výberom v tabuľke.", { rok })}
+        >
+          <FileDown className="h-4 w-4" /> {t("Export splátok do konca roka {rok}", { rok })}
         </Button>
-        <Button variant="outline" onClick={() => void stiahni(true)} disabled={busy || vybrane.length === 0}>
+        <Button variant="outline" onClick={() => void stiahni(true)} disabled={busy || vybrane.length === 0} title={vybrane.length ? undefined : NAJPRV_OZNACTE}>
           <FileDown className="h-4 w-4" />{" "}
           {vybrane.length
             ? t("Export vybraných ({n})", { n: vybrane.length })
@@ -425,10 +446,11 @@ export function SplatkyDoPohody({
             setOkno(true);
           }}
           disabled={busy || vybrane.length === 0}
+          title={vybrane.length ? undefined : NAJPRV_OZNACTE}
         >
           <Settings2 className="h-4 w-4" /> {t("Vlastné kódy vybraným")}
         </Button>
-        <Button variant="outline" onClick={() => void vratVybrane()} disabled={busy || vybrane.length === 0}>
+        <Button variant="outline" onClick={() => void vratVybrane()} disabled={busy || vybrane.length === 0} title={vybrane.length ? undefined : NAJPRV_OZNACTE}>
           <Undo2 className="h-4 w-4" /> {t("Vrátiť z Pohody")}
         </Button>
         <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
@@ -436,6 +458,11 @@ export function SplatkyDoPohody({
           {t("Označiť ako exportované")}
         </label>
       </div>
+      {vybrane.length === 0 && (
+        <p className="mt-2 text-xs text-muted-foreground" data-najprv-oznacte>
+          {t("Export vybraných, Vlastné kódy vybraným a Vrátiť z Pohody pracujú s označenými splátkami.")} {NAJPRV_OZNACTE}
+        </p>
+      )}
       {zmenene && (
         <p className="mt-2 text-xs text-warning">
           {t("Kódy kalendára nie sú uložené — export ich pred stiahnutím uloží.")}
