@@ -13,6 +13,18 @@
 
 export const GTM_ID = "GTM-WDT9V5V4";
 
+/**
+ * Google Ads (účet Faktero 1349575572) — konverzie sa posielajú priamo cez
+ * gtag, nie cez značky v GTM (nastavené cez API 14. 12. 2026). Podlieha
+ * Consent Mode: bez súhlasu s marketingovými cookies Google konverzie len
+ * modeluje.
+ */
+export const GOOGLE_ADS_ID = "AW-18407766345";
+export const GOOGLE_ADS_KONVERZIE = {
+  sign_up: "AW-18407766345/zHYpCKDZ8ssdEMnywMlE",
+  purchase: "AW-18407766345/8a6YCKPZ8ssdEMnywMlE",
+} as const;
+
 /** Kľúč, pod ktorým lišta súhlasu drží voľbu. Musí sedieť s `cookie-consent.tsx`. */
 const KLUC_SUHLASU = "faktero-cookie-consent";
 
@@ -44,6 +56,9 @@ w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});
 var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';
 j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;
 f.parentNode.insertBefore(j,f);
+var g=d.createElement(s);g.async=true;g.src='https://www.googletagmanager.com/gtag/js?id='+${JSON.stringify(GOOGLE_ADS_ID)};
+f.parentNode.insertBefore(g,f);
+if(w.gtag){w.gtag('js',new Date());w.gtag('config',${JSON.stringify(GOOGLE_ADS_ID)});}
 })(window,document,'script','dataLayer',${JSON.stringify(GTM_ID)});`;
 
 export const GTM_NOSCRIPT_SRC = `https://www.googletagmanager.com/ns.html?id=${GTM_ID}`;

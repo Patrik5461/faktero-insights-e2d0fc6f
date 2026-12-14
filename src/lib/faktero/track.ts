@@ -23,6 +23,15 @@ export function track(event: TrackEvent, props?: Record<string, unknown>) {
     const w = window as unknown as { dataLayer?: Array<Record<string, unknown>> };
     w.dataLayer = w.dataLayer ?? [];
     w.dataLayer.push({ event, ...(props ?? {}) });
+    // Konverzie Google Ads priamo cez gtag (send_to z gtm.ts).
+    if ((event === "sign_up" || event === "purchase") && typeof (w as any).gtag === "function") {
+      const sendTo = event === "sign_up" ? "AW-18407766345/zHYpCKDZ8ssdEMnywMlE" : "AW-18407766345/8a6YCKPZ8ssdEMnywMlE";
+      (w as any).gtag("event", "conversion", {
+        send_to: sendTo,
+        ...(props?.value != null ? { value: props.value, currency: props.currency ?? "EUR" } : {}),
+        ...(props?.transaction_id ? { transaction_id: props.transaction_id } : {}),
+      });
+    }
   } catch {
     /* swallow */
   }
