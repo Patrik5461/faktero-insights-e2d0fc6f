@@ -30,6 +30,7 @@ export default {
 
   // Bočný panel
   "{n} čaká": "{n} ausstehend",
+  "Nezaúčtované: {n}": "Nicht verbucht: {n}",
   "Zbaliť panel": "Seitenleiste einklappen",
   "Rozbaliť panel": "Seitenleiste ausklappen",
 

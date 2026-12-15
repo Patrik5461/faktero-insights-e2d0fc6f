@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Logo } from "@/components/faktero/Logo";
 import { useT } from "@/lib/i18n/useT";
+import { searchSOdznakom } from "@/lib/faktero/nezauctovane-menu";
 
 /**
  * Bočná navigácia.
@@ -26,6 +27,8 @@ export type PolozkaPanela = {
   label: string;
   /** Počet, ktorý čaká na vybavenie (napr. nespracované doklady). */
   pocet?: number;
+  /** Počet sú nezaúčtované doklady — odkaz s odznakom ide rovno na filter Nezaúčtované. */
+  nezauctovane?: boolean;
   /** Podsekcia (nadpis nad skupinou položiek) — pozri `NavChild.skupina`. */
   skupina?: string;
 };
@@ -246,7 +249,7 @@ export function SekcieNavigacie({
                       <li key={p.to + p.label}>
                         <Link
                           to={p.to as any}
-                          search={p.search as any}
+                          search={(p.nezauctovane ? searchSOdznakom(p.search, p.pocet) : p.search) as any}
                           onClick={onPrejdi}
                           aria-current={je ? "page" : undefined}
                           data-w-polozka-menu
@@ -264,7 +267,12 @@ export function SekcieNavigacie({
                             <span
                               data-w-pocet
                               className="shrink-0 rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold leading-4 text-primary-foreground tabular-nums"
-                              aria-label={t("{n} čaká", { n: p.pocet })}
+                              title={p.nezauctovane ? t("Nezaúčtované: {n}", { n: p.pocet }) : undefined}
+                              aria-label={
+                                p.nezauctovane
+                                  ? t("Nezaúčtované: {n}", { n: p.pocet })
+                                  : t("{n} čaká", { n: p.pocet })
+                              }
                             >
                               {p.pocet > 99 ? "99+" : p.pocet}
                             </span>

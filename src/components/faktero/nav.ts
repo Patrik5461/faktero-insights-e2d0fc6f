@@ -20,6 +20,8 @@ import { vidiOdkaz } from "@/lib/faktero/opravnenia";
 import type { ActiveProduct } from "@/lib/faktero/active-product";
 import type { KrajinaDane } from "@/lib/faktero/vat-rates";
 import { nedostupneAgendy } from "@/lib/faktero/agendy-krajiny";
+import type { DruhNezauctovanych, PoctyNezauctovanych } from "@/lib/faktero/nezauctovane-menu";
+import { CESTA_PRIJATYCH_EFAKTUR } from "@/lib/faktero/efaktura/upozornenie-prijatej";
 
 /**
  * Obsah bočnej lišty.
@@ -57,6 +59,11 @@ type NavChild = {
   oddiel?: number;
   /** Smer dokladu — ikona v páse: vydané ↗ (zelená), prijaté ↙ (modrá). */
   smer?: "vydane" | "prijate";
+  /**
+   * Záložka ukazuje odznak s počtom nezaúčtovaných dokladov (nezauctovane-menu.ts)
+   * a s odznakom otvára zoznam rovno s filtrom Nezaúčtované. Zálohové nie — neúčtujú sa.
+   */
+  nezauctovane?: DruhNezauctovanych;
 };
 export type NavGroup = {
   key: string;
@@ -74,20 +81,39 @@ export type NavGroup = {
  */
 const ODDIELY_FAKTURACIE: NavChild[][] = [
   [
-    { to: "/faktury", search: { type: "vydane" }, label: "Vydané faktúry", predvolena: true, smer: "vydane" },
-    { to: "/prijate-faktury", label: "Prijaté faktúry", smer: "prijate" },
+    {
+      to: "/faktury",
+      search: { type: "vydane" },
+      label: "Vydané faktúry",
+      predvolena: true,
+      smer: "vydane",
+      nezauctovane: "vydane",
+    },
+    { to: "/prijate-faktury", label: "Prijaté faktúry", smer: "prijate", nezauctovane: "prijate" },
   ],
   [
     { to: "/zalohove", label: "Vydané zálohové faktúry", smer: "vydane" },
     { to: "/prijate-zalohove", label: "Prijaté zálohové faktúry", smer: "prijate" },
   ],
   [
-    { to: "/faktury", search: { type: "danove" }, label: "Vydané daňové doklady", smer: "vydane" },
+    {
+      to: "/faktury",
+      search: { type: "danove" },
+      label: "Vydané daňové doklady",
+      smer: "vydane",
+      nezauctovane: "vydane_danove",
+    },
     // Daňové doklady k prijatej platbe od dodávateľov (purchase_invoices.type = advance_payment).
-    { to: "/prijate-faktury", search: { type: "danove" }, label: "Prijaté daňové doklady", smer: "prijate" },
+    {
+      to: "/prijate-faktury",
+      search: { type: "danove" },
+      label: "Prijaté daňové doklady",
+      smer: "prijate",
+      nezauctovane: "prijate_danove",
+    },
   ],
   [
-    { to: "/faktury", search: { type: "credit" }, label: "Dobropisy", smer: "vydane" },
+    { to: "/faktury", search: { type: "credit" }, label: "Dobropisy", smer: "vydane", nezauctovane: "dobropisy" },
     /* Zaúčtovaný (spracovaný) bloček z Nespracovaných — tá istá agenda ako
        Doklady → Bločky, len rovno na záložke Spracované. */
     { to: "/doklady", search: { stav: "spracovane" }, label: "Prijaté bločky", smer: "prijate" },
@@ -422,6 +448,27 @@ export function activeChildKey(
   if (plain) return plain.to + plain.label;
   const predvolena = children.find((c) => c.to === pathname && c.predvolena);
   return predvolena ? predvolena.to + predvolena.label : null;
+}
+
+/**
+ * Číslo v odznaku pri položke menu. Záložky Fakturácie s `nezauctovane`
+ * ukazujú nezaúčtované doklady; Nespracované, Bločky (aj Prijaté bločky —
+ * tá istá cesta) a Prijaté eFaktúry svoje počty ako doteraz.
+ */
+export function poctyPolozky(
+  c: Pick<NavChild, "to" | "nezauctovane">,
+  p: {
+    nespracovane?: number;
+    blocky?: number;
+    efaktury?: number;
+    nezauctovane?: PoctyNezauctovanych;
+  },
+): number | undefined {
+  if (c.nezauctovane) return p.nezauctovane?.[c.nezauctovane] || undefined;
+  if (c.to === "/nespracovane") return p.nespracovane;
+  if (c.to === "/doklady") return p.blocky;
+  if (c.to === CESTA_PRIJATYCH_EFAKTUR) return p.efaktury;
+  return undefined;
 }
 
 export const QUICK_CREATE = [

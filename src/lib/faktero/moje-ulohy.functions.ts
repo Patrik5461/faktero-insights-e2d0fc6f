@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { ZIADNE_NEZAUCTOVANE, poctyNezauctovanych } from "./nezauctovane-menu";
 
 /*
   Moje úlohy. Čítanie ide cez prihláseného (RLS, mfa_ok, vlastný prístup);
@@ -189,6 +190,7 @@ export const pocetMojichUlohFn = createServerFn({ method: "POST" })
         doklady: 0,
         blocky: 0,
         spolu: 0,
+        nezauctovane: { ...ZIADNE_NEZAUCTOVANE },
         bezPristupu: true as boolean,
       };
     }
@@ -196,7 +198,7 @@ export const pocetMojichUlohFn = createServerFn({ method: "POST" })
     const { nastavenieFirmy } = await import("./schvalovanie.server");
 
     const { dotazNezaevidovanych } = await import("./efaktura/upozornenie-prijatej");
-    const [kom, nesp, bloc, n, efak] = await Promise.all([
+    const [kom, nesp, bloc, n, efak, nezauctovane] = await Promise.all([
       dotazKomentarov(supabase, data.company_id, uid, "id", true),
       supabase
         .from("nespracovane_doklady")
@@ -209,6 +211,8 @@ export const pocetMojichUlohFn = createServerFn({ method: "POST" })
         .eq("status", "new"),
       nastavenieFirmy(supabase, data.company_id),
       dotazNezaevidovanych(supabase, data.company_id, "id", true),
+      // Odznaky pri záložkách Fakturácie (nezaúčtované) — len počty, prihláseným klientom.
+      poctyNezauctovanych(supabase, data.company_id),
     ]);
 
     let schvalenie = 0;
@@ -240,6 +244,7 @@ export const pocetMojichUlohFn = createServerFn({ method: "POST" })
       doklady: nesp.count ?? 0,
       blocky: bloc.count ?? 0,
       spolu: spoluUloh(pocty),
+      nezauctovane,
       bezPristupu: false as boolean,
     };
   });

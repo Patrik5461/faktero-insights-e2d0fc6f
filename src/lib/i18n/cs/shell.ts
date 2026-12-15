@@ -27,6 +27,7 @@ export default {
   "Prepnúť na Fakturáciu": "Přepnout na Fakturaci",
   "Otvoriť manuál v novom okne": "Otevřít manuál v novém okně",
   "{n} čaká": "{n} čeká",
+  "Nezaúčtované: {n}": "Nezaúčtováno: {n}",
   "Zbaliť panel": "Sbalit panel",
   "Rozbaliť panel": "Rozbalit panel",
   Majiteľ: "Vlastník",

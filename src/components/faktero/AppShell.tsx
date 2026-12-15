@@ -53,6 +53,7 @@ import {
   aktivnaVListe,
   filterNav,
   filtrujPolozky,
+  poctyPolozky,
   type NavChild,
   type NavGroup,
   type ProductMode,
@@ -109,12 +110,16 @@ import {
 
 import { useKrajinaDane } from "@/lib/faktero/krajina-firmy";
 import type { KrajinaDane } from "@/lib/faktero/vat-rates";
-import { CESTA_PRIJATYCH_EFAKTUR } from "@/lib/faktero/efaktura/upozornenie-prijatej";
 import { jeAdminRola } from "@/lib/faktero/opravnenia";
 import { smieHlas } from "@/lib/faktero/hlas";
 import { HlasoveTlacidlo } from "./HlasoveOvladanie";
 import { GlobalneHladanie } from "./GlobalneHladanie";
 import { useLepiveHlavickyTabuliek } from "@/hooks/useLepiveHlavickyTabuliek";
+import {
+  ZIADNE_NEZAUCTOVANE,
+  searchSOdznakom,
+  type PoctyNezauctovanych,
+} from "@/lib/faktero/nezauctovane-menu";
 type Company = {
   id: string;
   name: string;
@@ -282,7 +287,13 @@ export function AppShell({
     len keď sú staršie než 30 s.
   */
   const nacitajPocty = useServerFn(pocetMojichUlohFn);
-  const [pocty, setPocty] = useState({ nespracovane: 0, blocky: 0, efaktury: 0, spolu: 0 });
+  const [pocty, setPocty] = useState({
+    nespracovane: 0,
+    blocky: 0,
+    efaktury: 0,
+    spolu: 0,
+    nezauctovane: ZIADNE_NEZAUCTOVANE as PoctyNezauctovanych,
+  });
   const poctyRef = useRef({ cesta: null as string | null, kedy: 0, firma: null as string | null });
   const obnovPocty = useRef<() => void>(() => {});
   useEffect(() => {
@@ -303,6 +314,7 @@ export function AppShell({
         blocky: r.blocky,
         efaktury: r.efaktury,
         spolu: r.spolu,
+        nezauctovane: r.nezauctovane ?? ZIADNE_NEZAUCTOVANE,
       });
     };
     /*
@@ -350,14 +362,13 @@ export function AppShell({
   const pocetBlockov = pocty.blocky;
   const pocetEfaktur = pocty.efaktury;
   const pocetUloh = pocty.spolu;
-  const pocetPriPolozke = (to: string) =>
-    to === "/nespracovane"
-      ? pocetNespracovanych
-      : to === "/doklady"
-        ? pocetBlockov
-        : to === CESTA_PRIJATYCH_EFAKTUR
-          ? pocetEfaktur
-          : undefined;
+  const pocetPriPolozke = (c: NavChild) =>
+    poctyPolozky(c, {
+      nespracovane: pocetNespracovanych,
+      blocky: pocetBlockov,
+      efaktury: pocetEfaktur,
+      nezauctovane: pocty.nezauctovane,
+    });
 
   /* Okno na nahlásenie chyby má stav tu — otvára sa z ponuky pod avatarom. */
   const [nahlasenieOtvorene, setNahlasenieOtvorene] = useState(false);
@@ -378,7 +389,8 @@ export function AppShell({
       search: c.search,
       label: c.label,
       skupina: c.skupina,
-      pocet: pocetPriPolozke(c.to),
+      pocet: pocetPriPolozke(c),
+      nezauctovane: !!c.nezauctovane,
     })),
   }));
 
@@ -484,6 +496,7 @@ export function AppShell({
                   pocetBlockov={pocetBlockov}
                   pocetEfaktur={pocetEfaktur}
                   pocetUloh={pocetUloh}
+                  nezauctovane={pocty.nezauctovane}
                   pathname={pathname}
                   active={active}
                   companies={companies}
@@ -794,11 +807,12 @@ export function AppShell({
                   const odkaz = (c: (typeof activeGroup.children)[number]) => {
                     const je = activeKey === c.to + c.label;
                     const Ikona = c.smer === "vydane" ? ArrowUpRight : c.smer === "prijate" ? ArrowDownLeft : null;
+                    const pocet = pocetPriPolozke(c);
                     return (
                       <li key={c.to + c.label} className="shrink-0">
                         <Link
                           to={c.to as any}
-                          search={c.search as any}
+                          search={(c.nezauctovane ? searchSOdznakom(c.search, pocet) : c.search) as any}
                           data-aktivny-tab={je ? "" : undefined}
                           aria-current={je ? "page" : undefined}
                           className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm ${
@@ -814,9 +828,16 @@ export function AppShell({
                             />
                           ) : null}
                           {t(c.label)}
-                          {pocetPriPolozke(c.to) ? (
-                            <span data-w-pocet className="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold leading-4 text-primary-foreground tabular-nums">
-                              {pocetPriPolozke(c.to)! > 99 ? "99+" : pocetPriPolozke(c.to)}
+                          {pocet ? (
+                            <span
+                              data-w-pocet
+                              className="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold leading-4 text-primary-foreground tabular-nums"
+                              title={c.nezauctovane ? t("Nezaúčtované: {n}", { n: pocet }) : undefined}
+                              aria-label={
+                                c.nezauctovane ? t("Nezaúčtované: {n}", { n: pocet }) : t("{n} čaká", { n: pocet })
+                              }
+                            >
+                              {pocet > 99 ? "99+" : pocet}
                             </span>
                           ) : null}
                         </Link>
@@ -938,6 +959,7 @@ function MobileNav({
   pocetBlockov,
   pocetEfaktur,
   pocetUloh,
+  nezauctovane,
 }: {
   pathname: string;
   active: Company | undefined;
@@ -955,6 +977,7 @@ function MobileNav({
   pocetBlockov?: number;
   pocetEfaktur?: number;
   pocetUloh?: number;
+  nezauctovane?: PoctyNezauctovanych;
 }) {
   const { t } = useT();
   const locSearch = useRouterState({ select: (s) => s.location.search as Record<string, unknown> });
@@ -969,14 +992,13 @@ function MobileNav({
       search: c.search,
       label: c.label,
       skupina: c.skupina,
-      pocet:
-        c.to === "/nespracovane"
-          ? pocetNespracovanych
-          : c.to === "/doklady"
-            ? pocetBlockov
-            : c.to === CESTA_PRIJATYCH_EFAKTUR
-              ? pocetEfaktur
-              : undefined,
+      pocet: poctyPolozky(c, {
+        nespracovane: pocetNespracovanych,
+        blocky: pocetBlockov,
+        efaktury: pocetEfaktur,
+        nezauctovane,
+      }),
+      nezauctovane: !!c.nezauctovane,
     })),
   }));
   const aktivna = aktivnaVListe(nav, pathname, locSearch);
