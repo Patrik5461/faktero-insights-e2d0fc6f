@@ -434,6 +434,49 @@ export function OtocenyPriblizeny({
 }
 
 /**
+ * Kým panel ešte nie je prilepený (nad ním je hlavička dokladu, pás skúšobnej
+ * verzie…), jeho výška z CSS by ho vystrčila pod okraj okna a pätka s
+ * „Uložiť“ by nebola vidieť (Timotea 15. 12. 2026, bloček na menšej
+ * obrazovke). Panel si preto zmeria, kde naozaj začína, a výšku obmedzí na
+ * zvyšok okna; po prilepení platí výška z CSS.
+ */
+function useVyskaDoSpodkuOkna<T extends HTMLElement>() {
+  const ref = useRef<T | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof window === "undefined") return;
+    const siroka = window.matchMedia("(min-width: 1024px)");
+    let ramec = 0;
+    const prepocitaj = () => {
+      ramec = 0;
+      if (!siroka.matches) {
+        el.style.maxHeight = "";
+        return;
+      }
+      const vrch = el.getBoundingClientRect().top;
+      const zvysok = Math.max(320, Math.floor(window.innerHeight - vrch - 16));
+      el.style.maxHeight = "";
+      const css = el.getBoundingClientRect().height;
+      if (vrch + css > window.innerHeight - 8) el.style.maxHeight = `${zvysok}px`;
+    };
+    const naplanuj = () => {
+      if (!ramec) ramec = window.requestAnimationFrame(prepocitaj);
+    };
+    prepocitaj();
+    window.addEventListener("scroll", naplanuj, { passive: true });
+    window.addEventListener("resize", naplanuj);
+    siroka.addEventListener?.("change", naplanuj);
+    return () => {
+      if (ramec) window.cancelAnimationFrame(ramec);
+      window.removeEventListener("scroll", naplanuj);
+      window.removeEventListener("resize", naplanuj);
+      siroka.removeEventListener?.("change", naplanuj);
+    };
+  }, []);
+  return ref;
+}
+
+/**
  * Panel s údajmi: sekcie rolujú, `pata` (tlačidlá) ostáva stále na spodku.
  * Na širokej obrazovke sa drží pri vrchu stránky.
  */
@@ -446,8 +489,10 @@ export function PanelKompaktny({
   pata?: ReactNode;
   children: ReactNode;
 } & HTMLAttributes<HTMLDivElement>) {
+  const ref = useVyskaDoSpodkuOkna<HTMLDivElement>();
   return (
     <div
+      ref={ref}
       {...zvysok}
       data-panel-kompaktny=""
       className={`flex min-w-0 flex-col rounded-2xl border border-border bg-card lg:sticky lg:top-[calc(var(--vyska-hlavicky)+1.5rem)] lg:max-h-[calc(100vh-var(--vyska-hlavicky)-7.5rem)] ${className}`}
