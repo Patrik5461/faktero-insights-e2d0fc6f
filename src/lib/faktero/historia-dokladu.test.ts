@@ -220,7 +220,7 @@ describe("stavy a kódy slovami", () => {
     expect(hodnotaPola("status", "booked", t, loc, "prijata")).toBe("Zaúčtované");
     expect(hodnotaPola("status", "paid", t, loc, "prijata")).toBe("Zaplatené");
     expect(hodnotaPola("status", "new", t, loc, "doklad")).toBe("Nespracovaný");
-    expect(hodnotaPola("status", "exported", t, loc, "ostatny")).toBe("Odovzdaný");
+    expect(hodnotaPola("status", "exported", t, loc, "ostatny")).toBe("Zaúčtované");
     expect(hodnotaPola("status", "issued", t, loc, "faktura")).toBe("Vystavená");
     expect(hodnotaPola("status", "cancelled", t, loc, "faktura")).toBe("Stornovaná");
     // Bez agendy všeobecný názov, neznámy kód ostane.

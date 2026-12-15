@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { StavOdznak, TON_DOKLADU, tonStavu } from "@/components/faktero/web/Stav";
+import { StavSoZauctovanim } from "@/components/faktero/web/StavZauctovania";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
@@ -1152,7 +1153,7 @@ function MiniStat({ label, value, icon: Icon }: { label: string; value: string; 
   );
 }
 
-export function StatusBadge({ status }: { status: string }) {
+export function StatusBadge({ status, maly }: { status: string; maly?: boolean }) {
   const { t } = useT();
   // Tóny sú spoločné pre všetky stavy webu (components/faktero/web/Stav.tsx).
   const label: Record<string, string> = {
@@ -1164,9 +1165,33 @@ export function StatusBadge({ status }: { status: string }) {
     cancelled: "Stornovaná",
   };
   return (
-    <StavOdznak ton={tonStavu(TON_DOKLADU, status)}>
+    <StavOdznak ton={tonStavu(TON_DOKLADU, status)} maly={maly}>
       {label[status] ? t(label[status]) : status}
     </StavOdznak>
+  );
+}
+
+/** Stavy, ktoré ostanú vedľa „Zaúčtované“ ako druhý, menší štítok. */
+const VEDLAJSI_STAV_VYDANEJ = new Set(["paid", "partially_paid", "overdue"]);
+
+/**
+ * Stav vystaveného dokladu v zozname: zaúčtovaný/odovzdaný má hlavný štítok
+ * „Zaúčtované“, úhrada alebo splatnosť ide vedľa menším (Jarmila 15. 12. 2026).
+ */
+export function StavVydanej({
+  doklad,
+  status,
+}: {
+  doklad: { exported_at?: string | null; zauctovane_at?: string | null; status?: string | null };
+  status: string;
+}) {
+  return (
+    <StavSoZauctovanim
+      doklad={doklad}
+      vedlajsi={VEDLAJSI_STAV_VYDANEJ.has(status) ? <StatusBadge status={status} maly /> : null}
+    >
+      <StatusBadge status={status} />
+    </StavSoZauctovanim>
   );
 }
 

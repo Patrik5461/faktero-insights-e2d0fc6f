@@ -178,7 +178,8 @@ function PokladnaPage() {
         className="ml-1.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800"
         title={t("Odovzdané do Pohody {kedy}", { kedy: formatujDatum(String(r.odovzdane).slice(0, 10)) })}
       >
-        {t("V Pohode")}
+        {/* Jednotný štítok vo všetkých agendách; kam a kedy je v tooltipe (Jarmila 15. 12. 2026). */}
+        {t("Zaúčtované")}
       </span>
     ) : null;
   const tlacidloVratit = (r: any, trieda: string) => (

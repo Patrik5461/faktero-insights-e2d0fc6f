@@ -84,6 +84,7 @@ import {
 import { usePoslatOpravuDoPohody } from "@/components/faktero/PoslatOpravuDoPohody";
 import { useProgramOdovzdania } from "@/components/faktero/OdovzdanieDokladu";
 import { popisPoslatOpravu, textPoslatOpravu } from "@/lib/faktero/stav-odovzdania";
+import { StavSoZauctovanim, titleOdovzdania } from "@/components/faktero/web/StavZauctovania";
 import { prijataDoNespracovanychFn } from "@/lib/faktero/nespracovane.functions";
 import { nahladZXmlPrijatejFn } from "@/lib/faktero/efaktura/efaktura.functions";
 import { HistoriaDokladu } from "@/components/faktero/HistoriaDokladu";
@@ -640,9 +641,21 @@ function PurchaseInvoiceDetail() {
   );
   const stavOdznak = (
     <>
-      <WebStav ton={TON_PRIJATEJ[row.status] ?? "neutralny"}>
-        {t(STATUS_LABEL[row.status] ?? row.status)}
-      </WebStav>
+      {/* Zaúčtovaná/odovzdaná → „Zaúčtované“, zaplatenie menším vedľa (Jarmila 15. 12. 2026). */}
+      <StavSoZauctovanim
+        doklad={row as any}
+        vedlajsi={
+          row.status === "paid" ? (
+            <WebStav ton="uspech" maly>
+              {t("Zaplatené")}
+            </WebStav>
+          ) : null
+        }
+      >
+        <WebStav ton={TON_PRIJATEJ[row.status] ?? "neutralny"}>
+          {t(STATUS_LABEL[row.status] ?? row.status)}
+        </WebStav>
+      </StavSoZauctovanim>
       {/* Čiastočná úhrada nie je hodnota `status` — počíta sa z úhrad faktúry. */}
       {uhradyFaktury.stav.stav === "ciastocne" &&
       row.status !== "paid" &&
@@ -1811,9 +1824,11 @@ function OdovzdanieZalohovejPrijatej({ row, onVratit }: { row: any; onVratit: ()
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">{t("Odovzdanie do Pohody")}</h3>
         {row.exported_at ? (
-          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
-            {t("V Pohode od {kedy}", { kedy: datumNaDoklade(String(row.exported_at).slice(0, 10)) })}
-            {row.pohoda_cislo ? ` · ${t("č. {cislo}", { cislo: row.pohoda_cislo })}` : ""}
+          <span
+            className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800"
+            title={titleOdovzdania(t, null, datumNaDoklade(String(row.exported_at).slice(0, 10)), row.pohoda_cislo)}
+          >
+            {t("Zaúčtované")}
           </span>
         ) : (
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">

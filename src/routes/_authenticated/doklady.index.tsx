@@ -228,6 +228,21 @@ const STATUS_TON: Record<string, TonStavu> = {
   exported: "uspech",
 };
 
+/**
+ * Stav na zobrazenie: zaúčtovaný bloček (aj ešte neodovzdaný) má ten istý
+ * štítok ako odovzdaný — „Zaúčtované“ (Jarmila 15. 12. 2026). Len zobrazenie.
+ */
+function stavNaZobrazenie(r: any): string {
+  return r.status !== "exported" && (r.exported_at || r.zauctovane_at) ? "exported" : r.status;
+}
+
+function titleZauctovania(r: any, t: (k: string, p?: Record<string, string | number>) => string): string | undefined {
+  const d = (iso: string) => new Date(iso).toLocaleDateString("sk-SK");
+  if (r.exported_at) return t("Odovzdané do účtovníctva {datum}", { datum: d(r.exported_at) });
+  if (r.zauctovane_at) return t("Zaúčtované {datum}", { datum: d(r.zauctovane_at) });
+  return undefined;
+}
+
 function DokladyPage() {
   const { t, jazyk } = useT();
   const navigate = useNavigate();
@@ -1701,8 +1716,11 @@ function DokladyPage() {
                           {/* Ikonka platby mimo nadpisu — nadpis je odkaz na detail a klik by ho otvoril. */}
                           <span className="inline-flex items-center gap-1">
                             {ikonaPlatby(r)}
-                            <StavOdznak ton={tonStavu(STATUS_TON, r.status)}>
-                              {t(STATUS_LABEL[r.status] ?? r.status)}
+                            <StavOdznak
+                              ton={tonStavu(STATUS_TON, stavNaZobrazenie(r))}
+                              title={titleZauctovania(r, t)}
+                            >
+                              {t(STATUS_LABEL[stavNaZobrazenie(r)] ?? r.status)}
                             </StavOdznak>
                           </span>
                           <StavDokladuOdznak stav={stavPodlaId.get(r.stav_id)} />
@@ -2094,16 +2112,17 @@ function DokladyPage() {
                         <td className="px-3 py-2">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <StavOdznak
-                              ton={tonStavu(STATUS_TON, r.status)}
+                              ton={tonStavu(STATUS_TON, stavNaZobrazenie(r))}
                               title={
-                                r.processed_at
+                                titleZauctovania(r, t) ??
+                                (r.processed_at
                                   ? t("Spracované {datum}", {
                                       datum: new Date(r.processed_at).toLocaleDateString("sk-SK"),
                                     })
-                                  : undefined
+                                  : undefined)
                               }
                             >
-                              {t(STATUS_LABEL[r.status] ?? r.status)}
+                              {t(STATUS_LABEL[stavNaZobrazenie(r)] ?? r.status)}
                             </StavOdznak>
                             {r.locked_at ? (
                               <span title={t("Zamknutý doklad")} className="text-muted-foreground">

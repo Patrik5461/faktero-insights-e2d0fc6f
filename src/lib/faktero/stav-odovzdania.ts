@@ -83,17 +83,19 @@ export function stavOdovzdania(r: RiadokOdovzdania | null | undefined): StavOdov
   return { ...zaklad, druh: "nie", vPohode: false };
 }
 
-/** Krátky text odznaku (slovenský kľúč pre `t()`). */
+/**
+ * Krátky text odznaku (slovenský kľúč pre `t()`). Odovzdaný doklad je všade
+ * „Zaúčtované“ — kam a kedy odišiel, patrí do tooltipu (Jarmila 15. 12. 2026).
+ */
 export function textOdznaku(s: StavOdovzdania): string | null {
   switch (s.druh) {
     case "odovzdane":
-      return "V Pohode";
     case "odovzdane_znova":
-      return "V Pohode (odovzdané znova)";
+      return "Zaúčtované";
     case "vratene":
       return "Odovzdané, vrátené na opravu";
     case "oprava_zauctovania":
-      return "V Pohode — prepísať zaúčtovanie";
+      return "Zaúčtované — opravu prepísať aj v účtovníctve";
     default:
       return null;
   }

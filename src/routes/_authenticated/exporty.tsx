@@ -28,6 +28,7 @@ import { filtrujObdobie, datumDodania, type DatumObdobia } from "@/lib/faktero/o
 import { prveOdoslanie } from "@/lib/faktero/efaktura-odoslana";
 import { useT } from "@/lib/i18n/useT";
 import { StavOdznak } from "@/components/faktero/web/Stav";
+import { titleOdovzdania } from "@/components/faktero/web/StavZauctovania";
 import { KlikatelnyRiadok } from "@/components/faktero/KlikatelnyRiadok";
 import { lokalJazyka } from "@/lib/i18n/jazyk";
 import { toastNeodovzdane } from "@/components/faktero/NeodovzdaneDoklady";
@@ -546,13 +547,19 @@ function ExportsPage() {
                               ) : null}
                               {i.exported_at ? (
                                 <span className="ml-2 inline-flex flex-wrap items-center gap-1 align-middle text-xs font-normal">
-                                  <StavOdznak ton="uspech" maly>
-                                    {/* Faktúra poslaná do Money nie je „v Pohode“ — povie sa, kam odišla. */}
-                                    {nazovProgramuExportu(formatOdovzdania[i.id])
-                                      ? t("Odovzdaná ({program})", {
-                                          program: t(nazovProgramuExportu(formatOdovzdania[i.id])!),
-                                        })
-                                      : t("V Pohode")}
+                                  {/* Jednotný štítok „Zaúčtované“; kam odišla (Pohoda, Money…), je v tooltipe. */}
+                                  <StavOdznak
+                                    ton="uspech"
+                                    maly
+                                    title={titleOdovzdania(
+                                      t,
+                                      nazovProgramuExportu(formatOdovzdania[i.id])
+                                        ? t(nazovProgramuExportu(formatOdovzdania[i.id])!)
+                                        : null,
+                                      new Date(i.exported_at).toLocaleDateString("sk-SK"),
+                                    )}
+                                  >
+                                    {t("Zaúčtované")}
                                   </StavOdznak>
                                   {/* Odovzdaná faktúra je zamknutá; „Vrátiť“ ju pustí na opravu. */}
                                   <button

@@ -26,7 +26,7 @@ import { useSuhrnVystavenych, useSuhrnVyberuVystavenych } from "@/hooks/useSuhrn
 import { DNI_PAROVANIA, MAX_PAROVANIA } from "@/lib/faktero/parovanie-limity";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import { TabulkaZoznamu } from "@/components/faktero/TabulkaZoznamu";
-import { StatusBadge } from "./dashboard";
+import { StavVydanej } from "./dashboard";
 import {
   Plus,
   FileCode2,
@@ -1481,7 +1481,7 @@ function InvoicesPage() {
               }
               status={
                 <span className="flex flex-col items-end gap-1">
-                  <StatusBadge status={jeFakturaPoSplatnosti(i, today) ? "overdue" : i.status} />
+                  <StavVydanej doklad={i} status={jeFakturaPoSplatnosti(i, today) ? "overdue" : i.status} />
                   {i.stav_id ? <StavDokladuOdznak stav={stavPodlaId.get(i.stav_id)} /> : null}
                 </span>
               }
@@ -1701,7 +1701,7 @@ function InvoicesPage() {
                         ) : null}
                       </td>
                       <td className="px-2 py-3">
-                        <StatusBadge status={jeFakturaPoSplatnosti(i, today) ? "overdue" : i.status} />
+                        <StavVydanej doklad={i} status={jeFakturaPoSplatnosti(i, today) ? "overdue" : i.status} />
                         {cis.stavy.length && !list.showDeleted ? (
                           <div className="mt-1" onClick={(e) => e.stopPropagation()}>
                             <VyberStavuDokladu
@@ -1731,13 +1731,13 @@ function InvoicesPage() {
                             {t(sch.stavy[i.id].odznak)}
                           </div>
                         ) : null}
-                        {i.zauctovane_at ? (
+                        {/* „Zaúčtované“ je hlavný štítok vyššie; tu len predkontácia. */}
+                        {i.zauctovane_at && i.pohoda_predkontacia ? (
                           <div
-                            className="mt-1 text-xs fk-text-info"
+                            className="mt-1 text-xs text-muted-foreground"
                             title={textZauctovania(i.pohoda_predkontacia, i.pohoda_clenenie_dph, i.kv_clenenie)}
                           >
-                            {t("Zaúčtovaná")}
-                            {i.pohoda_predkontacia ? ` · ${i.pohoda_predkontacia}` : ""}
+                            {i.pohoda_predkontacia}
                           </div>
                         ) : null}
                       </td>

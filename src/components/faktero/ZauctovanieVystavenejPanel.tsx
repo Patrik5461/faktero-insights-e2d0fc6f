@@ -52,6 +52,7 @@ import { isAccountingDocument } from "@/lib/faktero/uctovny-doklad";
 import { TLACIDLO_DRUHE, TLACIDLO_HLAVNE } from "./KompaktnyDetail";
 import { useKrajinaFirmyKontext, useT } from "@/lib/i18n/useT";
 import { lokalJazyka } from "@/lib/i18n/jazyk";
+import { titleOdovzdania } from "@/components/faktero/web/StavZauctovania";
 
 const KV_VYDANE = KV_CLENENIA.filter((k) => ["A1", "A2", "C1", "D1", "D2", "X"].includes(k.kod));
 const kedy = (iso: string | null | undefined, loc = "sk-SK") =>
@@ -777,22 +778,22 @@ export function ZauctovanieVystavenejPanel({
     <SekciaZauctovania
       stav={
         vPohode ? (
-          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
-            {vPohode.program
-              ? t("V účtovníctve ({program}) od {kedy}", {
-                  program: vPohode.program,
-                  kedy: kedy(vPohode.kedy, loc),
-                })
-              : t("V Pohode od {kedy}", { kedy: kedy(vPohode.kedy, loc) })}
-            {vPohode.cislo ? ` · ${t("č. {cislo}", { cislo: vPohode.cislo })}` : ""}
+          <span
+            className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800"
+            title={titleOdovzdania(t, vPohode.program, kedy(vPohode.kedy, loc), vPohode.cislo)}
+          >
+            {t("Zaúčtované")}
           </span>
         ) : neuctuje ? (
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
             {t("Neúčtuje sa")}
           </span>
         ) : zauctovana ? (
-          <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800">
-            {t("Zaúčtovaná {kedy}", { kedy: kedy(inv.zauctovane_at, loc) })}
+          <span
+            className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800"
+            title={t("Zaúčtované {kedy} — čaká na odovzdanie", { kedy: kedy(inv.zauctovane_at, loc) })}
+          >
+            {t("Zaúčtované")}
           </span>
         ) : (
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
@@ -995,7 +996,7 @@ export function ZauctovanieVystavenejPanel({
 
 /* ------------------------------------------------ kompaktné rozloženie */
 
-/** Stav zaúčtovania vpravo od nadpisu sekcie: Nezaúčtovaná / Zaúčtovaná / V Pohode. */
+/** Stav zaúčtovania vpravo od nadpisu sekcie: Nezaúčtovaná / Zaúčtované (kam a kedy v tooltipe). */
 export function StavZauctovaniaVystavenej({ inv, z }: { inv: any; z: ZauctovanieVystavenej }) {
   const { t } = useT();
   const { vPohode, neuctuje, zauctovana, busy, loc } = z;
@@ -1004,22 +1005,22 @@ export function StavZauctovaniaVystavenej({ inv, z }: { inv: any; z: Zauctovanie
     <span className="flex items-center gap-1.5" data-stav-zauctovania="">
       {busy ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /> : null}
       {vPohode ? (
-        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary-hover">
-          {vPohode.program
-            ? t("V účtovníctve ({program}) od {kedy}", {
-                program: vPohode.program,
-                kedy: kedy(vPohode.kedy, loc),
-              })
-            : t("V Pohode od {kedy}", { kedy: kedy(vPohode.kedy, loc) })}
-          {vPohode.cislo ? ` · ${t("č. {cislo}", { cislo: vPohode.cislo })}` : ""}
+        <span
+          className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary-hover"
+          title={titleOdovzdania(t, vPohode.program, kedy(vPohode.kedy, loc), vPohode.cislo)}
+        >
+          {t("Zaúčtované")}
         </span>
       ) : neuctuje ? (
         <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
           {t("Neúčtuje sa")}
         </span>
       ) : zauctovana ? (
-        <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium">
-          {t("Zaúčtovaná {kedy}", { kedy: kedy(inv.zauctovane_at, loc) })}
+        <span
+          className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium"
+          title={t("Zaúčtované {kedy} — čaká na odovzdanie", { kedy: kedy(inv.zauctovane_at, loc) })}
+        >
+          {t("Zaúčtované")}
         </span>
       ) : (
         <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">

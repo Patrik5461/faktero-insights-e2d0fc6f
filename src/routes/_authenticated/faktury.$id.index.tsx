@@ -52,7 +52,7 @@ import { useCiselnikyDokladov } from "@/hooks/useCiselnikyDokladov";
 import { PredlzitSplatnost } from "@/components/faktero/PredlzitSplatnost";
 import { popisSplatnosti, predlzena } from "@/lib/faktero/splatnost";
 import { useEfakturaTestovaciRezim } from "@/components/faktero/EfakturaTestovaciRezim";
-import { StatusBadge } from "./dashboard";
+import { StatusBadge, StavVydanej } from "./dashboard";
 import { StavOdznak as StavWeb, TON_SCHVALOVANIA, TON_EFAKTURY } from "@/components/faktero/web/Stav";
 import { ChybovyStav, NacitavanieStav } from "@/components/faktero/web/StavyObsahu";
 import { toast } from "sonner";
@@ -2290,7 +2290,7 @@ function InvoiceDetail() {
         number={inv.invoice_number}
         status={
           <>
-            <StatusBadge status={akcie.odznak} />
+            <StavVydanej doklad={inv} status={akcie.odznak} />
             {akcie.vymazana && (
               <StavWeb ton="chyba" ikona={<Trash2 className="h-3 w-3" />}>
                 {t("V koši")}

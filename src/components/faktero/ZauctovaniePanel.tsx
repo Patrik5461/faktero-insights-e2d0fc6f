@@ -76,6 +76,7 @@ import { UpozornenieDuplicity, useDuplicitaDokladu } from "./DuplicitaDokladu";
 import { useKrajinaDane, useRezimDph } from "@/lib/faktero/krajina-firmy";
 import { kontrolaSadziebPrijatej } from "@/lib/faktero/rozpis-dph-kontrola";
 import { potvrdNesuladRozpisu } from "./UpozornenieRozpisuDph";
+import { titleOdovzdania } from "@/components/faktero/web/StavZauctovania";
 
 export type Navrhy = {
   predkontacie: MoznostKodu[];
@@ -973,19 +974,18 @@ export function ZauctovaniePanel({
         <div className="min-w-0 space-y-3.5 text-sm" data-zauctovanie-v-paneli="">
           <div className="flex flex-wrap items-center gap-2">
             {odovzdana ? (
-              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary-hover">
-                {program
-                  ? t("V účtovníctve ({program}) od {kedy}", {
-                      program,
-                      kedy: kedy(row.exported_at, loc),
-                    })
-                  : t("V Pohode od {kedy}", { kedy: kedy(row.exported_at, loc) })}
+              <span
+                className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary-hover"
+                title={titleOdovzdania(t, program, kedy(row.exported_at, loc))}
+              >
+                {t("Zaúčtované")}
               </span>
             ) : zauctovana ? (
-              <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium">
-                {t("Zaúčtovaná {kedy} — čaká na odovzdanie", {
-                  kedy: kedy(row.zauctovane_at, loc),
-                })}
+              <span
+                className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium"
+                title={t("Zaúčtované {kedy} — čaká na odovzdanie", { kedy: kedy(row.zauctovane_at, loc) })}
+              >
+                {t("Zaúčtované")}
               </span>
             ) : (
               <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${duplicitny ? "dk-chyba border" : "bg-muted text-muted-foreground"}`}>
@@ -1175,17 +1175,18 @@ export function ZauctovaniePanel({
             ) : null}
           </h2>
           {odovzdana ? (
-            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary-hover">
-              {program
-                ? t("V účtovníctve ({program}) od {kedy}", {
-                    program,
-                    kedy: kedy(row.exported_at, loc),
-                  })
-                : t("V Pohode od {kedy}", { kedy: kedy(row.exported_at, loc) })}
+            <span
+              className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary-hover"
+              title={titleOdovzdania(t, program, kedy(row.exported_at, loc))}
+            >
+              {t("Zaúčtované")}
             </span>
           ) : zauctovana ? (
-            <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium">
-              {t("Zaúčtovaná {kedy} — čaká na odovzdanie", { kedy: kedy(row.zauctovane_at, loc) })}
+            <span
+              className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium"
+              title={t("Zaúčtované {kedy} — čaká na odovzdanie", { kedy: kedy(row.zauctovane_at, loc) })}
+            >
+              {t("Zaúčtované")}
             </span>
           ) : (
             <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${duplicitny ? "dk-chyba border" : "bg-muted text-muted-foreground"}`}>
@@ -1540,17 +1541,18 @@ export function ZauctovaniePanel({
     <SekciaZauctovania
       stav={
         odovzdana ? (
-          <span className="dk-uspech rounded-full px-2 py-0.5 text-xs font-semibold">
-            {program
-              ? t("V účtovníctve ({program}) od {kedy}", {
-                  program,
-                  kedy: kedy(row.exported_at, loc),
-                })
-              : t("V Pohode od {kedy}", { kedy: kedy(row.exported_at, loc) })}
+          <span
+            className="dk-uspech rounded-full px-2 py-0.5 text-xs font-semibold"
+            title={titleOdovzdania(t, program, kedy(row.exported_at, loc))}
+          >
+            {t("Zaúčtované")}
           </span>
         ) : zauctovana ? (
-          <span className="dk-info rounded-full px-2 py-0.5 text-xs font-semibold">
-            {t("Zaúčtovaná {kedy} — čaká na odovzdanie", { kedy: kedy(row.zauctovane_at, loc) })}
+          <span
+            className="dk-info rounded-full px-2 py-0.5 text-xs font-semibold"
+            title={t("Zaúčtované {kedy} — čaká na odovzdanie", { kedy: kedy(row.zauctovane_at, loc) })}
+          >
+            {t("Zaúčtované")}
           </span>
         ) : (
           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${duplicitny ? "dk-chyba border" : "bg-muted text-muted-foreground"}`}>

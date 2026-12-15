@@ -12,7 +12,8 @@ export type StavDokladu = "new" | "processed" | "exported";
 export const STAV_DOKLADU_NAZOV: Record<StavDokladu, string> = {
   new: "Nespracovaný",
   processed: "Spracovaný",
-  exported: "Odovzdaný",
+  /** Odovzdaný do účtovníctva — všade jednotne „Zaúčtované“ (Jarmila 15. 12. 2026). */
+  exported: "Zaúčtované",
 };
 
 /** Záložky v zozname a ich hodnota v adrese (`/doklady?stav=…`). */

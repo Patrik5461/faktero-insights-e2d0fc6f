@@ -332,7 +332,7 @@ function stavFaktury(
 const STAV_BLOCKU: Record<string, VysledokHladania["stav"]> = {
   new: { text: "Nespracovaný", ton: "pozor" },
   processed: { text: "Spracovaný", ton: "uspech" },
-  exported: { text: "Odovzdaný", ton: "informacia" },
+  exported: { text: "Zaúčtované", ton: "informacia" }, // jednotný štítok (Jarmila 15. 12. 2026)
 };
 
 const STAV_PONUKY: Record<string, VysledokHladania["stav"]> = {

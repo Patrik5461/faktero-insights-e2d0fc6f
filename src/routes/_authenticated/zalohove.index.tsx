@@ -12,6 +12,7 @@ import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import { TabulkaZoznamu } from "@/components/faktero/TabulkaZoznamu";
 import { StatusBadge } from "./dashboard";
 import { StavOdznak } from "@/components/faktero/web/Stav";
+import { StavSoZauctovanim, jeZauctovanyDoklad } from "@/components/faktero/web/StavZauctovania";
 import { Plus, Trash2, RotateCcw, Hash, Undo2, X, Mail, Bell, Loader2, FileCheck2 } from "lucide-react";
 import { sendInvoiceEmailFn } from "@/lib/faktero/email.functions";
 import { sendReminderFn } from "@/lib/faktero/reminders.functions";
@@ -773,7 +774,7 @@ function ProformaListPage() {
                 subtitle={i.customer_name ?? "—"}
                 status={
                   <span className="inline-flex flex-wrap items-center gap-1">
-                    <ProformaStatus value={s} settled={settledMap[i.id]} />
+                    <ProformaStatus value={s} settled={settledMap[i.id]} doklad={i} />
                     <IkonaPlatbyZalohy platby={platby} druh="vydana" riadok={i} mena={i.currency} />
                   </span>
                 }
@@ -912,7 +913,7 @@ function ProformaListPage() {
                         </td>
                         <td className="p-3">
                           <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                            <ProformaStatus value={s} settled={link} />
+                            <ProformaStatus value={s} settled={link} doklad={i} />
                             <IkonaPlatbyZalohy platby={platby} druh="vydana" riadok={i} mena={i.currency} />
                           </span>
                         </td>
@@ -1008,12 +1009,32 @@ function ProformaListPage() {
 function ProformaStatus({
   value,
   settled,
+  doklad,
 }: {
   value: string;
   settled?: { id: string; invoice_number: string };
+  /** Riadok zálohovej — odovzdaná/zaúčtovaná má hlavný štítok „Zaúčtované“. */
+  doklad?: { exported_at?: string | null; zauctovane_at?: string | null; status?: string | null };
 }) {
   const { t } = useT();
-  if (settled || value === "settled") {
+  const zuctovana = settled || value === "settled";
+  if (doklad && jeZauctovanyDoklad(doklad)) {
+    return (
+      <StavSoZauctovanim
+        doklad={doklad}
+        vedlajsi={
+          zuctovana ? (
+            <StavOdznak ton="uspech" maly>{t("Zúčtovaná")}</StavOdznak>
+          ) : value === "paid" || value === "partially_paid" || value === "overdue" ? (
+            <StatusBadge status={value} maly />
+          ) : null
+        }
+      >
+        {null}
+      </StavSoZauctovanim>
+    );
+  }
+  if (zuctovana) {
     return (
       <StavOdznak ton="uspech">{t("Zúčtovaná")}</StavOdznak>
     );

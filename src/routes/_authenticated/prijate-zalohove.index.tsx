@@ -4,6 +4,7 @@ import { obsadzujeZalohu } from "@/lib/faktero/prijaty-danovy-doklad";
 import { useT } from "@/lib/i18n/useT";
 import { zhodaHladania } from "@/lib/faktero/hladanie-zoznamu";
 import { StavOdznak } from "@/components/faktero/web/Stav";
+import { StavSoZauctovanim, jeZauctovanyDoklad } from "@/components/faktero/web/StavZauctovania";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { NahladDokladuOkno, TlacidloNahladu, useNahladOkna } from "@/components/faktero/NahladDokladuOkno";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -757,6 +758,24 @@ function PrijateZalohovePage() {
 
 function StavZalohy({ riadok, zuctovanaNa }: { riadok: Riadok; zuctovanaNa?: string }) {
   const { t } = useT();
+  // Odovzdaná do účtovníctva → hlavný štítok „Zaúčtované“, zúčtovanie/úhrada
+  // menším vedľa (Jarmila 15. 12. 2026).
+  if (jeZauctovanyDoklad(riadok)) {
+    return (
+      <StavSoZauctovanim
+        doklad={riadok}
+        vedlajsi={
+          zuctovanaNa ? (
+            <StavOdznak ton="uspech" maly>{t("Zúčtovaná — {cislo}", { cislo: zuctovanaNa })}</StavOdznak>
+          ) : riadok.payment_date ? (
+            <StavOdznak ton="informacia" maly>{t("Zaplatená")}</StavOdznak>
+          ) : null
+        }
+      >
+        {null}
+      </StavSoZauctovanim>
+    );
+  }
   if (zuctovanaNa) {
     return (
       <StavOdznak ton="uspech">{t("Zúčtovaná — {cislo}", { cislo: zuctovanaNa })}</StavOdznak>

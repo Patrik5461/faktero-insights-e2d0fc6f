@@ -127,8 +127,8 @@ export function KartaNahladu({
 }
 
 /**
- * Karta „Zaúčtovanie“ — nadpis, vpravo stav (Nezaúčtovaná / Zaúčtovaná /
- * V Pohode), pod ním polia. Tú istú kartu má nespracovaný doklad, vystavená,
+ * Karta „Zaúčtovanie“ — nadpis, vpravo stav (Nezaúčtovaná / Zaúčtované;
+ * kam a kedy odišiel, je v tooltipe), pod ním polia. Tú istú kartu má nespracovaný doklad, vystavená,
  * zálohová aj prijatá faktúra.
  */
 export function SekciaZauctovania({

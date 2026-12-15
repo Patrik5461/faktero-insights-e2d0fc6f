@@ -12,6 +12,7 @@ import { CudziaFakturaZnak } from "@/components/faktero/CudziaFaktura";
 import { ResponsiveTable, MobileListCard } from "@/components/faktero/ResponsiveTable";
 import { nacitajNesedi } from "@/lib/faktero/cudzia-faktura";
 import { stavOdovzdania, textOdznaku } from "@/lib/faktero/stav-odovzdania";
+import { StavSoZauctovanim } from "@/components/faktero/web/StavZauctovania";
 import { VyuctovanieZVyberu } from "@/components/faktero/VyuctovanieZVyberu";
 import { UpozornenieNespracovane } from "@/components/faktero/UpozornenieNespracovane";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -174,6 +175,28 @@ const TON_PRIJATEJ: Record<string, TonStavu> = {
 function StatusBadge({ status }: { status: string }) {
   const { t } = useT();
   return <StavOdznak ton={TON_PRIJATEJ[status] ?? "neutralny"}>{t(STATUS_LABEL[status] ?? status)}</StavOdznak>;
+}
+
+/**
+ * Stav v zozname: zaúčtovaná/odovzdaná faktúra má hlavný štítok „Zaúčtované“
+ * a zaplatenie len ako druhý, menší štítok (Jarmila 15. 12. 2026).
+ */
+function StavPrijatej({ r }: { r: any }) {
+  const { t } = useT();
+  return (
+    <StavSoZauctovanim
+      doklad={r}
+      vedlajsi={
+        r.status === "paid" ? (
+          <StavOdznak ton="uspech" maly>
+            {t("Zaplatené")}
+          </StavOdznak>
+        ) : null
+      }
+    >
+      <StatusBadge status={r.status} />
+    </StavSoZauctovanim>
+  );
 }
 
 function fmtMoney(n: number, c = "EUR") {
@@ -1469,7 +1492,7 @@ function PurchaseInvoicesPage() {
                 <div className="flex flex-col items-end gap-1">
                   <span className="inline-flex items-center gap-1.5">
                     {ikonaPlatby(r)}
-                    <StatusBadge status={r.status} />
+                    <StavPrijatej r={r} />
                   </span>
                   {jeCiastocneUhradena(r, uhradene[r.id]) && (
                     <StavOdznak ton="pozor" title={formatujMenu(uhradene[r.id], r.currency ?? "EUR")}>
@@ -1758,7 +1781,7 @@ function PurchaseInvoicesPage() {
                   )}
                   {je("stav") && (
                     <td className="min-w-[8rem] whitespace-normal p-3" onClick={(e) => e.stopPropagation()}>
-                      <StatusBadge status={r.status} />
+                      <StavPrijatej r={r} />
                       {jeCiastocneUhradena(r, uhradene[r.id]) && (
                         <StavOdznak
                           ton="pozor"
@@ -1787,21 +1810,11 @@ function PurchaseInvoicesPage() {
                           {t(sch.stavy[r.id].odznak)}
                         </div>
                       ) : null}
-                      {textOdznaku(stavOdovzdania(r)) ? (
-                        // Vrátená faktúra v Pohode ostala — odznak sa nestratí, len zmení (P-1008).
-                        <span
-                          className={`mt-1 block text-xs ${
-                            stavOdovzdania(r).druh === "odovzdane" ||
-                            stavOdovzdania(r).druh === "odovzdane_znova"
-                              ? "dk-text-uspech"
-                              : "dk-text-pozor"
-                          }`}
-                        >
+                      {stavOdovzdania(r).druh === "vratene" || stavOdovzdania(r).druh === "oprava_zauctovania" ? (
+                        // Vrátená faktúra v Pohode ostala — upozornenie sa nestratí (P-1008).
+                        // Bežné odovzdanie/zaúčtovanie už hovorí hlavný štítok „Zaúčtované“.
+                        <span className="mt-1 block text-xs dk-text-pozor">
                           {t(textOdznaku(stavOdovzdania(r))!)}
-                        </span>
-                      ) : r.zauctovane_at && r.status !== "booked" ? (
-                        <span className="mt-1 block text-xs dk-text-info">
-                          {t("Zaúčtovaná")}
                         </span>
                       ) : null}
                       {/* Účtovnú položku netreba opakovať, keď má vlastný stĺpec. */}
