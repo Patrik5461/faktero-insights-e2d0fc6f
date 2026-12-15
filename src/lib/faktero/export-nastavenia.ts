@@ -198,21 +198,7 @@ export function internaPoznamka(
   if (format === "poznamka") return poznamka;
   if (format === "interna_poznamka") return [interna, poznamka].filter(Boolean).join(" · ");
   if (format === "dodavatel_cislo") return partnerACislo(d.supplier_name, d.document_number);
-  /*
-    Pôvod dokladu z príjmu e-mailom („Prišlo e-mailom od …, predmet …“) do
-    textu nepatrí, ide do internej poznámky (Tony 15. 12. 2026).
-  */
-  const povod = povodZPoznamky(poznamka);
-  return [interna, povod].filter(Boolean).join(" · ");
-}
-
-/** Veta o pôvode z e-mailu z poznámky dokladu (mail-prijem, ostatné doklady). */
-export function povodZPoznamky(poznamka: unknown): string {
-  return String(poznamka ?? "")
-    .split(/\r?\n/)
-    .map((r) => r.trim())
-    .filter((r) => /^Prišlo e-mailom/i.test(r))
-    .join(" ");
+  return interna;
 }
 
 /**
