@@ -95,7 +95,7 @@ async function rozober(b: Uint8Array) {
 }
 
 describe("vzhlad-faktury — parametre", () => {
-  it("osem vzhľadov, neznámy a prázdny = moderný (dnešný vzhľad existujúcich firiem)", () => {
+  it("deväť vzhľadov, neznámy a prázdny = moderný (dnešný vzhľad existujúcich firiem)", () => {
     expect(VZHLADY_FAKTURY.map((v) => v.kod)).toEqual([
       "klasicky",
       "moderny",
@@ -105,6 +105,7 @@ describe("vzhlad-faktury — parametre", () => {
       "tabulkovy",
       "farebny",
       "pasovy",
+      "prevzatie",
     ]);
     expect(vzhladFaktury(null)).toBe("moderny");
     expect(vzhladFaktury("nieco")).toBe("moderny");
@@ -242,7 +243,7 @@ describe("značka „Vystavené cez Faktero“", () => {
   Päť vzorov s vlastným rozložením (Tony 11. 12. 2026, pdf-vzory.server.ts) —
   povinné náležitosti, zálohová, dobropis, dlhá faktúra, prenesenie.
 */
-const VZORY = ["ramikovy", "minimalisticky", "tabulkovy", "farebny", "pasovy"] as const;
+const VZORY = ["ramikovy", "minimalisticky", "tabulkovy", "farebny", "pasovy", "prevzatie"] as const;
 /** Popis stĺpca názvu položky v hlavičke tabuľky každého vzoru. */
 const HLAVICKA_TABULKY: Record<(typeof VZORY)[number], RegExp> = {
   ramikovy: /Označenie dodávky/,
@@ -250,6 +251,7 @@ const HLAVICKA_TABULKY: Record<(typeof VZORY)[number], RegExp> = {
   tabulkovy: /Popis/,
   farebny: /Označenie dodávky/,
   pasovy: /Popis položky/,
+  prevzatie: /Názov položky/,
 };
 
 async function obrazkovNaStrane(b: Uint8Array, strana = 1) {
@@ -298,6 +300,7 @@ describe("päť vzorov s vlastným rozložením", () => {
     expect(farbaVzoru("farebny", "#AA0000")).toBe("#AA0000");
     expect(farbaVzoru("farebny", "#0F7A4D")).toBe("#19A7D6");
     expect(farbaVzoru("pasovy", null)).toBe("#4F86CF");
+    expect(farbaVzoru("prevzatie", "#0F7A4D")).toBe("#1F3A5F");
     expect(farbaVzoru("ramikovy", "#0F7A4D")).toBe("#0F7A4D");
   });
 
@@ -411,7 +414,7 @@ describe("päť vzorov s vlastným rozložením", () => {
   }
 
   it("farebné vzory berú farbu firmy, čierno-biele nie", async () => {
-    for (const v of ["farebny", "pasovy", "minimalisticky"])
+    for (const v of ["farebny", "pasovy", "minimalisticky", "prevzatie"])
       expect((await rozober(await generateInvoicePdfBytes(vstup({ invoice_vzhlad: v })))).farby, v).toContain(
         ACCENT.toLowerCase(),
       );
@@ -485,5 +488,64 @@ describe("chýbajúce údaje na faktúre", () => {
   it("každá položka má odkaz, kde sa dopĺňa", () => {
     for (const u of chybajuceUdajeFaktury({ name: "Nová s.r.o.", registracia_text: "", vat_payer: true }))
       expect("to" in u.kde ? u.kde.to : u.kde.kotva).toBeTruthy();
+  });
+});
+
+/*
+  Vzor „Klasický s prevzatím“ (Tony 15. 12. 2026) — logo v strede, kontakty
+  v hlavičke, dva podpisy a veta o prevzatí podľa toho, čo sa fakturuje.
+*/
+describe("vzor Klasický s prevzatím", () => {
+  it("druh plnenia: sklad a jednotky tovaru = tovar, jednotky služby = služba, inak oboje", async () => {
+    const { druhPlnenia } = await import("./druh-plnenia");
+    expect(druhPlnenia([{ unit: "bal." }, { unit: "ks" }, { unit: "rol." }])).toBe("tovar");
+    expect(druhPlnenia([{ unit: "ks", stock_item_id: "x" }])).toBe("tovar");
+    expect(druhPlnenia([{ unit: "hod" }, { unit: "mesiac" }, { unit: "Paušál" }])).toBe("sluzba");
+    expect(druhPlnenia([{ unit: "kg" }, { unit: "h" }])).toBe("oboje");
+    // „ks“ dáva formulár predvolene aj službám — sama nič nehovorí.
+    expect(druhPlnenia([{ unit: "ks" }])).toBe("oboje");
+    expect(druhPlnenia([{ unit: "hod" }, { unit: "ks" }])).toBe("oboje");
+    expect(druhPlnenia([])).toBe("oboje");
+  });
+
+  const veta = async (items: Record<string, unknown>[], extra: (v: any) => void = () => {}) => {
+    const v = vstup({ invoice_vzhlad: "prevzatie" }, {}, items.length);
+    v.items = v.items.map((x: any, i: number) => ({ ...x, ...items[i] }));
+    extra(v);
+    return (await rozober(await generateInvoicePdfBytes(v))).cely;
+  };
+
+  it("veta o prevzatí nad podpisom odberateľa podľa položiek, preložená", async () => {
+    expect(await veta([{ unit: "bal." }, { unit: "ks" }])).toContain(
+      "Podpisom odberateľ potvrdzuje prevzatie tovaru v požadovanej kvalite.",
+    );
+    expect(await veta([{ unit: "hod" }, { unit: "mesiac" }])).toContain(
+      "Podpisom odberateľ potvrdzuje prevzatie služby v dohodnutej kvalite.",
+    );
+    const oboje = await veta([{ unit: "ks" }, { unit: "ks" }]);
+    expect(oboje).toContain("prevzatie tovaru v požadovanej kvalite a služby v dohodnutej kvalite.");
+    for (const s of ["Vyhotovil / pečiatka a podpis dodávateľa", "Prevzal / pečiatka a podpis odberateľa", "Dátum prevzatia"])
+      expect(oboje).toContain(s);
+    expect(await veta([{ unit: "kg" }], (v) => (v.invoice.language = "cs"))).toContain(
+      "Podpisem odběratel potvrzuje převzetí zboží v požadované kvalitě.",
+    );
+    expect(await veta([{ unit: "hod" }], (v) => (v.invoice.language = "de"))).toContain(
+      "die Abnahme der Leistung in der vereinbarten Qualität",
+    );
+    expect(await veta([{ unit: "hod" }], (v) => (v.invoice.language = "en"))).toContain(
+      "receipt of the service in the agreed quality",
+    );
+    // Zálohová faktúra nie je prevzatie plnenia — veta sa nekreslí, podpisy áno.
+    const zal = await veta([{ unit: "kg" }], (v) => (v.invoice.type = "proforma"));
+    expect(zal).not.toContain("potvrdzuje prevzatie");
+    expect(zal).toContain("Prevzal / pečiatka a podpis odberateľa");
+  });
+
+  it("kontakty dodávateľa v hlavičke aj v pätičke, logo len keď je", async () => {
+    const v = vstup({ invoice_vzhlad: "prevzatie", email: "info@vzor.sk", phone: "+421 900 123 456", website: "www.vzor.sk" });
+    const r = await rozober(await generateInvoicePdfBytes(v));
+    for (const s of ["info@vzor.sk", "+421 900 123 456", "www.vzor.sk"])
+      expect(r.cely.split(s).length - 1, s).toBeGreaterThanOrEqual(2);
+    expect(r.cely).toContain("CELKOM K ÚHRADE");
   });
 });

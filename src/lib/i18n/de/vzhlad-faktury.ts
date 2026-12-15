@@ -44,8 +44,8 @@ export default {
     "Senkrechte Abschnittstitel in der Firmenfarbe, farbige Leiste mit Zahlungsangaben und QR, hervorgehobener Zahlbetrag.",
   "Nadpis, IBAN, dátumy a hlavička tabuľky vo farebných pásoch, box „K úhrade“ so sumou slovom.":
     "Titel, IBAN, Datum und Tabellenkopf in farbigen Balken, Feld „Zahlbetrag“ mit Betrag in Worten.",
-  "Tento vzhľad je čierno-biely — farba sa použije pri farebných vzhľadoch (Moderný, Kompaktný, Minimalistický s pásom, Farebný s bočnými popismi, Farebné pásy).":
-    "Dieses Layout ist schwarz-weiß — die Farbe wird bei den farbigen Layouts verwendet (Modern, Kompakt, Minimalistisch mit Leiste, Farbig mit Seitentiteln, Farbige Balken).",
+  "Tento vzhľad je čierno-biely — farba sa použije pri farebných vzhľadoch (Moderný, Kompaktný, Minimalistický s pásom, Farebný s bočnými popismi, Farebné pásy, Klasický s prevzatím).":
+    "Dieses Layout ist schwarz-weiß — die Farbe wird bei den farbigen Layouts verwendet (Modern, Kompakt, Minimalistisch mit Leiste, Farbig mit Seitentiteln, Farbige Balken, Klassisch mit Übernahme).",
   "Kým farbu nezmeníte, tento vzor použije svoju farbu z predlohy.":
     "Solange Sie die Farbe nicht ändern, verwendet diese Vorlage ihre eigene Farbe.",
   "Ukážka s vymyslenými údajmi — na faktúre budú vaše údaje, logo a farba.":
@@ -72,4 +72,8 @@ export default {
   "Vzor PDF": "PDF-Vorlage",
   "Vzor platí len pre tento e-mail. Predvolený vzor firmy sa nezmení.":
     "Die Vorlage gilt nur für diese E-Mail. Die Standardvorlage der Firma bleibt unverändert.",
+  // Šiesty vzor „Klasický s prevzatím“ (15. 12. 2026).
+  "Klasický s prevzatím": "Klassisch mit Übernahme",
+  "Logo v strede hlavičky, dodávateľ a odberateľ v rámikoch, QR pri platobných údajoch, pás „Celkom k úhrade“ a dole podpisy dodávateľa aj odberateľa s dátumom prevzatia.":
+    "Logo mittig im Kopf, Lieferant und Kunde in Rahmen, QR bei den Zahlungsangaben, Balken „Zahlbetrag“ und unten Unterschriften von Lieferant und Kunde mit Empfangsdatum.",
 };

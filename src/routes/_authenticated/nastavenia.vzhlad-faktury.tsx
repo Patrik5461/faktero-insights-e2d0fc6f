@@ -502,7 +502,7 @@ function InvoiceAppearancePage() {
               )}
               {!V.farebny && (
                 <p className="mt-2 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-                  {t("Tento vzhľad je čierno-biely — farba sa použije pri farebných vzhľadoch (Moderný, Kompaktný, Minimalistický s pásom, Farebný s bočnými popismi, Farebné pásy).")}
+                  {t("Tento vzhľad je čierno-biely — farba sa použije pri farebných vzhľadoch (Moderný, Kompaktný, Minimalistický s pásom, Farebný s bočnými popismi, Farebné pásy, Klasický s prevzatím).")}
                 </p>
               )}
               <div className="mt-4 flex flex-wrap items-center gap-3">

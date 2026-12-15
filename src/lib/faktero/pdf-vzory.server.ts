@@ -1,5 +1,6 @@
 /*
-  Päť vzorov faktúry s vlastným rozložením strany (Tony 11. 12. 2026).
+  Vzory faktúry s vlastným rozložením strany (Tony 11. 12. 2026, šiesty
+  „Klasický s prevzatím“ 15. 12. 2026).
 
   Tony poslal päť predlôh faktúr, na ktoré sú jeho klienti zvyknutí z iných
   programov, a chcel „presne takéto isté vzory“. Kopíruje sa rozloženie —
@@ -22,6 +23,11 @@
                       s platobnými údajmi a QR, pás „Celkom k úhrade“,
    - pasovy         — farebné pásy: nadpis, IBAN, dlaždice dátumov,
                       hlavička tabuľky a box „K úhrade“ so sumou slovom.
+   - prevzatie      — klasická faktúra s logom v strede hlavičky, rámikmi
+                      Dodávateľ / Odberateľ, mriežkou dátumov a platby s QR,
+                      tmavou hlavičkou tabuľky, pásom „Celkom k úhrade“
+                      a dvoma podpismi dole — vyhotovil a prevzal s vetou
+                      o prevzatí tovaru / služby (Tony 15. 12. 2026).
 
   Dlhá faktúra pokračuje na ďalších stranách s hlavičkou tabuľky, súčty sa
   nikdy nerozdelia. Veta o prenesení daňovej povinnosti musí byť na prvej
@@ -61,6 +67,7 @@ import { formatujIban } from "./platobny-ucet";
 import { farbaVzoru, type VzorSRozlozenim } from "./vzhlad-faktury";
 import { webBezProtokolu } from "./pata-dokladu";
 import { sumaSlovom } from "./suma-slovom";
+import { druhPlnenia } from "./druh-plnenia";
 
 const A4: [number, number] = [595.28, 841.89];
 const SIRKA = A4[0];
@@ -179,6 +186,17 @@ const PV_SK = {
   pdpPoznamka: "Prenesená daňová povinnosť. Daň odvedie zákazník.",
   zaplatitOnline: "Zaplatiť online",
   zlava: "Zľava",
+  // Vzor „Klasický s prevzatím“ (15. 12. 2026).
+  nazovPolozky: "Názov položky",
+  rekapitulaciaDphV: "Rekapitulácia DPH v",
+  slovom: "Slovom",
+  vyhotovilPodpis: "Vyhotovil / pečiatka a podpis dodávateľa",
+  prevzalPodpis: "Prevzal / pečiatka a podpis odberateľa",
+  datumPrevzatia: "Dátum prevzatia",
+  prevzatieTovar: "Podpisom odberateľ potvrdzuje prevzatie tovaru v požadovanej kvalite.",
+  prevzatieSluzba: "Podpisom odberateľ potvrdzuje prevzatie služby v dohodnutej kvalite.",
+  prevzatieOboje:
+    "Podpisom odberateľ potvrdzuje prevzatie tovaru v požadovanej kvalite a služby v dohodnutej kvalite.",
 };
 type PopiskyVzorov = typeof PV_SK;
 
@@ -267,6 +285,16 @@ const PV_CS: PopiskyVzorov = {
   pdpPoznamka: "Přenesená daňová povinnost. Daň odvede zákazník.",
   zaplatitOnline: "Zaplatit online",
   zlava: "Sleva",
+  nazovPolozky: "Název položky",
+  rekapitulaciaDphV: "Rekapitulace DPH v",
+  slovom: "Slovy",
+  vyhotovilPodpis: "Vystavil / razítko a podpis dodavatele",
+  prevzalPodpis: "Převzal / razítko a podpis odběratele",
+  datumPrevzatia: "Datum převzetí",
+  prevzatieTovar: "Podpisem odběratel potvrzuje převzetí zboží v požadované kvalitě.",
+  prevzatieSluzba: "Podpisem odběratel potvrzuje převzetí služby v dohodnuté kvalitě.",
+  prevzatieOboje:
+    "Podpisem odběratel potvrzuje převzetí zboží v požadované kvalitě a služby v dohodnuté kvalitě.",
 };
 
 const PV_EN: PopiskyVzorov = {
@@ -370,6 +398,16 @@ const PV_EN: PopiskyVzorov = {
   pdpPoznamka: "Reverse charge. VAT to be accounted for by the customer.",
   zaplatitOnline: "Pay online",
   zlava: "Discount",
+  nazovPolozky: "Item",
+  rekapitulaciaDphV: "VAT summary in",
+  slovom: "In words",
+  vyhotovilPodpis: "Issued by / supplier's stamp and signature",
+  prevzalPodpis: "Received by / customer's stamp and signature",
+  datumPrevzatia: "Date of receipt",
+  prevzatieTovar: "By signing, the customer confirms receipt of the goods in the required quality.",
+  prevzatieSluzba: "By signing, the customer confirms receipt of the service in the agreed quality.",
+  prevzatieOboje:
+    "By signing, the customer confirms receipt of the goods in the required quality and of the service in the agreed quality.",
 };
 
 const PV_DE: PopiskyVzorov = {
@@ -473,6 +511,16 @@ const PV_DE: PopiskyVzorov = {
   pdpPoznamka: "Steuerschuldnerschaft des Leistungsempfängers.",
   zaplatitOnline: "Online bezahlen",
   zlava: "Rabatt",
+  nazovPolozky: "Bezeichnung",
+  rekapitulaciaDphV: "USt-Übersicht in",
+  slovom: "In Worten",
+  vyhotovilPodpis: "Ausgestellt von / Stempel und Unterschrift des Lieferanten",
+  prevzalPodpis: "Empfangen von / Stempel und Unterschrift des Kunden",
+  datumPrevzatia: "Empfangsdatum",
+  prevzatieTovar: "Mit seiner Unterschrift bestätigt der Kunde den Empfang der Ware in der geforderten Qualität.",
+  prevzatieSluzba: "Mit seiner Unterschrift bestätigt der Kunde die Abnahme der Leistung in der vereinbarten Qualität.",
+  prevzatieOboje:
+    "Mit seiner Unterschrift bestätigt der Kunde den Empfang der Ware in der geforderten Qualität und die Abnahme der Leistung in der vereinbarten Qualität.",
 };
 
 function popiskyVzorov(jazyk: JazykDokladu): PopiskyVzorov {
@@ -1162,6 +1210,7 @@ export async function vykresliVzor(
   else if (vzor === "minimalisticky") vzorMinimalisticky(k);
   else if (vzor === "tabulkovy") vzorTabulkovy(k);
   else if (vzor === "farebny") vzorFarebny(k);
+  else if (vzor === "prevzatie") vzorPrevzatie(k);
   else vzorPasovy(k);
 
   if (jeTestovacia(input.company)) nakresliVodotlacTest(pl.pages, bold);
@@ -2698,4 +2747,350 @@ function vzorPasovy(k: Kontext) {
   pl.y = bTop - hSpodok;
 
   kresliPaty(k, { x: L, w: W });
+}
+
+/* ───────────────────── 6. Klasický s prevzatím ───────────────────── */
+
+/*
+  Podľa predlohy, ktorú Tony poslal 15. 12. 2026, s jeho doplnkami: logo
+  v strede hlavičky (bez loga sa miesto nekreslí), kontakty dodávateľa pod
+  adresou, QR pri platobných údajoch a dole dva podpisy — dodávateľa
+  a odberateľa s dátumom prevzatia a vetou, čo podpisom potvrdzuje.
+*/
+function vzorPrevzatie(k: Kontext) {
+  const { pl, m, P, suhrn } = k;
+  const { t } = m;
+  const L = 42;
+  const R = SIRKA - 42;
+  const W = R - L;
+  const akcent = k.akcent;
+  const svetly = zosvetli(akcent, 0.93);
+  const ramik = rgb(0.7, 0.73, 0.77);
+  const mriezka = rgb(0.8, 0.83, 0.87);
+  const top = VYSKA - 34;
+
+  // ── hlavička: firma vľavo, logo v strede, nadpis a číslo vpravo ──
+  const logoW = 150;
+  const logoH = 46;
+  const sirkaL = k.logo ? SIRKA / 2 - logoW / 2 - 10 - L : W * 0.56;
+  const xP = k.logo ? SIRKA / 2 + logoW / 2 + 10 : L + W * 0.56 + 10;
+  if (k.logo) pl.obrazok(k.logo, SIRKA / 2 - logoW / 2, top - logoH + 4, logoW, logoH, "c");
+
+  const dod = m.kartaDodavatela;
+  const odb = m.kartaOdberatela;
+  let ly = top - 12;
+  const nazov = String(dod.name ?? "");
+  const velF = pl.velkost(nazov, 15, sirkaL, true, 10);
+  for (const r of pl.zalom(nazov, velF, sirkaL, true).slice(0, 2)) {
+    pl.t(r, L, ly, velF, { b: true, c: akcent });
+    ly -= velF + 3;
+  }
+  ly -= 3;
+  for (const r of pl.zalom(dod.lines.join(", "), 8.5, sirkaL)) {
+    pl.t(r, L, ly, 8.5);
+    ly -= 11;
+  }
+  const kont = kontakty(k).map(([a, b]) => `${a}: ${b}`);
+  for (const r of poCastiach(k, kont, "  ·  ", 7.5, sirkaL)) {
+    pl.tm(r, L, ly, 7.5, sirkaL, { c: k.sivy });
+    ly -= 9.5;
+  }
+
+  const nadpis = m.docLabel;
+  const sirkaP = R - xP;
+  const velN = pl.velkost(nadpis, 14, sirkaP, true, 8);
+  pl.tr(nadpis, R, top - 12, velN, { b: true, c: akcent });
+  const cislo = cisloBezPredpony(m);
+  const velC = pl.velkost(cislo, 11.5, sirkaP * 0.7, true, 8);
+  pl.tr(cislo, R, top - 32, velC, { b: true });
+  pl.tr(`${P.fakturaCislo}:`, R - pl.w(cislo, velC, true) - 5, top - 32, 9);
+  let py = top - 44;
+  for (const r of m.podCislom) {
+    pl.tm(r, R - Math.min(sirkaP, pl.w(r, 7, true)), py, 7, sirkaP, { b: true, c: k.sivy });
+    py -= 8.5;
+  }
+  let y = Math.min(ly + 4, py + 4, k.logo ? top - logoH : top) - 6;
+  pl.l(L, y, R, y, { c: akcent, sw: 1.3 });
+  y -= 12;
+
+  // ── rámiky Dodávateľ | Odberateľ ──
+  const medzera = 24;
+  const bw = (W - medzera) / 2;
+  const pad = 9;
+  type Riadok = { s: string; size: number; b?: boolean; c?: RGB; hodnotaB?: string };
+  const obsah = (
+    popis: string,
+    d: { name?: unknown; lines: string[]; ico?: unknown; dic?: unknown; ic_dph?: unknown; emaily?: string[]; zapis?: unknown },
+  ) => {
+    const out: Riadok[] = [{ s: popis.toLocaleUpperCase(localeDokladu(m.jazyk)), size: 6.5, b: true, c: akcent }];
+    for (const r of pl.zalom(String(d.name ?? ""), 9, bw - pad * 2, true)) out.push({ s: r, size: 9, b: true });
+    for (const l of d.lines) for (const r of pl.zalom(l, 8.5, bw - pad * 2)) out.push({ s: r, size: 8.5 });
+    for (const [a, b] of identifikatory(m, d)) out.push({ s: `${a}: `, size: 8.5, hodnotaB: b });
+    const zapis = String(d.zapis ?? "").trim();
+    if (zapis) for (const r of pl.zalom(zapis, 6.5, bw - pad * 2)) out.push({ s: r, size: 6.5, c: k.sivy });
+    for (const e of (d.emaily ?? []).filter(Boolean)) out.push({ s: e, size: 7, c: k.sivy });
+    return out;
+  };
+  const rD = obsah(m.t.dodavatel, dod);
+  const rO = obsah(m.t.odberatel, odb);
+  const vyskaRiadkov = (rr: Riadok[]) => rr.reduce((a, r) => a + r.size + 3, 0);
+  const hB = Math.max(vyskaRiadkov(rD), vyskaRiadkov(rO)) + pad * 2 - 2;
+  const kresliRamik = (x: number, rr: Riadok[], fill?: RGB) => {
+    pl.r(x, y - hB, bw, hB, { stroke: ramik, sw: 0.8, fill });
+    let ry = y - pad;
+    for (const r of rr) {
+      ry -= r.size;
+      if (r.hodnotaB !== undefined) {
+        pl.t(r.s, x + pad, ry, r.size);
+        // IČ DPH tučne ako na predlohe; IČO a DIČ obyčajne.
+        const tucne = r.s.startsWith(m.t.icDph);
+        pl.tm(r.hodnotaB, x + pad + pl.w(r.s, r.size), ry, r.size, bw - pad * 2 - pl.w(r.s, r.size), { b: tucne });
+      } else pl.tm(r.s, x + pad, ry, r.size, bw - pad * 2, { b: r.b, c: r.c });
+      ry -= 3;
+    }
+  };
+  kresliRamik(L, rD);
+  kresliRamik(L + bw + medzera, rO, svetly);
+  y -= hB + 10;
+
+  // ── mriežka dátumov | platobné údaje s QR ──
+  const vlavo: { a: string; b: string; tucne?: boolean }[] = k.datumy.map((d) => ({
+    a: d.popis,
+    b: d.hodnota,
+    tucne: d.hlavny,
+  }));
+  if (k.objednavka) vlavo.push({ a: P.objednavka.replace(/ č\.$/, ""), b: k.objednavka });
+  const vpravo: { a: string; b: string }[] = [];
+  if (k.platba) {
+    if (k.forma) vpravo.push({ a: t.formaUhrady, b: k.forma });
+    if (k.banka.iban) vpravo.push({ a: t.iban, b: k.banka.iban });
+    if (k.banka.swift) vpravo.push({ a: t.swift, b: k.banka.swift });
+    if (k.vs) vpravo.push({ a: P.vs, b: k.vs });
+    if (k.ks) vpravo.push({ a: P.ks, b: k.ks });
+    if (k.ss) vpravo.push({ a: P.ss, b: k.ss });
+  }
+  const qrVel = 60;
+  const sQr = Boolean(k.qr);
+  const lr = 12.5;
+  const hG = Math.max(
+    Math.max(vlavo.length, vpravo.length) * lr + 8,
+    sQr ? qrVel + 14 + (k.qr?.payme ? 14 : 0) : 0,
+  );
+  pl.l(L, y, R, y, { c: ramik, sw: 0.6 });
+  pl.l(L, y - hG, R, y - hG, { c: ramik, sw: 0.6 });
+  const xV = L + 4;
+  const xVh = L + 98;
+  const xP2 = L + W * 0.4;
+  const xP2h = xP2 + 84;
+  const kPrava = sQr ? R - qrVel - 18 : R;
+  vlavo.forEach((r, i) => {
+    const ry = y - 12 - i * lr;
+    pl.tm(`${r.a}:`, xV, ry, 8, xVh - xV - 6, { b: true });
+    pl.tm(r.b, xVh, ry, 8, xP2 - xVh - 10, { b: r.tucne });
+  });
+  vpravo.forEach((r, i) => {
+    const ry = y - 12 - i * lr;
+    pl.tm(`${r.a}:`, xP2, ry, 8, xP2h - xP2 - 6, { b: true });
+    const vel = pl.velkost(r.b, 8, kPrava - xP2h - 4, false, 6.5);
+    pl.tm(r.b, xP2h, ry, vel, kPrava - xP2h - 4);
+  });
+  if (k.qr) {
+    kresliQrRamik(k, R - qrVel - 8, y - qrVel - 13, qrVel, { popis: k.qr.payme ? null : "pod" });
+    kresliPayme(k, R - qrVel - 4, y - hG + 3, qrVel, 10, akcent, 5.5);
+  }
+  pl.y = y - hG - 12;
+
+  // ── úvodný text a položky ──
+  const uvod = String(m.invoice.intro_note ?? "").trim();
+  if (uvod) {
+    for (const r of pl.zalom(uvod, 8.5, W - 16)) {
+      pl.miesto(11);
+      pl.t(r, L + 8, pl.y - 8.5, 8.5);
+      pl.y -= 11;
+    }
+    pl.y -= 7;
+  }
+  if (k.prenesenieHore) kresliPrenesenie(k, L, W, 8.5);
+  const stlpce: Stlpec[] = [
+    { w: 26, hlavicka: P.pc, h: (_p, i) => String(i + 1), zarovnanie: "c" },
+    { w: W - 26 - 36 - 50 - 62 - 40 - 72, hlavicka: P.nazovPolozky, zarovnanieHlavicky: "c" },
+    { w: 36, hlavicka: P.mj, h: (p) => p.mj, zarovnanie: "c" },
+    { w: 50, hlavicka: P.mnozstvo, h: (p) => p.mnozstvo, zarovnanieHlavicky: "c" },
+    { w: 62, hlavicka: P.jednCenaBezDph, h: (p) => p.cenaBez, zarovnanieHlavicky: "c" },
+    { w: 40, hlavicka: P.dphPercento, h: (p) => p.sadzba, zarovnanie: "c" },
+    { w: 72, hlavicka: P.spoluBezDph, h: (p) => p.zaklad, zarovnanieHlavicky: "c" },
+  ];
+  kresliTabulku(k, stlpce, {
+    x: L,
+    pismo: 8,
+    pismoNazvu: 8,
+    pismoPopisu: 7,
+    pismoHlavicky: 7.5,
+    hlavickaTucne: true,
+    hlavickaFarba: k.biela,
+    hlavickaPodklad: akcent,
+    hlavickaVyska: 22,
+    farbaPopisu: k.sivy,
+    padX: 4,
+    padY: k.husto ? 2 : 3,
+    minVyska: k.husto ? 11.5 : 13.5,
+    mriezka: { c: mriezka, sw: 0.5 },
+    zebra: svetly,
+  });
+  pl.y -= 10;
+  kresliPrenesenie(k, L, W, 8.5);
+
+  // ── rekapitulácia DPH + pás Celkom k úhrade (spolu, nerozdelia sa) ──
+  const sadzby = suhrn.sadzby;
+  const rh = 15;
+  const sRek = sadzby.length > 0;
+  const hRek =
+    (sRek ? 20 + (sadzby.length + 1) * rh : 0) +
+    (suhrn.zlava ? rh : 0) +
+    (suhrn.zaloha ? rh : 0) +
+    (m.proformaNieDanovy && sRek ? 11 : 0) +
+    12 +
+    32 +
+    (suhrn.uhradeneDna ? 13 : 0);
+  pl.miesto(hRek);
+  const kx = [L, L + W * 0.4, L + W * 0.6, L + W * 0.8, R];
+  const bunka = (s: string, i: number, ry: number, o: Moznosti = {}) => {
+    if (i === 0) pl.tm(s, kx[0] + 6, ry, 8, kx[1] - kx[0] - 10, o);
+    else pl.tr(s, kx[i + 1] - 6, ry, 8, o);
+  };
+  let ry = pl.y;
+  if (sRek) {
+    pl.r(L, ry - 20, W, 20, { fill: akcent });
+    const hl = [`${P.rekapitulaciaDphV} ${k.mena}`, t.zakladDane, P.vyskaDph, P.celkomSDph];
+    hl.forEach((s, i) => {
+      const vel = pl.velkost(s, 7.5, kx[i + 1] - kx[i] - 8, true, 5);
+      pl.tc(s, (kx[i] + kx[i + 1]) / 2, ry - 13, vel, { b: true, c: k.biela });
+    });
+    ry -= 20;
+    const riadok = (bunky: string[], o: Moznosti = {}, fill?: RGB) => {
+      if (fill) pl.r(L, ry - rh, W, rh, { fill });
+      bunky.forEach((s, i) => bunka(s, i, ry - 10.5, o));
+      for (let i = 0; i < 4; i++) pl.r(kx[i], ry - rh, kx[i + 1] - kx[i], rh, { stroke: mriezka, sw: 0.5 });
+      ry -= rh;
+    };
+    for (const r of sadzby) {
+      const pop = r.odpocet
+        ? `${t.odpocetZalohy} ${r.odpocet}`
+        : r.pdp
+          ? m.stitokPdp
+          : `${P.sadzbaDph} ${String(r.sadzba).replace(".", ",")} %`;
+      riadok([
+        pop,
+        k.c(r.zaklad),
+        r.pdp && !m.oslobodenieDe ? "—" : k.c(r.dph),
+        k.c(r.zaklad + (r.pdp ? 0 : r.dph)),
+      ]);
+    }
+    riadok([P.spolu, k.c(suhrn.zaklad), m.rcNaDoklade ? "—" : k.c(suhrn.dph), k.c(suhrn.sDph)], { b: true }, svetly);
+  }
+  const doplnok = (popis: string, suma: string) => {
+    pl.t(popis, kx[0] + 6, ry - 10.5, 8);
+    pl.tr(suma, R - 6, ry - 10.5, 8);
+    pl.l(L, ry - rh, R, ry - rh, { c: mriezka, sw: 0.5 });
+    ry -= rh;
+  };
+  if (suhrn.zlava) doplnok(t.zlava, `− ${k.c(suhrn.zlava)}`);
+  if (suhrn.zaloha) doplnok(t.zuctovanaZaloha, `− ${k.c(suhrn.zaloha)}`);
+  if (m.proformaNieDanovy && sRek) {
+    pl.tr(t.dphInformativne, R - 6, ry - 8, 6.5, { c: k.sivy });
+    ry -= 11;
+  }
+  ry -= 12;
+  const hPas = 32;
+  pl.r(L, ry - hPas, W, hPas, { fill: akcent });
+  const popisUhrady = (suhrn.popisUhrady ?? P.celkomKUhrade.replace(/:$/, "")).toLocaleUpperCase(localeDokladu(m.jazyk));
+  const suma = k.s(suhrn.naUhradu);
+  const velS = pl.velkost(suma, 15, W * 0.45, true, 9);
+  pl.tm(`${popisUhrady}:`, L + 12, ry - hPas / 2 - 4.5, 12.5, W - pl.w(suma, velS, true) - 40, { b: true, c: k.biela });
+  pl.tr(suma, R - 12, ry - hPas / 2 - velS * 0.35, velS, { b: true, c: k.biela });
+  ry -= hPas;
+  if (suhrn.uhradeneDna) {
+    pl.tr(suhrn.uhradeneDna, R, ry - 10, 7.5, { b: true, c: k.sivy });
+    ry -= 13;
+  }
+  pl.y = ry - 12;
+
+  // ── suma slovom, vety a poznámka ──
+  const slovom = m.jazyk === "sk" && suhrn.naUhradu > 0 ? sumaSlovom(suhrn.naUhradu, k.mena) : null;
+  if (slovom) {
+    pl.miesto(11);
+    pl.tm(`${P.slovom}: ${slovom}`, L, pl.y - 7.5, 7.5, W);
+    pl.y -= 14;
+  }
+  kresliTexty(k, L, W, { size: 7.5 });
+
+  // ── podpisy: vyhotovil (dodávateľ) | prevzal (odberateľ) ──
+  const cw = (W - 30) / 2;
+  const xR2 = L + cw + 30;
+  // Veta o prevzatí len pri faktúre (nie pri zálohovej, dobropise, ponuke).
+  const typ = String(m.typDokladu || "regular");
+  const sVetou = !k.input.documentLabel && (typ === "regular" || m.dodaciList);
+  const druh = sVetou ? druhPlnenia(m.items as { stock_item_id?: unknown; unit?: unknown }[]) : null;
+  const veta = druh === "tovar" ? P.prevzatieTovar : druh === "sluzba" ? P.prevzatieSluzba : druh ? P.prevzatieOboje : "";
+  const vetaR = veta ? pl.zalom(veta, 7.5, cw) : [];
+  const hVety = vetaR.length ? vetaR.length * 9.5 + 6 : 0;
+  const hPodpis = 16 + hVety + 10 + 66;
+  pl.miesto(hPodpis + 4);
+  const sTop = pl.y - 6;
+  let vy = sTop;
+  for (const r of vetaR) {
+    pl.t(r, xR2, vy - 7.5, 7.5);
+    vy -= 9.5;
+  }
+  const yLab = sTop - hVety - 9;
+  const yCiara = yLab - 60;
+  const bodky = { c: k.sivy, sw: 0.6, dash: [1, 2] };
+  pl.tm(`${P.vyhotovilPodpis}:`, L, yLab, 8, cw);
+  pl.tm(k.vystavil, L, yLab - 12, 8, cw, { c: k.sivy });
+  kresliPeciatku(k, L, yCiara + 3, cw, yLab - 18 - (yCiara + 3), "c");
+  pl.l(L, yCiara, L + cw, yCiara, bodky);
+  pl.tm(`${P.prevzalPodpis}:`, xR2, yLab, 8, cw);
+  const dp = `${P.datumPrevzatia}:`;
+  pl.t(dp, xR2, yLab - 16, 8);
+  pl.l(xR2 + pl.w(dp, 8) + 6, yLab - 17, R, yLab - 17, bodky);
+  pl.l(xR2, yCiara, R, yCiara, bodky);
+  pl.y = yCiara - 6;
+
+  // ── pätička: údaje firmy, kontakty, text pätičky a číslo strany ──
+  const zapis = String(m.zapisFirmy ?? "").trim();
+  // Údaje firmy a kontakty na dva riadky, delené len medzi údajmi.
+  const udaje = poCastiach(
+    k,
+    [nazov, dod.lines.join(", "), ...identifikatory(m, dod).map(([a, b]) => `${a} ${b}`), zapis, ...kont].filter(Boolean),
+    "  •  ",
+    6.5,
+    W,
+  );
+  const dvaRiadky = udaje.length > 2 ? [udaje[0], udaje.slice(1).join("  •  ")] : udaje;
+  const spodny = [m.footerText, m.pataDe].filter(Boolean).join(" · ");
+  pl.pages.forEach((p, i) => {
+    pl.cur = p;
+    pl.l(L, 32, R, 32, { c: ramik, sw: 0.5 });
+    const strana = `${m.strana} ${i + 1} / ${pl.pages.length}`;
+    const vpravoPata = `${nadpisMalymi(m.docLabel, m.jazyk)} ${cislo}  •  ${strana}`;
+    const wP = pl.w(vpravoPata, 6.5);
+    pl.tr(vpravoPata, R, 8, 6.5, { c: k.sivy });
+    dvaRiadky.forEach((r, j) => pl.tm(r, L, 24 - j * 8, 6.5, W, { c: k.sivy }));
+    if (spodny) pl.tm(spodny, L, 8, 6.5, W - wP - 16, { c: k.sivy });
+  });
+}
+
+/** Časti (kontakty, údaje firmy) do riadkov so šírkou `max` — riadok sa láme len medzi časťami. */
+function poCastiach(k: Kontext, casti: string[], oddelovac: string, size: number, max: number): string[] {
+  const out: string[] = [];
+  let r = "";
+  for (const c of casti) {
+    const skus = r ? `${r}${oddelovac}${c}` : c;
+    if (r && k.pl.w(skus, size) > max) {
+      out.push(r);
+      r = c;
+    } else r = skus;
+  }
+  if (r) out.push(r);
+  return out;
 }

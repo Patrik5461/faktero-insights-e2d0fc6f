@@ -44,8 +44,8 @@ export default {
     "Svislé popisky sekcí v barvě firmy, barevný pruh s platebními údaji a QR, zvýrazněný součet k úhradě.",
   "Nadpis, IBAN, dátumy a hlavička tabuľky vo farebných pásoch, box „K úhrade“ so sumou slovom.":
     "Nadpis, IBAN, data a hlavička tabulky v barevných pruzích, box „K úhradě“ s částkou slovy.",
-  "Tento vzhľad je čierno-biely — farba sa použije pri farebných vzhľadoch (Moderný, Kompaktný, Minimalistický s pásom, Farebný s bočnými popismi, Farebné pásy).":
-    "Tento vzhled je černobílý — barva se použije u barevných vzhledů (Moderní, Kompaktní, Minimalistický s pruhem, Barevný s bočními popisky, Barevné pruhy).",
+  "Tento vzhľad je čierno-biely — farba sa použije pri farebných vzhľadoch (Moderný, Kompaktný, Minimalistický s pásom, Farebný s bočnými popismi, Farebné pásy, Klasický s prevzatím).":
+    "Tento vzhled je černobílý — barva se použije u barevných vzhledů (Moderní, Kompaktní, Minimalistický s pruhem, Barevný s bočními popisky, Barevné pruhy, Klasický s převzetím).",
   "Kým farbu nezmeníte, tento vzor použije svoju farbu z predlohy.":
     "Dokud barvu nezměníte, tento vzor použije svou barvu z předlohy.",
   "Ukážka s vymyslenými údajmi — na faktúre budú vaše údaje, logo a farba.":
@@ -72,4 +72,8 @@ export default {
   "Vzor PDF": "Vzor PDF",
   "Vzor platí len pre tento e-mail. Predvolený vzor firmy sa nezmení.":
     "Vzor platí jen pro tento e-mail. Výchozí vzor firmy se nezmění.",
+  // Šiesty vzor „Klasický s prevzatím“ (15. 12. 2026).
+  "Klasický s prevzatím": "Klasický s převzetím",
+  "Logo v strede hlavičky, dodávateľ a odberateľ v rámikoch, QR pri platobných údajoch, pás „Celkom k úhrade“ a dole podpisy dodávateľa aj odberateľa s dátumom prevzatia.":
+    "Logo uprostřed záhlaví, dodavatel a odběratel v rámečcích, QR u platebních údajů, pruh „Celkem k úhradě“ a dole podpisy dodavatele i odběratele s datem převzetí.",
 };

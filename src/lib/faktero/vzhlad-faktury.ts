@@ -25,6 +25,10 @@
  *                    s platobnými údajmi a sumou k úhrade,
  *  - pasovy        — farebné pásy: nadpis, IBAN, tri dlaždice dátumov,
  *                    hlavička tabuľky a box „K úhrade“ so sumou slovom.
+ *  - prevzatie     — klasická faktúra s logom v strede, rámikmi Dodávateľ /
+ *                    Odberateľ, QR pri platobných údajoch, pásom „Celkom
+ *                    k úhrade“ a podpismi vyhotovil / prevzal s vetou
+ *                    o prevzatí tovaru či služby (Tony 15. 12. 2026).
  *
  * Kopírujú rozloženie, nie značky — žiadne cudzie logá ani texty.
  *
@@ -73,6 +77,11 @@ export const VZHLADY_FAKTURY = [
     nazov: "Farebné pásy",
     popis: "Nadpis, IBAN, dátumy a hlavička tabuľky vo farebných pásoch, box „K úhrade“ so sumou slovom.",
   },
+  {
+    kod: "prevzatie",
+    nazov: "Klasický s prevzatím",
+    popis: "Logo v strede hlavičky, dodávateľ a odberateľ v rámikoch, QR pri platobných údajoch, pás „Celkom k úhrade“ a dole podpisy dodávateľa aj odberateľa s dátumom prevzatia.",
+  },
 ] as const;
 
 export type VzhladFaktury = (typeof VZHLADY_FAKTURY)[number]["kod"];
@@ -83,7 +92,7 @@ export const VZHLAD_EXISTUJUCICH_FIRIEM: VzhladFaktury = "moderny";
 export const VZHLAD_NOVYCH_FIRIEM: VzhladFaktury = "klasicky";
 
 /** Vzory s vlastným rozložením strany (`pdf-vzory.server.ts`). */
-export const VZORY_S_ROZLOZENIM = ["ramikovy", "minimalisticky", "tabulkovy", "farebny", "pasovy"] as const;
+export const VZORY_S_ROZLOZENIM = ["ramikovy", "minimalisticky", "tabulkovy", "farebny", "pasovy", "prevzatie"] as const;
 export type VzorSRozlozenim = (typeof VZORY_S_ROZLOZENIM)[number];
 
 export function jeVzorSRozlozenim(v: unknown): v is VzorSRozlozenim {
@@ -95,13 +104,14 @@ export const PREDVOLENA_FARBA_AKCENTU = "#0F7A4D";
 
 /*
   Farba vzoru, keď si firma farbu nezmenila (má predvolenú zelenú): farebný
-  vzor tyrkysovú, pásový modrú — ako predlohy. Vlastná farba firmy má vždy
+  vzor tyrkysovú, pásový modrú, s prevzatím tmavomodrú — ako predlohy. Vlastná farba firmy má vždy
   prednosť.
 */
 const FARBA_VZORU: Partial<Record<VzhladFaktury, string>> = {
   minimalisticky: "#0B2A8A",
   farebny: "#19A7D6",
   pasovy: "#4F86CF",
+  prevzatie: "#1F3A5F",
 };
 
 export function farbaVzoru(vzhlad: VzhladFaktury, farbaFirmy: string | null | undefined): string {
