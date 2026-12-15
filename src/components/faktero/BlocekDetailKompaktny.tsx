@@ -23,6 +23,7 @@ import { KV_PRIJATE } from "@/lib/faktero/kv-clenenie";
 import { kvAutoBlocku } from "@/lib/faktero/kv-auto";
 import { zauctujDokladyFn, zrusZauctovanieDokladuFn } from "@/lib/faktero/zauctovanie.functions";
 import { STLPCE_ZAUCTOVANIA_DOKLADU } from "@/lib/faktero/zauctovanie-dokladu";
+import { KATEGORIE_VYDAVKOV } from "@/lib/mobile/kategorie-vydavkov";
 import type { PoleZauctovaniaDokladu } from "@/lib/faktero/zauctovanie-dokladu";
 import { useT } from "@/lib/i18n/useT";
 import { lokalJazyka } from "@/lib/i18n/jazyk";
@@ -526,6 +527,14 @@ export function BlocekDetailKompaktny({
                 });
               }}
             />
+            {opravaOdovzdaneho && k.kategoria ? (
+              // Odovzdaný: kategória sa opravou nemení, ale má byť vidieť (Timotea 15. 12. 2026).
+              <Pole popis="Kategória nákladu">
+                <div className={`${ramik} flex items-center opacity-80`}>
+                  {t(KATEGORIE_VYDAVKOV.find((x) => x.kod === k.kategoria)?.nazov ?? k.kategoria)}
+                </div>
+              </Pole>
+            ) : null}
             {row.payment_method === "hotovost" && (kody?.pokladne?.length ?? 0) > 0 ? (
               // Pri viacerých pokladniach je nižšie aj výber pokladne (zostatok) — toto je len skratka v Pohode.
               <Pole popis={ukazatVyberPokladne(pokladne) ? "Pokladňa v Pohode" : "Pokladňa"}>
