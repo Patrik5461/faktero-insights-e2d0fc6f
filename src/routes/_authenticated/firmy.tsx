@@ -34,7 +34,13 @@ import { citajPosledneFirmy, zoradFirmy } from "@/lib/faktero/poradie-firiem";
 import { riadkyPreIds } from "@/lib/faktero/strankovanie";
 import { PROVIDER_EMAIL, pocetCezEmailPodlaFirmy } from "@/lib/faktero/pripojit-banku";
 import { AvatarFirmy, StitokTestovacej } from "@/components/faktero/PrepinacFiriem";
-import { zoradPrepinacSTestovacimi } from "@/lib/faktero/testovacia-firma-ui";
+import {
+  bezTestovacich,
+  citajZobrazitTestovacie,
+  pocetTestovacich,
+  ulozZobrazitTestovacie,
+  zoradPrepinacSTestovacimi,
+} from "@/lib/faktero/testovacia-firma-ui";
 import { KlikatelnyRiadok } from "@/components/faktero/KlikatelnyRiadok";
 import { useKlikNaRiadok } from "@/hooks/useKlikNaRiadok";
 import { cn } from "@/lib/utils";
@@ -210,11 +216,13 @@ function CompanyManagementPage() {
   }, [stav]);
 
   const roly = useMemo(() => [...new Set((rows ?? []).map((r) => r.role))], [rows]);
+  const [ukazTestovacie, setUkazTestovacie] = useState(citajZobrazitTestovacie);
+  const skrytychTestovacich = useMemo(() => pocetTestovacich(rows ?? [], activeId), [rows, activeId]);
   const zobrazene = useMemo(() => {
-    const podlaRoly = (rows ?? []).filter((r) => !rola || r.role === rola);
+    const podlaRoly = bezTestovacich((rows ?? []).filter((r) => !rola || r.role === rola), ukazTestovacie, activeId);
     // Testovacia firma hneď pod svojou skutočnou.
     return zoradPrepinacSTestovacimi(zoradFirmy(podlaRoly, hladanie, activeId, posledne)).vsetky;
-  }, [rows, rola, hladanie, activeId, posledne]);
+  }, [rows, rola, hladanie, activeId, posledne, ukazTestovacie]);
   const sNastrojmi = (rows?.length ?? 0) >= HLADANIE_OD;
   // Účtovná kancelária má desiatky firiem — po 10/20/50/100 na stranu.
   const lf = useListFilters({ pageSizeKey: "firmy" });
@@ -529,6 +537,19 @@ function CompanyManagementPage() {
               {t("Zobrazené {n} z {spolu}", { n: zobrazene.length, spolu: rows?.length ?? 0 })}
             </span>
           </div>
+        )}
+        {skrytychTestovacich > 0 && (
+          <label className="mb-3 inline-flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={ukazTestovacie}
+              onChange={(e) => {
+                setUkazTestovacie(e.target.checked);
+                ulozZobrazitTestovacie(e.target.checked);
+              }}
+            />
+            {t("Zobraziť testovacie firmy ({n})", { n: skrytychTestovacich })}
+          </label>
         )}
         {/* Mobil: karty — stĺpec Akcie bol mimo obrazovky. */}
         <div className="space-y-2 md:hidden">

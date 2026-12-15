@@ -17,7 +17,13 @@ import { citajPosledneFirmy, zoradFirmy } from "@/lib/faktero/poradie-firiem";
 import { popisRoly } from "@/lib/faktero/rola-popis";
 import { useT } from "@/lib/i18n/useT";
 import { jeTestovacia } from "@/lib/faktero/testovacia-firma";
-import { zoradPrepinacSTestovacimi } from "@/lib/faktero/testovacia-firma-ui";
+import {
+  bezTestovacich,
+  citajZobrazitTestovacie,
+  pocetTestovacich,
+  ulozZobrazitTestovacie,
+  zoradPrepinacSTestovacimi,
+} from "@/lib/faktero/testovacia-firma-ui";
 
 export type FirmaVPrepinaci = {
   id: string;
@@ -101,6 +107,8 @@ export function ZoznamFiriem({
   const [dotaz, setDotaz] = useState("");
   const [index, setIndex] = useState(0);
   const [posledne] = useState(citajPosledneFirmy);
+  const [ukazTestovacie, setUkazTestovacie] = useState(citajZobrazitTestovacie);
+  const skrytychTestovacich = pocetTestovacich(companies, activeId);
   const zoznamRef = useRef<HTMLDivElement>(null);
   const poleRef = useRef<HTMLInputElement>(null);
   const idZoznamu = useId();
@@ -111,9 +119,12 @@ export function ZoznamFiriem({
     ostatne,
     vsetky,
   } = useMemo(
-    // Testovacia firma ide hneď pod svoju skutočnú (zoradSTestovacimi).
-    () => zoradPrepinacSTestovacimi(zoradFirmy(companies, dotaz, activeId, posledne)),
-    [companies, dotaz, activeId, posledne],
+    // Testovacia firma ide hneď pod svoju skutočnú (zoradSTestovacimi); predvolene skryté.
+    () =>
+      zoradPrepinacSTestovacimi(
+        zoradFirmy(bezTestovacich(companies, ukazTestovacie, activeId), dotaz, activeId, posledne),
+      ),
+    [companies, dotaz, activeId, posledne, ukazTestovacie],
   );
 
   // Nový dotaz — výber späť na prvú nájdenú firmu.
@@ -253,6 +264,19 @@ export function ZoznamFiriem({
         {hore.map((f, i) => polozka(f, i))}
         {hore.length > 0 && ostatne.length > 0 && nadpis(t("Ďalšie firmy"))}
         {ostatne.map((f, i) => polozka(f, hore.length + i))}
+        {skrytychTestovacich > 0 && (
+          <label className="mt-1 flex cursor-pointer items-center gap-2 border-t border-border px-3 py-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={ukazTestovacie}
+              onChange={(e) => {
+                setUkazTestovacie(e.target.checked);
+                ulozZobrazitTestovacie(e.target.checked);
+              }}
+            />
+            {t("Zobraziť testovacie firmy ({n})", { n: skrytychTestovacich })}
+          </label>
+        )}
       </div>
     </div>
   );

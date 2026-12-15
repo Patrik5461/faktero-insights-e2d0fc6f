@@ -309,6 +309,7 @@ export default {
   "Splátkový kalendár s rozpadom na istinu, úrok a DPH, aj kontokorentné úvery. Platby z banky sa k splátkam a úroky ku kontokorentu párujú samy.":
     "Ratenplan mit Aufteilung in Tilgung, Zinsen und MwSt. sowie Kontokorrentkredite. Bankzahlungen werden den Raten und Zinsen dem Kontokorrent automatisch zugeordnet.",
   "Nová zmluva": "Neuer Vertrag",
+  "Zobraziť testovacie firmy ({n})": "Testfirmen anzeigen ({n})",
   "Predajná cena nie je zadaná — zobrazená je nákupná": "Kein Verkaufspreis — angezeigt wird der Einkaufspreis",
   "(nákupná)": "(Einkauf)",
   "Vrátiť do Nespracovaných": "Zurück zu Unbearbeitet",

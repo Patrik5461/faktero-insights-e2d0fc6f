@@ -69,3 +69,38 @@ export function nastaveniaTestovacej(
     zmazanieZablokovane: test,
   };
 }
+
+/*
+  Testovacie firmy v zozname firiem a v prepínači predvolene skryté (Jarmila
+  15. 12. 2026: PALIERA bola v zozname trikrát). Zobrazia sa prepínačom;
+  aktívna testovacia firma ostane viditeľná vždy.
+*/
+export const KLUC_ZOBRAZIT_TESTOVACIE = "faktero:zobrazit-testovacie";
+
+export function citajZobrazitTestovacie(): boolean {
+  try {
+    return localStorage.getItem(KLUC_ZOBRAZIT_TESTOVACIE) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function ulozZobrazitTestovacie(v: boolean): void {
+  try {
+    if (v) localStorage.setItem(KLUC_ZOBRAZIT_TESTOVACIE, "1");
+    else localStorage.removeItem(KLUC_ZOBRAZIT_TESTOVACIE);
+  } catch {
+    /* súkromné okno — voľba platí do obnovenia */
+  }
+}
+
+/** Firmy bez testovacích (okrem aktívnej), keď ich používateľ nechce vidieť. */
+export function bezTestovacich<F extends FirmaZoZoznamu>(firmy: F[], zobrazit: boolean, activeId?: string | null): F[] {
+  if (zobrazit) return firmy;
+  return firmy.filter((f) => !f.testovacia_pre || f.id === activeId);
+}
+
+/** Počet skrytých testovacích firiem — pre text prepínača. */
+export function pocetTestovacich(firmy: FirmaZoZoznamu[], activeId?: string | null): number {
+  return firmy.filter((f) => f.testovacia_pre && f.id !== activeId).length;
+}
