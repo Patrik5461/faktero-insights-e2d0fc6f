@@ -34,6 +34,12 @@ type DokladNaKontrolu = {
   total_amount?: number | string | null;
   issue_date?: string | null;
   supplier_name?: string | null;
+  /**
+   * Súbor dokladu (fotka/PDF). Keď ho volajúci pošle (aj null), bez súboru sa
+   * doklad nespracuje — Jarmila 15. 12. 2026: bloček len z QR kódu bez fotky
+   * nesmie ísť do Bločkov.
+   */
+  file_path?: string | null;
 };
 
 /**
@@ -45,6 +51,7 @@ export function chybajuceUdaje(d: DokladNaKontrolu): string[] {
   if (d.total_amount == null || d.total_amount === "") chyba.push("suma");
   if (!d.issue_date) chyba.push("dátum");
   if (!d.supplier_name?.trim()) chyba.push("dodávateľ");
+  if ("file_path" in d && !d.file_path) chyba.push("fotka dokladu");
   return chyba;
 }
 
@@ -54,5 +61,5 @@ export function chybajuceUdaje(d: DokladNaKontrolu): string[] {
  */
 export function daSaSpracovat(d: DokladNaKontrolu): boolean {
   const chyba = chybajuceUdaje(d);
-  return !chyba.includes("suma") && !chyba.includes("dátum");
+  return !chyba.includes("suma") && !chyba.includes("dátum") && !chyba.includes("fotka dokladu");
 }

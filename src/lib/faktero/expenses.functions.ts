@@ -338,7 +338,8 @@ export const createExpenseFn = createServerFn({ method: "POST" })
       datum: data.issue_date,
       doNespracovanych,
     });
-    const rovnoSpracovany = ciel === "blocky";
+    // Bez fotky/PDF bloček do Bločkov nejde — ostane v Nespracovaných (Jarmila 15. 12. 2026).
+    const rovnoSpracovany = ciel === "blocky" && Boolean(data.file_path);
     // Bloček v cudzej mene dostane kurz ECB/ČNB ako faktúra.
     const kurz = await (await import("./kurz-dokladu.server")).doplnovacKurzov(data.company_id)(
       "expense_documents",
@@ -538,7 +539,7 @@ export const nastavStavDokladovFn = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { data: doklady, error } = await supabase
       .from("expense_documents")
-      .select("id, status, total_amount, issue_date, supplier_name")
+      .select("id, status, total_amount, issue_date, supplier_name, file_path")
       .eq("company_id", data.company_id)
       .in("id", data.ids);
     if (error) throw new Error(error.message);
