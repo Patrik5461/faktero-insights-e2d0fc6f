@@ -29,3 +29,29 @@ describe("zahraničný bloček s 0 %", () => {
     expect(jeZahranicnyDodavatel({}, "SK")).toBe(false);
   });
 });
+
+describe("tuzemský doklad s 0 % bez dôvodu", () => {
+  it("prejde, keď aj doklad uvádza nulovú DPH", () => {
+    const v = kontrolaRozpisuUdajov(
+      {
+        rozpis: [{ sadzba: 0, zaklad: 200, dph: 0 }],
+        datumDodania: "2026-11-05",
+        dodavatel: { krajina: "SK", icDph: "SK2020000000" },
+      } as any,
+      "SK",
+    );
+    expect(v.ok).toBe(true);
+  });
+  it("neprejde, keď doklad uvádza nenulovú DPH", () => {
+    const v = kontrolaRozpisuUdajov(
+      {
+        rozpis: [{ sadzba: 0, zaklad: 200, dph: 0 }],
+        kontrolaDph: { bezDph: 200, dph: 46, dovod: "" },
+        datumDodania: "2026-11-05",
+        dodavatel: { krajina: "SK" },
+      } as any,
+      "SK",
+    );
+    expect(v.ok).toBe(false);
+  });
+});

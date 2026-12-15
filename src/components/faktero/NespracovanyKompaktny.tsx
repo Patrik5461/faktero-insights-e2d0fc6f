@@ -648,6 +648,7 @@ export function NespracovanyKompaktny({
                 <VolbaSadzbyDph
                   riadok={r}
                   sadzby={sadzby}
+                  nulaBezDovodu
                   onChange={(z) => {
                     const n = { ...bezRucnej(r as RiadokRozpisu), ...z } as RiadokRozpisu;
                     setRiadok(i, { ...n, dph: vypocitanaDph(n) });

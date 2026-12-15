@@ -51,9 +51,12 @@ export function VolbaSadzbyDph({
   sadzby,
   historicke,
   dobropis = false,
+  nulaBezDovodu = false,
   onChange,
   className = "",
 }: {
+  /** 0 % bez dôvodu sa neoznačí červeno (prijatý doklad, ktorý sám uvádza 0 % — Timotea 15. 12. 2026). */
+  nulaBezDovodu?: boolean;
   riadok: Riadok;
   /** Sadzby krajiny firmy (vrátane 0). */
   sadzby: number[];
@@ -71,7 +74,8 @@ export function VolbaSadzbyDph({
   const aktualna = Number(riadok.sadzba) || 0;
   const neplatna = hodnota.startsWith("s:") && !ponuka.some((x) => Math.abs(x - aktualna) < 0.001);
   const naKontrolu =
-    kategoriaRiadku({ rate: riadok.sadzba, vat_category: riadok.vat_category }) === "needs_review";
+    kategoriaRiadku({ rate: riadok.sadzba, vat_category: riadok.vat_category }) === "needs_review" &&
+    !(nulaBezDovodu && (Number(riadok.sadzba) || 0) === 0);
   return (
     <select
       aria-label={t("Sadzba")}

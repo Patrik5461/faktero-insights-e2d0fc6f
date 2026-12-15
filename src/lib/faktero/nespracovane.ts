@@ -647,6 +647,18 @@ export function kontrolaRozpisuUdajov(
     Math.abs(vlastne.bezDph - r2((Number(u.kontrolaDph.bezDph) || 0) + (Number(u.kontrolaDph.dph) || 0))) < 0.015
   )
     return { ok: true, chyby: [] };
+  /*
+    0 % bez udania dôvodu, keď aj doklad uvádza nulovú DPH a suma sedí —
+    Timotea 15. 12. 2026 (Ayvens, rozdiel zo škodovej udalosti): „keď na
+    faktúre skutočne je 0 % DPH, nech to nie je červené“.
+  */
+  if (
+    u.rozpis.every((r) => (Number(r.sadzba) || 0) === 0 && Math.abs(Number(r.dph) || 0) < 0.005) &&
+    (!u.kontrolaDph ||
+      (Math.abs(Number(u.kontrolaDph.dph) || 0) < 0.005 &&
+        Math.abs(vlastne.bezDph - r2(Number(u.kontrolaDph.bezDph) || 0)) < 0.015))
+  )
+    return { ok: true, chyby: [] };
   return skontrolujRozpisDph(
     u.rozpis.map((r) => ({
       rate: Number(r.sadzba) || 0,
