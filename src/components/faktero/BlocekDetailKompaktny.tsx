@@ -371,16 +371,6 @@ export function BlocekDetailKompaktny({
     />
   ) : zamknute ? null : (
     <>
-      {zmenene.length ? (
-        <button
-          type="button"
-          onClick={() => setK(povodne)}
-          disabled={ukladam}
-          className={TLACIDLO_DRUHE}
-        >
-          {t("Zahodiť zmeny")}
-        </button>
-      ) : null}
       <button
         type="button"
         onClick={() => void ulozZauctovanie()}
@@ -399,8 +389,19 @@ export function BlocekDetailKompaktny({
         ) : (
           <BookCheck className="h-4 w-4" />
         )}
-        {zauctovany && !zmenene.length ? t("Zaúčtované") : t("Zaúčtovať")}
+        {/* Už zaúčtovaný bloček so zmenou sa „ukladá“, nie zaúčtúva (Timotea 15. 12. 2026). */}
+        {zauctovany && !zmenene.length ? t("Zaúčtované") : zauctovany ? t("Uložiť zmeny") : t("Zaúčtovať")}
       </button>
+      {zmenene.length ? (
+        <button
+          type="button"
+          onClick={() => setK(povodne)}
+          disabled={ukladam}
+          className={TLACIDLO_DRUHE}
+        >
+          {t("Zahodiť zmeny")}
+        </button>
+      ) : null}
       {zauctovany && !zmenene.length ? (
         <button
           type="button"
