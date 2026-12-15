@@ -349,6 +349,24 @@ export function NespracovanyKompaktny({
                 })}
                 oznacenia={oznaceniaZUdajov(u)}
                 doklad={{ typ: druh === "blocek" ? "blocek" : "faktura", platba: u.platba }}
+                poPredkontacii={
+                  /* Bloček: spôsob úhrady hneď pod predkontáciou (Timotea 15. 12. 2026). */
+                  druh === "blocek" ? (
+                    <Pole popis="Spôsob úhrady" chyba={zle("platba")}>
+                      <select
+                        aria-label={t("Spôsob úhrady")}
+                        value={u.platba}
+                        onChange={(e) => set({ platba: e.target.value })}
+                        className={ram("platba")}
+                      >
+                        <option value="">{t("— vyberte —")}</option>
+                        <option value="hotovost">{t("Hotovosť")}</option>
+                        <option value="karta">{t("Karta")}</option>
+                        <option value="prevod">{t("Prevod")}</option>
+                      </select>
+                    </Pole>
+                  ) : null
+                }
                 hodnoty={{
                   predkontacia: u.kody.predkontacia,
                   clenenie: u.kody.clenenie,
@@ -421,7 +439,7 @@ export function NespracovanyKompaktny({
                     />
                     {poznamkyDatumov?.splatnost ? <span className="mt-0.5 block text-[11px] text-muted-foreground">{poznamkyDatumov.splatnost}</span> : null}
                   </Pole>
-                ) : (
+                ) : druh !== "blocek" ? (
                   <Pole popis="Spôsob úhrady" chyba={zle("platba")}>
                     <select
                       aria-label={t("Spôsob úhrady")}
@@ -435,7 +453,7 @@ export function NespracovanyKompaktny({
                       <option value="prevod">{t("Prevod")}</option>
                     </select>
                   </Pole>
-                )}
+                ) : null}
               </div>
               {danovy ? (
                 <ZalohaDanovehoDokladu

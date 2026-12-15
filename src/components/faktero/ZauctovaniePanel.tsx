@@ -140,6 +140,7 @@ export function PoliaZauctovania<H extends HodnotyPoli>({
   kvMoznosti = KV_PRIJATE,
   popisPredkontacie = "Predkontácia (Pohoda)",
   priklady,
+  poPredkontacii,
 }: {
   navrhy: Navrhy | null;
   hodnoty: H;
@@ -162,6 +163,8 @@ export function PoliaZauctovania<H extends HodnotyPoli>({
   popisPredkontacie?: string;
   /** Príklady kódov v prázdnom poli, keď firma nemá predvolené. */
   priklady?: { predkontacia?: string; clenenie?: string };
+  /** Pole vložené medzi predkontáciu a členenie DPH (bloček: spôsob úhrady — Timotea 15. 12.). */
+  poPredkontacii?: ReactNode;
 }) {
   const { t } = useT();
   // Číselník KV firmy (import z obrázka), bez neho systémový zoznam.
@@ -204,6 +207,7 @@ export function PoliaZauctovania<H extends HodnotyPoli>({
             vyber
           />
         </label>
+        {poPredkontacii}
         <div className="grid grid-cols-1 gap-3">
           <label className="block">
             <span className={popis}>
