@@ -209,23 +209,15 @@ export const importDeliveryNoteFn = createServerFn({ method: "POST" })
             .limit(1);
           product = p?.[0] ?? null;
         }
-        /*
-         * Produkt bez predajnej ceny dostane nákupnú z dodacieho listu (Patrik
-         * 15. 12. 2026) — inak by ho faktúra predvyplnila nulou. Predajná cena,
-         * ktorú už produkt má, sa neprepisuje.
-         */
-        const nakupna = typeof cenaFirmy === "number" && cenaFirmy > 0 ? cenaFirmy : null;
         if (product) {
           updatedProducts++;
-          if (nakupna != null && !(Number(product.unit_price) > 0)) {
-            const { error: chybaCeny } = await supabase
-              .from("products")
-              .update({ unit_price: nakupna })
-              .eq("id", product.id)
-              .eq("company_id", cid);
-            if (!chybaCeny) product = { ...product, unit_price: nakupna };
-          }
         } else {
+          /*
+           * Cena z dodacieho listu je nákupná. Predtým sa zapísala aj ako
+           * predajná, takže faktúra by produkt predvyplnila za nákup — predaj
+           * bez marže, ktorý si nikto nevšimne. Predajná cena ostane prázdna
+           * a výsledok importu povie, ktoré produkty ju treba doplniť.
+           */
           const { data: np, error: chybaProduktu } = await supabase
             .from("products")
             .insert({
@@ -233,7 +225,7 @@ export const importDeliveryNoteFn = createServerFn({ method: "POST" })
               name: it.name,
               code: it.code ?? null,
               unit: it.unit ?? "ks",
-              unit_price: nakupna ?? 0,
+              unit_price: 0,
               vat_rate: predvolenaSadzba,
               active: true,
             })
@@ -243,7 +235,7 @@ export const importDeliveryNoteFn = createServerFn({ method: "POST" })
             throw new Error(chybaProduktu?.message ?? "Produkt sa nepodarilo založiť.");
           product = np;
           createdProducts++;
-          if (nakupna == null) bezPredajnejCeny.push(it.name);
+          bezPredajnejCeny.push(it.name);
         }
 
         /* Aktívna karta má prednosť; archivovanú tovar, ktorý práve prišiel,
