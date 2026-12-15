@@ -630,7 +630,7 @@ export function vystavena(d: FakturaV2, o: Volby) {
       exchange_rate: text(d.currency) && d.currency !== "EUR" ? (d.exchangeRate ?? null) : null,
       payment_method: uhradaVystavenej(d.paymentType),
       order_number: text(d.orderReference),
-      customer_name: p?.name ?? null,
+      customer_name: p?.name ? bezOslovenia(p.name) : null,
       customer_ico: p?.ico ?? null,
       customer_dic: p?.dic ?? null,
       customer_ic_dph: p?.ic_dph ?? null,
@@ -868,4 +868,13 @@ export function menoSuboru(meno: string | undefined, nahradne: string) {
     .replace(/[^A-Za-z0-9._-]+/g, "_")
     .replace(/^_+|_+$/g, "");
   return m || nahradne;
+}
+
+/**
+ * Meno odberateľa bez oslovenia („Vážená pani …“, „Váž. pán …“, „Vážne. Pani …“) —
+ * Jarmila 15. 12. 2026: do mena odberateľa oslovenie nepatrí.
+ */
+export function bezOslovenia(meno: string): string {
+  const bez = meno.replace(/^\s*(v[aá][zž](e|en[aáý]|ne)?\.?\s*)?(p[aá]n[i]?\.?)\s+/i, "").trim();
+  return bez || meno.trim();
 }

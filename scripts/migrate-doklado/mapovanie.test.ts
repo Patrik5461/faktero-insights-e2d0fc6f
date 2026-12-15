@@ -451,3 +451,14 @@ describe("doklad, ktorého rozpis neprejde, sa prenesie na kontrolu (spúšťač
     expect(skontrolujDphDokladu("expense_documents", nula, "SK")).toEqual([]);
   });
 });
+
+import { bezOslovenia } from "./mapovanie";
+describe("bezOslovenia", () => {
+  it("odstráni oslovenie z mena odberateľa", () => {
+    expect(bezOslovenia("Vážne. Pani Renata Schnirtczová")).toBe("Renata Schnirtczová");
+    expect(bezOslovenia("Váž.pán Dominik Tešla")).toBe("Dominik Tešla");
+    expect(bezOslovenia("Vážená pani Jana Nová")).toBe("Jana Nová");
+    expect(bezOslovenia("Panónska s.r.o.")).toBe("Panónska s.r.o.");
+    expect(bezOslovenia("ACME s.r.o.")).toBe("ACME s.r.o.");
+  });
+});
