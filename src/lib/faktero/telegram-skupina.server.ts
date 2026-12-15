@@ -212,6 +212,10 @@ export async function spracujSkupinu(msg: TgMessage, upravena: boolean): Promise
     throw new Error(error.message);
   }
 
+  // Hlasovka sa prepíše na text na pozadí — webhook na prepis nečaká (Patrik 15. 12. 2026).
+  const hlas = msg.voice as { file_id?: string; mime_type?: string; file_size?: number } | undefined;
+  if (hlas?.file_id) void prepisHlasovky((riadok as { id: string }).id, hlas);
+
   if (maPrilohu) {
     const p = await ulozPrilohu(chatId, msg);
     if (p) {
@@ -222,6 +226,66 @@ export async function spracujSkupinu(msg: TgMessage, upravena: boolean): Promise
     }
   }
   return "ulozene";
+}
+
+/** Najdlhšia hlasovka, ktorú prepisujeme (~10 min v Opus pri bežnej kvalite). */
+const MAX_HLASOVKA = 8 * 1024 * 1024;
+
+/**
+ * Stiahne hlasovku zo skupiny, prepíše ju (OpenAI, ten istý prepis ako
+ * hlasové ovládanie) a doplní text správy: „[hlasová správa] prepis…“.
+ * Zvuk sa neukladá. Nikdy nevyhodí — pri chybe ostane len značka.
+ */
+async function prepisHlasovky(
+  id: string,
+  hlas: { file_id?: string; mime_type?: string; file_size?: number },
+): Promise<void> {
+  try {
+    const kluc = process.env.OPENAI_API_KEY?.trim();
+    if (!kluc || !hlas.file_id) return;
+    if (hlas.file_size != null && hlas.file_size > MAX_HLASOVKA) return;
+    let subor = await stiahniSuborTelegram(hlas.file_id, MAX_HLASOVKA);
+    for (let pokus = 1; !subor && pokus < 3; pokus++) {
+      await new Promise((r) => setTimeout(r, 1500 * pokus));
+      subor = await stiahniSuborTelegram(hlas.file_id, MAX_HLASOVKA);
+    }
+    if (!subor) return;
+    const p = await import("./hlas-prepis.server");
+    const { zapisPouzitie } = await import("./ai-merac.server");
+    const r = await p.prepisReci(
+      {
+        audio: new Uint8Array(subor.bajty),
+        mime: hlas.mime_type || "audio/ogg",
+        jazyk: "sk",
+        prompt: p.slovnikPrepisu({ jazyk: "sk", firma: null, partneri: [] }),
+      },
+      {
+        kluc,
+        terminMs: 60_000,
+        zmeraj: (m) =>
+          zapisPouzitie({
+            poskytovatel: "openai",
+            model: m.model,
+            ucel: "telegram-hlasovka",
+            firma: null,
+            vstupneTokeny: m.vstup,
+            vystupneTokeny: m.vystup,
+            trvanieMs: m.trvanieMs,
+            ok: m.ok,
+            nahrada: m.model !== p.MODEL_PREPISU,
+            chyba: m.chyba ?? null,
+          }),
+      },
+    );
+    const prepis = cistyTextTelegramu(r.text);
+    if (!prepis) return;
+    await supabaseAdmin
+      .from("telegram_skupiny_spravy")
+      .update({ text: `[hlasová správa] ${prepis}` })
+      .eq("id", id);
+  } catch (e) {
+    console.error("[telegram] prepis hlasovky zlyhal:", (e as Error)?.message ?? e);
+  }
 }
 
 async function parujSkupinu(msg: TgMessage, kod: string | null): Promise<Vysledok> {

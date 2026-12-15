@@ -71,7 +71,7 @@ export type TgMessage = {
   /** Skupina prešla na supergroup s novým id. */
   migrate_to_chat_id?: number;
   new_chat_title?: string;
-  voice?: unknown;
+  voice?: { file_id: string; duration?: number; mime_type?: string; file_size?: number } | unknown;
   video?: unknown;
   video_note?: unknown;
   audio?: unknown;
