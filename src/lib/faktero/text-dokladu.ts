@@ -1,3 +1,4 @@
+import { KATEGORIE_VYDAVKOV } from "@/lib/mobile/kategorie-vydavkov";
 /*
   Text prijatého dokladu do účtovného programu (Pohoda `text`, Omega EUD
   stĺpec 41 a text zápisov) — jedno pravidlo pre všetky exporty.
@@ -93,8 +94,20 @@ export function maPopisPrijatej(p: { intro_note?: unknown; items?: unknown }): b
  * názvy položiek → náhradný text (dodávateľ s číslom). Prázdny reťazec len
  * vtedy, keď chýba aj náhradný.
  */
+/** Slovenský názov kategórie nákladu podľa kódu („palivo“ → „Nákup PHM“). */
+function nazovKategorie(kod: unknown): string {
+  const k = t(kod);
+  if (!k) return "";
+  return KATEGORIE_VYDAVKOV.find((x) => x.kod === k)?.nazov ?? "";
+}
+
 export function textBlockuNaExport(o: {
   poznamka?: unknown;
+  /**
+   * Kategória nákladu (`category`, kód z KATEGORIE_VYDAVKOV) — má prednosť
+   * pred názvom predkontácie (Timotea 15. 12. 2026).
+   */
+  kategoria?: unknown;
   /** Popis predkontácie z číselníka firmy — nikdy samotný kód. */
   uctovnaPolozka?: unknown;
   polozky?: unknown;
@@ -102,6 +115,7 @@ export function textBlockuNaExport(o: {
 }): string {
   return (
     popisZPoznamky(o.poznamka) ||
+    nazovKategorie(o.kategoria) ||
     t(o.uctovnaPolozka).slice(0, 240) ||
     textZNazvov(nazvyPoloziek(o.polozky)) ||
     t(o.nahradny).slice(0, 240)

@@ -16,7 +16,7 @@
         <inv:date>2026-10-04</inv:date>
         <inv:dateTax>2026-10-04</inv:dateTax>
         <inv:dateDelivery>2026-10-04</inv:dateDelivery>
-        <inv:text>Potraviny s.r.o. č. O-123 Kancelária a réžia</inv:text>
+        <inv:text>Kancelária a réžia</inv:text>
         <inv:accounting><typ:ids>1Bl</typ:ids></inv:accounting>
         <inv:partnerIdentity>
           <typ:address linkToAddress="true">
@@ -115,7 +115,7 @@
         <vch:originalDocument>O-124</vch:originalDocument>
         <vch:date>2026-10-04</vch:date>
         <vch:dateTax>2026-10-04</vch:dateTax>
-        <vch:text>Potraviny s.r.o. č. O-124 Kancelária a réžia</vch:text>
+        <vch:text>Kancelária a réžia</vch:text>
         <vch:accounting><typ:ids>1Bl</typ:ids></vch:accounting>
         <vch:partnerIdentity>
           <typ:address linkToAddress="true">

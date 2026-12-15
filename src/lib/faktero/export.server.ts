@@ -2585,6 +2585,7 @@ export function polozkyDokladov(opts: {
             (blocek
               ? textBlockuNaExport({
                   poznamka: d?.note,
+                  kategoria: d?.category,
                   uctovnaPolozka: nastavenia?.popisyPredkontacii?.[String(predkontaciaJedna ?? "")],
                   polozky: hotovostnyBlocek ? d?.items : null,
                 })
