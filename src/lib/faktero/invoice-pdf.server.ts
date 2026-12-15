@@ -111,6 +111,24 @@ async function objectExists(companyId: string, invoiceId: string) {
  * Regenerates (and replaces the cached object) whenever the cache is stale,
  * missing, or `force` is set.
  */
+/** Hash uloženého PDF, ktoré je pôvodné PDF z Doklada (neprekresľuje sa). */
+const HASH_POVODNEHO_PDF = "doklado-povodne-pdf";
+
+/** Pôvodné PDF vystavenej faktúry z Doklada (príloha z prenosu), inak null. */
+async function povodnePdfZDoklada(companyId: string, invoiceId: string, dokladoId: string): Promise<Uint8Array | null> {
+  const { data: prilohy } = await supabaseAdmin
+    .from("invoice_attachments")
+    .select("path, mime")
+    .eq("company_id", companyId)
+    .eq("invoice_id", invoiceId)
+    .like("path", `${companyId}/doklado/${dokladoId}/%`)
+    .limit(5);
+  const p = (prilohy ?? []).find((x: any) => String(x.mime ?? "").includes("pdf") || /\.pdf$/i.test(String(x.path)));
+  if (!p) return null;
+  const { data: subor } = await supabaseAdmin.storage.from("invoice-attachments").download(p.path);
+  return subor ? new Uint8Array(await subor.arrayBuffer()) : null;
+}
+
 export async function ensureInvoicePdf(
   invoiceId: string,
   /*
@@ -132,6 +150,30 @@ export async function ensureInvoicePdf(
   }
 
   const fileName = safePdfFileName((invoice as any).invoice_number ?? "faktura");
+
+  /*
+    Faktúra prenesená z Doklada má PDF, ktoré odberateľ naozaj dostal — to sa
+    nesmie prekresliť (Jarmila 15. 12. 2026). Pôvodné PDF uložil prenos ako
+    prílohu `…/doklado/<doklado_id>/…`; použije sa vždy, aj pri inom vzore.
+  */
+  if ((invoice as any).doklado_id) {
+    const povodne = await povodnePdfZDoklada(invoice.company_id, invoice.id, String((invoice as any).doklado_id));
+    if (povodne) {
+      const ciel = invoicePdfPath(invoice.company_id, invoice.id);
+      if ((invoice as any).pdf_source_hash !== HASH_POVODNEHO_PDF || !(await objectExists(invoice.company_id, invoice.id))) {
+        const { error: upErr } = await supabaseAdmin.storage
+          .from("invoice-pdfs")
+          .upload(ciel, povodne, { contentType: "application/pdf", upsert: true });
+        if (upErr) throw new Error(`PDF sa nepodarilo nahrať: ${upErr.message}`);
+        await supabaseAdmin
+          .from("invoices")
+          .update({ pdf_url: ciel, pdf_source_hash: HASH_POVODNEHO_PDF } as any)
+          .eq("id", invoice.id);
+      }
+      return { path: ciel, fileName, regenerated: false };
+    }
+  }
+
   let jednorazovyVzor: string | null = null;
   if (opts.vzor && jeVzhladFaktury(opts.vzor)) {
     const { data: f } = await supabaseAdmin
