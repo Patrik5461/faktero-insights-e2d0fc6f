@@ -6,6 +6,7 @@ import { useStoredPageSize } from "@/components/faktero/ListControls";
 import type { ListFilters } from "@/hooks/useListFilters";
 import { obnovZKosa } from "@/lib/faktero/obnova-z-kosa";
 import { zoradDotaz, type MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
+import { MAX_PORADIA, ulozPoradieZoznamu, type AgendaPoradia } from "@/lib/faktero/poradie-zoznamu";
 
 type SoftDeletable = "invoices" | "quotes" | "recurring_invoices" | "customers" | "products";
 
@@ -42,6 +43,12 @@ export type PagedListOptions = {
    * dotriedenie. Radí vždy databáza, takže poradie platí naprieč stranami.
    */
   triedenie?: MapaTriedenia;
+  /**
+   * Zoznam dokladov, z ktorého sa otvára detail so šípkami ‹ › — po načítaní
+   * sa (na pozadí, len stĺpec `id`) zapíše poradie celého filtra, aby šípky
+   * išli po zozname aj cez hranicu strany (`poradie-zoznamu.ts`).
+   */
+  poradie?: AgendaPoradia;
 };
 
 /** Zapamätané zoradenie zoznamu — nech si to klient nemusí prestavovať zakaždým. */
@@ -79,6 +86,7 @@ export function usePagedList({
   riadenie,
   stlpce = "*",
   triedenie,
+  poradie,
 }: PagedListOptions) {
   const [pageSize, setPageSize] = useStoredPageSize(pageSizeKey ?? resource);
   const vychodzieZoradenie = orderBy ?? { column: "created_at", ascending: false };
@@ -213,6 +221,51 @@ export function usePagedList({
   ]);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
+  /*
+    Poradie celého filtra pre šípky v detaile — len id, po tisícke, s tým
+    istým zoradením ako zoznam. Nezávisí od strany, takže prechod medzi
+    stranami ho nenačítava znova.
+  */
+  useEffect(() => {
+    if (!poradie) return;
+    let cancelled = false;
+    const casovac = setTimeout(async () => {
+      const cid = getActiveCompanyId();
+      if (!cid) return;
+      const ids: string[] = [];
+      try {
+        for (let zac = 0; zac < MAX_PORADIA; zac += 1000) {
+          const { data, error } = await zoradDotaz(zostavDotaz(cid, "id"), sortV, triedenie).range(
+            zac,
+            zac + 999,
+          );
+          if (cancelled || error) return;
+          ids.push(...(data ?? []).map((r: any) => String(r.id)));
+          if (!data || data.length < 1000) break;
+        }
+      } catch {
+        return; // bez poradia idú šípky podľa uloženia
+      }
+      if (!cancelled) ulozPoradieZoznamu(poradie, cid, ids);
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(casovac);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    poradie,
+    resource,
+    searchV,
+    showDeleted,
+    nonce,
+    sortV.column,
+    sortV.ascending,
+    searchColumns.join(","),
+    JSON.stringify(equals ?? {}),
+    filterKey,
+  ]);
+
 
   /*
     Vybrané sú len riadky, ktoré sú práve v zozname. Hromadná akcia nesmie

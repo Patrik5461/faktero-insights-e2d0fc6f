@@ -1188,6 +1188,15 @@ function NovyDokladPage() {
           }
           secondaryActions={
             <>
+              {cid ? (
+                <DokladPoradie
+                  tabulka="expense_documents"
+                  companyId={cid}
+                  id={ulozeny.id}
+                  createdAt={ulozeny.created_at}
+                  onOtvor={(id) => navigate({ to: "/doklady/novy", search: { id } as any })}
+                />
+              ) : null}
               <SekundarnaAkcia ikona={Pencil} label={t("Upraviť")} onClick={() => setUprava(true)} />
               <SekundarnaAkcia
                 ikona={MessageSquare}
@@ -1198,15 +1207,6 @@ function NovyDokladPage() {
               />
               {!ulozeny.exported_at ? (
                 <SekundarnaAkcia ikona={Trash2} label={t("Vymazať")} onClick={() => void zmazDoklad()} />
-              ) : null}
-              {cid ? (
-                <DokladPoradie
-                  tabulka="expense_documents"
-                  companyId={cid}
-                  id={ulozeny.id}
-                  createdAt={ulozeny.created_at}
-                  onOtvor={(id) => navigate({ to: "/doklady/novy", search: { id } as any })}
-                />
               ) : null}
             </>
           }
@@ -1295,6 +1295,7 @@ function NovyDokladPage() {
             kody={kody}
             onZmena={() => void obnovUlozeny()}
             onStiahni={stiahniSubor}
+            onVratit={vratZPohody}
             hore={
               cid ? (
                 <>

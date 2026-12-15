@@ -2,13 +2,28 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/i18n/useT";
+import {
+  nacitajPoradieZoznamu,
+  susediaVPoradi,
+  type AgendaPoradia,
+} from "@/lib/faktero/poradie-zoznamu";
 
 type Tabulka = "purchase_invoices" | "expense_documents" | "invoices";
 
+const AGENDA: Record<Tabulka, AgendaPoradia> = {
+  invoices: "faktury",
+  purchase_invoices: "prijate",
+  expense_documents: "doklady",
+};
+
 /**
- * Predošlý / ďalší doklad tej istej agendy a firmy podľa poradia uloženia
+ * Predošlý / ďalší doklad — šípky ‹ › v hlavičke detailu (ako v Nespracovaných).
+ *
+ * Poradie je poradie zoznamu, z ktorého sa detail otvoril (filtre, hľadanie,
+ * zoradenie, všetky strany — `poradie-zoznamu.ts`). Doklad, ktorý v ňom nie je
+ * (otvorený odinakiaľ), ide podľa poradia uloženia v tej istej agende a firme
  * (zoznam je od najnovšieho — „predošlý" je ten nad ním, novší). Bločky len
- * spracované, prijaté len bežné faktúry, zmazané nikdy.
+ * spracované, prijaté len doklady toho istého typu, zmazané nikdy.
  */
 export function DokladPoradie({
   tabulka,
@@ -24,8 +39,8 @@ export function DokladPoradie({
   createdAt: string | null | undefined;
   onOtvor: (id: string) => void;
   /**
-   * Typ prijatého dokladu, v rámci ktorého sa listuje (`purchase_invoices`):
-   * predvolene bežné faktúry, daňový doklad k platbe medzi daňovými dokladmi.
+   * Typ prijatého dokladu, v rámci ktorého sa listuje bez poradia zoznamu
+   * (`purchase_invoices`): predvolene bežné faktúry.
    */
   typ?: string | null;
 }) {
@@ -36,6 +51,13 @@ export function DokladPoradie({
   });
 
   useEffect(() => {
+    // Najprv poradie zoznamu, z ktorého prišiel človek.
+    const zoZoznamu = susediaVPoradi(nacitajPoradieZoznamu(AGENDA[tabulka], companyId), id);
+    if (zoZoznamu) {
+      setSusedia(zoZoznamu);
+      return;
+    }
+    setSusedia({ predosly: null, dalsi: null });
     if (!createdAt) return;
     let zive = true;
     const zaklad = () => {
@@ -45,7 +67,8 @@ export function DokladPoradie({
         .neq("id", id);
       if (tabulka === "expense_documents") q = q.neq("status", "new");
       else q = q.is("deleted_at", null);
-      if (tabulka === "purchase_invoices") q = q.eq("type", typ === "advance_payment" ? "advance_payment" : "regular");
+      // Prijaté: v rámci toho istého typu (faktúry, daňové doklady, zálohové).
+      if (tabulka === "purchase_invoices") q = q.eq("type", typ || "regular");
       return q;
     };
     Promise.all([
@@ -67,7 +90,12 @@ export function DokladPoradie({
   const tlacidlo =
     "inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-card hover:bg-secondary disabled:opacity-40";
   return (
-    <span className="inline-flex items-center gap-1">
+    <span
+      className="inline-flex shrink-0 items-center gap-1"
+      role="group"
+      aria-label={t("Prechod medzi dokladmi")}
+      data-doklad-poradie=""
+    >
       <button
         type="button"
         className={tlacidlo}

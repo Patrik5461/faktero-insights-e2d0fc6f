@@ -1,3 +1,5 @@
+import { PataOdovzdanehoDokladu, useStiahnutXmlZnova } from "./PataOdovzdanehoDokladu";
+import { useProgramOdovzdania } from "./OdovzdanieDokladu";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { udajeZPrijatej } from "@/lib/faktero/nespracovane";
 import { popisyRiadkuDph } from "./VolbaSadzbyDph";
@@ -76,6 +78,7 @@ export function PrijataDetailKompaktna({
   onZmena,
   onStiahni,
   onPrepniPolozky,
+  onVratitZalohu,
   hore,
   bokom,
 }: {
@@ -86,6 +89,11 @@ export function PrijataDetailKompaktna({
   onZmena: () => void;
   onStiahni: () => void;
   onPrepniPolozky?: (vypnut: boolean) => void;
+  /**
+   * „Vrátiť z Pohody (opraviť)“ pre odovzdanú zálohovú faktúru (tá panel
+   * zaúčtovania nemá) — v pätičke ako pri faktúre a bločku.
+   */
+  onVratitZalohu?: () => void | Promise<unknown>;
   /** Štítky, stav dokladu, samofaktúra, schvaľovanie — nad hlavičkou. */
   hore?: ReactNode;
   /** Zákazka, predĺženie splatnosti, platba cez banku — pod platobnými údajmi. */
@@ -136,6 +144,10 @@ export function PrijataDetailKompaktna({
     ? new Date(row.created_at).toLocaleString(loc, { dateStyle: "short", timeStyle: "short" })
     : null;
   const zamknute = Boolean(row.exported_at || row.locked_at);
+  // Odovzdaná zálohová faktúra: pätička ako pri faktúre (bez „Opraviť zaúčtovanie“ — neúčtuje sa).
+  const zalohaVPohode = row.type === "proforma" && !navrh && Boolean(row.exported_at);
+  const programZalohy = useProgramOdovzdania(row.export_job_id, zalohaVPohode);
+  const stiahnutXmlZnova = useStiahnutXmlZnova();
 
   async function upravInterne() {
     const v = await zadaj(t("Interné číslo (číslo dokladu v účtovníctve)"), {
@@ -223,7 +235,21 @@ export function PrijataDetailKompaktna({
       }
     >
       <PanelKompaktny
-        pata={<div ref={setPataEl} className="space-y-2 empty:hidden" />}
+        pata={
+          <div ref={setPataEl} className="space-y-2 empty:hidden">
+            {zalohaVPohode && onVratitZalohu ? (
+              <PataOdovzdanehoDokladu
+                row={row}
+                druh="prijata"
+                program={programZalohy}
+                onVratit={onVratitZalohu}
+                onStiahniXml={() => stiahnutXmlZnova("prijata", row.company_id, row.id)}
+                bezOpravy
+                onZmena={onZmena}
+              />
+            ) : null}
+          </div>
+        }
         data-detail-prijatej=""
       >
         {hore ? <div className="m-4 space-y-3 [&>*]:mb-0!">{hore}</div> : null}

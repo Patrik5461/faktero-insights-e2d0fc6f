@@ -2384,6 +2384,13 @@ function InvoiceDetail() {
         secondaryActions={
           akcie.vymazana ? null : (
           <>
+            <DokladPoradie
+              tabulka="invoices"
+              companyId={inv.company_id}
+              id={inv.id}
+              createdAt={inv.created_at}
+              onOtvor={(dalsi) => navigate({ to: "/faktury/$id", params: { id: dalsi } })}
+            />
             {inv.type === "proforma" ? (
               <SekundarnaAkcia
                 ikona={FileCheck2}
@@ -2407,13 +2414,6 @@ function InvoiceDetail() {
               label={pdfBusy ? "…" : inv.pdf_url ? t("Stiahnuť PDF") : t("Vygenerovať PDF")}
               onClick={inv.pdf_url ? handleDownload : handleGenerate}
               disabled={pdfBusy}
-            />
-            <DokladPoradie
-              tabulka="invoices"
-              companyId={inv.company_id}
-              id={inv.id}
-              createdAt={inv.created_at}
-              onOtvor={(dalsi) => navigate({ to: "/faktury/$id", params: { id: dalsi } })}
             />
           </>
           )

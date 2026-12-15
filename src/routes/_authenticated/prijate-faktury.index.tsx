@@ -1,3 +1,4 @@
+import { usePoradieZoznamu } from "@/hooks/usePoradieZoznamu";
 import { preloz } from "@/lib/i18n/jazyk";
 import { useSmiePridatPredkontaciu } from "@/components/faktero/PridatPredkontaciuOkno";
 import { orHladania } from "@/lib/faktero/hladanie-zoznamu";
@@ -396,6 +397,8 @@ function PurchaseInvoicesPage() {
      v toolbare (mobil s kartami hlavičky nemá). Zoznam je načítaný celý, radí
      sa teda celý výber pred krájaním na strany. Dátum DPH závisí od typu. */
   const zoradene = useTriedenieZoznamu(rows, lf, TRIEDENIE_PRIJATYCH);
+  // Šípky ‹ › v detaile idú po tomto poradí (filtre, zoradenie, všetky strany).
+  usePoradieZoznamu("prijate", zoradene);
   // Stránkovanie po 10/20/50/100 — súčty, výber a export pracujú so všetkými riadkami.
   const postupne = useStrankovanie(zoradene, lf, {
     reset: [status, obdobieOd, obdobieDo, supplier, podla, exportovane, zauctFiltra, uhradaFiltra, stavFiltra, stitokFiltra, lfPlatba],

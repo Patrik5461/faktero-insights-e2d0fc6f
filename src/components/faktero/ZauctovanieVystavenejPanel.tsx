@@ -1,3 +1,4 @@
+import { PataOdovzdanehoDokladu } from "./PataOdovzdanehoDokladu";
 import {
   BunkaPolozky,
   PolozkyHlavicka,
@@ -1210,27 +1211,17 @@ export function PataZauctovaniaVystavenej({
     "inline-flex items-center gap-1 text-xs text-primary hover:underline disabled:opacity-60";
   if (vPohode)
     return (
-      <>
-        <button
-          type="button"
-          onClick={() => void vratitZPohody()}
-          disabled={busy}
-          className={TLACIDLO_DRUHE}
-        >
-          <Undo2 className="h-4 w-4" />
-          {vPohode.program ? t("Vrátiť z účtovníctva (opraviť)") : t("Vrátiť z Pohody (opraviť)")}
-        </button>
-        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-          {neuctuje ? null : (
-            <OpravitZauctovanie row={inv} druh="faktura" onZmena={onZmena} className={odkaz} />
-          )}
-          {vPohode.program ? null : (
-            <button type="button" onClick={stiahnut} disabled={busy} className={odkaz}>
-              <Download className="h-3.5 w-3.5" /> {t("Stiahnuť XML znova")}
-            </button>
-          )}
-        </div>
-      </>
+      // Rovnaká pätička ako prijatá faktúra a bloček (PataOdovzdanehoDokladu).
+      <PataOdovzdanehoDokladu
+        row={inv}
+        druh="faktura"
+        program={vPohode.program}
+        busy={busy}
+        onVratit={vratitZPohody}
+        onStiahniXml={stiahnut}
+        bezOpravy={neuctuje}
+        onZmena={onZmena}
+      />
     );
   // Zálohová faktúra sa neúčtuje — ostáva len stiahnutie XML pre Pohodu.
   if (neuctuje)

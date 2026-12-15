@@ -187,6 +187,8 @@ function ProformaListPage() {
     upravDotaz,
     riadenie: lf,
     triedenie: TRIEDENIE_ZALOHOVYCH,
+    // Šípky ‹ › v detaile faktúry idú po poradí tohto zoznamu (aj cez strany).
+    poradie: "faktury",
     filterKey: `${podla}|${obdobieOd}|${obdobieDo}|${stavZalohovej}|${exportovane}|${uhrada}|${platbaFilter}|${platbaFilter ? navrhIds.join(",") : ""}`,
   });
   obnovZoznam.current = () => list.reload();

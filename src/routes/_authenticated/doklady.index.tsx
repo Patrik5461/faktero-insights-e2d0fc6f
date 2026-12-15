@@ -1,3 +1,4 @@
+import { usePoradieZoznamu } from "@/hooks/usePoradieZoznamu";
 import { preloz, lokalJazyka } from "@/lib/i18n/jazyk";
 import { useSmiePridatPredkontaciu } from "@/components/faktero/PridatPredkontaciuOkno";
 import { sFirmouAktivnej } from "@/lib/faktero/nazov-suboru-aktivnej-firmy";
@@ -457,6 +458,8 @@ function DokladyPage() {
     source: {},
   };
   const zoradene = useTriedenieZoznamu(rows, lf, triedenieDokladov, [stavPodlaId]);
+  // Šípky ‹ › v detaile idú po tomto poradí (filtre, zoradenie, všetky strany).
+  usePoradieZoznamu("doklady", zoradene);
   const sch = useStavSchvalovania(
     getActiveCompanyId(),
     "doklad",

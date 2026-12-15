@@ -1,3 +1,4 @@
+import { usePoradieZoznamu } from "@/hooks/usePoradieZoznamu";
 import { OdovzdaneIkona } from "@/components/faktero/OdovzdaneIkona";
 import { preloz } from "@/lib/i18n/jazyk";
 import { obsadzujeZalohu } from "@/lib/faktero/prijaty-danovy-doklad";
@@ -251,6 +252,8 @@ function PrijateZalohovePage() {
   };
   // Zoradí sa celý vyfiltrovaný zoznam, až potom sa krája na strany.
   const zoradene = useTriedenieZoznamu(zobrazene, lf, triedenie, [zuctovane]);
+  // Šípky ‹ › v detaile idú po tomto poradí (filtre, zoradenie, všetky strany).
+  usePoradieZoznamu("prijate", zoradene);
 
   // Kreslí sa len jedna strana; súčty, výber a export pracujú so všetkými zobrazenými.
   const strankovanie = useStrankovanie(zoradene, lf);

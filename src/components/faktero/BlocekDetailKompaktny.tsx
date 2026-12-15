@@ -1,3 +1,4 @@
+import { PataOdovzdanehoDokladu, useStiahnutXmlZnova } from "./PataOdovzdanehoDokladu";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { udajeZBlocku } from "@/lib/faktero/textova-vrstva";
 import { chybaCislaBlocku } from "@/lib/faktero/cislo-blocku";
@@ -44,7 +45,6 @@ import { KodPohody } from "./KodPohody";
 import { PoliaZauctovania, type Navrhy } from "./ZauctovaniePanel";
 import {
   HistoriaOdovzdania,
-  OpravitZauctovanie,
   ZamokZauctovania,
   useOpravaOdovzdaneho,
   useProgramOdovzdania,
@@ -113,6 +113,7 @@ export function BlocekDetailKompaktny({
   kody,
   onZmena,
   onStiahni,
+  onVratit,
   hore,
 }: {
   row: any;
@@ -122,6 +123,8 @@ export function BlocekDetailKompaktny({
   kody: Navrhy | null;
   onZmena: () => void;
   onStiahni: () => void;
+  /** „Vrátiť z Pohody (opraviť)“ — vrátenie s potvrdením robí stránka (usePoslatOpravuDoPohody). */
+  onVratit: () => void | Promise<unknown>;
   /** Štítky, stav dokladu, schvaľovanie — navrchu panelu. */
   hore?: ReactNode;
 }) {
@@ -134,6 +137,7 @@ export function BlocekDetailKompaktny({
   const nacitajMena = useServerFn(menaClenovFirmy);
   const zauctuj = useServerFn(zauctujDokladyFn);
   const zrusZauctovanie = useServerFn(zrusZauctovanieDokladuFn);
+  const stiahnutXmlZnova = useStiahnutXmlZnova();
   const [mena, setMena] = useState<Record<string, string>>({});
   const [pohyb, setPohyb] = useState<{ booking_date: string; amount: number } | null>(null);
   const [ukladam, setUkladam] = useState(false);
@@ -350,12 +354,21 @@ export function BlocekDetailKompaktny({
     </span>
   );
 
+  /*
+    Odovzdaný bloček má tú istú pätičku ako prijatá faktúra (Timotea 15. 12.):
+    veľké „Vrátiť z Pohody (opraviť)“, pod ním „Opraviť zaúčtovanie“
+    a „Stiahnuť XML znova“. Predtým tu bolo len „Opraviť zaúčtovanie“.
+  */
   const pata = row.exported_at ? (
-    row.locked_at ? null : (
-      <div className="flex justify-center">
-        <OpravitZauctovanie row={row} druh="doklad" onZmena={onZmena} />
-      </div>
-    )
+    <PataOdovzdanehoDokladu
+      row={row}
+      druh="doklad"
+      program={program}
+      busy={ukladam}
+      onVratit={onVratit}
+      onStiahniXml={() => stiahnutXmlZnova("doklad", row.company_id, row.id)}
+      onZmena={onZmena}
+    />
   ) : zamknute ? null : (
     <>
       {zmenene.length ? (

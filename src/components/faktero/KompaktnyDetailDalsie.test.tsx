@@ -65,6 +65,7 @@ describe("BlocekDetailKompaktny — ako detail faktúry", () => {
         kody={null}
         onZmena={() => {}}
         onStiahni={() => {}}
+        onVratit={() => {}}
       />,
     );
 
@@ -146,6 +147,16 @@ describe("BlocekDetailKompaktny — ako detail faktúry", () => {
     expect(
       strom(true, { ...zauctovany, locked_at: "2026-10-31T10:00:00Z" }),
     ).not.toContain("Zrušiť zaúčtovanie");
+  });
+
+  it("odovzdaný: pätička ako pri prijatej faktúre — Vrátiť z Pohody, Opraviť zaúčtovanie, XML znova", () => {
+    const pata = (h: string) => h.slice(h.lastIndexOf("border-t border-border p-4"));
+    const h = pata(strom(true, { exported_at: "2026-10-31T10:00:00Z" }));
+    expect(h).toContain("data-vratit-z-pohody");
+    expect(
+      vPoradi(pozicie(h, ["Vrátiť z Pohody (opraviť)", "Opraviť zaúčtovanie", "Stiahnuť XML znova"])),
+    ).toBe(true);
+    expect(pata(strom())).not.toContain("Vrátiť z Pohody");
   });
 
   it("skrytý náhľad: len panel", () => {

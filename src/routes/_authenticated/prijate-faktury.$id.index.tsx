@@ -688,6 +688,9 @@ function PurchaseInvoiceDetail() {
     Pohody ide (bez DPH) — stav odovzdania a „Vrátiť z Pohody (opraviť)“
     musí mať rovnako ako faktúra.
   */
+  async function vratitZalohu() {
+    if (await poslatOpravu("prijata", row!.company_id, row!.id)) void load();
+  }
   const kartaPohodaZalohy =
     (row as any).type === "proforma" && !navrh ? (
       <>
@@ -704,9 +707,8 @@ function PurchaseInvoiceDetail() {
         />
         <OdovzdanieZalohovejPrijatej
           row={row}
-          onVratit={async () => {
-            if (await poslatOpravu("prijata", row.company_id, row.id)) void load();
-          }}
+          onVratit={vratitZalohu}
+          bezTlacidla={kompaktne}
         />
       </>
     ) : null;
@@ -741,6 +743,18 @@ function PurchaseInvoiceDetail() {
           meta={<MetaRiadok polozky={[row.supplier_name]} />}
           secondaryActions={
             <>
+              {!navrh ? (
+                <DokladPoradie
+                  tabulka="purchase_invoices"
+                  typ={(row as any).type}
+                  companyId={row.company_id}
+                  id={row.id}
+                  createdAt={row.created_at}
+                  onOtvor={(dalsi) =>
+                    navigate({ to: "/prijate-faktury/$id", params: { id: dalsi } })
+                  }
+                />
+              ) : null}
               {row.status !== "cancelled" && !samo ? (
                 <SekundarnaAkcia
                   ikona={Pencil}
@@ -760,18 +774,6 @@ function PurchaseInvoiceDetail() {
                 />
               ) : null}
               <SekundarnaAkcia ikona={Trash2} label={t("Vymazať")} onClick={del} />
-              {!navrh ? (
-                <DokladPoradie
-                  tabulka="purchase_invoices"
-                  typ={(row as any).type}
-                  companyId={row.company_id}
-                  id={row.id}
-                  createdAt={row.created_at}
-                  onOtvor={(dalsi) =>
-                    navigate({ to: "/prijate-faktury/$id", params: { id: dalsi } })
-                  }
-                />
-              ) : null}
             </>
           }
           menuActions={menu}
@@ -784,6 +786,7 @@ function PurchaseInvoiceDetail() {
             onZmena={load}
             onStiahni={downloadPdf}
             onPrepniPolozky={prepniPolozky}
+            onVratitZalohu={vratitZalohu}
             hore={
               <>
                 {upozornenieCudzej}
@@ -1431,9 +1434,6 @@ function PurchaseInvoiceDetail() {
         }
         secondaryActions={
           <>
-            {row.file_path ? (
-              <SekundarnaAkcia ikona={Download} label={t("Stiahnuť PDF")} onClick={downloadPdf} />
-            ) : null}
             {!navrh ? (
               <DokladPoradie
                 tabulka="purchase_invoices"
@@ -1443,6 +1443,9 @@ function PurchaseInvoiceDetail() {
                 createdAt={row.created_at}
                 onOtvor={(dalsi) => navigate({ to: "/prijate-faktury/$id", params: { id: dalsi } })}
               />
+            ) : null}
+            {row.file_path ? (
+              <SekundarnaAkcia ikona={Download} label={t("Stiahnuť PDF")} onClick={downloadPdf} />
             ) : null}
           </>
         }
@@ -1816,7 +1819,16 @@ function NahladPrilohy({
  * (tá istá operácia ako „Poslať opravu“ v menu). Neúčtuje sa — v Pohode je
  * bez DPH, eviduje sa kvôli úhrade a odpočtu zálohy.
  */
-function OdovzdanieZalohovejPrijatej({ row, onVratit }: { row: any; onVratit: () => Promise<void> }) {
+function OdovzdanieZalohovejPrijatej({
+  row,
+  onVratit,
+  bezTlacidla,
+}: {
+  row: any;
+  onVratit: () => Promise<void>;
+  /** Kompaktné rozloženie: „Vrátiť z Pohody“ je v pätičke panelu ako pri faktúre a bločku. */
+  bezTlacidla?: boolean;
+}) {
   const { t } = useT();
   const [busy, setBusy] = useState(false);
   return (
@@ -1839,7 +1851,7 @@ function OdovzdanieZalohovejPrijatej({ row, onVratit }: { row: any; onVratit: ()
       <p className="mt-2 text-muted-foreground">
         {t("Do Pohody ide ako zálohová faktúra bez DPH — neúčtuje sa, eviduje sa kvôli úhrade a odpočtu zálohy.")}
       </p>
-      {row.exported_at ? (
+      {row.exported_at && !bezTlacidla ? (
         <div className="mt-3">
           <button
             type="button"

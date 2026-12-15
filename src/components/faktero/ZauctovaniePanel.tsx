@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { PataOdovzdanehoDokladu } from "./PataOdovzdanehoDokladu";
 import { VyberZoZoznamu } from "./VyberZoZoznamu";
 import { exportSPotvrdenim } from "@/lib/faktero/export-potvrdenie";
 import { datumDphDokladu } from "@/lib/faktero/datum-dph";
@@ -887,7 +888,20 @@ export function ZauctovaniePanel({
     if (vPaneli) {
       const odkaz =
         "inline-flex items-center gap-1 text-xs text-primary hover:underline disabled:opacity-60";
-      const tlacidla = (
+      const tlacidla = odovzdana ? (
+        // Jedna pätička pre všetky odovzdané doklady (PataOdovzdanehoDokladu) — aj bločky a zálohové.
+        <PataOdovzdanehoDokladu
+          row={row}
+          druh="prijata"
+          program={program}
+          busy={busy}
+          onVratit={vratit}
+          onStiahniXml={() => stiahniXml(false)}
+          onZmena={onZmena}
+        >
+          {pravidloZDokladu}
+        </PataOdovzdanehoDokladu>
+      ) : (
         <>
           {!odovzdana && !zauctovana ? (
             <button
@@ -911,28 +925,8 @@ export function ZauctovaniePanel({
               {t("Zrušiť zaúčtovanie")}
             </button>
           ) : null}
-          {odovzdana ? (
-            <button type="button" onClick={vratit} disabled={busy} className={TLACIDLO_DRUHE}>
-              <Undo2 className="h-4 w-4" />
-              {program ? t("Vrátiť z účtovníctva (opraviť)") : t("Vrátiť z Pohody (opraviť)")}
-            </button>
-          ) : null}
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-            {odovzdana ? (
-              <>
-                <OpravitZauctovanie row={row} druh="prijata" onZmena={onZmena} className={odkaz} />
-                {program ? null : (
-                  <button
-                    type="button"
-                    onClick={() => stiahniXml(false)}
-                    disabled={busy}
-                    className={odkaz}
-                  >
-                    <Download className="h-3.5 w-3.5" /> {t("Stiahnuť XML znova")}
-                  </button>
-                )}
-              </>
-            ) : zauctovana || row.status === "received" || row.status === "paid" ? (
+            {zauctovana || row.status === "received" || row.status === "paid" ? (
               <button
                 type="button"
                 onClick={() => stiahniXml(true)}
