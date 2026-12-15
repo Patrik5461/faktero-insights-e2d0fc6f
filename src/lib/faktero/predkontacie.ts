@@ -849,7 +849,13 @@ export function ponuka(
   const opacnaAgenda = (agenda: string | null | undefined) =>
     !!agenda &&
     ((smerPredkontacie === "vydane" && NAKLADOVE.includes(agenda)) ||
-      (smerPredkontacie === "prijate" && VYNOSOVE.includes(agenda)));
+      (smerPredkontacie === "prijate" && VYNOSOVE.includes(agenda)) ||
+      /*
+        Bankové predkontácie (poplatky za vedenie účtu…) faktúre ani bločku
+        nepatria — Timotea 15. 12. 2026 (4V „Úhrada poplatkov za vedenie BÚ“
+        v ponuke bločku).
+      */
+      (smerPredkontacie != null && /^bank/i.test(agenda)));
   return zaznamy
     .filter((z) => z.druh === druh && z.aktivne !== false)
     .filter((z) => !opacnaAgenda(z.agenda))

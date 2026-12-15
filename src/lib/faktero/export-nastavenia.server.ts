@@ -122,7 +122,15 @@ async function nacitajDoplnky(
   if (popisy?.data) out.mapaPredkontacii = mapaPredkontacii(popisy.data, ex.skratkyPredkontacii);
   if (popisy?.data) {
     out.popisyPredkontacii = {};
-    for (const r of popisy.data as { kod: string; popis: string | null }[]) {
+    /*
+      Ten istý kód môže byť v Pohode vo viacerých agendách (BÝVAJLEPŠIE 4V:
+      banka „Úhrada poplatkov za vedenie BÚ“, pokladňa „Nákup spotrebného
+      materiálu“ — Jarmila 15. 12. 2026). Popis pre doklady (bločky, prijaté)
+      sa berie prednostne z nebankových agend; bankový len keď iný nie je.
+    */
+    const riadky = popisy.data as { kod: string; popis: string | null; agenda?: string | null }[];
+    const bankova = (a?: string | null) => /^bank/i.test(String(a ?? ""));
+    for (const r of [...riadky.filter((x) => !bankova(x.agenda)), ...riadky.filter((x) => bankova(x.agenda))]) {
       const p = String(r.popis ?? "").trim();
       if (p && !out.popisyPredkontacii[r.kod]) out.popisyPredkontacii[r.kod] = p;
     }
