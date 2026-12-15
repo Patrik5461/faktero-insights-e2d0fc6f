@@ -22,6 +22,7 @@ import { KontrolaSumyBlocku, potvrdRozdielSumy } from "./KontrolaSumyBlocku";
 import { KV_PRIJATE } from "@/lib/faktero/kv-clenenie";
 import { kvAutoBlocku } from "@/lib/faktero/kv-auto";
 import { zauctujDokladyFn, zrusZauctovanieDokladuFn } from "@/lib/faktero/zauctovanie.functions";
+import { STLPCE_ZAUCTOVANIA_DOKLADU } from "@/lib/faktero/zauctovanie-dokladu";
 import type { PoleZauctovaniaDokladu } from "@/lib/faktero/zauctovanie-dokladu";
 import { useT } from "@/lib/i18n/useT";
 import { lokalJazyka } from "@/lib/i18n/jazyk";
@@ -248,6 +249,35 @@ export function BlocekDetailKompaktny({
    * určená predkontácia doklad zároveň označí ako zaúčtovaný.
    */
   async function ulozZauctovanie() {
+    /*
+      Predkontácia výslovne zmazaná na zaúčtovanom bločku = zrušiť zaúčtovanie
+      a uložiť ostatné zmeny (Timotea 15. 12. 2026: „chcem uložiť zmeny, aby
+      som mohla odstrániť predkontáciu“).
+    */
+    if (zauctovany && zmenene.includes("predkontacia") && !k.predkontacia.trim()) {
+      setUkladam(true);
+      try {
+        await zrusZauctovanie({ data: { company_id: row.company_id, id: row.id } });
+        const zmena: Record<string, string | null> = {};
+        for (const pole of zmenene) {
+          if (pole === "predkontacia" || pole === "kategoria") continue;
+          const stlpec = (STLPCE_ZAUCTOVANIA_DOKLADU as Record<string, string>)[pole];
+          if (stlpec) zmena[stlpec] = k[pole].trim() || null;
+        }
+        if (zmenene.includes("kategoria")) zmena.category = k.kategoria.trim() || null;
+        if (Object.keys(zmena).length) {
+          const { error } = await supabase.from("expense_documents").update(zmena as never).eq("id", row.id);
+          if (error) throw new Error(error.message);
+        }
+        toast.success(t("Zmeny uložené"));
+        hotovo();
+      } catch (e: any) {
+        toast.error(t(e?.message ?? "Nepodarilo sa"));
+      } finally {
+        setUkladam(false);
+      }
+      return;
+    }
     const predkontacia = k.predkontacia.trim() || kody?.predvolenaPredkontacia || "";
     if (!predkontacia) {
       toast.error(t("Vyberte predkontáciu"));

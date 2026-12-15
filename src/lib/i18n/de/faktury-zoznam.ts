@@ -264,6 +264,7 @@ export default {
   "Uložiť ako výdavok": "Als Ausgabe speichern",
   "Uložiť koncept": "Entwurf speichern",
   "Uložiť zmeny": "Änderungen speichern",
+  "Zmeny uložené": "Änderungen gespeichert",
   "Upomienka #{n}": "Mahnung #{n}",
   "Upomienka bola odoslaná": "Mahnung wurde gesendet",
   "Upraviť faktúru {cislo}": "Rechnung {cislo} bearbeiten",

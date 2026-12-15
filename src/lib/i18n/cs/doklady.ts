@@ -749,6 +749,7 @@ export default {
   "uložiť ako preddefinovanú": "uložit jako předdefinovanou",
   "Uložiť doklad": "Uložit doklad",
   "Uložiť zmeny": "Uložit změny",
+  "Zmeny uložené": "Změny uloženy",
   "Upozornenia — zatiaľ nesplnené": "Upozornění — zatím nesplněné",
   Upraviť: "Upravit",
   "Upraviť doklad": "Upravit doklad",
