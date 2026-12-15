@@ -603,6 +603,19 @@ export function udajeZAi(
  * voči sumám vytlačeným na doklade. Bez nej sa porovnáva len so súčtami
  * samotného rozpisu, ktoré sedia vždy.
  */
+/** Dodávateľ z iného štátu, než je firma (podľa krajiny alebo predpony IČ DPH). */
+export function jeZahranicnyDodavatel(
+  d: Partial<UdajeNespracovaneho["dodavatel"]> | null | undefined,
+  krajinaFirmy?: string | null,
+): boolean {
+  const domov = String(krajinaFirmy || "SK").toUpperCase();
+  const kr = String(d?.krajina ?? "").trim().toUpperCase();
+  if (kr && kr !== domov) return true;
+  const predpona = String(d?.icDph ?? "").replace(/\s/g, "").slice(0, 2).toUpperCase();
+  const ICDPH_STATU: Record<string, string> = { EL: "GR" };
+  return /^[A-Z]{2}$/.test(predpona) && (ICDPH_STATU[predpona] ?? predpona) !== domov;
+}
+
 export function kontrolaRozpisuUdajov(
   u: Pick<UdajeNespracovaneho, "rozpis" | "kontrolaDph" | "rozpisPotvrdeny" | "datumDodania" | "datumVystavenia"> & {
     dodavatel?: Partial<UdajeNespracovaneho["dodavatel"]> | null;
@@ -622,6 +635,18 @@ export function kontrolaRozpisuUdajov(
     bezDph: r2(u.rozpis.reduce((a, r) => a + (Number(r.zaklad) || 0), 0)),
     dph: r2(u.rozpis.reduce((a, r) => a + (Number(r.dph) || 0), 0)),
   };
+  /*
+    Zahraničný dodávateľ: jeho DPH sa neodpočítava, účtovník ju účtuje celú do
+    nákladu alebo na samostatný účet — celá suma so sadzbou 0 % je v poriadku,
+    keď sedí so sumou dokladu (Timotea 15. 12. 2026, bloček z Rakúska).
+  */
+  if (
+    jeZahranicnyDodavatel(u.dodavatel, krajina) &&
+    u.rozpis.every((r) => (Number(r.sadzba) || 0) === 0 && Math.abs(Number(r.dph) || 0) < 0.005) &&
+    u.kontrolaDph &&
+    Math.abs(vlastne.bezDph - r2((Number(u.kontrolaDph.bezDph) || 0) + (Number(u.kontrolaDph.dph) || 0))) < 0.015
+  )
+    return { ok: true, chyby: [] };
   return skontrolujRozpisDph(
     u.rozpis.map((r) => ({
       rate: Number(r.sadzba) || 0,
