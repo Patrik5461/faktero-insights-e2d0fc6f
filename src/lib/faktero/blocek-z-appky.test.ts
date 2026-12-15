@@ -123,3 +123,14 @@ describe("jeQrPokladnice", () => {
     expect(jeQrPokladnice(null)).toBe(false);
   });
 });
+
+import { fotkaJeCitatelna } from "./blocek-z-appky";
+describe("fotkaJeCitatelna", () => {
+  it("suma z fotky musí sedieť so sumou z QR", () => {
+    expect(fotkaJeCitatelna(12.5, 12.5)).toBe(true);
+    expect(fotkaJeCitatelna(12.52, 12.5)).toBe(true);
+    expect(fotkaJeCitatelna(null, 12.5)).toBe(false);
+    expect(fotkaJeCitatelna(21.5, 12.5)).toBe(false);
+    expect(fotkaJeCitatelna(5, null)).toBe(true);
+  });
+});

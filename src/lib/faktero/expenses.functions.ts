@@ -261,8 +261,38 @@ export const createExpenseFn = createServerFn({ method: "POST" })
       verzie appky ju tiež neposielajú — ich fronta by inak uviazla na chybe,
       ktorú ich obrazovka nevie vysvetliť.
     */
-    const bezFotky = chybaFotkyZAppky({ zAppky, filePath: data.file_path });
+    /*
+      Bloček z QR kódu bez fotky sa neuloží ani zo staršej appky či z webu
+      (Timotea 15. 12. 2026: Marvin 17. 10. — len QR, bez fotky).
+    */
+    const bezFotky = chybaFotkyZAppky({
+      zAppky: zAppky || (data.source === "qr" && Boolean(data.qr_raw)),
+      filePath: data.file_path,
+    });
     if (bezFotky) throw new Error(bezFotky);
+    /*
+      Čitateľnosť fotky QR bločku: suma z fotky musí sedieť so sumou z QR kódu.
+      Pri výpadku čítania (AI nedostupná) sa neblokuje.
+    */
+    if (data.source === "qr" && data.qr_raw && data.file_path && data.total_amount != null) {
+      const { fotkaJeCitatelna, CHYBA_NECITATELNA_FOTKA } = await import("./blocek-z-appky");
+      let sumaZFotky: number | null | undefined = undefined;
+      try {
+        const { data: subor } = await supabase.storage.from("expense-receipts").download(data.file_path);
+        if (subor) {
+          const mime = data.file_mime || subor.type || "image/jpeg";
+          const b64 = Buffer.from(await subor.arrayBuffer()).toString("base64");
+          const { ocrBlocek } = await import("./blocek-ocr.server");
+          const ocr: any = await ocrBlocek(`data:${mime};base64,${b64}`);
+          // Žiadna odpoveď čítania = nevieme (neblokuje sa); odpoveď bez sumy = nečitateľná fotka.
+          sumaZFotky = ocr ? (ocr.total ?? null) : undefined;
+        }
+      } catch {
+        sumaZFotky = undefined;
+      }
+      if (sumaZFotky !== undefined && !fotkaJeCitatelna(sumaZFotky, Number(data.total_amount)))
+        throw new Error(CHYBA_NECITATELNA_FOTKA);
+    }
     // Zaokrúhlenie najviac ±0,02 € pri hotovosti, inak ako prijatá faktúra (QA 13. 11.).
     const zlyZaokr = (await import("./zaokruhlenie-blocku")).chybaZaokruhleniaBlocku(data);
     if (zlyZaokr) throw new Error(zlyZaokr);
@@ -339,7 +369,7 @@ export const createExpenseFn = createServerFn({ method: "POST" })
       doNespracovanych,
     });
     // Bez fotky/PDF bloček do Bločkov nejde — ostane v Nespracovaných (Jarmila 15. 12. 2026).
-    const rovnoSpracovany = ciel === "blocky" && Boolean(data.file_path);
+    const rovnoSpracovany = ciel === "blocky";
     // Bloček v cudzej mene dostane kurz ECB/ČNB ako faktúra.
     const kurz = await (await import("./kurz-dokladu.server")).doplnovacKurzov(data.company_id)(
       "expense_documents",

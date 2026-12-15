@@ -15,7 +15,20 @@ export const ZDROJ_APKY = "apka" as const;
 
 /** Chyba servera pre bloček z appky bez fotky. Appka ju v bežnom toku neuvidí — tlačidlo je dovtedy neaktívne. */
 export const CHYBA_BEZ_FOTKY =
-  "Bloček z aplikácie sa bez fotky uložiť nedá — odfoťte ho a skúste znova.";
+  "Odfoťte bloček — bez fotky sa uložiť nedá.";
+
+/** Fotka, z ktorej sa nedá prečítať suma (alebo nesedí s QR kódom) — Timotea 15. 12. 2026. */
+export const CHYBA_NECITATELNA_FOTKA = "Fotka je nečitateľná — odfoťte bloček znova.";
+
+/**
+ * Je fotka bločku čitateľná? Porovná sumu prečítanú z fotky so sumou z QR
+ * kódu / eKasy. `null` = čítanie nebežalo (výpadok AI) — vtedy sa neblokuje.
+ */
+export function fotkaJeCitatelna(sumaZFotky: number | null | undefined, sumaDokladu: number | null | undefined): boolean {
+  if (sumaDokladu == null || !Number.isFinite(Number(sumaDokladu))) return true;
+  if (sumaZFotky == null || !Number.isFinite(Number(sumaZFotky))) return false;
+  return Math.abs(Math.abs(Number(sumaZFotky)) - Math.abs(Number(sumaDokladu))) <= 0.05;
+}
 
 export type CielVydavku =
   /** `expense_documents` so stavom `processed` — záložka Bločky. */
