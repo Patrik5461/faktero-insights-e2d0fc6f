@@ -206,6 +206,15 @@ export function internaPoznamka(
   return [interna, povod].filter(Boolean).join(" · ");
 }
 
+/** Poznámka dokladu bez vety o pôvode z e-mailu — tá ide len do internej poznámky (Tony 15. 12. 2026). */
+export function poznamkaBezPovodu(poznamka: unknown): string {
+  return String(poznamka ?? "")
+    .split(/\r?\n/)
+    .map((r) => r.trim())
+    .filter((r) => r && !/^Prišlo e-mailom/i.test(r))
+    .join("\n");
+}
+
 /** Veta o pôvode z e-mailu z poznámky dokladu (mail-prijem, ostatné doklady). */
 export function povodZPoznamky(poznamka: unknown): string {
   return String(poznamka ?? "")

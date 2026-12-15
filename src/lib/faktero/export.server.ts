@@ -71,6 +71,7 @@ import { nakladovaCenaPohybu } from "./stock-pohyb";
 import {
   datumyPrijateho,
   internaPoznamka,
+  poznamkaBezPovodu,
   nastaveniaExportu,
   nazovPolozkyOdpoctu,
   partnerACislo,
@@ -3071,7 +3072,8 @@ export function polozkyDokladov(opts: {
       // Bez nároku na odpočet (Faktero ho nezapočíta do DPH): Pohoda to z čísel
       // nespozná — členenie si účtovník musí vybrať, poznámka ho na to upozorní.
       const bezOdpoctu = d?.odpocet === false && prijatyDoklad;
-      const poznamkaDokladu = [bezOdpoctu ? "Bez nároku na odpočet DPH" : "", skrat(d?.note, 200)]
+      // Pôvod z e-mailu („Prišlo e-mailom od …“) do Poznámky nepatrí — ide do internej (Tony 15. 12.).
+      const poznamkaDokladu = [bezOdpoctu ? "Bez nároku na odpočet DPH" : "", skrat(poznamkaBezPovodu(d?.note), 200)]
         .filter(Boolean)
         .join(" · ");
       // Predkontácia s agendou „Ostatné záväzky" → doklad ide ako záväzok.

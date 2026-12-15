@@ -9,3 +9,11 @@ describe("pôvod z e-mailu v internej poznámke", () => {
     expect(internaPoznamka({ int_poznamka: "kontrola", note: "poistne" }, "interna")).toBe("kontrola");
   });
 });
+
+import { poznamkaBezPovodu } from "./export-nastavenia";
+describe("poznámka bez pôvodu", () => {
+  it("vynechá vetu o e-maile", () => {
+    expect(poznamkaBezPovodu("Prišlo e-mailom od x@y.sk")).toBe("");
+    expect(poznamkaBezPovodu("poistne\nPrišlo e-mailom od x@y.sk")).toBe("poistne");
+  });
+});
