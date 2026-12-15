@@ -96,6 +96,15 @@ function BankAccountsPage() {
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get("connected")) toast.success(t("Banka pripojená"));
+    // Obnovený súhlas bez niektorého účtu — povedať hneď, nie až keď prestanú chodiť pohyby.
+    const vynechane = url.searchParams.get("vynechane");
+    if (vynechane)
+      toast.warning(
+        t("Nový súhlas nezahŕňa účet {ucty}. Pohyby z neho sa nenačítajú — obnovte súhlas a v banke ho zaškrtnite.", {
+          ucty: vynechane.split(",").map((k) => `…${k}`).join(", "),
+        }),
+        { duration: 30000 },
+      );
     const err = url.searchParams.get("error");
     if (err) toast.error(t("Pripojenie zlyhalo: {chyba}", { chyba: err }));
     if (url.searchParams.size) window.history.replaceState({}, "", url.pathname);

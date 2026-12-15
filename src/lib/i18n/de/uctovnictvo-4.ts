@@ -88,6 +88,8 @@ export default {
     "Sie melden sich erneut bei der Bank an. Konten, Transaktionen und Auszüge bleiben erhalten.",
   "Obnoviť súhlas": "Zustimmung erneuern",
   Účet: "Konto",
+  "Nový súhlas nezahŕňa účet {ucty}. Pohyby z neho sa nenačítajú — obnovte súhlas a v banke ho zaškrtnite.":
+    "Die neue Zustimmung umfasst das Konto {ucty} nicht. Umsätze werden nicht geladen — Zustimmung erneuern und das Konto in der Bank auswählen.",
   "Banka ho nepozná — obnovte súhlas": "Der Bank unbekannt — Zustimmung erneuern",
   "Suma, ktorú má banka zaúčtovanú. Líši sa o blokácie a nezaúčtované platby.":
     "Von der Bank gebuchter Betrag. Er unterscheidet sich um Vormerkungen und nicht gebuchte Zahlungen.",

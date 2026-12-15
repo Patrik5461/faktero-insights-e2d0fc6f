@@ -89,6 +89,7 @@ export const Route = createFileRoute("/api/public/tatrabanka/callback")({
             }
           }
           // Best-effort initial accounts sync
+          let vynechane: string[] = [];
           try {
             const { fetchAccounts, upsertBankAccounts } =
               await import("@/lib/faktero/tatrabanka.server");
@@ -96,12 +97,14 @@ export const Route = createFileRoute("/api/public/tatrabanka/callback")({
             // Párovanie podľa IBAN — pri obnove súhlasu tie isté účty už existujú
             // a visia na nich transakcie aj výpisy.
             await upsertBankAccounts(conn.company_id, conn.id, accounts);
+            vynechane = await vynechaneUcty(supabaseAdmin, conn.id, accounts);
           } catch (e) {
             console.error("[tatrabanka] initial accounts sync failed", e);
           }
           // Po pripojení / obnove súhlasu dobehnú pohyby aj výpisy, ktoré medzitým zlyhali.
           dobehniPoPripojeni(conn.id, conn.company_id);
-          return redirect(`${back}?connected=1`);
+          const navyse = vynechane.length ? `&vynechane=${encodeURIComponent(vynechane.join(","))}` : "";
+          return redirect(`${back}?connected=1${navyse}`);
         } catch (e: any) {
           console.error("[tatrabanka callback]", e);
           return redirect(`${back}?error=${encodeURIComponent(e?.message ?? "callback_failed")}`);
@@ -140,6 +143,39 @@ function dobehniPoPripojeni(connectionId: string, companyId: string) {
     const { spustiDogenerovanie } = await import("@/lib/faktero/vypisy-dogenerovanie.server");
     await spustiDogenerovanie({ companyId, dovod: "pripojenie-tb" });
   })().catch((e) => console.error("[tatrabanka] dogenerovanie po pripojení:", e?.message ?? e));
+}
+
+/**
+ * Účty tohto pripojenia, ktoré nový súhlas nevydal (pri obnove ich človek
+ * v Tatra banke nezaškrtol — BÝVAJLEPŠIE 15. 12. 2026). Hneď sa označia ako
+ * nedostupné a obrazovka po návrate na ne upozorní, nie až nočný beh.
+ * Vracia posledné 4 číslice IBAN.
+ */
+async function vynechaneUcty(
+  supabaseAdmin: any,
+  connectionId: string,
+  vydane: { iban?: string | null }[],
+): Promise<string[]> {
+  const norm = (i?: string | null) => String(i ?? "").replace(/\s+/g, "").toUpperCase();
+  const vydaneIban = new Set(vydane.map((a) => norm(a.iban)).filter(Boolean));
+  if (!vydaneIban.size) return [];
+  const { data: nase } = await supabaseAdmin
+    .from("bank_accounts")
+    .select("id, iban, unavailable_since")
+    .eq("bank_connection_id", connectionId);
+  const chyba = ((nase ?? []) as { id: string; iban: string | null; unavailable_since: string | null }[]).filter(
+    (u) => norm(u.iban) && !vydaneIban.has(norm(u.iban)),
+  );
+  for (const u of chyba.filter((u) => !u.unavailable_since)) {
+    await supabaseAdmin
+      .from("bank_accounts")
+      .update({
+        unavailable_since: new Date().toISOString(),
+        unavailable_reason: "Účet nie je v obnovenom súhlase — obnovte súhlas a zaškrtnite ho.",
+      })
+      .eq("id", u.id);
+  }
+  return chyba.map((u) => norm(u.iban).slice(-4));
 }
 
 function redirect(to: string): Response {
