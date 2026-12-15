@@ -332,7 +332,7 @@ function InvoicesPage() {
     // Šípky ‹ › v detaile faktúry idú po poradí tohto zoznamu (aj cez strany).
     poradie: "faktury",
     // Po načítaní práve exportovaných (obnovenie stránky) sa filter Neexportované načíta znova.
-    filterKey: `${podla}|${obdobieOd}|${obdobieDo}|${exportovane}${exportovane === "nie" && poExp.nacitane ? "+po" : ""}|${stavFaktury}|${zauctovane}|${uhrada}|${stavFiltra}|${stitokFiltra}|${neuhradene ? 1 : 0}|${poSplatnosti ? 1 : 0}|${overdueNoReminder ? 1 : 0}|${today}`,
+    filterKey: `${podla}|${obdobieOd}|${obdobieDo}|${exportovane}${exportovane === "nie" && poExp.nacitane ? `+po${poExp.podpis}` : ""}|${stavFaktury}|${zauctovane}|${uhrada}|${stavFiltra}|${stitokFiltra}|${neuhradene ? 1 : 0}|${poSplatnosti ? 1 : 0}|${overdueNoReminder ? 1 : 0}|${today}`,
   });
   // Zelená/červená obálka v riadku — odoslanie e-mailom podľa invoice_email_logs.
   const odoslaneEmailom = useOdoslaneEmailom(useMemo(() => list.rows.map((r: any) => r.id as string), [list.rows]));

@@ -852,7 +852,7 @@ function DokladyPage() {
 
   useEffect(() => {
     refresh(); /* eslint-disable-next-line */
-  }, [status, vObdobi, obdobieOd, obdobieDo, podla, exportFiltra, zauctFiltra, poExp.nacitane && exportFiltra === "nie"]);
+  }, [status, vObdobi, obdobieOd, obdobieDo, podla, exportFiltra, zauctFiltra, poExp.nacitane && exportFiltra === "nie" ? poExp.podpis : ""]);
 
   // Záložka mení len `stav` — hľadanie, mesiac a filtre z adresy ostávajú.
   function prepniZalozku(kluc: ZalozkaDokladov) {

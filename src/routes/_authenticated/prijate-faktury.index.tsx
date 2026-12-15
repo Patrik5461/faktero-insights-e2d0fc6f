@@ -1055,7 +1055,7 @@ function PurchaseInvoicesPage() {
   useEffect(() => {
     load();
     // `poExp.nacitane` — po obnovení stránky sa práve exportované dotiahnu do filtra Neexportované.
-  }, [status, obdobieOd, obdobieDo, supplier, podla, exportovane, zauctFiltra, uhradaFiltra, stavFiltra, stitokFiltra, typFiltra, poExp.nacitane && exportovane === "nie"]);
+  }, [status, obdobieOd, obdobieDo, supplier, podla, exportovane, zauctFiltra, uhradaFiltra, stavFiltra, stitokFiltra, typFiltra, poExp.nacitane && exportovane === "nie" ? poExp.podpis : ""]);
 
   useEffect(() => {
     const cid = getActiveCompanyId();

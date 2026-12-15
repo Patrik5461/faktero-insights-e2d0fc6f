@@ -135,6 +135,25 @@ export function usePoExporte(druh: DruhPoExporte) {
     void nacitaj();
   }, [nacitaj]);
 
+  /*
+    Export spustený inde (Účtovné exporty, iná karta, most do Pohody) zapíše
+    doklady na kontrolu na serveri — zoznam si ich dotiahne sám pri návrate
+    do okna a každú minútu, bez obnovenia stránky (Timotea 15. 12. 2026).
+  */
+  useEffect(() => {
+    const obnov = () => {
+      if (document.visibilityState === "visible") void nacitaj();
+    };
+    window.addEventListener("focus", obnov);
+    document.addEventListener("visibilitychange", obnov);
+    const t = window.setInterval(obnov, 60_000);
+    return () => {
+      window.removeEventListener("focus", obnov);
+      document.removeEventListener("visibilitychange", obnov);
+      window.clearInterval(t);
+    };
+  }, [nacitaj]);
+
   // Detail v tej istej karte označil doklad — zoznam sa po návrate obnoví sám,
   // toto je pre bočný náhľad a okno, kde zoznam ostáva namontovaný.
   useEffect(() => {
@@ -247,6 +266,8 @@ export function usePoExporte(druh: DruhPoExporte) {
       ostavaVZozname(r, stav, filterExportu),
     /** `.or()` pre filter Neexportované — aj práve exportované; `null` = bez nich. */
     orNeexportovanych: () => orNeexportovanych(stavRef.current),
+    /** Mení sa, keď pribudne alebo ubudne práve exportovaný doklad — patrí do kľúča načítania zoznamu. */
+    podpis: stav.length ? `${stav.length}:${stav[stav.length - 1]?.id ?? ""}` : "0",
     zaznamenaj,
     oznac,
     skryt,
