@@ -430,6 +430,13 @@ export function kontrolaSadziebPrijatej(
   if (!riadky.length || d.type === "proforma") return { kontrola: ok, podpis, potvrdene: false };
   if (!String(d.supplier_ic_dph ?? "").trim() && riadky.every((r) => !r.vat))
     return { kontrola: ok, podpis, potvrdene: false };
+  /*
+    Prijatý doklad s 0 % bez udania dôvodu (zahraničná DPH, ktorú účtovník
+    účtuje inak; nič nie je oslobodenie ani prenesenie) — uloží sa. Timotea
+    15. 12. 2026: GoDaddy v Eterno, „musí mi dovoliť tento doklad uložiť“.
+  */
+  if (riadky.every((r) => Math.abs(Number(r.rate) || 0) < 0.001 && Math.abs(Number(r.vat) || 0) < 0.005) && dph < 0.005)
+    return { kontrola: ok, podpis, potvrdene: false };
   const k = sNesuladomDokladu(
     skontrolujRozpisDph(riadky, { bezDph, dph }, {
       krajina: krajina ?? "SK",

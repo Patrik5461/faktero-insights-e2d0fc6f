@@ -55,3 +55,22 @@ describe("tuzemský doklad s 0 % bez dôvodu", () => {
     expect(v.ok).toBe(false);
   });
 });
+
+import { kontrolaSadziebPrijatej } from "./rozpis-dph-kontrola";
+describe("prijatá faktúra s 0 % bez dôvodu", () => {
+  it("sa uloží (GoDaddy, Eterno)", () => {
+    const { kontrola } = kontrolaSadziebPrijatej(
+      {
+        vat_breakdown: [{ sadzba: 0, zaklad: 27.26, dph: 0 }],
+        amount_without_vat: 27.26,
+        vat_amount: 0,
+        amount_total: 27.26,
+        issue_date: "2026-12-01",
+        supplier_ic_dph: "EU372022452",
+        type: "regular",
+      },
+      "SK",
+    );
+    expect(kontrola.ok).toBe(true);
+  });
+});
