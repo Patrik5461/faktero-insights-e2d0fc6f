@@ -88,6 +88,8 @@ function volby(argv: string[]) {
     historia: Boolean(o.vsetko || o.historia),
     /** Denný beh: len doklady nahraté do Doklada za posledných N dní (šetrí jednotky API). */
     nahrateDni: Number(o["nahrate-dni"]) || 0,
+    /** Denný beh od posledného úspešného behu (ISO čas) — Tony 15. 12.: nie zakaždým celé okno. */
+    nahrateOd: typeof o["nahrate-od"] === "string" && !Number.isNaN(Date.parse(o["nahrate-od"])) ? o["nahrate-od"] : null,
     /** Číselné rady nechať tak (denný beh ich nesmie meniť). */
     bezRadov: Boolean(o["bez-radov"]),
   };
@@ -452,12 +454,14 @@ async function main() {
 
   const suhrny: Suhrn[] = [];
   const nevyriesene: string[] = [];
-  const od = o.nahrateDni
+  const od = o.nahrateOd
+    ? new Date(o.nahrateOd)
+    : o.nahrateDni
     ? new Date(Date.now() - o.nahrateDni * 86_400_000)
     : o.since
       ? new Date(`${o.since}T00:00:00Z`)
       : new Date("2000-01-01T00:00:00Z");
-  const podla = o.nahrateDni ? ("create" as const) : ("issue" as const);
+  const podla = o.nahrateDni || o.nahrateOd ? ("create" as const) : ("issue" as const);
   const doDna = new Date();
   const teraz = new Date().toISOString();
   const dnes = iso(new Date());
