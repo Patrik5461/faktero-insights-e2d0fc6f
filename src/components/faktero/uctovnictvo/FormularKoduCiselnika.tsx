@@ -259,6 +259,7 @@ export function FormularKoduCiselnika({
               onChange={(pomer) => setForm({ ...form, pomer })}
               predkontacie={ponuka(zaznamy, "predkontacia")}
               clenenia={ponukaClenenia(ponuka(zaznamy, "clenenie_dph"), "prijata")}
+              agenda={form.agenda}
             />
           </div>
         )}

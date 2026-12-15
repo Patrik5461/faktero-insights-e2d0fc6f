@@ -1252,6 +1252,7 @@ function UpravaPravidla({
                 onChange={(v) => zmen({ rozuctovanie: v })}
                 predkontacie={kody?.predkontacie ?? []}
                 clenenia={kody?.clenenia ?? []}
+                agenda={null}
               />
               <span className="mt-1 block text-xs text-muted-foreground">
                 {t(

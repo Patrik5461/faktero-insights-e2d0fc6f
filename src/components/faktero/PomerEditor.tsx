@@ -28,11 +28,17 @@ export function PomerEditor({
   onChange,
   predkontacie,
   clenenia,
+  agenda,
 }: {
   value: PomerHodnota;
   onChange: (v: PomerHodnota) => void;
   predkontacie: MoznostKodu[];
   clenenia: MoznostKodu[];
+  /**
+   * Agenda Pohody — časti ponúknu „+ Pridať predkontáciu“ ako ostatné polia
+   * predkontácie (Timotea 15. 12. 2026).
+   */
+  agenda?: string | null;
 }) {
   const { t } = useT();
   const vstup = "w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm";
@@ -103,6 +109,7 @@ export function PomerEditor({
                   })
                 }
                 moznosti={predkontacie}
+                pridatPredkontaciu={{ agenda: agenda || null }}
                 placeholder={t("predkontácia")}
                 className={vstup}
                 bezPopisu
@@ -188,6 +195,7 @@ export function PomerEditor({
                 value={value[k]}
                 onChange={(v) => onChange({ ...value, [k]: v })}
                 moznosti={predkontacie}
+                pridatPredkontaciu={{ agenda: agenda || null }}
                 placeholder={t("predkontácia")}
                 className={vstup}
                 bezPopisu
