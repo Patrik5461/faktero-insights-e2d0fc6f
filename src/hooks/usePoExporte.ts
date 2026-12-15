@@ -260,7 +260,13 @@ export function usePoExporte(druh: DruhPoExporte) {
     suhrn,
     polozka: (id: string) => podlaId.get(id),
     /** Práve exportovaný a odovzdaný — výber na ďalší export je vypnutý. */
-    zamknuty: (r: { id: string; exported_at?: string | null }) => zamknutyVyber(r, stav),
+    /**
+     * Práve exportované sa dajú znova označiť a exportovať — Timotea 15. 12.
+     * 2026: „musím ich vedieť znovu označiť, ak potrebujem“. Zámok výberu je
+     * zrušený; `jePraveExportovany` ostáva na balenie celého zoznamu bez výberu.
+     */
+    zamknuty: (_r: { id: string; exported_at?: string | null }) => false,
+    jePraveExportovany: (r: { id: string; exported_at?: string | null }) => zamknutyVyber(r, stav),
     /** Riadok ostáva v zozname pri danom filtri exportu („nie“ = Neexportované). */
     ostava: (r: { id: string; exported_at?: string | null }, filterExportu: string) =>
       ostavaVZozname(r, stav, filterExportu),

@@ -959,10 +959,10 @@ function DokladyPage() {
       return;
     setExporting(true);
     try {
-      // Práve exportované znova nejdú (ani bez výberu, keď sa balí celý zoznam).
-      const odoslane = (selected.size ? Array.from(selected) : rows.map((r) => r.id)).filter(
-        (id) => !rows.some((r: any) => r.id === id && poExp.zamknuty(r)),
-      );
+      // Označené idú vždy (aj práve exportované); bez výberu sa práve exportované znova nebalia.
+      const odoslane = selected.size
+        ? Array.from(selected)
+        : rows.filter((r: any) => !poExp.jePraveExportovany(r)).map((r) => r.id);
       const predtym = new Map(rows.map((r: any) => [r.id as string, r.exported_at ?? null]));
       // Závažné chyby export nezastavia — okno sa spýta „Exportovať aj tak“.
       const res = await exportSPotvrdenim(

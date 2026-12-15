@@ -521,6 +521,8 @@ function InvoicesPage() {
   };
   /** Id, ktoré sa práve exportovali a sú odovzdané (aj z „Vybrať všetky vo filtri“). */
   const jePraveExportovana = (id: string) => {
+    // Označené sa exportujú znova aj tesne po exporte (Timotea 15. 12. 2026).
+    if (list.selectedIds.includes(id)) return false;
     if (!poExp.polozka(id)) return false;
     const r: any = list.selectedRows.find((x: any) => x.id === id) ?? list.rows.find((x: any) => x.id === id);
     return !r || !!r.exported_at;
