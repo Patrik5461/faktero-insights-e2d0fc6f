@@ -302,6 +302,8 @@ export default {
   "Splátkový kalendár s rozpadom na istinu, úrok a DPH, aj kontokorentné úvery. Platby z banky sa k splátkam a úroky ku kontokorentu párujú samy.":
     "Splátkový kalendář s rozpadem na jistinu, úrok a DPH, i kontokorentní úvěry. Platby z banky se ke splátkám a úroky ke kontokorentu párují samy.",
   "Nová zmluva": "Nová smlouva",
+  "Predajná cena nie je zadaná — zobrazená je nákupná": "Prodejní cena není zadaná — zobrazena je nákupní",
+  "(nákupná)": "(nákupní)",
   "Vrátiť do Nespracovaných": "Vrátit do Nezpracovaných",
   "Doklad sa presunie do Nespracovaných a prečíta znova — napr. keď je to bloček alebo faktúra": "Doklad se přesune do Nezpracovaných a přečte znovu — např. když je to účtenka nebo faktura",
   "Vrátiť doklad do Nespracovaných dokladov? Zmizne z Iných dokladov a Faktero ho prečíta znova.": "Vrátit doklad do Nezpracovaných dokladů? Zmizí z Jiných dokladů a Faktero ho přečte znovu.",

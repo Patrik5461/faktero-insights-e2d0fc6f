@@ -10,6 +10,12 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
+
+/*
+  PALIERA (Patrik 15. 12. 2026): položka bez predajnej ceny ukáže v zozname
+  skladu nákupnú cenu. Len zobrazenie — uložená predajná cena sa nemení.
+*/
+const FIRMY_NAKUPNA_NAMIESTO_PREDAJNEJ = new Set(["ee86eb5f-57b7-445a-9b3c-8e6058a905ca"]);
 import {
   createStockProductDebug,
   getStockDebugSnapshot,
@@ -107,6 +113,7 @@ const SHOW_STOCK_DEBUG =
 
 function StockItemsPage() {
   const { t, jazyk } = useT();
+  const nakupnaNamiestoPredajnej = FIRMY_NAKUPNA_NAMIESTO_PREDAJNEJ.has(getActiveCompanyId() ?? "");
   // Upravovať, archivovať a naskladňovať smie, komu to dovolí RLS (právo zápisu do skladu).
   const { canMutate } = useStockPermissions();
   /** Hlavičky a kľúče riadkov exportu v jazyku používateľa. */
@@ -998,7 +1005,16 @@ function StockItemsPage() {
                         : "—"}
                     </td>
                     <td className="suma p-3 text-right whitespace-nowrap">
-                      {formatujJednotkovuCenu(s.sale_price, mena.kod)}
+                      {nakupnaNamiestoPredajnej && !(Number(s.sale_price) > 0) && Number(s.purchase_price) > 0 ? (
+                        <span
+                          className="text-muted-foreground"
+                          title={t("Predajná cena nie je zadaná — zobrazená je nákupná")}
+                        >
+                          {formatujJednotkovuCenu(s.purchase_price, mena.kod)} {t("(nákupná)")}
+                        </span>
+                      ) : (
+                        formatujJednotkovuCenu(s.sale_price, mena.kod)
+                      )}
                     </td>
                     <td className="p-2 text-right">
                       <div className="inline-flex items-center gap-0.5">
