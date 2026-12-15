@@ -28,6 +28,9 @@ const SYSTEMOVE_VETY: RegExp[] = [
   /^Prenesené z Doklada\.?$/i,
   /^(Zálohová faktúra |Dobropis )?prijat[ýáé] cez eFaktúru \(Peppol\).*$/i,
   /^Prijaté e-mailom.*$/i,
+  // Pôvod z príjmu e-mailom (mail-prijem, ostatné doklady) — Timotea 15. 12. 2026.
+  /^Prišlo e-mailom.*$/i,
+  /^Nahraté (z |e-mailom|cez ).*$/i,
   /^Dodávateľ odpočítal zaplatenú zálohu.*$/i,
   /^Zaokrúhlenie -?\d.*$/i,
   /^Bez nároku na odpočet DPH\.?$/i,
