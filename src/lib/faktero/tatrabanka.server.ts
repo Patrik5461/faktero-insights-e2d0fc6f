@@ -457,7 +457,15 @@ export async function fetchTransactions(
       t.remittanceInformationStructured?.variableSymbol ??
       t.variableSymbol ??
       extractVS(t.remittanceInformationUnstructured ?? "");
-    const counter = t.creditorName ?? t.debtorName ?? t.counterPartyName ?? null;
+    /*
+      Protistrana je pri platbe von príjemca (creditor), pri platbe dnu platiteľ
+      (debtor). Predtým sa bral vždy najprv creditor — pri príchodzej platbe je
+      to vlastná firma (Jarmila 16. 12. 2026: PALIERA namiesto MaxiTicket).
+    */
+    const counter =
+      (amt < 0 ? (t.creditorName ?? t.debtorName) : (t.debtorName ?? t.creditorName)) ??
+      t.counterPartyName ??
+      null;
     const protiucet =
       (amt < 0
         ? (t.creditorAccount?.iban ?? t.debtorAccount?.iban)

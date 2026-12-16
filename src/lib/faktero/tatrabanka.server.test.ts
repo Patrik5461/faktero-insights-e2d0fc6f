@@ -353,6 +353,32 @@ describe("tatrabanka.server", () => {
       });
     });
 
+    it("protistrana: pri príchodzej platiteľ (debtor), pri odchodzej príjemca (creditor)", async () => {
+      mockFetch(() => ({
+        status: 200,
+        body: JSON.stringify({
+          transactions: [
+            {
+              transactionId: "IN",
+              bookingDate: "2026-11-15",
+              transactionAmount: { amount: 250, currency: "EUR" },
+              creditorName: "PALIERA s.r.o.",
+              debtorName: "MaxiTicket s.r.o.",
+            },
+            {
+              transactionId: "OUT",
+              bookingDate: "2026-11-16",
+              transactionAmount: { amount: -63.54, currency: "EUR" },
+              creditorName: "Alza.sk",
+              debtorName: "PALIERA s.r.o.",
+            },
+          ],
+        }),
+      }));
+      const txs = await fetchTransactions("AT", "acc-1", "C1", 30);
+      expect(txs.map((t) => t.counterparty)).toEqual(["MaxiTicket s.r.o.", "Alza.sk"]);
+    });
+
     it("sleduje _links.next a pozbiera vsetky strany", async () => {
       const urls: string[] = [];
       mockFetch((url) => {
