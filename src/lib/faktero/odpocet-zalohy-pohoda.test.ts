@@ -312,6 +312,7 @@ describe("prijatá faktúra s odpočtom nezdanenej zálohy (S4)", () => {
     vat_amount: 236.2,
     amount_total: 1263.15,
     advance_amount: 900,
+    advance_invoice_id: "zaloha-1",
     pohoda_predkontacia: "1Fp",
     pohoda_clenenie_dph: "PD",
     zauctovane_at: "2026-11-04T10:00:00Z",
@@ -339,5 +340,12 @@ describe("prijatá faktúra s odpočtom nezdanenej zálohy (S4)", () => {
     const bez = buildPohodaExpensesXml({ company: firma, nastavenia, doklady: [prijataAkoDoklad(prijata({ advance_amount: 0 }))] } as any);
     expect(odpocty(bez)).toHaveLength(0);
     expect(prijataAkoDoklad(prijata({ type: "proforma" }))._odpocetZalohy).toBeNull();
+  });
+});
+
+describe("uhradená záloha bez väzby (Timotea 16. 12.)", () => {
+  it("do Pohody nejde ako odpočet", () => {
+    const d: any = prijataAkoDoklad({ id: "x", invoice_number: "FVA1", amount_total: 275.76, advance_amount: 275.76, advance_invoice_id: null } as any);
+    expect(d._odpocetZalohy).toBeNull();
   });
 });

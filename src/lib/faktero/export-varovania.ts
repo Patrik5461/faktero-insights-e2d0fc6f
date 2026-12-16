@@ -65,6 +65,12 @@ export function varovaniaPrijatejPredExportom(
       `${cislo} — dodávateľom je vaša vlastná firma (${kod(p.supplier_name) || kod(company?.name)}) — vyzerá to na vami vydaný doklad nahratý medzi prijaté; v Pohode by bol bez odberateľa. Vydaný doklad prenášajte z Vydaných faktúr`,
     );
 
+  // 0b) Uhradená záloha bez väzby na zálohovú faktúru — do Pohody ide bez odpočtu.
+  if (Number(p.advance_amount ?? 0) > 0.009 && !p.advance_invoice_id)
+    out.push(
+      `${cislo} — faktúra uvádza uhradenú zálohu ${Number(p.advance_amount).toFixed(2).replace(".", ",")}, ktorá nie je prepojená so zálohovou faktúrou — do Pohody pôjde bez odpočtu zálohy. Ak išlo o platbu (napr. kartou), je to v poriadku; ak o zálohu, prepojte ju so zálohovou faktúrou`,
+    );
+
   // 1) DPH, ktorá nezodpovedá žiadnej sadzbe.
   if (Math.abs(zaklad) > 0.009 && Math.abs(dph) > 0.009 && !rozpisSediSHlavickou(p)) {
     const sadzba = (dph / zaklad) * 100;

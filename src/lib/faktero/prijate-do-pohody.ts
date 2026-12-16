@@ -433,7 +433,13 @@ function prijataAkoDokladZaklad(p: any, spolu: number): Record<string, unknown> 
       do Pohody ako „ruční odpočet zálohy“ bez DPH (audit 14. 11. 2026, S4).
       Zdanená záloha je záporný riadok rozpisu DPH, sem nepatrí.
     */
-    _odpocetZalohy: Number(p.advance_amount) > 0 ? Number(p.advance_amount) : null,
+    /*
+      Len pri zálohe prepojenej na zálohovú faktúru. „Uhradená záloha“
+      vyčítaná z faktúry bez väzby (často platba kartou) do Pohody ako
+      odpočet nejde — účtovníčka by mala odpočet zálohy, ktorá v účtovníctve
+      neexistuje (Timotea 16. 12. 2026, INOUTDESIGN v Eterno).
+    */
+    _odpocetZalohy: Number(p.advance_amount) > 0 && p.advance_invoice_id ? Number(p.advance_amount) : null,
     _datumDph: p.delivery_date || p.issue_date,
     // Výslovný dátum daňovej povinnosti (`datum_dph`) — dateTax/dateKVDPH, prednosť pred pravidlom.
     _datumDphVyslovny: p.datum_dph || null,

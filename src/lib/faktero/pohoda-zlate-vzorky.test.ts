@@ -818,6 +818,7 @@ describe("zlaté vzorky — prijaté doklady", () => {
         vat_amount: 236.2,
         amount_total: 1263.15,
         advance_amount: 900,
+        advance_invoice_id: "zaloha-1",
         zauctovane_at: "2026-11-04T10:00:00Z",
         vat_breakdown: [{ sadzba: 23, zaklad: 1026.95, dph: 236.2 }],
         items: undefined,
