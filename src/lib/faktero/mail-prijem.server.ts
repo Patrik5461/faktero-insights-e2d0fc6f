@@ -149,7 +149,7 @@ Najprv rozhodni "document_type":
 - "ostatny" — všetko ostatné, čo firma dostala: exekučný príkaz, predpis poistného, list alebo
   rozhodnutie úradu, výzva Sociálnej či zdravotnej poisťovne, zmluva, splátkový kalendár banky či
   leasingovej spoločnosti, upomienka, krycí list poistnej udalosti, objednávka, cenová ponuka.
-Keď si nie si istý, daj "faktura".
+Keď si nie si istý, či ide o doklad o nákupe alebo o iný dokument, daj "neviem" — druh potom vyberie účtovník.
 Pri každom doklade vyplň "document_title" (nadpis, ako je vytlačený, napr. „FAKTÚRA č. 2026001",
 „Pokladničný doklad", „Dobropis") a ak je na doklade, "ekasa_uid" (UID dokladu z eKasy, „O-" a 32 znakov)
 a "cash_register_code" (kód pokladnice eKasa, 17 číslic) — inak null.

@@ -448,10 +448,22 @@ export async function vytazNespracovany(id: string): Promise<void> {
       český OMV „Daňový doklad“ v MaxiTickete).
     */
     const blocekZAi = (ai as any)?.document_type === "faktura" && (ai as any)?.document_subtype === "blocek";
+    /*
+      Jarmila 16. 12. 2026: keď AI jasne vidí iný doklad (výzva, list, zmluva),
+      má prednosť pred automaticky nastavenou „faktúrou“ (prenos z Doklada,
+      nahratie medzi prijaté, e-mail); keď si AI nie je istá („neviem“),
+      druh ostane prázdny a vyberie ho účtovník.
+    */
+    const aiTyp = String((ai as any)?.document_type ?? "");
+    const automatickyDruh = ["import", "nahratie", "mail"].includes(String(r.zdroj ?? ""));
     const druh =
       r.zdroj === "import" && r.druh === "faktura" && blocekZAi
         ? "blocek"
-        : r.druh ?? (ai || !(povodne.dodavatel.nazov || povodne.cislo) ? navrhDruhu(ai, r.file_name, firmaNavrhu) : null);
+        : automatickyDruh && r.druh === "faktura" && aiTyp === "ostatny"
+          ? "ostatny"
+          : !r.druh && aiTyp === "neviem"
+            ? null
+            : r.druh ?? (ai || !(povodne.dodavatel.nazov || povodne.cislo) ? navrhDruhu(ai, r.file_name, firmaNavrhu) : null);
     // Čo už človek vyplnil (napr. druh z appky), sa neprepisuje.
     const nove = udajeZAi(ai, dnes, { krajina: await krajinaFirmy(supabaseAdmin, r.company_id) });
     let udaje = povodne.dodavatel.nazov || povodne.cislo ? doplnUdaje(povodne, nove) : nove;
