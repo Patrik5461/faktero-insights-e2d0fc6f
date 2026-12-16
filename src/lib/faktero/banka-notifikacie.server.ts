@@ -361,6 +361,14 @@ export async function prijmiBankovuNotifikaciu(args: {
           confirm_url: udaje.confirm_url,
           source_email: udaje.source_email,
         },
+        /*
+          Kód ani odkaz sa nepodarilo vytiahnuť (P-1037, slovenský Gmail) —
+          text mailu od Google sa uloží, aby sa dalo opraviť čítanie. Nesie
+          len kód a odkaz Gmailu, nijaké bankové údaje.
+        */
+        ...(!udaje.code && !udaje.confirm_url
+          ? { text_mailu: `${rozbalTelo(obsah.text)}\n---\n${rozbalTelo(obsah.html)}`.slice(0, 20000) || null }
+          : {}),
       });
       return "potvrdenie";
     }

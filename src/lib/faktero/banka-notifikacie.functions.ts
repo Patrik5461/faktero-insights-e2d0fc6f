@@ -58,6 +58,9 @@ export const stavNotifikacii = createServerFn({ method: "POST" })
     }));
     const sAdresou = new Set((adresy ?? []).map((a: any) => a.bank_account_id));
 
+    const potvrdenieAdresy = (m: any[]) =>
+      m.find((x: any) => x.stav === "potvrdenie" && (x.udaje?.code || x.udaje?.confirm_url)) ??
+      m.find((x: any) => x.stav === "potvrdenie");
     return {
       domena: dom,
       adresy: (adresy ?? []).map((a: any) => {
@@ -74,9 +77,9 @@ export const stavNotifikacii = createServerFn({ method: "POST" })
           naKontrolu: vlastne.filter((m: any) => m.stav === "na_kontrolu").length,
           chyb: vlastne.filter((m: any) => m.stav === "chyba").length,
           // Overovací kód Gmailu — len posledný, starší už neplatí.
-          potvrdenie: (vlastne.find((m: any) => m.stav === "potvrdenie") as any)?.udaje ?? null,
-          potvrdenieOd:
-            (vlastne.find((m: any) => m.stav === "potvrdenie") as any)?.received_at ?? null,
+          // Posledné potvrdenie, z ktorého sa dal vytiahnuť kód alebo odkaz (P-1037).
+          potvrdenie: (potvrdenieAdresy(vlastne) as any)?.udaje ?? null,
+          potvrdenieOd: (potvrdenieAdresy(vlastne) as any)?.received_at ?? null,
         };
       }),
       /*
