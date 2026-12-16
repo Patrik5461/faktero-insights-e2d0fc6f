@@ -95,7 +95,9 @@ export const getMyBilling = createServerFn({ method: "POST" })
       supabaseAdmin
         .from("company_users")
         .select("user_id", { count: "exact", head: true })
-        .eq("company_id", data.companyId),
+        .eq("company_id", data.companyId)
+        // Účtovník sa do limitu používateľov nepočíta (Patrik 16. 12. 2026).
+        .neq("role", "accountant"),
     ]);
 
     return {
