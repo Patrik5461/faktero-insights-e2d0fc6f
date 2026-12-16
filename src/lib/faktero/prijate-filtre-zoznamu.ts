@@ -33,8 +33,9 @@ export function podmienkaUhrady(uhrada: FilterUhrady): string {
 /** Premietne Zaúčtovanie a Úhradu do dotazu Supabase. */
 export function pouziFiltrePrijatych<Q>(q: Q, f: { zauct?: string | null; uhrada?: string | null }): Q {
   let d: any = q;
-  if (f.zauct === "ano") d = d.not("zauctovane_at", "is", null);
-  else if (f.zauct === "nie") d = d.is("zauctovane_at", null);
+  // Odovzdaný do účtovníctva = zaúčtovaný (jednotný stav „Zaúčtované“, Jarmila 16. 12. 2026).
+  if (f.zauct === "ano") d = d.or("zauctovane_at.not.is.null,exported_at.not.is.null");
+  else if (f.zauct === "nie") d = d.is("zauctovane_at", null).is("exported_at", null);
   if (jeFilterUhrady(f.uhrada)) d = d.or(podmienkaUhrady(f.uhrada));
   return d as Q;
 }

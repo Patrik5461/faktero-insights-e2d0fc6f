@@ -15,10 +15,10 @@ describe("filtre prijatých faktúr", () => {
   it("zaúčtovanie podľa zauctovane_at", () => {
     const a = zaznam();
     pouziFiltrePrijatych(a.q, { zauct: "ano" });
-    expect(a.volania).toEqual(["not zauctovane_at is null"]);
+    expect(a.volania).toEqual(["or zauctovane_at.not.is.null,exported_at.not.is.null"]);
     const b = zaznam();
     pouziFiltrePrijatych(b.q, { zauct: "nie" });
-    expect(b.volania).toEqual(["is zauctovane_at null"]);
+    expect(b.volania).toEqual(["is zauctovane_at null", "is exported_at null"]);
   });
 
   it("úhrada mapuje slovenské aj anglické kódy, prevod aj prázdny", () => {

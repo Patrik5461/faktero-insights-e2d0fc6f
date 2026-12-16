@@ -60,7 +60,8 @@ export function dotazNezauctovanych(supabase: any, companyId: string, druh: Druh
       .eq("company_id", companyId)
       .eq("type", typZoznamuPrijatych(druh === "prijate_danove" ? FILTER_PRIJATYCH_DANOVYCH : undefined))
       .is("deleted_at", null)
-      .is("zauctovane_at", null);
+      .is("zauctovane_at", null)
+      .is("exported_at", null);
   }
   return supabase
     .from("invoices")
@@ -69,6 +70,8 @@ export function dotazNezauctovanych(supabase: any, companyId: string, druh: Druh
     .in("type", TYPY_VYDANYCH[druh])
     .is("deleted_at", null)
     .is("zauctovane_at", null)
+    // Odovzdaný do účtovníctva = zaúčtovaný (Jarmila 16. 12. 2026).
+    .is("exported_at", null)
     .not("status", "in", "(draft,cancelled)");
 }
 

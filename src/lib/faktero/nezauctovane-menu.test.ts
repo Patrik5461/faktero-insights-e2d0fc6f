@@ -36,6 +36,7 @@ describe("počty nezaúčtovaných pri záložkách Fakturácie", () => {
       ["in", "type", ["regular"]],
       ["is", "deleted_at", null],
       ["is", "zauctovane_at", null],
+      ["is", "exported_at", null],
       ["not", "status", "in", "(draft,cancelled)"],
     ]);
   });
@@ -59,6 +60,7 @@ describe("počty nezaúčtovaných pri záložkách Fakturácie", () => {
       ["eq", "type", "regular"],
       ["is", "deleted_at", null],
       ["is", "zauctovane_at", null],
+      ["is", "exported_at", null],
     ]);
     const b = zapisovac();
     dotazNezauctovanych(b.supabase, "c1", "prijate_danove");

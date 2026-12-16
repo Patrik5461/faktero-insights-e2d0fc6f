@@ -291,8 +291,10 @@ function InvoicesPage() {
       }
       if (stavFaktury && stavFaktury !== "overdue") d = d.eq("status", stavFaktury);
       // Nezaúčtované = čakajú na zaúčtovanie; koncept a storno sa neúčtujú.
-      if (zauctovane === "ano") d = d.not("zauctovane_at", "is", null);
-      if (zauctovane === "nie") d = d.is("zauctovane_at", null).not("status", "in", "(draft,cancelled)");
+      // Odovzdaná do účtovníctva = zaúčtovaná (jednotný stav „Zaúčtované“, Jarmila 16. 12. 2026).
+      if (zauctovane === "ano") d = d.or("zauctovane_at.not.is.null,exported_at.not.is.null");
+      if (zauctovane === "nie")
+        d = d.is("zauctovane_at", null).is("exported_at", null).not("status", "in", "(draft,cancelled)");
       if (uhrada === "prevod")
         d = d.or(`payment_method.is.null,payment_method.in.(${KODY_UHRADY.prevod.join(",")})`);
       else if (uhrada) d = d.in("payment_method", KODY_UHRADY[uhrada]);
