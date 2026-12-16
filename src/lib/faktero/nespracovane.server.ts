@@ -459,7 +459,7 @@ export async function vytazNespracovany(id: string): Promise<void> {
     const druh =
       r.zdroj === "import" && r.druh === "faktura" && blocekZAi
         ? "blocek"
-        : automatickyDruh && r.druh === "faktura" && aiTyp === "ostatny"
+        : automatickyDruh && (r.druh === "faktura" || r.druh === "vydana") && aiTyp === "ostatny"
           ? "ostatny"
           : !r.druh && aiTyp === "neviem"
             ? null
