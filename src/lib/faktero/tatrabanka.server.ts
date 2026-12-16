@@ -535,7 +535,7 @@ export async function upsertBankAccounts(
     balance: number;
     booked_balance?: number | null;
   }>,
-): Promise<{ updated: number; inserted: number }> {
+): Promise<{ updated: number; inserted: number; skipped: number }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: known } = await supabaseAdmin
     .from("bank_accounts")
@@ -544,6 +544,7 @@ export async function upsertBankAccounts(
 
   let updated = 0;
   let inserted = 0;
+  let skipped = 0;
   for (const a of accounts) {
     const match =
       (a.iban && known?.find((k: any) => k.iban && k.iban === a.iban)) ||
@@ -564,11 +565,45 @@ export async function upsertBankAccounts(
         .eq("id", (match as any).id);
       updated++;
     } else {
+      /*
+        Súhlas banky (multibanking TB) nesie všetky účty osoby, ktorá ho dala —
+        aj účty iných jej firiem. Účet, ktorého IBAN už má vo Fakteri iná
+        (nezmazaná) firma, sa nepridá (16. 12. 2026: účet BÝVAJLEPŠIE sa
+        objavil v bager expres a jej účtovníčky videli cudzie pohyby).
+      */
+      if (await ibanMaInaFirma(supabaseAdmin, companyId, a.iban)) {
+        console.warn(
+          `[bank] účet …${String(a.iban).slice(-4)} patrí inej firme vo Fakteri — do firmy ${companyId} sa nepridáva`,
+        );
+        skipped++;
+        continue;
+      }
       await supabaseAdmin
         .from("bank_accounts")
         .insert({ company_id: companyId, bank_connection_id: connectionId, ...values });
       inserted++;
     }
   }
-  return { updated, inserted };
+  return { updated, inserted, skipped };
+}
+
+/**
+ * Má IBAN vo Fakteri iná firma? (Bez IBAN-u — napr. karta — nie.) Zmazaná
+ * firma sa maže aj s účtami, takže sa jej účty nepočítajú. Pri chybe dotazu
+ * sa účet pridá ako doteraz (radšej chýbajúca stráž než chýbajúci účet).
+ */
+export async function ibanMaInaFirma(db: any, companyId: string, iban: string | null): Promise<boolean> {
+  const cisty = String(iban ?? "").replace(/\s+/g, "").toUpperCase();
+  if (!cisty) return false;
+  const { data, error } = await db
+    .from("bank_accounts")
+    .select("company_id")
+    .eq("iban", cisty)
+    .neq("company_id", companyId)
+    .limit(1);
+  if (error) {
+    console.warn(`[bank] kontrola IBAN …${cisty.slice(-4)} zlyhala: ${error.message}`);
+    return false;
+  }
+  return Boolean(data?.length);
 }
