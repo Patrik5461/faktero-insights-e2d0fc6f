@@ -335,6 +335,8 @@ export async function sendEfaktura(
   if (!invoice) throw new Error("Faktúra nenájdená.");
   // Testovacia firma nikdy neposiela do siete Peppol (pokrýva web, appku, API aj cron).
   await zastavAkTestovacia(invoice.company_id, HLASKA_TESTOVACIA_EFAKTURA);
+  // Po skončení predplatného sa eFaktúra neodošle — rovnako pre web, appku, API aj cron.
+  await (await import("../active-check.server")).assertOdoslaniePovolene(invoice.company_id);
   // Schvaľovanie: odoslať až po schválení, ak si to firma zapla.
   await (await import("../schvalovanie.server")).overOdoslanie(invoice.company_id, invoiceId);
   // Prvé odoslanie len s dnešným dátumom vystavenia (rovnako ako e-mailom).
@@ -1315,6 +1317,7 @@ export async function sendSamofakturaEfaktura(
     .maybeSingle();
   if (!sf?.samofakturacia) throw new Error("Samofaktúra sa nenašla.");
   await zastavAkTestovacia(sf.company_id, HLASKA_TESTOVACIA_EFAKTURA);
+  await (await import("../active-check.server")).assertOdoslaniePovolene(sf.company_id);
   if (sf.samofakturacia_stav !== "odsuhlasena") {
     throw new Error("Cez eFaktúru sa posiela až samofaktúra odsúhlasená dodávateľom.");
   }

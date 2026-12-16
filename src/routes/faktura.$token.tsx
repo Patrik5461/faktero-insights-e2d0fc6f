@@ -14,6 +14,7 @@ import { pomenovanieDobropisu } from "@/lib/i18n/dobropis-de";
 import { polozkyPaty } from "@/lib/faktero/pata-dokladu";
 import { parametreVzhladu } from "@/lib/faktero/vzhlad-faktury";
 import { PataDokladu } from "@/components/faktero/PataDokladu";
+import { DokladNedostupny } from "@/components/faktero/DokladNedostupny";
 
 /**
  * Faktúra otvorená z QR kódu na doklade.
@@ -38,6 +39,13 @@ const nacitajFakturu = createServerFn({ method: "POST" })
       .maybeSingle();
     // Zmazaný doklad sa nesmie dať otvoriť ani starým odkazom.
     if (!f || (f as any).deleted_at) throw notFound();
+
+    // Firma bez povoleného odosielania (skončené predplatné): odberateľ nedostane
+    // nič z dokladu — ani sumy, ani meno firmy, ani dôvod.
+    const { jeOdoslaniePovolene } = await import("@/lib/faktero/active-check.server");
+    if (!(await jeOdoslaniePovolene((f as any).company_id))) {
+      return { nedostupny: true as const };
+    }
 
     const [{ data: polozky }, { data: firma }] = await Promise.all([
       supabaseAdmin
@@ -147,6 +155,7 @@ const nacitajFakturu = createServerFn({ method: "POST" })
       jazyk,
     });
     return {
+      nedostupny: false as const,
       jazyk,
       rozpis,
       textPrenesenia,
@@ -174,7 +183,9 @@ export const Route = createFileRoute("/faktura/$token")({
   },
   head: ({ loaderData, match }) => ({
     meta: [
-      {
+      loaderData?.nedostupny
+        ? { title: `${preloz(match.context.jazyk, "Doklad nie je dostupný")} — Faktero` }
+        : {
         title: `${
           loaderData?.jazyk && loaderData.jazyk !== "sk"
             ? velkymPrve(popisky(loaderData.jazyk).faktura)
@@ -205,8 +216,14 @@ export const Route = createFileRoute("/faktura/$token")({
       </Obal>
     );
   },
-  component: VerejnaFaktura,
+  component: VerejnaFakturaAleboNic,
 });
+
+function VerejnaFakturaAleboNic() {
+  const data = Route.useLoaderData();
+  if (data.nedostupny) return <DokladNedostupny />;
+  return <VerejnaFaktura />;
+}
 
 function Obal({ children }: { children: React.ReactNode }) {
   return (
@@ -235,8 +252,9 @@ function velkymPrve(s: string): string {
 
 function VerejnaFaktura() {
   const { t: tWebu } = useT();
-  const { doklad, polozky, firma, pata, textDph, vetyUprav, jazyk, rozpis, textPrenesenia } =
-    Route.useLoaderData();
+  const data = Route.useLoaderData();
+  if (data.nedostupny) throw new Error("nedostupny"); // vybavuje VerejnaFakturaAleboNic
+  const { doklad, polozky, firma, pata, textDph, vetyUprav, jazyk, rozpis, textPrenesenia } = data;
   /*
     Slovenský doklad ostáva v jazyku webu (návštevník si ho môže prepnúť);
     doklad v inom jazyku sa ukáže v jazyku dokladu, s popiskami z PDF.

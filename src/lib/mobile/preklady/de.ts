@@ -1449,4 +1449,5 @@ export const de: Partial<Record<Kluc, string>> = {
   "app.dokladUzVoFakteriKde.ostatny": "Unter Sonstige Belege",
   "app.dokladVKosi": "Dieselbe Datei lag im Papierkorb — sie wurde erneut als neuer Beleg hochgeladen.",
   "davka.natrvalo.uzJe": "Diesen Beleg haben Sie bereits hochgeladen",
+  "vystup.zakazany": "Das Versenden von Belegen ist für diese Firma derzeit nicht verfügbar.",
 };

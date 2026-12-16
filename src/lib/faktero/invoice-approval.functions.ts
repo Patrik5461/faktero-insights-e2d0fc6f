@@ -28,6 +28,9 @@ export const requestInvoiceApproval = createServerFn({ method: "POST" })
     // Ďalej píše servisný kľúč — človek musí mať právo faktúry upravovať.
     const { overPristup } = await import("./over-pristup");
     await overPristup({ supabase, userId }, inv.company_id, { oblast: "faktury", zapis: true });
+    // Poslanie faktúry odberateľovi je odoslanie — po skončení predplatného nie.
+    const { assertOdoslaniePovolene } = await import("@/lib/faktero/active-check.server");
+    await assertOdoslaniePovolene(inv.company_id);
     if (inv.status !== "draft" && inv.status !== "issued") {
       throw new Error("Na schválenie možno poslať len faktúru v stave koncept alebo vystavené.");
     }

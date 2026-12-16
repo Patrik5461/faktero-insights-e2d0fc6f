@@ -11,6 +11,8 @@ import {
 import { localeDodavatela, textyDodavatela } from "@/lib/faktero/samofakturacia-texty";
 import { useT } from "@/lib/i18n/useT";
 import { preloz } from "@/lib/i18n/jazyk";
+import { DOKLAD_NEDOSTUPNY } from "@/lib/faktero/vystup";
+import { DokladNedostupny } from "@/components/faktero/DokladNedostupny";
 
 /**
  * Samofaktúra očami dodávateľa.
@@ -101,6 +103,8 @@ function SamofakturaPage() {
     }
   }
 
+  // Firma bez povoleného odosielania — neutrálna stránka bez údajov faktúry.
+  if (chyba === DOKLAD_NEDOSTUPNY) return <DokladNedostupny />;
   if (chyba && !data) {
     return (
       <Stranka>

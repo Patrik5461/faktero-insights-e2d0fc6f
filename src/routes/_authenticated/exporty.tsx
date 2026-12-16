@@ -27,6 +27,7 @@ import { formatujMenu } from "@/lib/faktero/mena";
 import { filtrujObdobie, datumDodania, type DatumObdobia } from "@/lib/faktero/obdobie-filter";
 import { prveOdoslanie } from "@/lib/faktero/efaktura-odoslana";
 import { useT } from "@/lib/i18n/useT";
+import { useVystupPovoleny } from "@/hooks/useVystupPovoleny";
 import { StavOdznak } from "@/components/faktero/web/Stav";
 import { titleOdovzdania } from "@/components/faktero/web/StavZauctovania";
 import { KlikatelnyRiadok } from "@/components/faktero/KlikatelnyRiadok";
@@ -754,6 +755,8 @@ function OdovzdanieZaMesiac() {
   const [mesiac, setMesiac] = useState(() => predvolenyMesiacOdovzdania());
   const [prehlad, setPrehlad] = useState<Prehlad | null>(null);
   const [busy, setBusy] = useState<null | "stiahnut" | "odovzdat" | "mail">(null);
+  // Poslať balík mailom sa po skončení predplatného nedá (stiahnuť áno).
+  const vystup = useVystupPovoleny();
   const odovzdaj = useServerFn(odovzdajUctovnikoviFn);
   const posliMailom = useServerFn(posliOdovzdanieMailomFn);
   const nacitajPrehlad = useServerFn(prehladOdovzdaniaFn);
@@ -1027,8 +1030,9 @@ function OdovzdanieZaMesiac() {
             {t("Označiť za odovzdané")}
           </button>
           <button
-            onClick={posli}
-            disabled={pracuje || !zostava}
+            onClick={() => vystup.over() && void posli()}
+            disabled={pracuje || !zostava || !vystup.povoleny}
+            title={vystup.dovod}
             className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
           >
             {busy === "mail" ? (

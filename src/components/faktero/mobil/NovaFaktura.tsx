@@ -38,6 +38,8 @@ import { HlavneTlacidlo, MobilObrazovka, Pracujem, VelkeTlacidlo } from "./Mobil
 import type { OdlozenaFaktura } from "@/lib/mobile/faktury-fronta";
 import { jeKonfliktOpravy, riadkyNaZapis, suctyFaktury } from "@/lib/mobile/faktura-uprava";
 import { otvorPdfFaktury, zdielajPdfFaktury } from "./pdf-faktury";
+import { useVystupAppky } from "@/lib/mobile/vystup";
+import { PoznamkaVystupu } from "./PoznamkaVystupu";
 import { formatovacMeny } from "@/lib/faktero/mena";
 
 import { useKrajinaDane } from "@/lib/faktero/krajina-firmy";
@@ -1987,6 +1989,8 @@ function Vystavena({
   const overDatum = useDatumPredOdoslanim();
   const [busy, setBusy] = useState<"pdf" | "mail" | "zdielam" | null>(null);
   const [odoslane, setOdoslane] = useState(false);
+  /* Po skončení predplatného faktúra vznikne, ale odoslať ani zdieľať sa nedá (PDF prezrieť áno). */
+  const vystup = useVystupAppky(firmaId);
   /** Iná e-mailová šablóna než tá, ktorú by server vybral sám. */
   const [sablona, setSablona] = useState<VybranaSablona>(null);
 
@@ -2002,6 +2006,7 @@ function Vystavena({
   }
 
   async function zdielaj() {
+    if (!vystup.over()) return;
     setBusy("zdielam");
     try {
       await zdielajPdfFaktury(
@@ -2018,6 +2023,7 @@ function Vystavena({
 
   async function posli() {
     if (!faktura.customer_email) return;
+    if (!vystup.over()) return;
     // Faktúra vystavená so starším dátumom — pred odoslaním ho treba zmeniť na dnes.
     const datumOk = await overDatum(faktura.id);
     if (!datumOk) return;
@@ -2033,7 +2039,7 @@ function Vystavena({
       setOdoslane(true);
       toast.success(t("nf.odoslaneNa", { email: faktura.customer_email ?? "" }));
     } catch (e: any) {
-      toast.error(e?.message ?? "Odoslanie zlyhalo.");
+      toast.error(vystup.chyba(e, "Odoslanie zlyhalo."));
     } finally {
       setBusy(null);
     }
@@ -2057,17 +2063,18 @@ function Vystavena({
         </div>
 
         <div className="space-y-2">
+          {vystup.dovod && <PoznamkaVystupu text={vystup.dovod} />}
           {faktura.customer_email && (
             <VelkeTlacidlo
               icon={odoslane ? Check : Mail}
               label={odoslane ? t("nf.odoslane") : t("nf.poslatEmailom")}
               hint={faktura.customer_email}
-              variant={odoslane ? "default" : "primary"}
-              disabled={odoslane}
+              variant={odoslane || !vystup.povoleny ? "default" : "primary"}
+              disabled={odoslane || !vystup.povoleny}
               onClick={posli}
             />
           )}
-          {faktura.customer_email && !odoslane && (
+          {faktura.customer_email && !odoslane && vystup.povoleny && (
             <SablonaMailu fakturaId={faktura.id} onZmena={setSablona} />
           )}
           {/* eFaktúra vedľa e-mailu — rovnaké podmienky a kontrola ako na webe. */}
@@ -2084,6 +2091,7 @@ function Vystavena({
             icon={Share2}
             label={t("nf.zdielat")}
             hint={t("nf.zdielatPopis")}
+            disabled={!vystup.povoleny}
             onClick={zdielaj}
           />
           <VelkeTlacidlo

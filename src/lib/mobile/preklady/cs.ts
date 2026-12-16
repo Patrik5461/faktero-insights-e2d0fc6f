@@ -1425,4 +1425,5 @@ export const cs: Partial<Record<Kluc, string>> = {
   "app.dokladUzVoFakteriKde.ostatny": "V Ostatních dokladech",
   "app.dokladVKosi": "Stejný soubor byl v koši — nahrál se znovu jako nový doklad.",
   "davka.natrvalo.uzJe": "Tento doklad už máte nahraný",
+  "vystup.zakazany": "Odeslání dokladů je pro tuto firmu momentálně nedostupné.",
 };

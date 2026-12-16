@@ -20,6 +20,7 @@ import {
   sumySamofaktury,
 } from "@/lib/faktero/samofakturacia";
 import { useT } from "@/lib/i18n/useT";
+import { useVystupPovoleny } from "@/hooks/useVystupPovoleny";
 import { lokalJazyka } from "@/lib/i18n/jazyk";
 
 const FARBY: Record<string, string> = {
@@ -53,6 +54,8 @@ export function SamofakturaPanel({ row, onZmena }: { row: any; onZmena: () => vo
   const odosli = useServerFn(odoslatSamofakturuFn);
   const odsuhlas = useServerFn(oznacitOdsuhlasenuFn);
   const pdf = useServerFn(pdfSamofakturyFn);
+  // Po skončení predplatného sa samofaktúra nedá poslať dodávateľovi (stiahnuť áno).
+  const vystup = useVystupPovoleny(row.company_id);
   const [email, setEmail] = useState<string>(row.supplier_email ?? "");
   const [sprava, setSprava] = useState("");
   const [busy, setBusy] = useState<null | "posli" | "pdf" | "ok" | "sklad" | "efaktura">(null);
@@ -73,6 +76,7 @@ export function SamofakturaPanel({ row, onZmena }: { row: any; onZmena: () => vo
   }, [row.id, stav, stavEfaktury]);
 
   async function odosliEfakturou() {
+    if (!vystup.over()) return;
     setBusy("efaktura");
     try {
       const r = await posliEfakturou({ data: { id: row.id } });
@@ -161,6 +165,7 @@ export function SamofakturaPanel({ row, onZmena }: { row: any; onZmena: () => vo
   const [rucnePozn, setRucnePozn] = useState("");
 
   async function posli() {
+    if (!vystup.over()) return;
     setBusy("posli");
     try {
       await odosli({ data: { id: row.id, email: email.trim(), sprava: sprava || undefined } });
@@ -233,10 +238,11 @@ export function SamofakturaPanel({ row, onZmena }: { row: any; onZmena: () => vo
             <button
               type="button"
               onClick={odosliEfakturou}
-              disabled={busy !== null}
-              title={t(
-                "Od 1. 1. 2027 sa aj samofaktúra medzi platiteľmi posiela cez eFaktúru (Peppol)",
-              )}
+              disabled={busy !== null || !vystup.povoleny}
+              title={
+                vystup.dovod ??
+                t("Od 1. 1. 2027 sa aj samofaktúra medzi platiteľmi posiela cez eFaktúru (Peppol)")
+              }
               className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-sm hover:bg-secondary disabled:opacity-50"
             >
               {busy === "efaktura" ? (
@@ -365,7 +371,8 @@ export function SamofakturaPanel({ row, onZmena }: { row: any; onZmena: () => vo
             <button
               type="button"
               onClick={posli}
-              disabled={busy !== null || !email.trim()}
+              disabled={busy !== null || !email.trim() || !vystup.povoleny}
+              title={vystup.dovod}
               className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
             >
               {busy === "posli" ? (

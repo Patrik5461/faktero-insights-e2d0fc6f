@@ -71,6 +71,10 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 // Kontroly pred odoslaním faktúry (schvaľovanie, dátum, prílohy, zálohy) tu netestujeme.
 vi.mock("../schvalovanie.server", () => ({ overOdoslanie: async () => {} }));
+vi.mock("../active-check.server", () => ({
+  assertOdoslaniePovolene: async () => {},
+  jeOdoslaniePovolene: async () => true,
+}));
 vi.mock("../datum-vystavenia.server", () => ({ overDatumPredOdoslanim: async () => {} }));
 vi.mock("../zalohy-odpocty.server", () => ({ nacitajOdpocty: async () => ({}) }));
 vi.mock("./prilohy-efaktury.server", () => ({

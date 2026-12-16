@@ -5,6 +5,8 @@ import { useOperacia } from "@/lib/mobile/server-most";
 import { formatovacMeny } from "@/lib/faktero/mena";
 import { MobilObrazovka } from "./MobilChrome";
 import { otvorPdfFaktury, zdielajPdfFaktury } from "./pdf-faktury";
+import { useVystupAppky } from "@/lib/mobile/vystup";
+import { PoznamkaVystupu } from "./PoznamkaVystupu";
 
 import { usePreklad } from "@/lib/mobile/preklady/hook";
 import type { Kluc } from "@/lib/mobile/preklady";
@@ -89,6 +91,8 @@ export function Ponuky({
   const pdfFn = useOperacia("ponuka-pdf");
   const mailFn = useOperacia("ponuka-email");
   const prevodFn = useOperacia("ponuka-na-fakturu");
+  /* Po skončení predplatného: PDF na prezretie áno, zdieľať a odoslať nie. */
+  const vystup = useVystupAppky(firma.id);
 
   const [ponuky, setPonuky] = useState<Ponuka[] | null>(null);
   const [chyba, setChyba] = useState<string | null>(null);
@@ -110,6 +114,7 @@ export function Ponuky({
   }, [firma.id]);
 
   async function pdf(p: Ponuka, zdielat: boolean) {
+    if (zdielat && !vystup.over()) return;
     setPracujem(p.id);
     try {
       const ziskaj = async () => {
@@ -131,6 +136,7 @@ export function Ponuky({
       toast.error(t("ponuky.bezEmailu"));
       return;
     }
+    if (!vystup.over()) return;
     if (
       !(await potvrd(t("ponuky.odoslatOtazka", { cislo: p.quote_number, email: p.customer_email }), {
         potvrdit: t("ponuky.odoslat"),
@@ -144,7 +150,7 @@ export function Ponuky({
       toast.success(t("ponuky.odoslana"));
       await nacitaj();
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(vystup.chyba(e));
     } finally {
       setPracujem(null);
     }
@@ -212,6 +218,8 @@ export function Ponuky({
         </div>
       )}
 
+      {vystup.dovod && !!ponuky?.length && <PoznamkaVystupu text={vystup.dovod} />}
+
       <ul className="space-y-3">
         {(ponuky ?? []).map((p) => {
           const s = stavPonuky(p);
@@ -245,8 +253,8 @@ export function Ponuky({
 
               <div className="mt-3 grid grid-cols-4 gap-2">
                 <Akcia icon={FileText} label="PDF" onClick={() => pdf(p, false)} disabled={busy} />
-                <Akcia icon={Share2} label={t("ponuky.zdielat")} onClick={() => pdf(p, true)} disabled={busy} />
-                <Akcia icon={Mail} label={t("ponuky.odoslat")} onClick={() => posli(p)} disabled={busy} />
+                <Akcia icon={Share2} label={t("ponuky.zdielat")} onClick={() => pdf(p, true)} disabled={busy || !vystup.povoleny} />
+                <Akcia icon={Mail} label={t("ponuky.odoslat")} onClick={() => posli(p)} disabled={busy || !vystup.povoleny} />
                 <Akcia
                   icon={ArrowRightLeft}
                   label={t("ponuky.naFakturu")}

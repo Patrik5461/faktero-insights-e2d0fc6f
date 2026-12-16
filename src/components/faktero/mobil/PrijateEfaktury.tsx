@@ -3,6 +3,8 @@ import { toast } from "sonner";
 import { AlertTriangle, FileInput, Inbox, RefreshCw, Send, Share2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useOperacia } from "@/lib/mobile/server-most";
+import { useVystupAppky } from "@/lib/mobile/vystup";
+import { PoznamkaVystupu } from "./PoznamkaVystupu";
 import { usePreklad } from "@/lib/mobile/preklady/hook";
 import { potvrd } from "@/lib/potvrdenie";
 import { NahladPdf } from "@/components/faktero/NahladPdf";
@@ -219,6 +221,8 @@ export function DetailEfaktury({
 }) {
   const { t, locale: loc } = usePreklad();
   const nahladFn = useOperacia("efaktura-prijata-nahlad");
+  /* Náhľad ostáva; zdieľať PDF sa po skončení predplatného nedá. */
+  const vystup = useVystupAppky(firma.id);
   const zaevidujFn = useOperacia<VysledokZaevidovaniaApp>("efaktura-prijata-zaeviduj");
   const [nahlad, setNahlad] = useState<Nahlad | null>(null);
   const [chybaNahladu, setChybaNahladu] = useState<string | null>(null);
@@ -251,6 +255,7 @@ export function DetailEfaktury({
 
   async function zdielaj() {
     if (!nahlad) return;
+    if (!vystup.over()) return;
     const { sharePdf } = await import("@/lib/mobile/share-pdf");
     const v = await sharePdf({
       fileName: nahlad.nazov,
@@ -386,12 +391,15 @@ export function DetailEfaktury({
               <button
                 type="button"
                 onClick={() => void zdielaj()}
-                className="inline-flex items-center gap-1.5 rounded-app-sm border border-app-ramik bg-app-karta px-3 py-1.5 text-[13px] font-medium active:scale-95"
+                disabled={!vystup.povoleny}
+                title={vystup.dovod}
+                className="inline-flex items-center gap-1.5 rounded-app-sm border border-app-ramik bg-app-karta px-3 py-1.5 text-[13px] font-medium active:scale-95 disabled:opacity-50"
               >
                 <Share2 className="h-4 w-4" /> {t("efp.zdielatPdf")}
               </button>
             )}
           </div>
+          {nahlad && vystup.dovod && <PoznamkaVystupu text={vystup.dovod} />}
           {nahlad ? (
             <>
               {!nahlad.prilozene && (

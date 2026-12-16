@@ -44,8 +44,8 @@ export const sendQuoteEmailFn = createServerFn({ method: "POST" })
     if (error || !q) throw new Error("Cenová ponuka nenájdená");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { assertCompanyActive } = await import("./active-check.server");
-    await assertCompanyActive(q.company_id);
+    const { assertOdoslaniePovolene } = await import("./active-check.server");
+    await assertOdoslaniePovolene(q.company_id);
     const { data: company } = await supabaseAdmin
       .from("companies")
       .select("*")

@@ -33,6 +33,13 @@ export const prilohyPodlaOdkazuFn = createServerFn({ method: "GET" })
       .maybeSingle();
     if (!doklad || doklad.deleted_at) throw new Error("Odkaz nie je platný alebo už vypršal.");
 
+    // Firma bez povoleného odosielania — nič z dokladu ani príloh, neutrálna veta.
+    const { jeOdoslaniePovolene } = await import("./active-check.server");
+    if (!(await jeOdoslaniePovolene(doklad.company_id))) {
+      const { DOKLAD_NEDOSTUPNY } = await import("./vystup");
+      throw new Error(DOKLAD_NEDOSTUPNY);
+    }
+
     const [{ data: prilohy }, { data: firma }] = await Promise.all([
       db
         .from("invoice_attachments")

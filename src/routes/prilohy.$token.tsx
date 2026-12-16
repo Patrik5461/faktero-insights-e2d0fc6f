@@ -6,6 +6,8 @@ import { vynutSvetlyMotiv } from "@/lib/faktero/motiv";
 import { prilohyPodlaOdkazuFn } from "@/lib/faktero/prilohy-odkaz.functions";
 import { useT } from "@/lib/i18n/useT";
 import { preloz } from "@/lib/i18n/jazyk";
+import { DOKLAD_NEDOSTUPNY } from "@/lib/faktero/vystup";
+import { DokladNedostupny } from "@/components/faktero/DokladNedostupny";
 
 /**
  * Prílohy dokladu, ktoré sa nezmestili do e-mailu — verejná stránka bez
@@ -47,6 +49,9 @@ function PrilohyPage() {
       .then(setData)
       .catch((e: any) => setChyba(e?.message ?? "Odkaz nie je platný alebo už vypršal."));
   }, [nacitaj, token]);
+
+  // Firma bez povoleného odosielania — neutrálna stránka bez údajov dokladu.
+  if (chyba === DOKLAD_NEDOSTUPNY) return <DokladNedostupny />;
 
   return (
     <div className="min-h-screen bg-background px-4 py-10">

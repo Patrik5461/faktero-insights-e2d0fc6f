@@ -104,6 +104,11 @@ export const OPERACIE = [
   "efaktury-prijate-zoznam",
   "efaktura-prijata-nahlad",
   "efaktura-prijata-zaeviduj",
+  /*
+    Smie firma doklady zdieľať a odosielať? Po skončení predplatného nie
+    (16. 12. 2026) — appka podľa toho vypne tlačidlá, stráži server.
+  */
+  "vystup-povoleny",
 ] as const;
 
 export type Operacia = (typeof OPERACIE)[number];

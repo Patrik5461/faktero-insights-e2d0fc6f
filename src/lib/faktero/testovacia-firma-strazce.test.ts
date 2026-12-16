@@ -66,6 +66,17 @@ vi.mock("@/lib/faktero/schvalovanie.server", () => ({
   },
 }));
 
+// Predplatné: firma bez neho eFaktúru neodošle (od 16. 12. 2026).
+const bezPredplatneho = new Set<string>();
+vi.mock("@/lib/faktero/active-check.server", () => ({
+  assertOdoslaniePovolene: async (companyId: string) => {
+    if (bezPredplatneho.has(companyId)) {
+      throw Object.assign(new Error("Predplatné firmy skončilo"), { code: "plan_inactive" });
+    }
+  },
+  jeOdoslaniePovolene: async (companyId: string) => !bezPredplatneho.has(companyId),
+}));
+
 const pokusyWebhooku: any[] = [];
 vi.mock("@/lib/faktero/webhook-odoslanie.server", () => ({
   posliPokusWebhooku: async (p: any) => {
@@ -85,6 +96,7 @@ beforeEach(() => {
     { id: TESTOVACIA, name: "Test – Firma s.r.o.", dic: "2121372693", testovacia_pre: SKUTOCNA },
   ];
   zaStrazou.mockClear();
+  bezPredplatneho.clear();
   pokusyWebhooku.length = 0;
   fetchVolania.length = 0;
   vi.stubGlobal("fetch", async (u: any) => {
@@ -112,6 +124,15 @@ describe("eFaktúra — odoslanie", () => {
     const { sendEfaktura } = await import("./efaktura/epostak.server");
     await expect(sendEfaktura("f-ostra", "ep-firma")).rejects.toThrow("ZA_STRAZOU");
     expect(zaStrazou).toHaveBeenCalledWith(SKUTOCNA);
+  });
+
+  it("firma bez predplatného: eFaktúra neodíde, schvaľovanie ani ePošták sa nevolá", async () => {
+    tabulky.invoices = [{ id: "f-bez", company_id: SKUTOCNA }];
+    bezPredplatneho.add(SKUTOCNA);
+    const { sendEfaktura } = await import("./efaktura/epostak.server");
+    await expect(sendEfaktura("f-bez", "ep-firma")).rejects.toMatchObject({ code: "plan_inactive" });
+    expect(zaStrazou).not.toHaveBeenCalled();
+    expect(fetchVolania).toEqual([]);
   });
 
   it("registrácia „len odosielanie“: testovacia sa neregistruje", async () => {

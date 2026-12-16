@@ -62,6 +62,7 @@ import { potvrd } from "@/lib/potvrdenie";
 import { rozhodniOStarychDatumoch } from "@/lib/faktero/stary-datum-volba";
 import { sendReminderFn } from "@/lib/faktero/reminders.functions";
 import { generateInvoicePdf, getInvoicePdfSignedUrl } from "@/lib/faktero/pdf.functions";
+import { useVystupPovoleny } from "@/hooks/useVystupPovoleny";
 import { VyberVzoruPdf } from "@/components/faktero/VyberVzoruPdf";
 import { toast } from "sonner";
 import { usePagedList } from "@/hooks/usePagedList";
@@ -404,6 +405,8 @@ function InvoicesPage() {
   );
   const cloneFn = useServerFn(cloneInvoiceFn);
   const pdfUrlFn = useServerFn(getInvoicePdfSignedUrl);
+  /* Po skončení predplatného: ZIP a export áno, odoslanie nie (16. 12. 2026). */
+  const vystup = useVystupPovoleny();
   /** Náhľad PDF priamo zo zoznamu — v okne so šípkami na ďalšiu faktúru (C1-3). */
   const okno = useNahladOkna();
   const nacitajPdf = async (id: string) => {
@@ -422,6 +425,11 @@ function InvoicesPage() {
   const pdfFn = useServerFn(generateInvoicePdf);
 
   const [bulkAction, setBulkAction] = useState<BulkAction>(null);
+  /** Hromadné odoslanie (e-mail, eFaktúra, upomienka) sa po skončení predplatného nespustí. */
+  function zacniHromadnu(akcia: "email" | "efaktura" | "reminder") {
+    if (!vystup.over()) return;
+    setBulkAction(akcia);
+  }
   const [progress, setProgress] = useState<{ current: number; total: number } | null>(null);
 
   /*
@@ -1375,8 +1383,9 @@ function InvoicesPage() {
             ) : null}
             <button
               type="button"
-              disabled={busy || emailableCount === 0}
-              onClick={() => setBulkAction("email")}
+              disabled={busy || emailableCount === 0 || !vystup.povoleny}
+              title={vystup.dovod}
+              onClick={() => zacniHromadnu("email")}
               className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-3 py-1.5 text-xs hover:bg-secondary disabled:opacity-50"
             >
               <Mail className="h-3.5 w-3.5" /> {t("Odoslať e-mailom")}{" "}
@@ -1384,8 +1393,9 @@ function InvoicesPage() {
             </button>
             <button
               type="button"
-              disabled={busy || efakturaCount === 0}
-              onClick={() => setBulkAction("efaktura")}
+              disabled={busy || efakturaCount === 0 || !vystup.povoleny}
+              title={vystup.dovod}
+              onClick={() => zacniHromadnu("efaktura")}
               className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-3 py-1.5 text-xs hover:bg-secondary disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" /> {efakturaTest ? t("Odoslať eFaktúrou (test)") : t("Odoslať eFaktúrou")}{" "}
@@ -1393,8 +1403,9 @@ function InvoicesPage() {
             </button>
             <button
               type="button"
-              disabled={busy || overdueSelectedCount === 0}
-              onClick={() => setBulkAction("reminder")}
+              disabled={busy || overdueSelectedCount === 0 || !vystup.povoleny}
+              title={vystup.dovod}
+              onClick={() => zacniHromadnu("reminder")}
               className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-3 py-1.5 text-xs hover:bg-secondary disabled:opacity-50"
             >
               <Bell className="h-3.5 w-3.5" /> {t("Poslať upomienku")}{" "}

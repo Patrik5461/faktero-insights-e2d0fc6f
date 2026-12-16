@@ -341,9 +341,11 @@ export default {
   "Vytvoriť pravidlo pre {partner}": "Regel für {partner} erstellen",
   "IČO {ico}": "IČO {ico}",
   "Automatické účtovanie →": "Automatische Buchung →",
-  "Predplatné je neaktívne.": "Das Abonnement ist inaktiv.",
-  "Aplikácia je v režime len na čítanie — môžete prezerať a sťahovať PDF, no nemôžete vytvárať nové záznamy.":
-    "Die App ist im Nur-Lese-Modus – Sie können PDFs ansehen und herunterladen, aber keine neuen Einträge anlegen.",
+  "Predplatné firmy skončilo.": "Das Abonnement des Unternehmens ist abgelaufen.",
+  "Doklady môžete ďalej vystavovať, upravovať a sťahovať, ale odoslať ich pôjde až po obnovení predplatného.":
+    "Belege können Sie weiterhin ausstellen, bearbeiten und herunterladen, versenden aber erst nach Verlängerung des Abonnements.",
+  "Predplatné firmy skončilo — doklady môžete ďalej vystavovať, upravovať a sťahovať, ale odoslať ich pôjde až po obnovení predplatného.":
+    "Das Abonnement des Unternehmens ist abgelaufen — Belege können Sie weiterhin ausstellen, bearbeiten und herunterladen, versenden aber erst nach Verlängerung des Abonnements.",
   "Aktivovať plán": "Tarif aktivieren",
   "Vaša 30-dňová skúšobná verzia skončila.": "Ihre 30-tägige Testphase ist abgelaufen.",
   "Účet pokračuje na bezplatnom pláne Starter. Pre plný prístup k Premium funkciám si aktivujte plán.":

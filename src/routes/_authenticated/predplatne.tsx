@@ -409,7 +409,7 @@ function PredplatnePage() {
               {!plan?.is_active && (
                 <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
                   {t(
-                    "Predplatné je neaktívne. Aplikácia je v režime len na čítanie. Aktivujte plán nižšie.",
+                    "Predplatné firmy skončilo — doklady môžete ďalej vystavovať, upravovať a sťahovať, ale odoslať ich pôjde až po obnovení predplatného.",
                   )}
                 </div>
               )}

@@ -184,8 +184,6 @@ export default {
   "o {n} deň": "in {n} Tag",
   "o {n} dni": "in {n} Tagen",
   "o {n} dní": "in {n} Tagen",
-  "Predplatné je neaktívne. Aplikácia je v režime len na čítanie. Aktivujte plán nižšie.":
-    "Das Abonnement ist inaktiv. Die Anwendung ist schreibgeschützt. Aktivieren Sie unten einen Tarif.",
   "Tento plán máte pridelený": "Dieser Tarif ist Ihnen",
   "zadarmo a natrvalo": "kostenlos und dauerhaft zugewiesen",
   "Nič sa neúčtuje a nič netreba obnovovať.":

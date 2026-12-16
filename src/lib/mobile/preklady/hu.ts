@@ -1434,4 +1434,5 @@ export const hu: Partial<Record<Kluc, string>> = {
   "app.dokladUzVoFakteriKde.ostatny": "Az Egyéb bizonylatok között",
   "app.dokladVKosi": "Ugyanez a fájl a kukában volt — újra feltöltöttük új bizonylatként.",
   "davka.natrvalo.uzJe": "Ezt a bizonylatot már feltöltötte",
+  "vystup.zakazany": "A bizonylatok küldése ennél a cégnél jelenleg nem elérhető.",
 };

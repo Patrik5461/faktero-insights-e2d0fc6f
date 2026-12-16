@@ -1437,4 +1437,5 @@ export const en: Partial<Record<Kluc, string>> = {
   "app.dokladUzVoFakteriKde.ostatny": "In Other documents",
   "app.dokladVKosi": "The same file was in the bin — it was uploaded again as a new document.",
   "davka.natrvalo.uzJe": "You have already uploaded this document",
+  "vystup.zakazany": "Sending documents is currently unavailable for this company.",
 };

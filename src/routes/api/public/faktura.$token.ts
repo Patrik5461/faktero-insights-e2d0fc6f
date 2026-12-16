@@ -37,6 +37,16 @@ export const Route = createFileRoute("/api/public/faktura/$token")({
           });
         }
 
+        // Firma bez povoleného odosielania — neutrálne, bez zmienky o predplatnom.
+        const { jeOdoslaniePovolene } = await import("@/lib/faktero/active-check.server");
+        if (!(await jeOdoslaniePovolene(faktura.company_id))) {
+          const { DOKLAD_NEDOSTUPNY } = await import("@/lib/faktero/vystup");
+          return new Response(DOKLAD_NEDOSTUPNY, {
+            status: 404,
+            headers: { "content-type": "text/plain; charset=utf-8", "x-robots-tag": "noindex, nofollow" },
+          });
+        }
+
         try {
           const { ensureInvoicePdf } = await import("@/lib/faktero/invoice-pdf.server");
           const { path, fileName } = await ensureInvoicePdf(faktura.id);

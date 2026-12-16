@@ -56,6 +56,7 @@ import { rozdelNaMazanie } from "@/lib/faktero/hromadny-vyber";
 import { usePlatbyZaloh } from "@/hooks/usePlatbyZaloh";
 import { IkonaPlatbyZalohy } from "@/components/faktero/PlatbaZalohy";
 import { VyberVzoruPdf } from "@/components/faktero/VyberVzoruPdf";
+import { useVystupPovoleny } from "@/hooks/useVystupPovoleny";
 import {
   filterStavu,
   filterObdobia,
@@ -231,6 +232,8 @@ function ProformaListPage() {
   const okno = useNahladOkna();
   const navigate = useNavigate();
   const pdfUrlFn = useServerFn(getInvoicePdfSignedUrl);
+  /* Po skončení predplatného: PDF ZIP a export áno, e-mail a upomienka nie (16. 12. 2026). */
+  const vystup = useVystupPovoleny();
 
   /*
     Ktoré zálohy sú už zúčtované. Väzba je v `invoice_advances` — faktúra si
@@ -422,6 +425,7 @@ function ProformaListPage() {
   const naUpomienku = zive.filter((r: any) => jeFakturaPoSplatnosti(r, dnes) && r.customer_email);
 
   async function emailVybranym() {
+    if (!vystup.over()) return;
     const targets = naEmail;
     const prazdne = t("Žiadne odosielateľné faktúry (chýba email alebo nesprávny stav).");
     if (!targets.length) {
@@ -484,6 +488,7 @@ function ProformaListPage() {
   }
 
   async function upomienkaVybranym() {
+    if (!vystup.over()) return;
     const targets = naUpomienku;
     if (!targets.length) {
       toast.error(t("Žiadne po splatnosti faktúry s emailom."));
@@ -700,7 +705,8 @@ function ProformaListPage() {
             />
             <button
               type="button"
-              disabled={zaneprazdnene || naEmail.length === 0}
+              disabled={zaneprazdnene || naEmail.length === 0 || !vystup.povoleny}
+              title={vystup.dovod}
               onClick={() => void emailVybranym()}
               className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-3 py-1.5 text-xs hover:bg-secondary disabled:opacity-50"
             >
@@ -709,7 +715,8 @@ function ProformaListPage() {
             </button>
             <button
               type="button"
-              disabled={zaneprazdnene || naUpomienku.length === 0}
+              disabled={zaneprazdnene || naUpomienku.length === 0 || !vystup.povoleny}
+              title={vystup.dovod}
               onClick={() => void upomienkaVybranym()}
               className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-3 py-1.5 text-xs hover:bg-secondary disabled:opacity-50"
             >

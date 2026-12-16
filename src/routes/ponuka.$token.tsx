@@ -8,6 +8,8 @@ import { CheckCircle2, FileText, Loader2, XCircle } from "lucide-react";
 import { useT } from "@/lib/i18n/useT";
 import { preloz, lokalJazyka } from "@/lib/i18n/jazyk";
 import { formatujMnozstvo } from "@/lib/faktero/mena";
+import { DOKLAD_NEDOSTUPNY } from "@/lib/faktero/vystup";
+import { DokladNedostupny } from "@/components/faktero/DokladNedostupny";
 
 /**
  * Cenová ponuka očami odberateľa.
@@ -77,6 +79,8 @@ function PonukaPage() {
     }
   }
 
+  // Firma bez povoleného odosielania — ani ponuka, ani odpoveď (neutrálne).
+  if (data?.nedostupny || chyba === DOKLAD_NEDOSTUPNY) return <DokladNedostupny />;
   if (chyba && !data) {
     return (
       <Stranka>

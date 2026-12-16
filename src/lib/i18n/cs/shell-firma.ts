@@ -165,8 +165,6 @@ export default {
   "o {n} deň": "za {n} den",
   "o {n} dni": "za {n} dny",
   "o {n} dní": "za {n} dní",
-  "Predplatné je neaktívne. Aplikácia je v režime len na čítanie. Aktivujte plán nižšie.":
-    "Předplatné je neaktivní. Aplikace je v režimu jen pro čtení. Aktivujte tarif níže.",
   "Tento plán máte pridelený": "Tento tarif máte přidělený",
   "zadarmo a natrvalo": "zdarma a natrvalo",
   "Nič sa neúčtuje a nič netreba obnovovať.": "Nic se neúčtuje a nic není třeba obnovovat.",

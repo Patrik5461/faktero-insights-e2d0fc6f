@@ -37,6 +37,9 @@ export const sendReminderFn = createServerFn({ method: "POST" })
     // Upomienku zapíše a pošle server cez supabaseAdmin — RLS ani vlastný prístup ho nestráži.
     const { overPristup } = await import("./over-pristup");
     await overPristup(context, inv.company_id, { oblast: "faktury", zapis: true });
+    // Upomienka je odoslanie odberateľovi — bez predplatného sa neodošle.
+    const { assertOdoslaniePovolene } = await import("@/lib/faktero/active-check.server");
+    await assertOdoslaniePovolene(inv.company_id);
     const { sendReminder } = await import("./reminders.server");
     return sendReminder({
       company_id: inv.company_id,

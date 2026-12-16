@@ -80,6 +80,11 @@ export const posliOdovzdanieMailomFn = createServerFn({ method: "POST" })
   .validator((input: OdovzdanieVstup & { email?: string; poznamka?: string }) => input)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    // Poslanie balíka mailom je odoslanie — po skončení predplatného nie (stiahnuť sa dá).
+    {
+      const { assertOdoslaniePovolene } = await import("@/lib/faktero/active-check.server");
+      await assertOdoslaniePovolene(data.companyId);
+    }
     // Závažné chyby najprv na potvrdenie — mail odíde až po ňom.
     const zostavene = await zostavBalikRucne(supabase, {
       ...data,

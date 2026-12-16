@@ -281,6 +281,7 @@ describe("sendEfaktura odmietne faktúru s chybou", () => {
       supabaseAdmin: { from: dotaz },
     }));
     vi.doMock("../schvalovanie.server", () => ({ overOdoslanie: async () => {} }));
+    vi.doMock("../active-check.server", () => ({ assertOdoslaniePovolene: async () => {} }));
     vi.doMock("../datum-vystavenia.server", () => ({ overDatumPredOdoslanim: async () => {} }));
     vi.doMock("../zalohy-odpocty.server", () => ({ nacitajOdpocty: async () => ({}) }));
     const fetchSpy = vi.spyOn(globalThis, "fetch");

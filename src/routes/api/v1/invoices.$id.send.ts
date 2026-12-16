@@ -29,11 +29,11 @@ export const Route = createFileRoute("/api/v1/invoices/$id/send")({
           if (!parsed.success)
             return err("validation_error", "Neplatné dáta.", 400, parsed.error.flatten());
 
-          const { isCompanyActive } = await import("@/lib/faktero/active-check.server");
-          if (!(await isCompanyActive(ctx.company_id))) {
+          const { jeOdoslaniePovolene } = await import("@/lib/faktero/active-check.server");
+          if (!(await jeOdoslaniePovolene(ctx.company_id))) {
             return err(
               "plan_inactive",
-              "Vaše predplatné nie je aktívne. Pre pokračovanie si aktivujte plán.",
+              "Predplatné nie je aktívne — faktúru možno vystaviť, ale odoslať až po obnovení predplatného.",
               402,
             );
           }

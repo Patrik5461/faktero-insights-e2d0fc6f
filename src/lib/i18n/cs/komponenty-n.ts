@@ -331,9 +331,11 @@ export default {
   "Vytvoriť pravidlo pre {partner}": "Vytvořit pravidlo pro {partner}",
   "IČO {ico}": "IČO {ico}",
   "Automatické účtovanie →": "Automatické účtování →",
-  "Predplatné je neaktívne.": "Předplatné je neaktivní.",
-  "Aplikácia je v režime len na čítanie — môžete prezerať a sťahovať PDF, no nemôžete vytvárať nové záznamy.":
-    "Aplikace je v režimu jen pro čtení — můžete prohlížet a stahovat PDF, ale nemůžete vytvářet nové záznamy.",
+  "Predplatné firmy skončilo.": "Předplatné firmy skončilo.",
+  "Doklady môžete ďalej vystavovať, upravovať a sťahovať, ale odoslať ich pôjde až po obnovení predplatného.":
+    "Doklady můžete dál vystavovat, upravovat a stahovat, ale odeslat je půjde až po obnovení předplatného.",
+  "Predplatné firmy skončilo — doklady môžete ďalej vystavovať, upravovať a sťahovať, ale odoslať ich pôjde až po obnovení predplatného.":
+    "Předplatné firmy skončilo — doklady můžete dál vystavovat, upravovat a stahovat, ale odeslat je půjde až po obnovení předplatného.",
   "Aktivovať plán": "Aktivovat tarif",
   "Vaša 30-dňová skúšobná verzia skončila.": "Vaše 30denní zkušební verze skončila.",
   "Účet pokračuje na bezplatnom pláne Starter. Pre plný prístup k Premium funkciám si aktivujte plán.":

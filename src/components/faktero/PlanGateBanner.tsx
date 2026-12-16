@@ -11,7 +11,7 @@ type Billing = any;
 /**
  * Global banner shown above app pages. Detects subscription state and
  * route context to surface the most relevant upgrade/expiry message:
- * - Trial expired / billing suspended → read-only mode
+ * - Trial expired / billing suspended → zápis a sťahovanie áno, odoslanie dokladov nie
  * - Invoice limit reached → upgrade to higher plan
  * - On /api-kluce or /webhooky without entitlement → upgrade from Starter
  * - On /opakovane without entitlement → upgrade from Starter
@@ -34,12 +34,12 @@ export function PlanGateBanner({ companyId }: { companyId: string | null }) {
   if (!plan.is_active) {
     return (
       <Banner tone="destructive" icon={<AlertTriangle className="h-4 w-4" />}>
-        <strong>{t("Predplatné je neaktívne.")}</strong>{" "}
+        <strong>{t("Predplatné firmy skončilo.")}</strong>{" "}
         {t(
-          "Aplikácia je v režime len na čítanie — môžete prezerať a sťahovať PDF, no nemôžete vytvárať nové záznamy.",
+          "Doklady môžete ďalej vystavovať, upravovať a sťahovať, ale odoslať ich pôjde až po obnovení predplatného.",
         )}{" "}
         <Link to="/predplatne" className="underline">
-          {t("Aktivovať plán")}
+          {t("Obnoviť predplatné")}
         </Link>
       </Banner>
     );

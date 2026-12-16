@@ -26,6 +26,13 @@ export const ponukaPodlaTokenuFn = createServerFn({ method: "GET" })
       .maybeSingle();
     if (!q) throw new Error("Neplatný odkaz — ponuka sa nenašla.");
 
+    // Firma bez povoleného odosielania: odberateľ nedostane nič z ponuky (ani PDF,
+    // ani sumy, ani meno firmy) a nedozvie sa ani dôvod.
+    const { jeOdoslaniePovolene } = await import("./active-check.server");
+    if (!(await jeOdoslaniePovolene(q.company_id))) {
+      return { nedostupny: true as const };
+    }
+
     const [{ data: polozky }, { data: firma }] = await Promise.all([
       supabaseAdmin
         .from("quote_items")
@@ -55,6 +62,7 @@ export const ponukaPodlaTokenuFn = createServerFn({ method: "GET" })
     const { jeFirmaPlatiaca } = await import("./platiaci.server");
     const bezZnacky = await jeFirmaPlatiaca(q.company_id);
     return {
+      nedostupny: false as const,
       ponuka,
       polozky: polozky ?? [],
       firma,
@@ -86,6 +94,13 @@ export const odpovedzNaPonukuFn = createServerFn({ method: "POST" })
       .eq("approval_token", data.token)
       .maybeSingle();
     if (!q) throw new Error("Neplatný odkaz — ponuka sa nenašla.");
+
+    // Bez povoleného odosielania sa na ponuku nedá ani odpovedať — neutrálna veta.
+    const { jeOdoslaniePovolene } = await import("./active-check.server");
+    if (!(await jeOdoslaniePovolene(q.company_id))) {
+      const { DOKLAD_NEDOSTUPNY } = await import("./vystup");
+      throw new Error(DOKLAD_NEDOSTUPNY);
+    }
 
     const prekazka = prekazkaOdpovede({ stav: q.status as any, platiDo: q.valid_until });
     if (prekazka) throw new Error(prekazka.text);

@@ -592,7 +592,7 @@ curl https://faktero.sk/api/v1/invoices \\
                     ["201", "Created — zdroj vytvorený"],
                     ["400", "Bad Request — chybný formát requestu"],
                     ["401", "Unauthorized — chýbajúci alebo neplatný API kľúč"],
-                    ["402", "Payment Required — predplatné firmy nie je aktívne (plan_inactive)"],
+                    ["402", "Payment Required — predplatné firmy nie je aktívne (plan_inactive); zápis aj stiahnutie (PDF) idú ďalej, odoslanie dokladu nie"],
                     [
                       "403",
                       "Forbidden — kľúč nemá oprávnenie (test_key_read_only, company_forbidden, account_key_required)",

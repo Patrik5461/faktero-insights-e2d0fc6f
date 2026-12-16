@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useZatvorNaEscape } from "@/hooks/useZatvorNaEscape";
 import { useOperacia } from "@/lib/mobile/server-most";
+import { hlaskaChyby, useVystupAppky } from "@/lib/mobile/vystup";
 import { SERVER } from "@/lib/mobile/operacie";
 import { usePreklad } from "@/lib/mobile/preklady/hook";
 import {
@@ -68,6 +69,11 @@ export function OdoslanieEfaktury({
     potvrdenyStaryDatum: boolean;
   } | null>(null);
   const [vysledok, setVysledok] = useState<{ status: string; testovaci: boolean } | null>(null);
+  /*
+    Po skončení predplatného eFaktúra neodíde (stráži server). Vysvetlenie
+    ukazuje obrazovka nad tlačidlami (PoznamkaVystupu), tu sa len vypne.
+  */
+  const vystup = useVystupAppky(firmaId);
 
   const bezServera = dovodBezServera(faktura);
   if (bezServera?.skryt) return null;
@@ -80,6 +86,7 @@ export function OdoslanieEfaktury({
   }
 
   async function zacni() {
+    if (!vystup.over()) return;
     setZistujem(true);
     try {
       const { isOnline } = await import("@/lib/mobile/offline-queue");
@@ -105,7 +112,7 @@ export function OdoslanieEfaktury({
       }
       setOkno({ stav, priprava: p, potvrdenyStaryDatum });
     } catch (e: any) {
-      toast.error(e?.message ?? t("efo.posli.chybaPripravy"));
+      toast.error(vystup.chyba(e, t("efo.posli.chybaPripravy")));
     } finally {
       setZistujem(false);
     }
@@ -130,7 +137,7 @@ export function OdoslanieEfaktury({
         icon={Send}
         label={zistujem ? t("efo.posli.overujem") : t("efo.posli.tlacidlo")}
         hint={t("efo.posli.popis")}
-        disabled={zistujem}
+        disabled={zistujem || !vystup.povoleny}
         onClick={zacni}
       />
       {okno && (
@@ -263,7 +270,7 @@ export function OknoEfaktury({
       });
       onOdoslane(r);
     } catch (e: any) {
-      setChyba(e?.message ?? t("efo.posli.chybaOdoslania"));
+      setChyba(hlaskaChyby(e, t("vystup.zakazany"), t("efo.posli.chybaOdoslania")));
     } finally {
       setOdosielam(false);
     }

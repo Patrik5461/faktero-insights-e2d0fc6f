@@ -7,6 +7,7 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { cestaPatriFirme } from "@/lib/faktero/cesta-firmy";
+import { DOKLAD_NEDOSTUPNY } from "@/lib/faktero/vystup";
 
 const zle = (status: number, text: string) =>
   new Response(text, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
@@ -40,6 +41,10 @@ export const Route = createFileRoute("/api/public/doklad/$token")({
         // Cestu k súboru zapisuje prehliadač — bez kontroly by sa cez vlastný
         // doklad dal vytiahnuť sken inej firmy.
         if (!cestaPatriFirme(String(zdroj.cesta), zdroj.firma)) return zle(404, "Odkaz nie je platný.");
+
+        // Firma bez povoleného odosielania — neutrálne, bez zmienky o predplatnom.
+        const { jeOdoslaniePovolene } = await import("@/lib/faktero/active-check.server");
+        if (!(await jeOdoslaniePovolene(zdroj.firma))) return zle(404, DOKLAD_NEDOSTUPNY);
 
         const { data: subor } = await supabaseAdmin.storage.from(zdroj.bucket).download(zdroj.cesta);
         if (!subor) return zle(404, "Sken sa nenašiel.");

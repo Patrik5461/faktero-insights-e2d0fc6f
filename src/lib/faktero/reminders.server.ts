@@ -428,6 +428,26 @@ export async function runOverdueReminders() {
     : { data: [] as any[] };
   const companyMap = new Map((companies ?? []).map((c) => [c.id, c]));
 
+  /*
+    Od 16. 12. 2026: firma bez predplatného ďalej zapisuje, ale doklady
+    neodosiela (ani automatické upomienky). Takú firmu cron potichu preskočí —
+    upomienka sa neodošle ani nezapíše ako zlyhaná a pôjde po obnovení.
+    Chyba kontroly jednej firmy nezhodí celé spracovanie: tá firma sa
+    radšej v tomto behu preskočí.
+  */
+  const bezVystupu = new Set<string>();
+  {
+    const { jeOdoslaniePovolene } = await import("./active-check.server");
+    await runInBatches(companyIds, 5, async (id) => {
+      try {
+        if (!(await jeOdoslaniePovolene(id))) bezVystupu.add(id);
+      } catch {
+        bezVystupu.add(id);
+      }
+      return null;
+    });
+  }
+
   const results: Array<{
     invoice_id: string;
     reminder_number: number;
@@ -455,6 +475,10 @@ export async function runOverdueReminders() {
     // Testovacia firma (náhľad) neupomína nikoho, ani keby si upomienky zapla.
     if (co.testovacia_pre) {
       results.push({ invoice_id: inv.id, reminder_number: 0, ok: false, skipped: "test_company" });
+      return false;
+    }
+    if (bezVystupu.has(inv.company_id)) {
+      results.push({ invoice_id: inv.id, reminder_number: 0, ok: false, skipped: "plan_inactive" });
       return false;
     }
     return true;

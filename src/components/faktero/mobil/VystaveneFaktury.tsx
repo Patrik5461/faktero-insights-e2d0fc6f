@@ -24,6 +24,8 @@ import { OznacenieDokladu, type OznacenieDokladu as Oznacenie } from "./DokladOz
 import { useDatumPredOdoslanim } from "./datum-pred-odoslanim";
 import { datum } from "./PrijateDoklady";
 import { otvorPdfFaktury, zdielajPdfFaktury } from "./pdf-faktury";
+import { useVystupAppky } from "@/lib/mobile/vystup";
+import { PoznamkaVystupu } from "./PoznamkaVystupu";
 import type { OdlozenaFaktura } from "@/lib/mobile/faktury-fronta";
 import { moznoUpravit } from "@/lib/mobile/faktura-uprava";
 import { formatovacMeny } from "@/lib/faktero/mena";
@@ -466,6 +468,8 @@ function DetailFaktury({
   const overDatum = useDatumPredOdoslanim();
   const paidFn = useOperacia("faktury-uhradene");
   const upomienkaFn = useOperacia("faktura-upomienka");
+  /* Po skončení predplatného sa nedá zdieľať, posielať ani upomínať (náhľad áno). */
+  const vystup = useVystupAppky(firmaId);
   /* Koľká upomienka je na rade — text sa s každou ďalšou pritvrdzuje. */
   const [poslanych, setPoslanych] = useState(0);
   /* Odoslania e-mailom (invoice_email_logs) — faktúru sa dá poslať aj viackrát. */
@@ -615,6 +619,7 @@ function DetailFaktury({
   }
 
   async function zdielaj() {
+    if (!vystup.over()) return;
     setBusy("zdielam");
     try {
       await zdielajPdfFaktury(
@@ -631,6 +636,7 @@ function DetailFaktury({
 
   async function posli() {
     if (!faktura.customer_email) return;
+    if (!vystup.over()) return;
     // Prvé odoslanie len s dnešným dátumom vystavenia.
     const datumOk = await overDatum(faktura.id);
     if (!datumOk) return;
@@ -648,13 +654,14 @@ function DetailFaktury({
       toast.success(t("nf.odoslaneNa", { email: komu }));
       onZmena();
     } catch (e: any) {
-      toast.error(e?.message ?? "Odoslanie zlyhalo.");
+      toast.error(vystup.chyba(e, "Odoslanie zlyhalo."));
       setBusy(null);
     }
   }
 
   async function posliUpomienku() {
     if (!faktura.customer_email) return;
+    if (!vystup.over()) return;
     const cislo = Math.min(3, poslanych + 1) as 1 | 2 | 3;
     setBusy("upomienka");
     try {
@@ -670,7 +677,7 @@ function DetailFaktury({
       setPoslanych(cislo);
       toast.success(t("faktury.upomienkaOdoslana", { n: cislo }));
     } catch (e: any) {
-      toast.error(e?.message ?? t("faktury.chybaUpomienky"));
+      toast.error(vystup.chyba(e, t("faktury.chybaUpomienky")));
     } finally {
       setBusy(null);
     }
@@ -763,10 +770,12 @@ function DetailFaktury({
         )}
 
         <div className="space-y-2">
+          {vystup.dovod && <PoznamkaVystupu text={vystup.dovod} />}
           <VelkeTlacidlo
             icon={Share2}
             label={t("faktury.zdielat")}
             hint={t("faktury.zdielatPopis")}
+            disabled={!vystup.povoleny}
             onClick={zdielaj}
           />
           <VelkeTlacidlo
@@ -781,9 +790,10 @@ function DetailFaktury({
                 icon={Mail}
                 label={t("faktury.poslatEmailom")}
                 hint={komu}
+                disabled={!vystup.povoleny}
                 onClick={posli}
               />
-              <SablonaMailu fakturaId={faktura.id} onZmena={setSablona} />
+              {vystup.povoleny && <SablonaMailu fakturaId={faktura.id} onZmena={setSablona} />}
             </>
           )}
           {/*
@@ -808,10 +818,9 @@ function DetailFaktury({
               icon={BellRing}
               label={t("faktury.poslatUpomienku", { n: Math.min(3, poslanych + 1) })}
               hint={
-                poslanych
-                  ? t("faktury.zatialOdoslane", { pocet: poslanych })
-                  : komu
+                poslanych ? t("faktury.zatialOdoslane", { pocet: poslanych }) : komu
               }
+              disabled={!vystup.povoleny}
               onClick={posliUpomienku}
             />
           )}

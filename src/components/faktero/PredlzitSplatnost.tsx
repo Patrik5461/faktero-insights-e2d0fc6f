@@ -6,6 +6,7 @@ import { predlzSplatnostFn } from "@/lib/faktero/splatnost.functions";
 import { useZatvorNaEscape } from "@/hooks/useZatvorNaEscape";
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
 import { useT } from "@/lib/i18n/useT";
+import { useVystupPovoleny } from "@/hooks/useVystupPovoleny";
 
 /**
  * Tlačidlo a okno „Predĺžiť splatnosť“ pre vydanú aj prijatú faktúru.
@@ -22,6 +23,8 @@ export function PredlzitSplatnost({
 }) {
   const { t } = useT();
   const predlz = useServerFn(predlzSplatnostFn);
+  // E-mail odberateľovi je odoslanie — bez predplatného sa splatnosť len zmení.
+  const vystup = useVystupPovoleny(faktura?.company_id);
   const [otvorene, setOtvorene] = useState(false);
   const [nova, setNova] = useState("");
   const [poznamka, setPoznamka] = useState("");
@@ -47,7 +50,7 @@ export function PredlzitSplatnost({
           id: faktura.id,
           nova,
           poznamka: poznamka || undefined,
-          oznamit: druh === "vydana" && oznamit,
+          oznamit: druh === "vydana" && oznamit && vystup.povoleny,
         },
       });
       toast.success(
@@ -126,8 +129,9 @@ export function PredlzitSplatnost({
               <label className="mt-3 flex items-start gap-2 text-sm">
                 <input
                   type="checkbox"
-                  checked={oznamit}
-                  disabled={!faktura.customer_email}
+                  checked={oznamit && vystup.povoleny}
+                  disabled={!faktura.customer_email || !vystup.povoleny}
+                  title={vystup.dovod}
                   onChange={(e) => setOznamit(e.target.checked)}
                   className="mt-0.5"
                 />

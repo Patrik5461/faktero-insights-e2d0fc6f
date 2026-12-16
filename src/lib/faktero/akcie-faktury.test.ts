@@ -241,7 +241,7 @@ describe("zapojenie do zoznamu a detailu", () => {
     expect(detail).toContain("{akcie.odoslaneInak && (");
     expect(detail).toContain("{akcie.uhradena && (");
     expect(detail).toContain("{akcie.neuhradena && (");
-    expect(detail).toContain("disabled={efakturaOkno || !akcie.efaktura}");
+    expect(detail).toContain("disabled={efakturaOkno || !akcie.efaktura || !vystup.povoleny}");
     expect(detail).not.toContain("advanceProforma");
   });
   it("vymazaná faktúra má vlastné zobrazenie s Obnoviť (AB-25)", () => {

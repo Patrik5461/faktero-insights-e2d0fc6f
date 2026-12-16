@@ -576,6 +576,9 @@ export const posliEfakturuFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: Sb; userId: string };
     await assertCompanyMember(supabase, data.company_id, userId);
+    // Odoslanie eFaktúry po skončení predplatného nie (sendEfaktura to overí ešte raz).
+    const { assertOdoslaniePovolene } = await import("@/lib/faktero/active-check.server");
+    await assertOdoslaniePovolene(data.company_id);
 
     // Cudzia faktúra sa nesmie odoslať ani omylom.
     const { data: faktura } = await supabase

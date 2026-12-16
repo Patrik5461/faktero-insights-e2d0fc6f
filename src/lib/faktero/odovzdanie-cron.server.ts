@@ -21,7 +21,8 @@ import {
 export type VysledokFirmy = {
   firma: string;
   companyId: string;
-  stav: "odoslane" | "nic-nove" | "chyba";
+  /** `bez-predplatneho` = odosielanie nie je povolené, firma sa potichu preskočila. */
+  stav: "odoslane" | "nic-nove" | "chyba" | "bez-predplatneho";
   prijemca?: string;
   faktur?: number;
   dokladov?: number;
@@ -52,8 +53,17 @@ export async function runMesacneOdovzdanie(opts: { mesiac?: string; teraz?: Date
   if (error) throw new Error(error.message);
 
   const vysledky: VysledokFirmy[] = [];
+  const { jeOdoslaniePovolene } = await import("./active-check.server");
   for (const firma of (firmy ?? []) as Riadok[]) {
     try {
+      /*
+        Odovzdanie účtovníkovi je odoslanie — firma bez predplatného sa potichu
+        preskočí (nič sa neodošle ani neoznačí), ostatné idú ďalej (16. 12. 2026).
+      */
+      if (!(await jeOdoslaniePovolene(firma.id))) {
+        vysledky.push({ firma: firma.name, companyId: firma.id, stav: "bez-predplatneho" });
+        continue;
+      }
       const { balik, company } = await zostavBalik(supabaseAdmin, {
         companyId: firma.id,
         mesiac,
@@ -117,6 +127,7 @@ export async function runMesacneOdovzdanie(opts: { mesiac?: string; teraz?: Date
   return {
     mesiac,
     firiem: vysledky.length,
+    bezPredplatneho: vysledky.filter((v) => v.stav === "bez-predplatneho").length,
     odoslanych: vysledky.filter((v) => v.stav === "odoslane").length,
     chyb: vysledky.filter((v) => v.stav === "chyba").length,
     vysledky,

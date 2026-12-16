@@ -18,6 +18,7 @@ import { PrilohyFaktury } from "@/components/faktero/PrilohyFaktury";
 import { PonukaDetailKompaktna } from "@/components/faktero/PonukaDetailKompaktna";
 import { BEZ_RAMU, type SuborKompaktny } from "@/components/faktero/KompaktnyDetail";
 import { useDizajn } from "@/hooks/useDizajn";
+import { useVystupPovoleny } from "@/hooks/useVystupPovoleny";
 import { useServerFn } from "@tanstack/react-start";
 import { generateQuotePdf, getQuotePdfSignedUrl } from "@/lib/faktero/quote-pdf.functions";
 import { convertQuoteToInvoice, duplicateQuote } from "@/lib/faktero/quote.functions";
@@ -87,6 +88,8 @@ function QuoteDetail() {
 
   const genPdf = useServerFn(generateQuotePdf);
   const getPdf = useServerFn(getQuotePdfSignedUrl);
+  // Po skončení predplatného: ponuka sa dá upravovať aj stiahnuť, ale nie odoslať.
+  const vystup = useVystupPovoleny(q?.company_id);
   const convert = useServerFn(convertQuoteToInvoice);
   const naObjednavku = useServerFn(createSalesOrderFromQuote);
   const [nenajdena, setNenajdena] = useState(false);
@@ -206,6 +209,7 @@ function QuoteDetail() {
     }
   }
   function openEmail() {
+    if (!vystup.over()) return;
     if (!q.customer_email)
       return toast.error(t("Odberateľ nemá e-mail. Doplňte ho v karte odberateľa."));
     const predvolene = {
@@ -293,7 +297,7 @@ function QuoteDetail() {
               <ArrowRightLeft /> {converted ? t("Konvertovaná") : t("Konvertovať na faktúru")}
             </PrimarnaAkcia>
           ) : (
-            <PrimarnaAkcia onClick={openEmail} disabled={converted}>
+            <PrimarnaAkcia onClick={openEmail} disabled={converted || !vystup.povoleny} title={vystup.dovod}>
               <Mail /> {t("Poslať e-mailom")}
             </PrimarnaAkcia>
           )
@@ -356,7 +360,7 @@ function QuoteDetail() {
             </MenuSkupina>
             <MenuSkupina label={t("Ostatné")}>
               {primarnaKonverzia && (
-                <MenuAkcia ikona={Mail} onClick={openEmail} disabled={converted}>
+                <MenuAkcia ikona={Mail} onClick={openEmail} disabled={converted || !vystup.povoleny} title={vystup.dovod}>
                   {t("Poslať e-mailom")}
                 </MenuAkcia>
               )}

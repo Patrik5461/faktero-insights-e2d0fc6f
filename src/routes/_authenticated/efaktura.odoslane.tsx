@@ -36,6 +36,7 @@ import { DocumentListToolbar } from "@/components/faktero/DocumentListToolbar";
 import { useListFilters, zoznamSearch } from "@/hooks/useListFilters";
 import { useStrankovanie } from "@/hooks/useStrankovanie";
 import { NacitavanieStav } from "@/components/faktero/web/StavyObsahu";
+import { useVystupPovoleny } from "@/hooks/useVystupPovoleny";
 
 export const Route = createFileRoute("/_authenticated/efaktura/odoslane")({
   head: ({ match }) => ({ meta: [{ title: preloz(match.context.jazyk, "Odoslané eFaktúry — Faktero") }] }),
@@ -54,6 +55,8 @@ function SentPage() {
   const [companyId, setCompanyId] = useState<string | null>(null);
   const [openErrors, setOpenErrors] = useState<string | null>(null);
   useEffect(() => setCompanyId(getActiveCompanyId()), []);
+  // Odoslanie eFaktúry po skončení predplatného vypnuté (stiahnutie XML áno).
+  const vystup = useVystupPovoleny(companyId);
 
   const listFn = useServerFn(listEfakturaDocumentsFn);
   const getUrl = useServerFn(getEfakturaXmlUrlFn);
@@ -106,7 +109,7 @@ function SentPage() {
   /* Odoslanie ide cez to isté okno ako z detailu faktúry — PDF a prílohy. */
   const [okno, setOkno] = useState<{ invoiceId: string; cislo: string } | null>(null);
   function odosli(invoiceId: string, cislo: string) {
-    if (!companyId) return;
+    if (!companyId || !vystup.over()) return;
     setOkno({ invoiceId, cislo });
   }
   function poOdoslani(r: { status: string }) {
@@ -186,7 +189,8 @@ function SentPage() {
         {/* Odoslanie je nevratné, tak je až za validáciou a pýta sa.
             Zlyhaná eFaktúra má tlačidlo zvýraznené — dá sa poslať znova. */}
         <button
-          disabled={okno?.invoiceId === row.invoice_id}
+          disabled={okno?.invoiceId === row.invoice_id || !vystup.povoleny}
+          title={vystup.dovod}
           onClick={() =>
             row.invoice_id && odosli(row.invoice_id, row.document_number ?? row.invoice_id)
           }

@@ -1443,6 +1443,7 @@ export const sk = {
   "app.dokladUzVoFakteriKde.ostatny": "V Ostatných dokladoch",
   "app.dokladVKosi": "Rovnaký súbor bol v koši — nahral sa znova ako nový doklad.",
   "davka.natrvalo.uzJe": "Tento doklad už máte nahratý",
+  "vystup.zakazany": "Odoslanie dokladov je pre túto firmu momentálne nedostupné.",
 } as const;
 
 export type Kluc = keyof typeof sk;

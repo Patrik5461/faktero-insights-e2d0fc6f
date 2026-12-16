@@ -78,6 +78,7 @@ import {
   nahladPrijatejEfakturyFn,
   zaevidujPrijatuEfakturuFn,
 } from "@/lib/faktero/efaktura/efaktura.functions";
+import { jeOdoslaniePovoleneFn } from "@/lib/faktero/vystup.functions";
 import type { Operacia } from "./operacie";
 
 /** Jediné miesto, kde sa kľúč operácie stretáva so serverovou funkciou. */
@@ -144,6 +145,7 @@ export const SERVEROVE_FUNKCIE: Record<Operacia, any> = {
   "efaktury-prijate-zoznam": listPrijateEfakturyFn,
   "efaktura-prijata-nahlad": nahladPrijatejEfakturyFn,
   "efaktura-prijata-zaeviduj": zaevidujPrijatuEfakturuFn,
+  "vystup-povoleny": jeOdoslaniePovoleneFn,
 };
 
 export function useOperacia<T = any>(kluc: Operacia): (vstup: { data: any }) => Promise<T> {

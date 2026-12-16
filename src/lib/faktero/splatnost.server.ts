@@ -16,6 +16,15 @@ export async function posliOznamenieSplatnosti(v: {
 }) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) throw new Error("Odosielanie e-mailov nie je nastavené.");
+  /*
+    E-mail odberateľovi je odoslanie — po skončení predplatného neodíde.
+    Splatnosť (zápis) sa už zmenila; hláška to povie rovnako ako ostatné chyby.
+  */
+  const { jeOdoslaniePovolene } = await import("./active-check.server");
+  if (!(await jeOdoslaniePovolene(v.f.company_id))) {
+    const { VYSTUP_HLASKA } = await import("./vystup");
+    throw new Error(`Splatnosť je zmenená, ale e-mail odberateľovi neodišiel: ${VYSTUP_HLASKA}`);
+  }
   const { data: firma } = await supabaseAdmin.from("companies").select("name, email").eq("id", v.f.company_id).maybeSingle();
   const nazov = firma?.name ?? "Dodávateľ";
   const suma = `${Number(v.f.total ?? 0).toLocaleString("sk-SK", { minimumFractionDigits: 2 })} ${v.f.currency ?? "EUR"}`;

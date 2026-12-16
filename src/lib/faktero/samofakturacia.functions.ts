@@ -351,6 +351,11 @@ export const odoslatSamofakturuFn = createServerFn({ method: "POST" })
     const supabase = context.supabase as any;
     const sf = await nacitajVlastnu(supabase, data.id);
     if (sf.samofakturacia_stav === "odsuhlasena") throw new Error("Faktúra je už odsúhlasená.");
+    // Odoslanie dodávateľovi (e-mail s PDF a odkazom) — po skončení predplatného nie.
+    {
+      const { assertOdoslaniePovolene } = await import("./active-check.server");
+      await assertOdoslaniePovolene(sf.company_id);
+    }
 
     const { randomBytes } = await import("crypto");
     const token: string = sf.samofakturacia_token || randomBytes(20).toString("hex");
@@ -434,6 +439,13 @@ async function podlaTokenu(token: string) {
     .maybeSingle();
   if (!sf?.samofakturacia || sf.deleted_at) {
     throw new Error("Odkaz už neplatí — faktúru medzitým upravili alebo zrušili.");
+  }
+  // Firma bez povoleného odosielania: dodávateľ faktúru nevidí, nestiahne ani
+  // neodsúhlasí — a nedozvie sa ani dôvod (neutrálna veta).
+  const { jeOdoslaniePovolene } = await import("./active-check.server");
+  if (!(await jeOdoslaniePovolene(sf.company_id))) {
+    const { DOKLAD_NEDOSTUPNY } = await import("./vystup");
+    throw new Error(DOKLAD_NEDOSTUPNY);
   }
   return sf;
 }
@@ -545,6 +557,10 @@ export const odoslatSamofakturuEfakturouFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const supabase = context.supabase as any;
     const sf = await nacitajVlastnu(supabase, data.id);
+    {
+      const { assertOdoslaniePovolene } = await import("./active-check.server");
+      await assertOdoslaniePovolene(sf.company_id);
+    }
     const { data: profil } = await supabase
       .from("efaktura_profiles")
       .select("epostak_firm_id")

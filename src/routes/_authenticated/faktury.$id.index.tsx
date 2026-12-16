@@ -59,6 +59,7 @@ import { toast } from "sonner";
 import { useZatvorNaEscape } from "@/hooks/useZatvorNaEscape";
 import { useServerFn } from "@tanstack/react-start";
 import { generateInvoicePdf, getInvoicePdfSignedUrl } from "@/lib/faktero/pdf.functions";
+import { useVystupPovoleny } from "@/hooks/useVystupPovoleny";
 import { sendInvoiceEmailFn, triggerEventFn } from "@/lib/faktero/email.functions";
 import { exportInvoicesFn } from "@/lib/faktero/export.functions";
 import { VolbyExportuOkno, type VolbyExportu } from "@/components/faktero/VolbyExportuOkno";
@@ -247,6 +248,8 @@ function InvoiceDetail() {
   } | null>(null);
   const genPdf = useServerFn(generateInvoicePdf);
   const getPdf = useServerFn(getInvoicePdfSignedUrl);
+  /* Po skončení predplatného: stiahnutie a export áno, odoslanie nie (16. 12. 2026). */
+  const vystup = useVystupPovoleny(inv?.company_id);
   const sendEmail = useServerFn(sendInvoiceEmailFn);
   const triggerEvt = useServerFn(triggerEventFn);
   const exportFn = useServerFn(exportInvoicesFn);
@@ -287,6 +290,7 @@ function InvoiceDetail() {
 
   async function handleRequestApproval() {
     if (!inv) return;
+    if (!vystup.over()) return;
     const suggested = inv.customer_email ?? "";
     const email = await zadaj(t("E-mail zákazníka pre schválenie faktúry"), {
       predvolene: suggested,
@@ -357,6 +361,7 @@ function InvoiceDetail() {
   /* Dátum vystavenia pred prvým odoslaním — rieši ho samo okno eFaktúry. */
   function handleSendEfaktura() {
     if (!inv?.company_id) return;
+    if (!vystup.over()) return;
     setEfakturaOkno(true);
   }
   const datumOkno = useAktualnyDatum();
@@ -689,6 +694,7 @@ function InvoiceDetail() {
   }
 
   async function openReminder() {
+    if (!vystup.over()) return;
     try {
       const sentSet = new Set(
         reminders.filter((r) => r.status === "sent").map((r) => r.reminder_number),
@@ -1119,6 +1125,7 @@ function InvoiceDetail() {
    * tá adresu nemá, dialóg sa otvorí prázdny a adresa sa dá napísať ručne.
    */
   async function openEmail() {
+    if (!vystup.over()) return;
     /*
       Prvé odoslanie len s dnešným dátumom vystavenia. Okno sa ukáže ešte pred
       formulárom mailu — text mailu nesie splatnosť, ktorá sa so zmenou posúva.
@@ -2362,15 +2369,19 @@ function InvoiceDetail() {
               {t("Obnoviť z koša")}
             </PrimarnaAkcia>
           ) : inv.type === "proforma" ? (
-            <PrimarnaAkcia onClick={openEmail} disabled={!akcie.email}>
+            <PrimarnaAkcia
+              onClick={openEmail}
+              disabled={!akcie.email || !vystup.povoleny}
+              title={vystup.dovod}
+            >
               <Mail className="h-4 w-4" />
               {t("Odoslať e-mailom")}
             </PrimarnaAkcia>
           ) : (
             <PrimarnaAkcia
               onClick={handleSendEfaktura}
-              disabled={efakturaOkno || !akcie.efaktura}
-              title={akcie.dovodBezEfaktury ? t(akcie.dovodBezEfaktury) : undefined}
+              disabled={efakturaOkno || !akcie.efaktura || !vystup.povoleny}
+              title={akcie.dovodBezEfaktury ? t(akcie.dovodBezEfaktury) : vystup.dovod}
             >
               <Send className="h-4 w-4" />
               {stavEf?.stav === "zlyhala"
@@ -2403,9 +2414,9 @@ function InvoiceDetail() {
               <SekundarnaAkcia
                 ikona={Mail}
                 label={t("E-mailom")}
-                title={t("Odoslať e-mailom")}
+                title={vystup.dovod ?? t("Odoslať e-mailom")}
                 onClick={openEmail}
-                disabled={!akcie.email}
+                disabled={!akcie.email || !vystup.povoleny}
               />
             )}
             <SekundarnaAkcia ikona={Eye} label={t("Náhľad")} onClick={handleNahlad} disabled={pdfBusy} />

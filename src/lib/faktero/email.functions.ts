@@ -32,8 +32,8 @@ export const sendInvoiceEmailFn = createServerFn({ method: "POST" })
       .eq("id", data.invoiceId)
       .maybeSingle();
     if (!inv) throw new Error("Faktúra nenájdená");
-    const { assertCompanyActive } = await import("./active-check.server");
-    await assertCompanyActive(inv.company_id);
+    const { assertOdoslaniePovolene } = await import("./active-check.server");
+    await assertOdoslaniePovolene(inv.company_id);
     const { sendInvoiceEmail } = await import("./email.server");
     return sendInvoiceEmail({
       company_id: inv.company_id,

@@ -11,6 +11,9 @@
 import { supabase } from "@/integrations/supabase/client";
 import { OPERACIE_BEZ_PRIHLASENIA, SERVER, type Operacia } from "./operacie";
 import { BEZ_VYZVY_NA_NAKUP, jeBlokPlanu } from "@/lib/faktero/plan-error";
+import { jeChybaVystupu, VYSTUP_KOD_API } from "@/lib/faktero/vystup";
+import { nacitajJazyk } from "./jazyk";
+import { prelozit } from "./preklady";
 
 async function token(): Promise<string | null> {
   const { data } = await supabase.auth.getSession();
@@ -46,6 +49,16 @@ export async function volajOperaciu<T = any>(kluc: Operacia, data: any): Promise
       to správne, v appke z App Store je to výzva na nákup mimo nej (3.1.1).
       Väčšina obrazoviek ukazuje chybu tak, ako príde, preto sa prekladá tu.
     */
+    /*
+      Zákaz odoslania dokladu — appka nesmie ukázať serverovú vetu so slovom
+      „predplatné“ (3.1.1), preto preložený neutrálny text a kód, podľa ktorého
+      obrazovka vypne tlačidlá (`useVystupAppky().chyba`).
+    */
+    if (jeChybaVystupu(dovod)) {
+      throw Object.assign(new Error(prelozit(nacitajJazyk(), "vystup.zakazany")), {
+        code: VYSTUP_KOD_API,
+      });
+    }
     if (jeBlokPlanu(dovod)) throw new Error(BEZ_VYZVY_NA_NAKUP);
     throw new Error(dovod || `Server odpovedal ${r.status}.`);
   }

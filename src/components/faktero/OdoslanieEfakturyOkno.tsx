@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Paperclip, FileText, AlertTriangle } from "lucide-react";
 import { useZatvorNaEscape } from "@/hooks/useZatvorNaEscape";
+import { useVystupPovoleny } from "@/hooks/useVystupPovoleny";
 import { useT } from "@/lib/i18n/useT";
 import { velkost } from "@/lib/faktero/faktura-prilohy";
 import { prilohyFakturyFn } from "@/lib/faktero/faktura-prilohy.functions";
@@ -57,6 +58,8 @@ export function OdoslanieEfakturyOkno({
   const nacitaj = useServerFn(prilohyFakturyFn);
   const posli = useServerFn(posliEfakturuFn);
   const skontroluj = useServerFn(skontrolujPredOdoslanimFn);
+  // Odoslanie eFaktúry je odoslanie — po skončení predplatného vypnuté (server ho aj tak odmietne).
+  const vystup = useVystupPovoleny(companyId);
   const [stavKontroly, setStavKontroly] = useState<StavKontroly>({ druh: "nacitavam" });
   const [prilohy, setPrilohy] = useState<PrilohaNaVyber[] | null>(null);
   const [sPdf, setSPdf] = useState(true);
@@ -143,6 +146,7 @@ export function OdoslanieEfakturyOkno({
   }
 
   async function odosli() {
+    if (!vystup.over()) return;
     setOdosielam(true);
     setChyba(null);
     try {
@@ -286,14 +290,16 @@ export function OdoslanieEfakturyOkno({
             onClick={odosli}
             disabled={
               odosielam ||
+              !vystup.povoleny ||
               prilohy === null ||
               kontrola.chyby.length > 0 ||
               blokujeOdoslanie(stavKontroly)
             }
             title={
-              stavKontroly.druh === "hotovo" && !stavKontroly.kontrola.mozno
+              vystup.dovod ??
+              (stavKontroly.druh === "hotovo" && !stavKontroly.kontrola.mozno
                 ? t("Najprv opravte chyby z kontroly eFaktúry.")
-                : undefined
+                : undefined)
             }
             className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
           >
