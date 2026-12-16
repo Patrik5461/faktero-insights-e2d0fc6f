@@ -333,6 +333,20 @@ export const ulozZmluvuFn = createServerFn({ method: "POST" })
     return { id: zmluvaId!, splatok: pocet, zdroj: "vypocet" as const };
   });
 
+type ExistujucaSplatka = { id: string; number: number; paid_at: string | null; exported_at?: string | null };
+
+/** Splátka, ktorú kalendár neprepíše: zaplatená alebo exportovaná do Pohody. */
+const jeZamknuta = (r: ExistujucaSplatka) => Boolean(r.paid_at || r.exported_at);
+
+async function existujuceSplatky(supabase: any, contractId: string): Promise<ExistujucaSplatka[]> {
+  const { data, error } = await supabase
+    .from("financing_installments")
+    .select("id, number, paid_at, exported_at")
+    .eq("contract_id", contractId);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as ExistujucaSplatka[];
+}
+
 /**
  * Zapíše kalendár tak, ako je v dokumente.
  *
@@ -354,16 +368,16 @@ async function zapisKalendarZoZmluvy(
     remaining_principal: number;
   }>,
 ): Promise<number> {
-  const { data: existujuce } = await supabase
-    .from("financing_installments")
-    .select("id, number, paid_at")
-    .eq("contract_id", contractId);
-
-  const stare = (existujuce ?? []) as { id: string; number: number; paid_at: string | null }[];
-  const zaplatene = new Set(stare.filter((r) => r.paid_at).map((r) => r.number));
+  const stare = await existujuceSplatky(supabase, contractId);
+  /*
+   * Zaplatené a exportované do Pohody sa neprepisujú — exportovaná splátka už
+   * je v Pohode ako záväzok a zmena by sa s ním rozišla (Timotea, 16. 12.).
+   * Zmeniť sa dá až po „Vrátiť z Pohody“.
+   */
+  const zaplatene = new Set(stare.filter(jeZamknuta).map((r) => r.number));
   const podlaCisla = new Map(stare.map((r) => [r.number, r.id]));
 
-  const nadbytocne = stare.filter((r) => r.number > riadky.length && !r.paid_at).map((r) => r.id);
+  const nadbytocne = stare.filter((r) => r.number > riadky.length && !jeZamknuta(r)).map((r) => r.id);
   if (nadbytocne.length) {
     await supabase.from("financing_installments").delete().in("id", nadbytocne);
   }
@@ -419,26 +433,13 @@ async function prepocitajKalendar(
 ): Promise<number> {
   const riadky = kalendar(z);
 
-  const { data: existujuce } = await supabase
-    .from("financing_installments")
-    .select("id, number, paid_at")
-    .eq("contract_id", contractId);
+  const stare = await existujuceSplatky(supabase, contractId);
+  // Zaplatené a exportované do Pohody ostávajú, ako sú.
+  const zaplatene = new Set(stare.filter(jeZamknuta).map((r) => r.number));
+  const podlaCisla = new Map(stare.map((r) => [r.number, r.id]));
 
-  const zaplatene = new Set(
-    ((existujuce ?? []) as { number: number; paid_at: string | null }[])
-      .filter((r) => r.paid_at)
-      .map((r) => r.number),
-  );
-  const podlaCisla = new Map(
-    ((existujuce ?? []) as { id: string; number: number }[]).map((r) => [r.number, r.id]),
-  );
-
-  // Riadky nad rámec nového počtu mesiacov idú preč — ale len nezaplatené.
-  const nadbytocne = (
-    (existujuce ?? []) as { id: string; number: number; paid_at: string | null }[]
-  )
-    .filter((r) => r.number > riadky.length && !r.paid_at)
-    .map((r) => r.id);
+  // Riadky nad rámec nového počtu mesiacov idú preč — ale len nezaplatené a neexportované.
+  const nadbytocne = stare.filter((r) => r.number > riadky.length && !jeZamknuta(r)).map((r) => r.id);
   if (nadbytocne.length) {
     await supabase.from("financing_installments").delete().in("id", nadbytocne);
   }

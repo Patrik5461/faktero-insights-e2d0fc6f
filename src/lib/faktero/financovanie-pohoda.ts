@@ -81,6 +81,11 @@ export type SplatkaPreExport = {
   /** Rozúčtovanie zložiek len pre túto splátku (prebíja kalendár). */
   pohoda_rozuctovanie?: Rozuctovanie | null;
   /**
+   * Číselný rad v Pohode len pre túto splátku (`financing_installments.pohoda_rad`)
+   * — prebíja rad kalendára. Môže obsahovať zástupný rok {RR}/{RRRR}.
+   */
+  pohoda_rad?: string | null;
+  /**
    * Koľkokrát bola splátka vrátená z Pohody (`financing_installments.pohoda_verzia`).
    * Je súčasťou `dataPackItem@id` — opakovaný export tej istej verzie POHODA
    * odmietne ako duplicitu, po vrátení ide nová verzia (V8).
@@ -393,6 +398,40 @@ export function symbolSplatky(zmluva: ZmluvaPreExport): string {
 /** `typ:numberRequested` je `string32NotEmpty` (type.xsd). */
 export const MAX_CISLO_DOKLADU = 32;
 
+/** Skratka číselného radu v Pohode (type.xsd `numberType/ids`) — najviac 10 znakov. */
+export const MAX_RAD_POHODY = 10;
+
+const ZASTUPNY_ROK = /\{(RRRR|RR)\}/gi;
+
+/**
+ * Rad so zástupným rokom: `{RRRR}` → 2027, `{RR}` → 27 podľa roka splatnosti
+ * splátky. Účtovníčky majú v Pohode pre každý rok iný rad (26ZAV, 27ZAV…) a
+ * jeden kalendár ide cez viac rokov (Timotea, 16. 12.).
+ */
+export function rozvinRad(rad: string | null | undefined, datum: string | null | undefined): string {
+  const r = txt(rad);
+  if (!r) return "";
+  const rok = /^\d{4}/.test(String(datum ?? "")) ? String(datum).slice(0, 4) : "";
+  if (!rok) return r.replace(ZASTUPNY_ROK, "");
+  return r.replace(ZASTUPNY_ROK, (_, z: string) => (z.length === 4 ? rok : rok.slice(2)));
+}
+
+/** Je rad (aj po dosadení roka) dosť krátky pre Pohodu? */
+export function radPohodyJePlatny(rad: string | null | undefined): boolean {
+  return rozvinRad(rad, "2026-01-01").length <= MAX_RAD_POHODY;
+}
+
+/**
+ * Číselný rad záväzku splátky: rad splátky → rad kalendára (so zástupným
+ * rokom) → prázdny (predvolený rad agendy v Pohode).
+ */
+export function radSplatky(
+  zmluva: Pick<ZmluvaPreExport, "pohoda_rad">,
+  splatka: Pick<SplatkaPreExport, "pohoda_rad" | "due_date">,
+): string {
+  return rozvinRad(txt(splatka.pohoda_rad) || zmluva.pohoda_rad, splatka.due_date);
+}
+
 /**
  * Číslo záväzku (`inv:number`, type.xsd `numberType` — `xsd:all`, poradie
  * prvkov je voľné):
@@ -403,7 +442,7 @@ export const MAX_CISLO_DOKLADU = 32;
  * Bez oboch sa prvok vynechá a číslo pridelí Pohoda predvoleným radom agendy.
  */
 export function cisloZavazkuXml(rad: string | null | undefined, cislo: string | null | undefined, odsadenie = "        "): string {
-  const ids = skrat(rad, 10);
+  const ids = skrat(rad, MAX_RAD_POHODY);
   const c = txt(cislo);
   const vlastne = c && c.length <= MAX_CISLO_DOKLADU ? c : "";
   if (!ids && !vlastne) return "";
@@ -534,7 +573,7 @@ export function polozkaBalikaSplatky(
     polozky.filter((x) => priehradka(x.sadzba, den, krajina) === p);
   const zakl = (p: Priehradka) => kosik(p).reduce((a, x) => a + x.zaklad, 0);
   const dan = (p: Priehradka) => kosik(p).reduce((a, x) => a + x.dph, 0);
-  const rad = txt(zmluva.pohoda_rad);
+  const rad = radSplatky(zmluva, splatka);
   const partner = adresaVeritela(zmluva);
   /*
     Dátum dodania = splatnosť splátky (DUZP pri opakovanom plnení, § 19 ods. 3

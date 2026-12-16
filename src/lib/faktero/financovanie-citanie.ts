@@ -17,6 +17,13 @@ export type PrecitanaSplatka = {
   /** Poistenie v splátke (havarijné, PZP…), inak 0. */
   insurance_part: number;
   remaining_principal: number;
+  /**
+   * Tabuľka bez dátumov („Prehľad splátok“ s poradím mesiaca): o koľko mesiacov
+   * po prvej splátke je tento riadok splatný. Dátum sa potom dopočíta z prvej
+   * splatnosti (`datumySplatok`) — keď ju človek vo formulári zmení, posunú sa
+   * všetky riadky. Pri kalendári s dátumami chýba.
+   */
+  posun_mesiacov?: number;
 };
 
 /*
@@ -66,6 +73,7 @@ export type PrecitanaZmluva = VeritelZmluvy & {
   vyhrady: string[];
 };
 
+import { datumSplatky } from "./financovanie";
 import { normalizujVeritela, POLIA_VERITELA, type VeritelZmluvy } from "./financovanie-veritel";
 import {
   predvolenaFrekvencia,
@@ -140,10 +148,15 @@ function centy(n: number): number {
  * Riadky kalendára: zoradia sa, prečíslujú od jednotky a doplnia sa nuly.
  * Číslovanie z dokumentu sa nepreberá — pri kalendároch, kde je prvý riadok
  * akontácia alebo hlavička, by sa poradie rozsypalo.
+ *
+ * Tabuľka bez dátumov (príloha úverovej zmluvy „Prehľad splátok“: poradie
+ * mesiaca, splátka, istina, úrok, zostatok) sa berie podľa poradia — riadky
+ * dostanú `posun_mesiacov` a prázdny dátum, ktorý doplní `datumySplatok`.
+ * Sumy sa preberajú presne tak, ako sú, aj pri mimoriadnej splátke.
  */
 export function normalizujSplatky(surove: unknown): PrecitanaSplatka[] {
   if (!Array.isArray(surove)) return [];
-  return surove
+  const riadky = surove
     .map((r: any) => ({
       due_date: datum(r?.due_date),
       amount: cislo(r?.amount),
@@ -154,20 +167,126 @@ export function normalizujSplatky(surove: unknown): PrecitanaSplatka[] {
       remaining_principal: cislo(r?.remaining_principal) ?? 0,
       poradie: cislo(r?.number) ?? 0,
     }))
-    .filter((r) => r.due_date && r.amount !== null && r.amount > 0)
+    .filter((r) => r.amount !== null && r.amount > 0);
+
+  const sumy = (r: (typeof riadky)[number]) => ({
+    amount: centy(r.amount!),
+    principal_part: centy(r.principal_part),
+    interest_part: centy(r.interest_part),
+    vat_amount: centy(r.vat_amount),
+    insurance_part: centy(r.insurance_part),
+    remaining_principal: zostatok(r.remaining_principal),
+  });
+
+  const sDatumom = riadky.filter((r) => r.due_date);
+  const lenPoradie =
+    sDatumom.length < riadky.length &&
+    riadky.every((r) => Number.isInteger(r.poradie) && r.poradie > 0);
+  if (lenPoradie) {
+    // Ten istý riadok dvakrát (čítanie po stranách, opakovaná hlavička strany).
+    const podlaPoradia = new Map<number, (typeof riadky)[number]>();
+    for (const r of riadky) if (!podlaPoradia.has(r.poradie)) podlaPoradia.set(r.poradie, r);
+    const zoradene = [...podlaPoradia.values()].sort((a, b) => a.poradie - b.poradie);
+    const prve = zoradene[0]?.poradie ?? 1;
+    return zoradene.map((r, i) => ({
+      number: i + 1,
+      due_date: "",
+      ...sumy(r),
+      posun_mesiacov: r.poradie - prve,
+    }));
+  }
+
+  return sDatumom
     .sort((a, b) =>
       a.due_date! < b.due_date! ? -1 : a.due_date! > b.due_date! ? 1 : a.poradie - b.poradie,
     )
-    .map((r, i) => ({
-      number: i + 1,
-      due_date: r.due_date!,
-      amount: centy(r.amount!),
-      principal_part: centy(r.principal_part),
-      interest_part: centy(r.interest_part),
-      vat_amount: centy(r.vat_amount),
-      insurance_part: centy(r.insurance_part),
-      remaining_principal: zostatok(r.remaining_principal),
-    }));
+    .map((r, i) => ({ number: i + 1, due_date: r.due_date!, ...sumy(r) }));
+}
+
+/**
+ * Dátumy riadkov bez dátumu z dokumentu: prvá splatnosť + poradie mesiaca.
+ * Riadky s dátumom z dokumentu ostávajú, ako sú. Bez platnej prvej splatnosti
+ * sa nič nedopĺňa (dátum ostane prázdny a uloženie si ho vypýta).
+ */
+export function datumySplatok(splatky: PrecitanaSplatka[], prva: string | null | undefined): PrecitanaSplatka[] {
+  if (!prva || !DATUM.test(prva)) return splatky;
+  if (!splatky.some((r) => r.posun_mesiacov !== undefined)) return splatky;
+  return splatky.map((r) =>
+    r.posun_mesiacov === undefined ? r : { ...r, due_date: datumSplatky(prva, r.posun_mesiacov) },
+  );
+}
+
+/** Má kalendár riadky, ktorým dátum ešte chýba? */
+export function chybaDatumSplatok(splatky: { due_date: string }[]): boolean {
+  return splatky.some((r) => !DATUM.test(r.due_date));
+}
+
+/**
+ * Prvá splatnosť podľa pravidla v dokumente. Príklad (Mercedes-Benz FS):
+ * „por. č. 1 = mesiac nasledujúci po mesiaci poskytnutia; úver poskytnutý
+ * 1. – 15. dňa → splatné 1. dňa, po 15. dni → 15. dňa“. Bez dňa poskytnutia
+ * sa dátum nedá určiť — vráti null a človek ho doplní.
+ */
+export function prvaSplatnostZPravidla(parsed: any): string | null {
+  const poskytnutie = datum(parsed?.disbursement_date) ?? datum(parsed?.interest_from);
+  if (!poskytnutie) return null;
+  const pravidlo = parsed?.due_day_rule;
+  const denPoskytnutia = Number(poskytnutie.slice(8, 10));
+  let den: number | null = null;
+  const hranica = cislo(pravidlo?.hranica_dna);
+  const denDo = cislo(pravidlo?.den_ak_do_hranice);
+  const denPo = cislo(pravidlo?.den_ak_po_hranici);
+  if (hranica !== null && denDo !== null && denPo !== null) {
+    den = denPoskytnutia <= hranica ? denDo : denPo;
+  } else {
+    den = cislo(parsed?.due_day_of_month);
+  }
+  if (den === null || !Number.isInteger(den) || den < 1 || den > 31) return null;
+  const posun = cislo(parsed?.first_installment_months_after_disbursement);
+  const mesiacov = posun !== null && Number.isInteger(posun) && posun >= 0 && posun <= 24 ? posun : 1;
+  return datumSplatky(`${poskytnutie.slice(0, 8)}${String(den).padStart(2, "0")}`, mesiacov);
+}
+
+/**
+ * Riadky z čítania po stranách pridané k riadkom z celého dokumentu. Kľúč je
+ * poradie z tabuľky, inak dátum; riadok, ktorý už je, sa neprepisuje.
+ */
+export function zlucSuroveRiadky(prve: unknown, dalsie: unknown[]): any[] {
+  const kluc = (r: any) => {
+    const n = cislo(r?.number);
+    return n !== null && n > 0 ? `n${n}` : datum(r?.due_date) ? `d${datum(r?.due_date)}` : null;
+  };
+  const out: any[] = [];
+  const videne = new Set<string>();
+  for (const zoznam of [prve, ...dalsie]) {
+    if (!Array.isArray(zoznam)) continue;
+    for (const r of zoznam) {
+      const k = kluc(r);
+      if (k && videne.has(k)) continue;
+      if (k) videne.add(k);
+      out.push(r);
+    }
+  }
+  return out;
+}
+
+/**
+ * Prečítala sa tabuľka celá? Model pri dlhom kalendári (72 riadkov na
+ * viacerých stranách) občas skončí skôr. Chýbajú riadky, keď ich je menej, než
+ * hovorí zmluva, alebo keď je v poradí z tabuľky diera. Keď model nevrátil
+ * ani jeden riadok, berie sa, že tabuľka v dokumente nie je.
+ */
+export function neuplnaTabulka(parsed: any): boolean {
+  const surove = Array.isArray(parsed?.splatky) ? parsed.splatky : [];
+  if (surove.length === 0) return false;
+  const riadky = normalizujSplatky(surove);
+  const term = cislo(parsed?.term_months);
+  if (term && riadky.length < term) return true;
+  const poradia = surove
+    .map((r: any) => cislo(r?.number))
+    .filter((n: number | null): n is number => n !== null && n > 0);
+  if (poradia.length && Math.max(...poradia) - Math.min(...poradia) + 1 > new Set(poradia).size) return true;
+  return false;
 }
 
 /**
@@ -184,11 +303,58 @@ export function vyhradyKuKalendaru(z: {
     vyhrady.push("V dokumente sa nenašiel splátkový kalendár — kalendár dopočíta Faktero.");
     return vyhrady;
   }
+  /*
+   * Súčet istín má sedieť s financovanou sumou na cent — riadky sa preberajú
+   * z dokumentu a nič sa nedorovnáva. Rozdiel znamená zle prečítaný alebo
+   * chýbajúci riadok; ukáže sa, opraviť ho musí človek (Timotea, 16. 12.).
+   */
   const istiny = centy(z.splatky.reduce((s, r) => s + r.principal_part, 0));
-  if (z.principal && Math.abs(istiny - z.principal) > 1) {
+  if (z.principal && Math.abs(istiny - z.principal) > 0.05) {
     vyhrady.push(
-      `Súčet istín v kalendári je ${istiny.toFixed(2)}, financovaná suma ${z.principal.toFixed(2)} — skontrolujte to.`,
+      `Súčet istín v kalendári je ${istiny.toFixed(2)}, financovaná suma ${z.principal.toFixed(2)} (rozdiel ${centy(z.principal - istiny).toFixed(2)}) — skontrolujte to.`,
     );
+  }
+  const diery = z.splatky.filter((r, i) => r.posun_mesiacov !== undefined && r.posun_mesiacov !== i);
+  if (diery.length) {
+    vyhrady.push(
+      `V tabuľke splátok chýbajú riadky (poradie nejde za sebou od riadku č. ${diery[0].number}) — skontrolujte, či sa prečítali všetky strany.`,
+    );
+  }
+  /*
+   * Riadok, kde sú časti väčšie než celá splátka, je zle prečítaný (posunutý
+   * stĺpec). Menšie časti sú v poriadku — zvyšok je poplatok.
+   */
+  const preplnene = z.splatky
+    .filter(
+      (r) =>
+        centy(r.principal_part + r.interest_part + r.vat_amount + r.insurance_part) >
+        centy(r.amount + 0.02),
+    )
+    .map((r) => r.number);
+  if (preplnene.length) {
+    vyhrady.push(
+      `Istina a úrok sú vyššie ako celá splátka v riadkoch č. ${preplnene.slice(0, 5).join(", ")} — skontrolujte ich.`,
+    );
+  }
+  /*
+   * Zostatok istiny: predchádzajúci zostatok − istina = zostatok. Keď tabuľka
+   * zostatok má, prezradí každý zle prečítaný riadok (aj mimoriadnu splátku).
+   */
+  if (z.splatky.some((r) => r.remaining_principal > 0)) {
+    const zle: number[] = [];
+    let predtym = z.principal ?? null;
+    for (const r of z.splatky) {
+      if (predtym !== null && predtym > 0 && Math.abs(centy(predtym - r.principal_part) - r.remaining_principal) > 0.02) {
+        zle.push(r.number);
+      }
+      predtym = r.remaining_principal;
+    }
+    // Keď nesedí väčšina riadkov, tabuľka má zostatok inak (pred splátkou).
+    if (zle.length && zle.length <= z.splatky.length / 2) {
+      vyhrady.push(
+        `Zostatok istiny nenadväzuje na istinu v riadkoch č. ${zle.slice(0, 5).join(", ")}${zle.length > 5 ? "…" : ""} — skontrolujte ich.`,
+      );
+    }
   }
   if (z.term_months && z.term_months !== z.splatky.length) {
     vyhrady.push(
@@ -209,7 +375,8 @@ export function vyhradyKuKalendaru(z: {
    * vyzerá v poriadku. Prezradia ho dva zvyšky — dvakrát ten istý deň a diera
    * na mieste, odkiaľ riadok odišiel.
    */
-  const dupli = z.splatky
+  const sDatumom = z.splatky.filter((r) => DATUM.test(r.due_date));
+  const dupli = sDatumom
     .map((r) => r.due_date)
     .filter((d, i, p) => p.indexOf(d) !== i)
     .filter((d, i, p) => p.indexOf(d) === i);
@@ -218,9 +385,9 @@ export function vyhradyKuKalendaru(z: {
       `Dva riadky kalendára majú rovnakú splatnosť (${dupli.slice(0, 3).join(", ")}) — skontrolujte v nich rok.`,
     );
   }
-  for (let i = 1; i < z.splatky.length; i++) {
+  for (let i = 1; i < sDatumom.length; i++) {
     const dni =
-      (Date.parse(z.splatky[i].due_date) - Date.parse(z.splatky[i - 1].due_date)) / 86_400_000;
+      (Date.parse(sDatumom[i].due_date) - Date.parse(sDatumom[i - 1].due_date)) / 86_400_000;
     if (dni > 45) {
       vyhrady.push(
         `Medzi splátkami č. ${i} a ${i + 1} je odstup ${Math.round(dni)} dní — skontrolujte dátumy.`,
@@ -540,7 +707,7 @@ export function spojPrecitane(dokumenty: PrecitanaZmluva[]): PrecitanaZmluva {
     principal: skalar("principal"),
     interest_rate: skalar("interest_rate"),
     term_months: riadky.length || skalar("term_months"),
-    first_due_date: riadky[0]?.due_date ?? skalar("first_due_date"),
+    first_due_date: riadky[0]?.due_date || skalar("first_due_date"),
     interest_from: skalar("interest_from"),
     payment_amount: skalar("payment_amount") ?? riadky[0]?.amount ?? null,
     vat_rate: skalar("vat_rate"),
@@ -560,12 +727,18 @@ export function spojPrecitane(dokumenty: PrecitanaZmluva[]): PrecitanaZmluva {
 
   // Výhrady sa počítajú nanovo zo spojeného — tie z jednotlivých dokumentov
   // hovoria o tom, čo v nich chýbalo, a druhý dokument to práve doplnil.
+  // Tabuľka bez dátumov z jedného dokumentu, prvá splatnosť z druhého.
+  spojena.splatky = datumySplatok(riadky, spojena.first_due_date);
   spojena.vyhrady = vyhradyKuKalendaru({
     principal: spojena.principal,
-    splatky: riadky,
+    splatky: spojena.splatky,
     term_months: null,
   });
-  if (!spojena.first_due_date) {
+  if (chybaDatumSplatok(spojena.splatky)) {
+    spojena.vyhrady.push(
+      "Tabuľka splátok nemá dátumy — zadajte splatnosť prvej splátky, ostatné sa posunú po mesiacoch podľa poradia.",
+    );
+  } else if (!spojena.first_due_date) {
     spojena.vyhrady.push(VYHRADA_BEZ_SPLATNOSTI);
   }
   return spojena;
@@ -663,9 +836,10 @@ export function normalizujOdpoved(parsed: any): PrecitanaZmluva {
     return zmluva;
   }
 
-  const riadky = normalizujSplatky(parsed?.splatky);
   const principal = cislo(parsed?.principal);
   const term = cislo(parsed?.term_months);
+  const dat = datumyZoZmluvy(normalizujSplatky(parsed?.splatky), parsed);
+  const riadky = dat.riadky;
 
   const vyhradySadzby: string[] = [];
   const sadzbaUveru =
@@ -681,8 +855,8 @@ export function normalizujOdpoved(parsed: any): PrecitanaZmluva {
     interest_rate: sadzbaUveru,
     // Počet mesiacov z kalendára je spoľahlivejší než veta v zmluve.
     term_months: riadky.length || (term ? Math.round(term) : null),
-    first_due_date: riadky[0]?.due_date ?? datum(parsed?.first_due_date),
-    interest_from: datum(parsed?.interest_from),
+    first_due_date: dat.prva,
+    interest_from: datum(parsed?.interest_from) ?? datum(parsed?.disbursement_date),
     payment_amount: cislo(parsed?.payment_amount) ?? riadky[0]?.amount ?? null,
     vat_rate: cislo(parsed?.vat_rate),
     down_payment: cislo(parsed?.down_payment),
@@ -708,11 +882,41 @@ export function normalizujOdpoved(parsed: any): PrecitanaZmluva {
       splatky: riadky,
       term_months: term ? Math.round(term) : null,
     }),
+    ...dat.vyhrady,
   ];
-  if (!zmluva.first_due_date) {
+  if (!zmluva.first_due_date && !dat.vyhrady.length) {
     zmluva.vyhrady.push(VYHRADA_BEZ_SPLATNOSTI);
   }
   return zmluva;
+}
+
+/**
+ * Prvá splatnosť a dátumy riadkov. Poradie: dátum z tabuľky → prvá splatnosť
+ * uvedená v dokumente → pravidlo v dokumente (deň poskytnutia + deň splatnosti).
+ * Tabuľke bez dátumov sa dátumy dopočítajú po mesiacoch od prvej splatnosti.
+ */
+function datumyZoZmluvy(
+  riadky: PrecitanaSplatka[],
+  parsed: any,
+): { riadky: PrecitanaSplatka[]; prva: string | null; vyhrady: string[] } {
+  const bezDatumov = riadky.some((r) => r.posun_mesiacov !== undefined);
+  const vyhrady: string[] = [];
+  if (!bezDatumov) {
+    return { riadky, prva: riadky[0]?.due_date || datum(parsed?.first_due_date), vyhrady };
+  }
+  const zPravidla = prvaSplatnostZPravidla(parsed);
+  const prva = datum(parsed?.first_due_date) ?? zPravidla;
+  const pravidlo = text(parsed?.due_date_rule_text, 300);
+  if (!prva) {
+    vyhrady.push(
+      `Tabuľka splátok nemá dátumy a deň poskytnutia úveru sa v dokumente nenašiel — zadajte splatnosť prvej splátky, ostatné sa posunú po mesiacoch podľa poradia.${pravidlo ? ` Pravidlo z dokumentu: ${pravidlo}` : ""}`,
+    );
+  } else if (!datum(parsed?.first_due_date)) {
+    vyhrady.push(
+      `Dátumy splatnosti sú dopočítané z pravidla v dokumente (prvá ${prva}) — skontrolujte prvú splatnosť.${pravidlo ? ` ${pravidlo}` : ""}`,
+    );
+  }
+  return { riadky: datumySplatok(riadky, prva), prva, vyhrady };
 }
 
 /** Prázdna odpoveď vyzerá ako úspech, ale nie je. */

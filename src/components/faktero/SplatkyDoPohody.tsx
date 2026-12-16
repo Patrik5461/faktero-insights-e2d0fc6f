@@ -249,6 +249,7 @@ export function SplatkyDoPohody({
   const [okno, setOkno] = useState(false);
   const [kodySplatok, setKodySplatok] = useState<Kody>({ predkontacia: "", clenenie: "", kv: "" });
   const [rozuctSplatok, setRozuctSplatok] = useState<Rozuct>(PRAZDNE_ROZUCT);
+  const [radSplatok, setRadSplatok] = useState("");
 
   useEffect(() => {
     let zive = true;
@@ -387,6 +388,7 @@ export function SplatkyDoPohody({
           installment_ids: vybrane,
           ...kodySplatok,
           rozuctovanie: rozuctSplatok,
+          rad: radSplatok,
         },
       });
       toast.success(t("Vlastné kódy uložené (splátok: {n}).", { n: r.zmenene }));
@@ -407,17 +409,20 @@ export function SplatkyDoPohody({
       <RadSplatok cid={cid} zmluva={zmluva} onZmena={onZmena} />
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <label
-          className="block w-40"
+          className="block w-48"
           title={t("Skratka číselného radu agendy Ostatné záväzky v Pohode. S vlastným číslom splátky ide do exportu spolu s ním.")}
         >
           <span className="text-xs text-muted-foreground">{t("Číselný rad v Pohode")}</span>
           <input
             value={rad}
             onChange={(e) => setRad(e.target.value)}
-            maxLength={10}
+            maxLength={20}
             placeholder={t("predvolený")}
             className={VSTUP}
           />
+          <span className="mt-1 block text-xs text-muted-foreground">
+            {t("Rad na každý rok: {RR} alebo {RRRR} sa nahradí rokom splatnosti (napr. {RR}ZAV → 26ZAV, 27ZAV).")}
+          </span>
         </label>
         <Button variant="outline" onClick={() => void ulozKody()} disabled={busy || !zmenene}>
           {t("Uložiť pre celý kalendár")}
@@ -443,6 +448,7 @@ export function SplatkyDoPohody({
           onClick={() => {
             setKodySplatok({ predkontacia: "", clenenie: "", kv: "" });
             setRozuctSplatok(PRAZDNE_ROZUCT);
+            setRadSplatok("");
             setOkno(true);
           }}
           disabled={busy || vybrane.length === 0}
@@ -478,6 +484,24 @@ export function SplatkyDoPohody({
             </DialogDescription>
           </DialogHeader>
           <PoliaKodov navrhy={navrhy} hodnoty={kodySplatok} setHodnoty={setKodySplatok} zaloha={kalendar} />
+          <label className="block sm:w-64">
+            <span className="text-xs text-muted-foreground">{t("Číselný rad v Pohode")}</span>
+            <input
+              aria-label={t("Číselný rad v Pohode")}
+              value={radSplatok}
+              onChange={(e) => setRadSplatok(e.target.value)}
+              maxLength={20}
+              placeholder={
+                z(zmluva.pohoda_rad)
+                  ? t("ako kalendár: {kod}", { kod: z(zmluva.pohoda_rad) })
+                  : t("ako kalendár")
+              }
+              className={VSTUP}
+            />
+            <span className="mt-1 block text-xs text-muted-foreground">
+              {t("Má prednosť pred radom kalendára. Napr. 27ZAV pre splátky roku 2027; {RR} sa nahradí rokom splatnosti.")}
+            </span>
+          </label>
           <RozuctovanieZloziek
             navrhy={navrhy}
             hodnoty={rozuctSplatok}

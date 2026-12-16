@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { MAX_RAD_POHODY, radPohodyJePlatny } from "./financovanie-pohoda";
 
 /**
  * Splátkový kalendár → Pohoda (Ostatné záväzky): nastavenie zaúčtovania
@@ -24,6 +25,20 @@ const prazdneNaNull = (v: string | null | undefined) => {
   const t = String(v ?? "").trim();
   return t ? t : null;
 };
+
+/**
+ * Číselný rad v Pohode, aj so zástupným rokom {RR}/{RRRR} — po dosadení roka
+ * najviac 10 znakov (type.xsd).
+ */
+const radPohody = z
+  .string()
+  .trim()
+  .max(20)
+  .refine(radPohodyJePlatny, {
+    message: `Číselný rad v Pohode môže mať najviac ${MAX_RAD_POHODY} znakov (rok z {RR}/{RRRR} sa počíta ako 2/4 znaky).`,
+  })
+  .optional()
+  .nullable();
 
 const kodyZlozky = z.object({ predkontacia: kod, clenenie: kod, kv: kod }).optional().nullable();
 /** Rozúčtovanie po zložkách splátky; prázdne zložky sa nezapíšu. */
@@ -65,7 +80,7 @@ export const ulozZauctovanieKalendaraFn = createServerFn({ method: "POST" })
         predkontacia: kod,
         clenenie: kod,
         kv: kod,
-        rad: z.string().trim().max(10).optional().nullable(),
+        rad: radPohody,
         /** Istina, úrok, poistenie a poplatky s vlastnou predkontáciou a členením. */
         rozuctovanie: rozuctovanieSchema,
       })
@@ -105,26 +120,44 @@ export const ulozZauctovanieSplatokFn = createServerFn({ method: "POST" })
         kv: kod,
         /** Rozúčtovanie zložiek len pre vybrané splátky; prázdne = ako kalendár. */
         rozuctovanie: rozuctovanieSchema,
+        /** Číselný rad v Pohode pre vybrané splátky (prebíja rad kalendára); prázdne = ako kalendár. */
+        rad: radPohody,
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     await overClena(context, data.company_id);
-    const { error, count } = await (context.supabase as any)
-      .from("financing_installments")
-      .update(
-        {
-          pohoda_predkontacia: prazdneNaNull(data.predkontacia),
-          pohoda_clenenie_dph: prazdneNaNull(data.clenenie),
-          kv_clenenie: prazdneNaNull(data.kv),
-          ...(data.rozuctovanie !== undefined ? { pohoda_rozuctovanie: cisteRozuctovanie(data.rozuctovanie) } : {}),
-        },
-        { count: "exact" },
-      )
-      .eq("company_id", data.company_id)
-      .eq("contract_id", data.contract_id)
-      .in("id", data.installment_ids);
-    if (error) throw new Error(chybaStlpca(error) ? BEZ_MIGRACIE : error.message);
+    const kody = {
+      pohoda_predkontacia: prazdneNaNull(data.predkontacia),
+      pohoda_clenenie_dph: prazdneNaNull(data.clenenie),
+      kv_clenenie: prazdneNaNull(data.kv),
+      ...(data.rozuctovanie !== undefined ? { pohoda_rozuctovanie: cisteRozuctovanie(data.rozuctovanie) } : {}),
+    };
+    const rad = prazdneNaNull(data.rad);
+    const zapis = (zmena: Record<string, unknown>) =>
+      (context.supabase as any)
+        .from("financing_installments")
+        .update(zmena, { count: "exact" })
+        .eq("company_id", data.company_id)
+        .eq("contract_id", data.contract_id)
+        .in("id", data.installment_ids);
+    let { error, count } = await zapis(data.rad !== undefined ? { ...kody, pohoda_rad: rad } : kody);
+    /*
+     * Rad splátky pribudol migráciou 20261216120000. Kým nie je v databáze,
+     * prázdny rad nič nemení a kódy sa uložia bez neho; vyplnený rad povie prečo.
+     */
+    if (error && chybaStlpca(error) && data.rad !== undefined && !rad) {
+      ({ error, count } = await zapis(kody));
+    }
+    if (error) {
+      throw new Error(
+        chybaStlpca(error)
+          ? rad
+            ? "Číselný rad pre jednotlivé splátky ešte nie je v databáze zapnutý (chýba migrácia 20261216120000)."
+            : BEZ_MIGRACIE
+          : error.message,
+      );
+    }
     return { ok: true, zmenene: count ?? data.installment_ids.length };
   });
 

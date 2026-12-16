@@ -15,6 +15,7 @@ import {
   type ObdobieUrocenia,
 } from "@/lib/faktero/kontokorent";
 import { kalendar, suhrn, type Zmluva } from "@/lib/faktero/financovanie";
+import { datumySplatok, type PrecitanaSplatka } from "@/lib/faktero/financovanie-citanie";
 import { formatujSumu } from "@/lib/faktero/zostatky";
 import { TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { sadzbyKrajiny, zoradSadzby } from "@/lib/faktero/vat-rates";
@@ -110,6 +111,8 @@ export type SplatkaZoZmluvy = {
   interest_part: number;
   vat_amount: number;
   remaining_principal: number;
+  /** Tabuľka bez dátumov: mesiacov po prvej splátke — dátum sa dopočíta z prvej splatnosti. */
+  posun_mesiacov?: number;
 };
 
 function cislo(v: string): number {
@@ -308,7 +311,14 @@ export function FormularZmluvy({
    * `drziKalendarZoZmluvy` platí aj pri úprave zmluvy, ktorá už taký kalendár
    * má; inak by úprava názvu prepísala predpis dopočítanými číslami.
    */
-  const riadkyZoZmluvy = zoZmluvy?.splatky ?? [];
+  /*
+   * Tabuľka bez dátumov („Prehľad splátok“ podľa poradia mesiaca): dátumy sa
+   * počítajú od prvej splatnosti vo formulári, sumy ostávajú z dokumentu.
+   */
+  const riadkyZoZmluvy = useMemo(
+    () => datumySplatok((zoZmluvy?.splatky ?? []) as PrecitanaSplatka[], firstDue),
+    [zoZmluvy?.splatky, firstDue],
+  );
   const drziKalendarZoZmluvy = riadkyZoZmluvy.length > 0 || zmluva?.schedule_source === "zmluva";
 
   const nahlad = useMemo(() => {

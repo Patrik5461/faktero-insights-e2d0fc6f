@@ -4538,6 +4538,7 @@ export type Database = {
           pohoda_clenenie_dph: string | null
           pohoda_predkontacia: string | null
           pohoda_rozuctovanie: Json
+          pohoda_rad: string | null
         }
         Insert: {
           amount: number
@@ -4564,6 +4565,7 @@ export type Database = {
           pohoda_clenenie_dph?: string | null
           pohoda_predkontacia?: string | null
           pohoda_rozuctovanie?: Json
+          pohoda_rad?: string | null
         }
         Update: {
           amount?: number
@@ -4590,6 +4592,7 @@ export type Database = {
           pohoda_clenenie_dph?: string | null
           pohoda_predkontacia?: string | null
           pohoda_rozuctovanie?: Json
+          pohoda_rad?: string | null
         }
         Relationships: [
           {

@@ -12,7 +12,13 @@
  * len zadanie pre model a volanie.
  */
 import { odpovedNaJson } from "./json-odpoved";
-import { jePouzitelna, normalizujOdpoved, type PrecitanaZmluva } from "./financovanie-citanie";
+import {
+  jePouzitelna,
+  neuplnaTabulka,
+  normalizujOdpoved,
+  zlucSuroveRiadky,
+  type PrecitanaZmluva,
+} from "./financovanie-citanie";
 
 export type { PrecitanaSplatka, PrecitanaZmluva } from "./financovanie-citanie";
 
@@ -46,7 +52,17 @@ Pravidlá:
 - interest_from = deň čerpania / poskytnutia úveru, teda odkedy banka počíta úrok.
 - first_due_date = splatnosť prvej splátky z kalendára.
 - term_months = počet riadkov splátkového kalendára.
-- Splátkový kalendár prepíš CELÝ, riadok po riadku, aj keď má 60 riadkov. Neskracuj ho a nedopĺňaj riadky, ktoré v dokumente nie sú.
+- Splátkový kalendár prepíš CELÝ, riadok po riadku, aj keď má 72 riadkov na viacerých stranách. Neskracuj ho a nedopĺňaj riadky, ktoré v dokumente nie sú.
+- Splátkový kalendár je aj tabuľka „Prehľad splátok“ v prílohe úverovej zmluvy (stĺpce poradie, splátka k úhrade, istina, úrok, nesplatné úroky, zostatok istiny/kapitálu). Každý jej riadok prepíš PRESNE tak, ako je — sumy z tabuľky, nič neprepočítavaj a nevyrovnávaj. Aj mimoriadnu (vyššiu) splátku uprostred tabuľky prepíš s jej istinou a úrokom.
+- number = poradové číslo riadku z tabuľky (por. č.). Keď tabuľka nemá dátumy (napr. „por. č. kalendárneho mesiaca po mesiaci poskytnutia úveru“), due_date daj null — dátum si nevymýšľaj.
+- „Nesplatné úroky“ nie sú úrok splátky — do interest_part ich nepridávaj.
+- Riadok so súčtami („Sumy“, „Spolu“) nie je splátka, nevracaj ho.
+- disbursement_date = deň poskytnutia (čerpania) úveru, ak je v dokumente, inak null.
+- Ak dokument určuje splatnosť pravidlom namiesto dátumov:
+  due_day_of_month = pevný deň v mesiaci, v ktorý sú splátky splatné (napr. 20), inak null.
+  due_day_rule = deň závisí od dňa poskytnutia, napr. „úver poskytnutý 1. – 15. dňa → splatné 1. dňa, po 15. dni → 15. dňa“ → {"hranica_dna":15,"den_ak_do_hranice":1,"den_ak_po_hranici":15}; inak null.
+  first_installment_months_after_disbursement = v koľkom mesiaci po mesiaci poskytnutia je prvá splátka (por. č. 1 = nasledujúci mesiac → 1), inak null.
+  due_date_rule_text = pravidlo splatnosti jednou krátkou vetou, inak null.
 - Keď údaj v dokumente nie je, daj null. Nič si nevymýšľaj a nič nedopočítavaj.
 
 Úroková sadzba (pri každom druhu):
@@ -69,7 +85,51 @@ Iba pri kontokorente (inak null):
 - interest_period = "mesacne" alebo "stvrtrocne" — ako často banka úrok strhne.
 
 Vráť VÝHRADNE JSON bez sprievodného textu:
-{"kind":"leasing"|"uver"|"kontokorent"|null,"product_name":string|null,"provider_name":string|null,"provider_ico":string|null,"provider_dic":string|null,"provider_ic_dph":string|null,"provider_street":string|null,"provider_city":string|null,"provider_zip":string|null,"provider_country":string|null,"contract_number":string|null,"variable_symbol":string|null,"currency":"EUR","principal":number|null,"interest_rate":number|null,"term_months":number|null,"first_due_date":"YYYY-MM-DD"|null,"interest_from":"YYYY-MM-DD"|null,"payment_amount":number|null,"vat_rate":number|null,"down_payment":number|null,"residual_value":number|null,"credit_limit":number|null,"account_iban":string|null,"reference_rate_name":string|null,"reference_rate_value":number|null,"interest_margin":number|null,"index_floor":number|null,"fixing_rule":string|null,"fixing_offset_days":number|null,"rate_reset_period":"mesacne"|"stvrtrocne"|"polrocne"|"rocne"|null,"day_count":"ACT/360"|"ACT/365"|"30E/360"|null,"limit_fee":number|null,"limit_fee_period":"mesacne"|"stvrtrocne"|"rocne"|null,"limit_fee_percent":number|null,"valid_until":"YYYY-MM-DD"|null,"interest_period":"mesacne"|"stvrtrocne"|null,"splatky":[{"number":number,"due_date":"YYYY-MM-DD","amount":number,"principal_part":number,"interest_part":number,"vat_amount":number,"insurance_part":number,"remaining_principal":number}]}`;
+{"kind":"leasing"|"uver"|"kontokorent"|null,"product_name":string|null,"provider_name":string|null,"provider_ico":string|null,"provider_dic":string|null,"provider_ic_dph":string|null,"provider_street":string|null,"provider_city":string|null,"provider_zip":string|null,"provider_country":string|null,"contract_number":string|null,"variable_symbol":string|null,"currency":"EUR","principal":number|null,"interest_rate":number|null,"term_months":number|null,"first_due_date":"YYYY-MM-DD"|null,"interest_from":"YYYY-MM-DD"|null,"payment_amount":number|null,"vat_rate":number|null,"down_payment":number|null,"residual_value":number|null,"credit_limit":number|null,"account_iban":string|null,"reference_rate_name":string|null,"reference_rate_value":number|null,"interest_margin":number|null,"index_floor":number|null,"fixing_rule":string|null,"fixing_offset_days":number|null,"rate_reset_period":"mesacne"|"stvrtrocne"|"polrocne"|"rocne"|null,"day_count":"ACT/360"|"ACT/365"|"30E/360"|null,"limit_fee":number|null,"limit_fee_period":"mesacne"|"stvrtrocne"|"rocne"|null,"limit_fee_percent":number|null,"valid_until":"YYYY-MM-DD"|null,"interest_period":"mesacne"|"stvrtrocne"|null,"disbursement_date":"YYYY-MM-DD"|null,"due_day_of_month":number|null,"due_day_rule":{"hranica_dna":number,"den_ak_do_hranice":number,"den_ak_po_hranici":number}|null,"first_installment_months_after_disbursement":number|null,"due_date_rule_text":string|null,"splatky":[{"number":number,"due_date":"YYYY-MM-DD"|null,"amount":number,"principal_part":number,"interest_part":number,"vat_amount":number,"insurance_part":number,"remaining_principal":number}]}`;
+
+/** Čítanie jednej strany — len riadky tabuľky splátok. */
+const PROMPT_STRANA = `Na tejto strane dokumentu (zmluva o úvere/leasingu alebo jej príloha) môže byť časť splátkového kalendára („Prehľad splátok“, „Splátkový kalendár“).
+Prepíš VŠETKY riadky tabuľky splátok z tejto strany PRESNE, riadok po riadku, nič neprepočítavaj a nevynechávaj (ani mimoriadnu splátku).
+- number = poradové číslo riadku z tabuľky (por. č.), due_date = dátum splatnosti z tabuľky, ak ho tabuľka má, inak null.
+- amount = celá splátka (Splátka k úhrade / Spolu), principal_part = istina, interest_part = úrok, remaining_principal = zostatok istiny (kapitálu) po splátke.
+- „Nesplatné úroky“ do interest_part nepridávaj. DPH do vat_amount, poistenie do insurance_part, inak 0.
+- Riadok so súčtami („Sumy“, „Spolu“) nevracaj. Sumy ako číslo ("13 893,94" → 13893.94).
+Ak na strane tabuľka splátok nie je, vráť prázdne pole.
+Vráť VÝHRADNE JSON: {"splatky":[{"number":number,"due_date":"YYYY-MM-DD"|null,"amount":number,"principal_part":number,"interest_part":number,"vat_amount":number,"insurance_part":number,"remaining_principal":number}]}`;
+
+const MAX_STRAN = 20;
+
+/**
+ * Tabuľka splátok čítaná po stranách. Pri dlhom kalendári (72 riadkov na
+ * dvoch a viac stranách) model niekedy celý dokument nedopíše; jedna strana
+ * je krátka a vráti sa celá. Vracia riadky zo všetkých strán za sebou.
+ */
+async function riadkyPoStranach(base64: string): Promise<unknown[][]> {
+  const { PDFDocument } = await import("pdf-lib");
+  const { aiVision } = await import("./ai.server");
+  const zdroj = await PDFDocument.load(Buffer.from(base64, "base64"), { ignoreEncryption: true });
+  const pocet = zdroj.getPageCount();
+  if (pocet < 1 || pocet > MAX_STRAN) return [];
+  const out: unknown[][] = [];
+  for (let i = 0; i < pocet; i++) {
+    const strana = await PDFDocument.create();
+    const [kopia] = await strana.copyPages(zdroj, [i]);
+    strana.addPage(kopia);
+    const b64 = Buffer.from(await strana.save()).toString("base64");
+    try {
+      const odpoved = await aiVision(b64, "application/pdf", PROMPT_STRANA, {
+        maxOutputTokens: 16384,
+        ucel: "financovanie",
+      });
+      const r = odpovedNaJson<any>(odpoved);
+      out.push(Array.isArray(r?.splatky) ? r.splatky : []);
+    } catch (e: any) {
+      console.warn(`Strana ${i + 1} kalendára sa neprečítala:`, e?.message ?? e);
+      out.push([]);
+    }
+  }
+  return out;
+}
 
 export async function precitajZmluvu(base64: string, mimeType: string): Promise<PrecitanaZmluva> {
   const { aiVision } = await import("./ai.server");
@@ -86,7 +146,29 @@ export async function precitajZmluvu(base64: string, mimeType: string): Promise<
     maxOutputTokens: 32768,
     ucel: "financovanie",
   });
-  const surove = odpovedNaJson<any>(odpoved);
+  let surove = odpovedNaJson<any>(odpoved);
+  const pdf = /^application\/pdf$/i.test(mimeType);
+  if (!surove && pdf) {
+    /*
+     * Odpoveď sa nedala prečítať ani dočítať — najčastejšie dlhý kalendár,
+     * ktorý model nedopísal. Hlavička zvlášť bez riadkov, riadky po stranách.
+     */
+    const bezRiadkov = await aiVision(
+      base64,
+      mimeType,
+      `${PROMPT}\n\nTentoraz splátkový kalendár NEVYPISUJ — vráť "splatky": [] (riadky sa čítajú zvlášť).`,
+      { maxOutputTokens: 8192, ucel: "financovanie" },
+    );
+    surove = odpovedNaJson<any>(bezRiadkov);
+    if (surove) surove = { ...surove, splatky: zlucSuroveRiadky([], await riadkyPoStranach(base64)) };
+  } else if (surove && pdf && neuplnaTabulka(surove)) {
+    // Riadkov je menej, než hovorí zmluva, alebo je v poradí diera — doplnia sa po stranách.
+    try {
+      surove = { ...surove, splatky: zlucSuroveRiadky(surove.splatky, await riadkyPoStranach(base64)) };
+    } catch (e: any) {
+      console.warn("Kalendár po stranách sa neprečítal:", e?.message ?? e);
+    }
+  }
   if (!surove) throw new Error("Z dokumentu sa nepodarilo prečítať nič.");
   // Brána zákonných sadzieb (Patrik 16. 11.) — sadzba DPH splátok len zákonná, inak null.
   const { zakonneSadzbyZAi } = await import("./zakonne-sadzby-ai");
