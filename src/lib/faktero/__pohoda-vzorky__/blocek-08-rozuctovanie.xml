@@ -18,6 +18,7 @@
         <inv:dateDelivery>2026-10-04</inv:dateDelivery>
         <inv:text>Kancelária a réžia</inv:text>
         <inv:accounting><typ:ids>1Bl</typ:ids></inv:accounting>
+        <inv:classificationVAT><typ:ids>PD</typ:ids></inv:classificationVAT>
         <inv:partnerIdentity>
           <typ:address linkToAddress="true">
             <typ:company>Potraviny s.r.o.</typ:company>
@@ -117,6 +118,7 @@
         <vch:dateTax>2026-10-04</vch:dateTax>
         <vch:text>Kancelária a réžia</vch:text>
         <vch:accounting><typ:ids>1Bl</typ:ids></vch:accounting>
+        <vch:classificationVAT><typ:ids>PD</typ:ids></vch:classificationVAT>
         <vch:partnerIdentity>
           <typ:address linkToAddress="true">
             <typ:company>Potraviny s.r.o.</typ:company>

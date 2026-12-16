@@ -21,6 +21,7 @@
         <inv:dateDue>2026-10-19</inv:dateDue>
         <inv:text>Materiál, Potraviny, Knihy</inv:text>
         <inv:accounting><typ:ids>1Fp</typ:ids></inv:accounting>
+        <inv:classificationVAT><typ:ids>PD</typ:ids></inv:classificationVAT>
         <inv:classificationKVDPH><typ:ids>B2</typ:ids></inv:classificationKVDPH>
         <inv:partnerIdentity>
           <typ:address linkToAddress="true">

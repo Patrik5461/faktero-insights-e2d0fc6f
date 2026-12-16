@@ -2524,8 +2524,19 @@ export function polozkyDokladov(opts: {
         členenia dokladu ide s členením firmy pre prenesenie, inak by ju Pohoda
         zaúčtovala ako bežný nákup a samozdanenie (r. 15/19, KV B.1) by chýbalo.
       */
+      /*
+        Rozúčtovaný doklad: hlavička nesie členenie DPH, keď ho majú všetky
+        časti rovnaké — inak si Pohoda do hlavičky doplní svoje predvolené
+        (PD) a doklad s PN/KN vyzerá ako s odpočtom (Timotea 16. 12. 2026,
+        Ayvens 80/20 v Eterno).
+      */
+      const clenenieCasti = rozuctovany
+        ? [...new Set(rozuct.map((r) => String(r.clenenie || clenenieJedno || "").trim()))]
+        : [];
       const clenenie = rozuctovany
-        ? null
+        ? clenenieCasti.length === 1 && clenenieCasti[0]
+          ? clenenieCasti[0]
+          : null
         : d?._pdp && !String(d?.pohoda_clenenie_dph ?? "").trim() && !nadobudnutieEu && !modelSamozdania
           ? clenenieprijatejPdp(nastavenia, cz) || clenenieJedno
           : clenenieJedno;
@@ -2710,7 +2721,16 @@ export function polozkyDokladov(opts: {
           ]
         : [];
       const kvHlavicka =
-        cz || zalohovaPrijata ? "" : rozuctovany ? (kvRiadkovRozuct.length === 1 ? kvRiadkovRozuct[0] : "") : kvAuto;
+        cz || zalohovaPrijata
+          ? ""
+          : rozuctovany
+            ? kvRiadkovRozuct.length === 1
+              ? kvRiadkovRozuct[0]
+              : // Žiadna časť nemá vlastné KV (napr. všetko PN bez dane) — platí KV dokladu (KN).
+                kvRiadkovRozuct.length === 0
+                ? kvAuto
+                : ""
+            : kvAuto;
 
       const xmlPolozkyFaktury = polozkyFaktury.length
         ? `
