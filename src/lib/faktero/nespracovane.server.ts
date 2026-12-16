@@ -385,7 +385,7 @@ export async function vytazNespracovany(id: string): Promise<void> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: r } = await supabaseAdmin
     .from("nespracovane_doklady")
-    .select("id, company_id, created_by, created_at, inbox_message_id, file_path, file_mime, file_name, druh, udaje, ai")
+    .select("id, company_id, created_by, created_at, inbox_message_id, file_path, file_mime, file_name, druh, udaje, ai, zdroj")
     .eq("id", id)
     .maybeSingle();
   if (!r?.file_path) return;
@@ -442,7 +442,16 @@ export async function vytazNespracovany(id: string): Promise<void> {
       Keď sa nič neprečítalo a doklad už údaje má (prenos z Doklada), druh sa
       nehádá — inak by z neho bola „faktúra“ len preto, že AI neodpovedala.
     */
-    const druh = r.druh ?? (ai || !(povodne.dodavatel.nazov || povodne.cislo) ? navrhDruhu(ai, r.file_name, firmaNavrhu) : null);
+    /*
+      Prenos z Doklada dáva druh podľa Doklada (často „faktúra“ aj pri bločku).
+      Keď AI z obrázka jasne vidí bloček, platí bloček (Jarmila 16. 12. 2026,
+      český OMV „Daňový doklad“ v MaxiTickete).
+    */
+    const blocekZAi = (ai as any)?.document_type === "faktura" && (ai as any)?.document_subtype === "blocek";
+    const druh =
+      r.zdroj === "import" && r.druh === "faktura" && blocekZAi
+        ? "blocek"
+        : r.druh ?? (ai || !(povodne.dodavatel.nazov || povodne.cislo) ? navrhDruhu(ai, r.file_name, firmaNavrhu) : null);
     // Čo už človek vyplnil (napr. druh z appky), sa neprepisuje.
     const nove = udajeZAi(ai, dnes, { krajina: await krajinaFirmy(supabaseAdmin, r.company_id) });
     let udaje = povodne.dodavatel.nazov || povodne.cislo ? doplnUdaje(povodne, nove) : nove;
