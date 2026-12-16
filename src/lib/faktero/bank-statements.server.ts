@@ -157,6 +157,15 @@ async function processRow(supabaseAdmin: any, accessToken: string, row: any, acc
     .from(BUCKET)
     .upload(path, file.bytes, { contentType: file.contentType, upsert: true });
   if (upErr) throw new Error(`upload zlyhal: ${upErr.message}`);
+  // Obchodník pri platbe kartou je len vo výpise — doplní sa k pohybom (Jarmila 16. 12. 2026).
+  if (file.ext === "xml") {
+    try {
+      const { doplnObchodnikovZVypisu } = await import("./obchodnik-z-vypisu");
+      await doplnObchodnikovZVypisu(supabaseAdmin, row.bank_account_id, new TextDecoder().decode(file.bytes));
+    } catch (e) {
+      console.error("[vypisy] obchodníci z výpisu:", (e as Error)?.message ?? e);
+    }
+  }
 
   await supabaseAdmin
     .from("bank_statements")
