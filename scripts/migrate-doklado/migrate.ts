@@ -1264,15 +1264,33 @@ async function zapisNespracovane(a: {
         log(`  prílohy nespracovaného ${id}: ${(e as Error).message}`);
       }
       const subory: { cesta: string; meno: string; mime: string; velkost: number }[] = [];
+      /*
+        Duplicita (Timotea 16. 12. 2026): ten istý súbor už vo firme je —
+        nahratý ručne, spracovaný do Bločkov/prijatých, v iných dokladoch či
+        v koši. Taký sa z Doklada nepreberie znova.
+      */
+      let hashHlavneho: string | null = null;
+      let duplicitny = false;
       for (const [i, p] of prilohy.entries()) {
         if (!p.downloadUrl) continue;
         const sub = await stiahni(p.downloadUrl);
+        if (!subory.length && !hashHlavneho) {
+          const { odtlacokSuboru, najdiRovnakySubor } = await import("../../src/lib/faktero/duplicita-suboru.server");
+          hashHlavneho = odtlacokSuboru(sub.bajty);
+          const rovnaky: any = await najdiRovnakySubor(db as any, cid, hashHlavneho).catch(() => null);
+          if (rovnaky && (rovnaky.duplicita || rovnaky.vKosi)) {
+            duplicitny = true;
+            log(`  nespracovaný ${id}: rovnaký súbor už vo firme je — nepreberám (${JSON.stringify(rovnaky).slice(0, 160)})`);
+            break;
+          }
+        }
         const meno = p.fileName || `doklad-${i}`;
         const cesta = `${cid}/doklado/${id}/${i}-${menoSuboru(meno, `subor-${i}`)}`;
         await nahraj(db, "nespracovane", cesta, sub.bajty, sub.mime);
         subory.push({ cesta, meno, mime: sub.mime, velkost: sub.bajty.length });
         s.prilohy++;
       }
+      if (duplicitny) continue;
       const hlavny = subory[0];
       const poznamka = [
         "Prenesené z Doklada (sekcia Nespracované).",
@@ -1293,6 +1311,7 @@ async function zapisNespracovane(a: {
         id: novyId,
         company_id: cid,
         doklado_id: id,
+        ...(hashHlavneho ? { subor_hash: hashHlavneho } : {}),
         zdroj: "import",
         stav: "vytazene",
         // Bez čítania AI — druh len z názvu súboru („…invoice…“ = prijatá faktúra).
