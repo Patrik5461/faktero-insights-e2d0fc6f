@@ -211,7 +211,10 @@ export function poznamkaBezPovodu(poznamka: unknown): string {
   return String(poznamka ?? "")
     .split(/\r?\n/)
     .map((r) => r.trim())
-    .filter((r) => r && !/^Prišlo e-mailom/i.test(r))
+    // „Prenesené z Doklada.“ do Pohody nejde vôbec — účtovníčky používajú aj Doklado (Tony 15. 12. 2026).
+    .flatMap((r) => r.split(/(?<=\.)\s+(?=[A-ZÁČĎÉÍĽĹŇÓÔŔŠŤÚÝŽ])/))
+    .map((r) => r.trim())
+    .filter((r) => r && !/^Prišlo e-mailom/i.test(r) && !/^Prenesené z Doklada\.?$/i.test(r))
     .join("\n");
 }
 

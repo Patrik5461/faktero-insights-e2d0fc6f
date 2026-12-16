@@ -17,3 +17,10 @@ describe("poznámka bez pôvodu", () => {
     expect(poznamkaBezPovodu("poistne\nPrišlo e-mailom od x@y.sk")).toBe("poistne");
   });
 });
+
+describe("Prenesené z Doklada do Pohody nejde", () => {
+  it("vypadne z poznámky", () => {
+    expect(poznamkaBezPovodu("Prenesené z Doklada.")).toBe("");
+    expect(poznamkaBezPovodu("poistne\nPrenesené z Doklada.")).toBe("poistne");
+  });
+});
