@@ -6,8 +6,13 @@ declare
   kind text := TG_ARGV[0];
   cid uuid := NEW.company_id;
 begin
-  if kind = 'user' and TG_TABLE_NAME = 'company_users' and NEW.role::text = 'accountant' then
-    kind := 'user_uctovnik'; -- bez limitu, len stav predplatného
+  -- Vnorené IF a to_jsonb: NEW.role má len company_users. Pri jednom IF
+  -- s AND PL/pgSQL rozoberie NEW.role aj pre faktúry a padne „record new
+  -- has no field role“ (16. 12. 2026 to hodinu blokovalo vystavenie faktúr).
+  if kind = 'user' and TG_TABLE_NAME = 'company_users' then
+    if (to_jsonb(NEW) ->> 'role') = 'accountant' then
+      kind := 'user_uctovnik'; -- bez limitu, len stav predplatného
+    end if;
   end if;
   if not public.faktero_can_write(cid, kind) then
     raise exception 'FAKTERO_PLAN_BLOCK:%', kind using errcode = 'P0001';
