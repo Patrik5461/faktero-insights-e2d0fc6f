@@ -521,12 +521,59 @@ export async function vytazNespracovany(id: string): Promise<void> {
         updated_at: new Date().toISOString(),
       })
       .eq("id", id);
+    // Poistka: bloček z appky s UID eKasy na fotke ide rovno do Bločkov (Patrik 16. 12. 2026).
+    if (r.zdroj === "apka" && druh === "blocek") await qrPoistkaZAppky(id).catch((e) =>
+      console.error("[nespracovane] poistka QR bločku:", (e as Error)?.message ?? e),
+    );
   } catch (e: any) {
     await supabaseAdmin
       .from("nespracovane_doklady")
       .update({ stav: "chyba", chyba: String(e?.message ?? e).slice(0, 300) })
       .eq("id", id);
   }
+}
+
+/**
+ * Poistka pre bločky z appky (Timotea/Patrik 16. 12. 2026): appka niekedy QR
+ * kód na fotke neprečíta (iPhone, malý kód) a bloček pošle ako fotku do
+ * Nespracovaných. Keď AI z fotky prečíta UID eKasy, overí sa vo Finančnej
+ * správe (suma musí sedieť) a bloček sa uloží rovno do Bločkov ako QR
+ * bloček — rovnako, ako keby appka QR prečítala. Firma s „QR bločky do
+ * Nespracovaných“ ostáva bez zmeny; duplicita alebo chyba nechá doklad
+ * v Nespracovaných, ako doteraz.
+ */
+export async function qrPoistkaZAppky(id: string): Promise<"presunuty" | "nie"> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: r } = await supabaseAdmin.from("nespracovane_doklady").select("*").eq("id", id).maybeSingle();
+  if (!r || (r as any).zdroj !== "apka" || (r as any).druh !== "blocek" || !(r as any).company_id) return "nie";
+  const uid = String(((r as any).ai as any)?.ekasa_uid ?? "").match(/O-[0-9A-F]{32}/i)?.[0]?.toUpperCase();
+  if (!uid) return "nie";
+  const { data: firma } = await supabaseAdmin
+    .from("companies")
+    .select("qr_blocky_do_nespracovanych")
+    .eq("id", (r as any).company_id)
+    .maybeSingle();
+  if ((firma as any)?.qr_blocky_do_nespracovanych) return "nie";
+  const { processEkasaQr } = await import("./ekasa-decoder.server");
+  const fs = await processEkasaQr(uid);
+  if (!fs.ok || fs.source !== "ekasa") return "nie";
+  const u = nacitajUdaje((r as any).udaje);
+  const sumaFs = Number((fs.data as any)?.suma);
+  const sumaDokladu = Number(u.celkom ?? u.celkomDokladu);
+  if (!Number.isFinite(sumaFs) || !Number.isFinite(sumaDokladu) || Math.abs(sumaFs - sumaDokladu) > 0.05) return "nie";
+  const autor = (r as any).created_by as string | null;
+  if (!autor) return "nie";
+  let vysledok: { id: string; agenda: string };
+  try {
+    vysledok = (await vytvorDoklad(supabaseAdmin as any, autor, r as any, "blocek", u)) as any;
+  } catch (e) {
+    // Duplicita, uzávierka či chýbajúci údaj — doklad ostáva v Nespracovaných ako doteraz.
+    console.info("[nespracovane] poistka QR bločku nevytvorila bloček:", (e as Error)?.message ?? e);
+    return "nie";
+  }
+  if (vysledok?.agenda === "doklad" && vysledok.id)
+    await supabaseAdmin.from("expense_documents").update({ qr_raw: uid, source: "qr" } as any).eq("id", vysledok.id);
+  return "presunuty";
 }
 
 const ZDROJ_PRIJATEJ: Record<string, string> = {
