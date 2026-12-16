@@ -456,6 +456,29 @@ export async function vytazNespracovany(id: string): Promise<void> {
     const nove = udajeZAi(ai, dnes, { krajina: await krajinaFirmy(supabaseAdmin, r.company_id) });
     let udaje = povodne.dodavatel.nazov || povodne.cislo ? doplnUdaje(povodne, nove) : nove;
     /*
+      Doklado posiela sumu dokladu v cudzej mene prepočítanú na eurá, kým
+      rozpis DPH z obrázka je v mene dokladu — súčet potom nesedí (Jarmila
+      16. 12. 2026, OMV 2 545,10 Kč vs. 115,42 €). Pri prenose z Doklada,
+      keď AI vidí inú menu a sumu zjavne prepočítanú (aspoň 10× väčšiu),
+      platí mena a suma z dokladu; kurz si Faktero doplní samo.
+    */
+    {
+      const aiMena = String((ai as any)?.currency ?? "").toUpperCase();
+      const aiSuma = Number((ai as any)?.amount_total);
+      const nasaSuma = Number(udaje.celkom);
+      if (
+        r.zdroj === "import" &&
+        aiMena &&
+        aiMena !== String(udaje.mena ?? "EUR").toUpperCase() &&
+        Number.isFinite(aiSuma) &&
+        aiSuma > 0 &&
+        Number.isFinite(nasaSuma) &&
+        nasaSuma > 0 &&
+        aiSuma >= nasaSuma * 10
+      )
+        udaje = { ...udaje, mena: aiMena, celkom: aiSuma };
+    }
+    /*
       Naučené z predchádzajúcich dokladov dodávateľa — len do prázdnych polí.
       Firma je z riadka dokladu, nie z požiadavky (beží cez supabaseAdmin).
     */
