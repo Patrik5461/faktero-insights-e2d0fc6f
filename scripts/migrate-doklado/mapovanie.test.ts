@@ -10,6 +10,8 @@ import {
   prijata,
   rozpisDph,
   sumy,
+  typPrijatej,
+  typVystavenej,
   vystavena,
   zakonneSadzby,
 } from "./mapovanie";
@@ -46,6 +48,31 @@ describe("migrácia z Doklada", () => {
     expect(druhDokladu(faktura({ subType: "domestic_credit" }))).toBe("prijata");
     expect(druhDokladu({ type: "receipt" } as any)).toBe("blocek");
     expect(druhDokladu(faktura({ subType: "nieco" }))).toBe("nezname");
+  });
+
+  it("zálohová faktúra je proforma, daňový doklad k platbe advance_payment (audit 15. 12.)", () => {
+    const typ = (subType: string) => vystavena(faktura({ subType }), o).hlavicka.type;
+    expect(typ("domestic_advance_issued")).toBe("proforma");
+    expect(typ("foreign_advance_issued")).toBe("proforma");
+    expect(typ("tax_document_issued")).toBe("advance_payment");
+    expect(typ("domestic_exposed")).toBe("regular");
+    expect(typ("domestic_credit_issued")).toBe("credit_note");
+    expect(typ("corrective_tax_issued")).toBe("credit_note");
+    expect(typ("domestic_debit_issued")).toBe("debit_note");
+    // Typ nesie samotný doklad — pomocná poznámka sa už nepridáva.
+    expect(vystavena(faktura({ subType: "tax_document_issued" }), o).hlavicka.notes).toBeNull();
+    expect(typVystavenej("tax_document_issued")).toBe("advance_payment");
+  });
+
+  it("prijatý daňový doklad k platbe je advance_payment, prijatá záloha proforma", () => {
+    expect(typPrijatej("tax_document_received")).toBe("advance_payment");
+    expect(typPrijatej("domestic_advance")).toBe("proforma");
+    expect(typPrijatej("foreign_advance")).toBe("proforma");
+    expect(typPrijatej("domestic_received")).toBe("regular");
+    expect(typPrijatej("domestic_credit")).toBe("regular");
+    const h = prijata(faktura({ subType: "tax_document_received" }), o).hlavicka;
+    expect(h.type).toBe("advance_payment");
+    expect(h.vat_breakdown).toEqual([{ sadzba: 23, zaklad: 100, dph: 23, vat_category: "standard" }]);
   });
 
   it("dátum berie v slovenskom čase", () => {

@@ -447,14 +447,29 @@ export function klucPartnera(p: { ico: string | null; name: string }): string {
     .trim()}`;
 }
 
-const typVystavenej = (pod: string) =>
+/*
+  Typ vystavenej faktúry podľa podtypu Doklada:
+  - `*_advance_issued` je zálohová faktúra (výzva na platbu) → `proforma` —
+    neúčtuje sa a do DPH nejde,
+  - `tax_document_issued` je daňový doklad k prijatej platbe → `advance_payment`
+    — ide do DPH.
+  Do 16. 12. 2026 to bolo naopak (záloha → advance_payment, daňový doklad →
+  regular s poznámkou) — zálohové faktúry tak išli do DPH (audit 10. 11. a 15. 12.).
+*/
+export const typVystavenej = (pod: string) =>
   pod.includes("credit") || pod === "corrective_tax_issued"
     ? "credit_note"
     : pod.includes("debit")
       ? "debit_note"
-      : pod.includes("advance")
+      : pod === "tax_document_issued"
         ? "advance_payment"
-        : "regular";
+        : pod.includes("advance")
+          ? "proforma"
+          : "regular";
+
+/** Typ prijatej faktúry: `*_advance` → zálohová (`proforma`), `tax_document_received` → daňový doklad k platbe. */
+export const typPrijatej = (pod: string) =>
+  pod === "tax_document_received" ? "advance_payment" : pod.includes("advance") ? "proforma" : "regular";
 
 const uhradaVystavenej = (t: unknown) =>
   ({ cash: "cash", card: "card", transfer: "bank_transfer" })[String(t ?? "").toLowerCase()] ??
@@ -649,13 +664,7 @@ export function vystavena(d: FakturaV2, o: Volby) {
           : "domestic_69"
         : null,
       oprava_25a: pod === "corrective_tax_issued",
-      notes:
-        [
-          text(d.note),
-          pod === "tax_document_issued" ? "Daňový doklad k prijatej platbe (z Doklada)." : null,
-        ]
-          .filter(Boolean)
-          .join("\n") || null,
+      notes: text(d.note),
       int_poznamka: text(d.internalNote),
       ...z,
       ...(jeZauctovany(d, o.exportovany)
@@ -703,7 +712,7 @@ export function prijata(d: FakturaV2, o: Volby) {
   const dodanie = datum(d.deliveryDate) ?? datum(d.taxPointDate);
   const cudzi = jeCudziDodavatel(o.krajina ?? "SK", p?.country, p?.ic_dph);
   const r = rozpisDph(d, { krajina: o.krajina, den: dodanie ?? vystavenie, dobropis, cudzi });
-  const typ = pod.includes("advance") ? "proforma" : "regular";
+  const typ = typPrijatej(pod);
   const v = dphNaUlozenie(
     r,
     { zaklad: otoc(s.zaklad), dph: otoc(s.dph) },
