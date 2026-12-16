@@ -23,7 +23,8 @@
     "docs:pdf": "node scripts/docs-pdf.mjs",
     "docs:manualy": "node scripts/manualy-pdf.mjs",
     "doplnok:woo": "node scripts/zbal-woocommerce.mjs",
-    "test:db": "node scripts/test-db.mjs"
+    "test:db": "node scripts/test-db.mjs",
+    "db:dym": "node scripts/dym-spustace.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.10.0",
