@@ -844,6 +844,7 @@ export function ponuka(
     agendy bez smeru (interné doklady, banka) ostávajú.
   */
   const smerPredkontacie = druh === "predkontacia" ? smerDokladu(preDoklad) : null;
+  const jeFaktura = druh === "predkontacia" && !!preDoklad && preDoklad !== "doklady" && smerPredkontacie != null;
   const NAKLADOVE = ["receivedInvoice", "receivedAdvanceInvoice", "commitment", "cashPaid", "bankIssued"];
   const VYNOSOVE = ["issuedInvoice", "issuedAdvanceInvoice", "claim", "cashReceived", "bankReceived"];
   const opacnaAgenda = (agenda: string | null | undefined) =>
@@ -855,7 +856,14 @@ export function ponuka(
         nepatria — Timotea 15. 12. 2026 (4V „Úhrada poplatkov za vedenie BÚ“
         v ponuke bločku).
       */
-      (smerPredkontacie != null && /^bank/i.test(agenda)));
+      (smerPredkontacie != null && /^bank/i.test(agenda)) ||
+      /*
+        Faktúre len predkontácie faktúr — pokladňa (cashPaid/cashReceived) patrí
+        bločkom a pokladničným dokladom (Timotea 16. 12. 2026: „pri prijatej
+        faktúre len predkontácie prijatej faktúry“). Ostatné záväzky
+        (commitment) ostávajú — podľa nich ide prijatá faktúra ako záväzok.
+      */
+      (jeFaktura && /^cash/i.test(agenda)));
   return zaznamy
     .filter((z) => z.druh === druh && z.aktivne !== false)
     .filter((z) => !opacnaAgenda(z.agenda))

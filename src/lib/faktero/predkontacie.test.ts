@@ -290,3 +290,14 @@ describe("ponuka predkontácií podľa smeru dokladu", () => {
     expect(k).not.toContain("ZV");
   });
 });
+
+describe("faktúre sa neponúkajú predkontácie pokladne", () => {
+  it("prijatá faktúra nevidí cashPaid, bloček áno", () => {
+    const z = [
+      { druh: "predkontacia", kod: "518000 321000", popis: "Nákup služieb", agenda: "receivedInvoice", aktivne: true },
+      { druh: "predkontacia", kod: "518000 211000", popis: "Nákup služieb", agenda: "cashPaid", aktivne: true },
+    ] as any;
+    expect(ponukaSmer(z, "predkontacia", [], "prijata").map((m: any) => m.kod)).toEqual(["518000 321000"]);
+    expect(ponukaSmer(z, "predkontacia", [], "doklady").map((m: any) => m.kod).sort()).toEqual(["518000 211000", "518000 321000"]);
+  });
+});
