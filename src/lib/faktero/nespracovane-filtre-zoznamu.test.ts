@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   denNaFilter,
   druhNaFilter,
+  jeDuplicita,
   moznostiNahral,
   sposobUhrady,
   vyhovujeFiltrom,
@@ -82,5 +83,16 @@ describe("filtre nespracovaných", () => {
     expect(sposobUhrady("", "Karta")).toBe("karta");
     expect(sposobUhrady("prevod", "hotovost")).toBe("prevod");
     expect(sposobUhrady("dobierka", null)).toBe(null);
+  });
+
+  it("len duplicity — len červený štítok „Duplicita“, nie „Možná duplicita“", () => {
+    const dup = { ...faktura, duplicita: { blok: true } };
+    const mozna = { ...faktura, duplicita: { blok: false } };
+    expect(jeDuplicita(dup.duplicita)).toBe(true);
+    expect(jeDuplicita(mozna.duplicita)).toBe(false);
+    expect(jeDuplicita(null)).toBe(false);
+    const f = { duplicity: true };
+    expect([dup, mozna, faktura, blocek].filter((r) => vyhovujeFiltrom(r, f))).toEqual([dup]);
+    expect([dup, mozna, faktura, blocek].filter((r) => vyhovujeFiltrom(r, { duplicity: false }))).toHaveLength(4);
   });
 });

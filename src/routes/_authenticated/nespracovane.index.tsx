@@ -297,6 +297,8 @@ function Stranka() {
     do: obdobieDo,
     citanie: lf.filter("citanie"),
     nahral: lf.filter("nahral"),
+    // „Len duplicity“ — tá istá podmienka ako červený štítok (`jeDuplicita`).
+    duplicity: lf.zapnute("duplicity"),
   };
   const zobrazene = riadky.filter((r) => {
     if (!vyhovujeFiltrom(r, filtre)) return false;
@@ -328,7 +330,7 @@ function Stranka() {
   // Zmena hľadania či filtrov zruší výber, aby hromadná akcia nezasiahla skrytý doklad.
   useEffect(
     () => setVybrane(new Set()),
-    [hladane, filtre.druh, filtre.platba, filtre.zauct, filtre.podla, obdobieOd, obdobieDo, filtre.citanie, filtre.nahral],
+    [hladane, filtre.druh, filtre.platba, filtre.zauct, filtre.podla, obdobieOd, obdobieDo, filtre.citanie, filtre.nahral, filtre.duplicity],
   );
 
   // „Vybrať všetky“ berie len zobrazené — skrytý doklad sa nesmie hromadne zmeniť ani zmazať.
@@ -779,6 +781,8 @@ function Stranka() {
             ...(nahraliMoznosti.length
               ? [{ key: "nahral", label: "Nahral", type: "select" as const, options: nahraliMoznosti }]
               : []),
+            // Červený štítok „Duplicita“ — potom „Označiť všetko“ a Vymazať ich presunie do koša.
+            { key: "duplicity", label: "Len duplicity", type: "checkbox" },
           ]}
         />
 

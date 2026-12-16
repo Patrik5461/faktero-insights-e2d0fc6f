@@ -7,6 +7,7 @@
     ?f[obdobie_od]=RRRR-MM-DD&f[obdobie_do]=RRRR-MM-DD&f[podla]=vystavenie|nahratie
     ?f[citanie]=vytazene|cita|chyba       — stav čítania
     ?f[nahral]=<id používateľa>
+    ?f[duplicity]=1                       — len doklady s červeným štítkom „Duplicita“
 
   Zoznam sa načítava celý (nespracovaneFn), filtruje sa v pamäti.
   Bloček zo skenu nemá druh — patrí pod „Bloček“, nie pod „Neurčený“.
@@ -24,6 +25,8 @@ export type RiadokNaFilter = {
   uhradaFiltra?: string | null;
   /** Nesie riadok predkontáciu (návrh zaúčtovania)? */
   navrhZauctovania?: boolean | null;
+  /** Zhoda s prijatou faktúrou v evidencii (`duplicityNespracovanych`). */
+  duplicita?: { blok?: boolean | null } | null;
 };
 
 export type FiltreNespracovanych = {
@@ -36,7 +39,18 @@ export type FiltreNespracovanych = {
   do?: string | null;
   citanie?: string | null;
   nahral?: string | null;
+  /** „Len duplicity“ (`?f[duplicity]=1`). */
+  duplicity?: boolean;
 };
+
+/**
+ * Červený štítok „Duplicita“ (nie oranžová „Možná duplicita“): tá istá
+ * faktúra už v evidencii je. Podľa tohto sa štítok kreslí (`DuplicitaZnak`)
+ * aj filtruje „Len duplicity“ — podmienka musí ostať jedna.
+ */
+export function jeDuplicita(d: { blok?: boolean | null } | null | undefined): boolean {
+  return Boolean(d?.blok);
+}
 
 const SPOSOBY = ["hotovost", "karta", "prevod"] as const;
 
@@ -68,6 +82,7 @@ export function denNaFilter(r: RiadokNaFilter, podla: string | null | undefined)
 }
 
 export function vyhovujeFiltrom(r: RiadokNaFilter, f: FiltreNespracovanych): boolean {
+  if (f.duplicity && !jeDuplicita(r.duplicita)) return false;
   if (f.druh && druhNaFilter(r) !== f.druh) return false;
   if (f.platba && (r.uhradaFiltra ?? null) !== f.platba) return false;
   if (f.zauct === "ano" && !r.navrhZauctovania) return false;

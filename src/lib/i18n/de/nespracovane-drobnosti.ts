@@ -24,4 +24,5 @@ export default {
   "duplicita: {agenda}": "Duplikat: {agenda}",
   "rovnaký súbor": "gleiche Datei",
   "rovnaké IČO, číslo a suma": "gleiche IČO, Nummer und Betrag",
+  "Len duplicity": "Nur Duplikate",
 };

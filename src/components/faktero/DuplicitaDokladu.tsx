@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { Duplicita, DruhDuplicity } from "@/lib/faktero/duplicita-zauctovania";
 import { duplicityDokladuFn } from "@/lib/faktero/duplicita-zauctovania.functions";
 import { useT } from "@/lib/i18n/useT";
+import { jeDuplicita } from "@/lib/faktero/nespracovane-filtre-zoznamu";
 
 /*
   Duplicitný doklad sa nezaúčtuje (duplicita-zauctovania.ts). Detail sa
@@ -94,7 +95,8 @@ export type UlozenaPrijata = {
 export function DuplicitaZnak({ duplicita }: { duplicita: UlozenaPrijata | null | undefined }) {
   const { t } = useT();
   if (!duplicita) return null;
-  const popis = duplicita.blok
+  const cervena = jeDuplicita(duplicita);
+  const popis = cervena
     ? t("Táto faktúra už je v evidencii: {popis}", { popis: duplicita.popis })
     : t("Faktúra s rovnakým číslom od tohto dodávateľa už v evidencii je: {popis}", { popis: duplicita.popis });
   return (
@@ -102,10 +104,10 @@ export function DuplicitaZnak({ duplicita }: { duplicita: UlozenaPrijata | null 
       title={popis}
       data-duplicita-znak
       className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold leading-none ${
-        duplicita.blok ? "dk-chyba" : "dk-pozor"
+        cervena ? "dk-chyba" : "dk-pozor"
       }`}
     >
-      {duplicita.blok ? t("Duplicita") : t("Možná duplicita")}
+      {cervena ? t("Duplicita") : t("Možná duplicita")}
     </span>
   );
 }
