@@ -475,20 +475,9 @@ export async function vytazNespracovany(id: string): Promise<void> {
       platí mena a suma z dokladu; kurz si Faktero doplní samo.
     */
     {
-      const aiMena = String((ai as any)?.currency ?? "").toUpperCase();
-      const aiSuma = Number((ai as any)?.amount_total);
-      const nasaSuma = Number(udaje.celkom);
-      if (
-        r.zdroj === "import" &&
-        aiMena &&
-        aiMena !== String(udaje.mena ?? "EUR").toUpperCase() &&
-        Number.isFinite(aiSuma) &&
-        aiSuma > 0 &&
-        Number.isFinite(nasaSuma) &&
-        nasaSuma > 0 &&
-        aiSuma >= nasaSuma * 10
-      )
-        udaje = { ...udaje, mena: aiMena, celkom: aiSuma };
+      const { menaZDokladuPriImporte } = await import("./import-mena");
+      const oprava = menaZDokladuPriImporte(r.zdroj, udaje, ai);
+      if (oprava) udaje = { ...udaje, ...oprava };
     }
     /*
       Naučené z predchádzajúcich dokladov dodávateľa — len do prázdnych polí.
