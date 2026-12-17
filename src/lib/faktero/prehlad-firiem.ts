@@ -125,15 +125,37 @@ export function kusy<T>(pole: T[], velkost = 500): T[][] {
 
 /* ------------------------------------------------------------------
    Filtre v Správe firiem (Timotea 17. 12. 2026). Prázdna hodnota = bez
-   filtra. Kým sa stav firmy nenačíta (alebo ho používateľ nesmie vidieť),
-   firma filtrom podľa stavu neprejde — inak by filter ukazoval nepravdu.
+   filtra. Voľby zodpovedajú presne tomu, čo ukazuje stĺpec (eFaktúra podľa
+   NAZOV_ROZSAHU, banka podľa stavBanky). Firma, ktorej stav nie je známy
+   alebo ho používateľ nesmie vidieť (aj zahraničná bez eFaktúry — stĺpec
+   ukazuje „—“), filtrom podľa stavu neprejde.
 ------------------------------------------------------------------- */
+export type SkupinaBanky = "ok" | "ciastocne" | "nenapojena" | "bez_uctu" | "suhlas" | "zlyhalo";
+
+export const NAZOV_SKUPINY_BANKY: Record<SkupinaBanky, string> = {
+  ok: "všetky účty napojené",
+  ciastocne: "niektorý účet nenapojený",
+  nenapojena: "žiadny účet nenapojený",
+  bez_uctu: "bez bankového účtu",
+  suhlas: "vypršal súhlas banky",
+  zlyhalo: "pripojenie zlyhalo",
+};
+
+export function skupinaBanky(b: NonNullable<StavFirmy["banka"]>): SkupinaBanky {
+  if (b.suhlas > 0) return "suhlas";
+  if (b.problem > 0) return "zlyhalo";
+  if (b.spolu === 0) return "bez_uctu";
+  if (b.napojene === 0) return "nenapojena";
+  if (b.napojene < b.spolu) return "ciastocne";
+  return "ok";
+}
+
 export type FiltreFiriem = {
-  efaktura: "" | "registrovana" | "v_procese" | "neregistrovana";
+  efaktura: "" | RozsahEfaktury;
   nespracovane: "" | "ano" | "nie";
   blocky: "" | "ano" | "nie";
   splatnost: "" | "ano" | "nie";
-  banka: "" | "ok" | "chyba" | "nenapojena";
+  banka: "" | SkupinaBanky;
 };
 
 export const BEZ_FILTROV_FIRIEM: FiltreFiriem = { efaktura: "", nespracovane: "", blocky: "", splatnost: "", banka: "" };
@@ -145,23 +167,22 @@ export function maFiltreFiriem(f: FiltreFiriem): boolean {
 const maPocet = (v: number | null | undefined, chce: "ano" | "nie") =>
   v === null || v === undefined ? false : chce === "ano" ? v > 0 : v === 0;
 
-export function vyhovujeFiltromFiriem(s: StavFirmy | undefined, f: FiltreFiriem): boolean {
+export function vyhovujeFiltromFiriem(
+  s: StavFirmy | undefined,
+  f: FiltreFiriem,
+  krajina?: string | null,
+): boolean {
   if (!maFiltreFiriem(f)) return true;
   if (!s) return false;
   if (f.efaktura) {
-    if (!s.efaktura) return false;
-    const r = s.efaktura.rozsah;
-    const skupina = r === "v_procese" ? "v_procese" : r === "bez_portalu" || r === "nefunkcne" ? "neregistrovana" : "registrovana";
-    if (skupina !== f.efaktura) return false;
+    if (!s.efaktura || !ukazatEfakturu(krajina, s)) return false;
+    if (s.efaktura.rozsah !== f.efaktura) return false;
   }
   if (f.nespracovane && !maPocet(s.nespracovane, f.nespracovane)) return false;
   if (f.blocky && !maPocet(s.neodovzdaneBlocky, f.blocky)) return false;
   if (f.splatnost && !maPocet(s.poSplatnosti, f.splatnost)) return false;
   if (f.banka) {
-    if (!s.banka) return false;
-    const ton = stavBanky(s.banka).ton;
-    const skupina = ton === "ok" ? "ok" : ton === "chyba" ? "chyba" : "nenapojena";
-    if (skupina !== f.banka) return false;
+    if (!s.banka || skupinaBanky(s.banka) !== f.banka) return false;
   }
   return true;
 }

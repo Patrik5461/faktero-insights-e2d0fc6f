@@ -138,10 +138,17 @@ describe("filtre v Správe firiem (Timotea 17. 12. 2026)", () => {
     expect(vyhovujeFiltromFiriem(s({ poSplatnosti: null }), { ...BEZ_FILTROV_FIRIEM, splatnost: "nie" })).toBe(false);
   });
   it("eFaktúra a banka podľa skupín", () => {
-    expect(vyhovujeFiltromFiriem(s({ efaktura: { rozsah: "bez_portalu", poskytovatel: null } }), { ...BEZ_FILTROV_FIRIEM, efaktura: "neregistrovana" })).toBe(true);
-    expect(vyhovujeFiltromFiriem(s({}), { ...BEZ_FILTROV_FIRIEM, efaktura: "neregistrovana" })).toBe(false);
-    expect(vyhovujeFiltromFiriem(s({ banka: { spolu: 7, napojene: 7, problem: 7, suhlas: 0 } }), { ...BEZ_FILTROV_FIRIEM, banka: "chyba" })).toBe(true);
-    expect(vyhovujeFiltromFiriem(s({ banka: { spolu: 0, napojene: 0, problem: 0, suhlas: 0 } }), { ...BEZ_FILTROV_FIRIEM, banka: "nenapojena" })).toBe(true);
+    const neregistrovana = s({ efaktura: { rozsah: "bez_portalu", poskytovatel: null } });
+    expect(vyhovujeFiltromFiriem(neregistrovana, { ...BEZ_FILTROV_FIRIEM, efaktura: "bez_portalu" }, "SK")).toBe(true);
+    // zahraničná firma bez eFaktúry má v stĺpci „—“, filtrom neprejde
+    expect(vyhovujeFiltromFiriem(neregistrovana, { ...BEZ_FILTROV_FIRIEM, efaktura: "bez_portalu" }, "CZ")).toBe(false);
+    expect(vyhovujeFiltromFiriem(s({}), { ...BEZ_FILTROV_FIRIEM, efaktura: "bez_portalu" }, "SK")).toBe(false);
+    expect(vyhovujeFiltromFiriem(s({ banka: { spolu: 7, napojene: 7, problem: 7, suhlas: 0 } }), { ...BEZ_FILTROV_FIRIEM, banka: "zlyhalo" })).toBe(true);
+    expect(vyhovujeFiltromFiriem(s({ banka: { spolu: 1, napojene: 1, problem: 0, suhlas: 1 } }), { ...BEZ_FILTROV_FIRIEM, banka: "suhlas" })).toBe(true);
+    expect(vyhovujeFiltromFiriem(s({ banka: { spolu: 3, napojene: 2, problem: 0, suhlas: 0 } }), { ...BEZ_FILTROV_FIRIEM, banka: "ciastocne" })).toBe(true);
+    expect(vyhovujeFiltromFiriem(s({ banka: { spolu: 3, napojene: 2, problem: 0, suhlas: 0 } }), { ...BEZ_FILTROV_FIRIEM, banka: "ok" })).toBe(false);
+    expect(vyhovujeFiltromFiriem(s({ banka: { spolu: 2, napojene: 0, problem: 0, suhlas: 0 } }), { ...BEZ_FILTROV_FIRIEM, banka: "nenapojena" })).toBe(true);
+    expect(vyhovujeFiltromFiriem(s({ banka: { spolu: 0, napojene: 0, problem: 0, suhlas: 0 } }), { ...BEZ_FILTROV_FIRIEM, banka: "bez_uctu" })).toBe(true);
     expect(vyhovujeFiltromFiriem(s({ banka: null }), { ...BEZ_FILTROV_FIRIEM, banka: "ok" })).toBe(false);
   });
   it("viac filtrov naraz musí platiť spolu", () => {

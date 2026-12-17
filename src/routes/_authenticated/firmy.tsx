@@ -56,6 +56,7 @@ import {
   type Ton,
   BEZ_FILTROV_FIRIEM,
   maFiltreFiriem,
+  NAZOV_SKUPINY_BANKY,
   vyhovujeFiltromFiriem,
   type FiltreFiriem,
 } from "@/lib/faktero/prehlad-firiem";
@@ -126,6 +127,8 @@ function CompanyManagementPage() {
   const [rola, setRola] = useState("");
   /** Stav firiem (eFaktúra, počty, banka); `null` = ešte sa načítava. */
   const [stav, setStav] = useState<Map<string, StavFirmy> | null>(null);
+  /** Stav firiem sa nepodarilo načítať — filtre podľa stavu sa vtedy nepoužijú. */
+  const [stavChyba, setStavChyba] = useState(false);
   /** Koľko napojených účtov firmy chodí len z e-mailových notifikácií (bez zostatku a výpisov banky). */
   const [cezEmail, setCezEmail] = useState<Map<string, number>>(new Map());
 
@@ -183,7 +186,10 @@ function CompanyManagementPage() {
       if (!zrusene) setStav(out);
     })().catch(() => {
       // Počty sú len pomôcka — bez nich ostanú bunky prázdne.
-      if (!zrusene) setStav(new Map());
+      if (!zrusene) {
+        setStav(new Map());
+        setStavChyba(true);
+      }
     });
     return () => {
       zrusene = true;
@@ -224,13 +230,14 @@ function CompanyManagementPage() {
   const [filtre, setFiltre] = useState<FiltreFiriem>(BEZ_FILTROV_FIRIEM);
   const zobrazene = useMemo(() => {
     const podlaRoly = bezTestovacich((rows ?? []).filter((r) => !rola || r.role === rola), ukazTestovacie, activeId)
-      .filter((r) => vyhovujeFiltromFiriem(stav?.get(r.id), filtre));
+      // Kým sa stav nenačíta (alebo zlyhal), filtre podľa stavu sa nepoužijú — inak „Nič sa nenašlo“.
+      .filter((r) => !stav || stavChyba || vyhovujeFiltromFiriem(stav.get(r.id), filtre, r.country));
     /*
       Abecedne A → Z podľa názvu (Timotea 17. 12. 2026) — bez „naposledy
       použitých“ hore; testovacia firma hneď pod svojou skutočnou.
     */
     return zoradPrepinacSTestovacimi(zoradFirmy(podlaRoly, hladanie, null, [])).vsetky;
-  }, [rows, rola, hladanie, activeId, ukazTestovacie, stav, filtre]);
+  }, [rows, rola, hladanie, activeId, ukazTestovacie, stav, stavChyba, filtre]);
   const sNastrojmi = (rows?.length ?? 0) >= HLADANIE_OD;
   // Účtovná kancelária má desiatky firiem — po 10/20/50/100 na stranu.
   const lf = useListFilters({ pageSizeKey: "firmy" });
@@ -543,11 +550,11 @@ function CompanyManagementPage() {
             )}
             {(
               [
-                ["efaktura", "eFaktúra", [["registrovana", "registrovaná"], ["v_procese", "v procese"], ["neregistrovana", "neregistrovaná"]]],
+                ["efaktura", "eFaktúra", Object.entries(STITOK_EFAKTURY).map(([k, v]) => [k, v.text])],
                 ["nespracovane", "Nespracované", [["ano", "majú"], ["nie", "nemajú"]]],
                 ["blocky", "Neexportované bločky", [["ano", "majú"], ["nie", "nemajú"]]],
                 ["splatnost", "Po splatnosti", [["ano", "majú"], ["nie", "nemajú"]]],
-                ["banka", "Banka", [["ok", "pripojená"], ["chyba", "pripojenie zlyhalo"], ["nenapojena", "nenapojená"]]],
+                ["banka", "Banka", Object.entries(NAZOV_SKUPINY_BANKY)],
               ] as [keyof FiltreFiriem, string, [string, string][]][]
             ).map(([kluc, nazov, volby]) => (
               <select
@@ -565,6 +572,13 @@ function CompanyManagementPage() {
                 ))}
               </select>
             ))}
+            {maFiltreFiriem(filtre) && (!stav || stavChyba) && (
+              <span className="text-xs text-amber-700 dark:text-amber-400">
+                {stavChyba
+                  ? t("Stav firiem sa nepodarilo načítať — filtre sa nepoužili.")
+                  : t("Stav firiem sa načítava — filtre sa použijú po načítaní.")}
+              </span>
+            )}
             {maFiltreFiriem(filtre) && (
               <button
                 type="button"
