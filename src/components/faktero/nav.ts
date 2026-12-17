@@ -244,6 +244,21 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    /* Banka nad Zamestnancami a Skladom (Tony 17. 12. 2026). */
+    key: "banka",
+    label: "Banka",
+    icon: Landmark,
+    match: ["/bankove-ucty", "/financovanie"],
+    children: [
+      { to: "/bankove-ucty", label: "Bankové účty" },
+      { to: "/bankove-ucty/transakcie", label: "Bankové transakcie" },
+      { to: "/bankove-ucty/vypisy", label: "Bankové výpisy" },
+      { to: "/financovanie", search: { druh: "banka" }, label: "Úvery a kontokorenty" },
+      { to: "/financovanie/nova", search: { druh: "uver" }, label: "Nový úver alebo kontokorent" },
+      { to: "/bankove-ucty/pripojit", label: "Pripojiť banku" },
+    ],
+  },
+  {
     /* Personalistika bez miezd. Samostatná položka, ktorú firma vidí, len keď
        má modul zapnutý — pozri `filterNav`. */
     key: "zamestnanci",
@@ -294,20 +309,6 @@ export const NAV: NavGroup[] = [
       { to: "/sklad/objednavky", label: "Objednávky u dodávateľov" },
       { to: "/sklad/minimum", label: "Pod minimom" },
       { to: "/sklad/inventura", label: "Inventúra" },
-    ],
-  },
-  {
-    key: "banka",
-    label: "Banka",
-    icon: Landmark,
-    match: ["/bankove-ucty", "/financovanie"],
-    children: [
-      { to: "/bankove-ucty", label: "Bankové účty" },
-      { to: "/bankove-ucty/transakcie", label: "Bankové transakcie" },
-      { to: "/bankove-ucty/vypisy", label: "Bankové výpisy" },
-      { to: "/financovanie", search: { druh: "banka" }, label: "Úvery a kontokorenty" },
-      { to: "/financovanie/nova", search: { druh: "uver" }, label: "Nový úver alebo kontokorent" },
-      { to: "/bankove-ucty/pripojit", label: "Pripojiť banku" },
     ],
   },
   {
