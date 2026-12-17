@@ -538,7 +538,7 @@ function CompanyManagementPage() {
             </span>
           </div>
         )}
-        {skrytychTestovacich > 0 && (
+        {(skrytychTestovacich > 0 || ukazTestovacie) && (
           <label className="mb-3 inline-flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
             <input
               type="checkbox"
@@ -551,7 +551,7 @@ function CompanyManagementPage() {
             {t("Len testovacie firmy ({n})", { n: skrytychTestovacich })}
           </label>
         )}
-        {skrytychTestovacich > 0 && ukazTestovacie && (
+        {ukazTestovacie && (
           <p className="mb-3 text-xs font-medium text-amber-700 dark:text-amber-400">
             {t("Zobrazené sú len testovacie firmy — ostré uvidíte po odškrtnutí.")}
           </p>

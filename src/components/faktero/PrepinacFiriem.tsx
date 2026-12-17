@@ -264,7 +264,7 @@ export function ZoznamFiriem({
         {hore.map((f, i) => polozka(f, i))}
         {hore.length > 0 && ostatne.length > 0 && nadpis(t("Ďalšie firmy"))}
         {ostatne.map((f, i) => polozka(f, hore.length + i))}
-        {skrytychTestovacich > 0 && (
+        {(skrytychTestovacich > 0 || ukazTestovacie) && (
           <label className="mt-1 flex cursor-pointer items-center gap-2 border-t border-border px-3 py-2 text-xs text-muted-foreground">
             <input
               type="checkbox"
@@ -277,7 +277,7 @@ export function ZoznamFiriem({
             {t("Len testovacie firmy ({n})", { n: skrytychTestovacich })}
           </label>
         )}
-        {skrytychTestovacich > 0 && ukazTestovacie && (
+        {ukazTestovacie && (
           <p className="px-3 pb-2 text-xs font-medium text-amber-700 dark:text-amber-400">
             {t("Zobrazené sú len testovacie firmy — ostré uvidíte po odškrtnutí.")}
           </p>

@@ -57,6 +57,14 @@ export function vsPrijatejNaZobrazenie(d: Doklad | null | undefined): string {
   return vsPrijatej(d) || vsZCislaDokladu(d?.invoice_number);
 }
 
+/** Je zobrazený VS len odvodený z čísla (dodávateľ ho neuviedol)? Taký sa nekopíruje. */
+export function jeVsOdvodeny(d: Doklad | null | undefined): boolean {
+  return !vsPrijatej(d) && Boolean(vsPrijatejNaZobrazenie(d));
+}
+
+/** Popis odvodeného VS pri zobrazení. */
+export const POPIS_ODVODENEHO_VS = "z čísla faktúry — dodávateľ VS neuviedol";
+
 /** Na uloženie vystaveného dokladu: zadaný VS, inak odvodený, inak null. */
 export function vsNaUlozenie(zadany: unknown, cislo: unknown): string | null {
   return text(zadany) || vsZCislaDokladu(cislo) || null;

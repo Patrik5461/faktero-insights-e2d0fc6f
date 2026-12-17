@@ -94,7 +94,9 @@ import { bezTestovacich } from "./testovacia-firma-ui";
 describe("prepínač „Len testovacie firmy“ (Jarmila 17. 12. 2026)", () => {
   const firmy = [A, TA, B, TB];
   it("zaškrtnutý → len testovacie, bez ostrých", () => {
-    expect(bezTestovacich(firmy, true, "a").map((f) => f.id)).toEqual(["ta", "tb"]);
+    expect(bezTestovacich(firmy, true, null).map((f) => f.id)).toEqual(["ta", "tb"]);
+    // aktívna ostrá ostane, aby bolo vidieť, kde človek je
+    expect(bezTestovacich(firmy, true, "a").map((f) => f.id)).toEqual(["a", "ta", "tb"]);
   });
   it("nezaškrtnutý → len ostré, aktívna testovacia ostane", () => {
     expect(bezTestovacich(firmy, false, null).map((f) => f.id)).toEqual(["a", "b"]);

@@ -748,6 +748,16 @@ export const zauctujDokladyFn = createServerFn({ method: "POST" })
           .eq("company_id", data.company_id)
           .in("id", ok)
           .is("zauctovane_at", null);
+        /* Už zaúčtovaný bloček (autopilot, konateľ), ktorý človek potvrdil
+           tlačidlom Zaúčtovať: čas zaúčtovania ostáva, ale „zaúčtoval“ je
+           ten, kto ho potvrdil — inak by vo firme s účtovníkom svietil
+           v lište navždy (code-review 17. 12. 2026, ako pri faktúrach). */
+        await supabase
+          .from("expense_documents")
+          .update({ zauctoval: context.userId })
+          .eq("company_id", data.company_id)
+          .in("id", ok)
+          .not("zauctovane_at", "is", null);
         /* Ručne zaúčtovaný bloček z Nespracovaných sa zároveň spracuje — presunie
            sa do Prijatých bločkov. Bez sumy alebo dátumu ostáva a povie sa prečo. */
         const { spracujZauctovaneBlocky } = await import("./spracovanie-po-zauctovani.server");

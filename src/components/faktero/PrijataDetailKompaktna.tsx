@@ -5,7 +5,7 @@ import { udajeZPrijatej } from "@/lib/faktero/nespracovane";
 import { popisyRiadkuDph } from "./VolbaSadzbyDph";
 import { UpozornenieZlejDph } from "./OpravaRozpisuDph";
 import { PoznamkaRucnejDph } from "./RucnaDph";
-import { vsPrijatejNaZobrazenie } from "@/lib/faktero/variabilny-symbol";
+import { jeVsOdvodeny, POPIS_ODVODENEHO_VS, vsPrijatejNaZobrazenie } from "@/lib/faktero/variabilny-symbol";
 import { useServerFn } from "@tanstack/react-start";
 import { Pencil } from "lucide-react";
 import { toast } from "sonner";
@@ -472,7 +472,11 @@ export function PrijataDetailKompaktna({
         </Sekcia>
 
         <Sekcia nadpis="Platobné údaje">
-          <Hodnota popis="Variabilný symbol">{kop(vsPrijatejNaZobrazenie(row) || null, t("Variabilný symbol"))}</Hodnota>
+          <Hodnota popis="Variabilný symbol">{jeVsOdvodeny(row) ? (
+            <span className="italic" title={t(POPIS_ODVODENEHO_VS)}>{vsPrijatejNaZobrazenie(row)}</span>
+          ) : (
+            kop(vsPrijatejNaZobrazenie(row) || null, t("Variabilný symbol"))
+          )}</Hodnota>
           <Hodnota popis="IBAN" ok={ibanOk}>
             {/* Do schránky IBAN bez medzier — banky ho tak berú najistejšie. */}
             {kop(

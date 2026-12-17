@@ -82,10 +82,17 @@ export function nastaveniaTestovacej(
   15. 12. 2026: PALIERA bola v zozname trikrát). Zobrazia sa prepínačom;
   aktívna testovacia firma ostane viditeľná vždy.
 */
-export const KLUC_ZOBRAZIT_TESTOVACIE = "faktero:zobrazit-testovacie";
+/*
+  Nový kľúč od 17. 12. 2026: voľba znamená „len testovacie“. Starý kľúč
+  („zobraziť aj testovacie“) by po zmene významu skryl ostré firmy tým,
+  ktorí ho mali zaškrtnutý — preto sa nepoužíva a pri čítaní sa zmaže.
+*/
+export const KLUC_ZOBRAZIT_TESTOVACIE = "faktero:len-testovacie";
+const STARY_KLUC = "faktero:zobrazit-testovacie";
 
 export function citajZobrazitTestovacie(): boolean {
   try {
+    localStorage.removeItem(STARY_KLUC);
     return localStorage.getItem(KLUC_ZOBRAZIT_TESTOVACIE) === "1";
   } catch {
     return false;
@@ -107,7 +114,8 @@ export function ulozZobrazitTestovacie(v: boolean): void {
  * = len ostré (aktívna testovacia ostane, aby bolo vidieť, kde človek je).
  */
 export function bezTestovacich<F extends FirmaZoZoznamu>(firmy: F[], lenTestovacie: boolean, activeId?: string | null): F[] {
-  if (lenTestovacie) return firmy.filter((f) => f.testovacia_pre);
+  // Aktívna firma ostane vždy — aby bolo vidieť, kde človek je (code-review 17. 12.).
+  if (lenTestovacie) return firmy.filter((f) => f.testovacia_pre || f.id === activeId);
   return firmy.filter((f) => !f.testovacia_pre || f.id === activeId);
 }
 

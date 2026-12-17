@@ -306,6 +306,8 @@ export default {
   "Nová zmluva": "Nová smlouva",
   "Zobraziť testovacie firmy ({n})": "Zobrazit testovací firmy ({n})",
   "Len testovacie firmy ({n})": "Jen testovací firmy ({n})",
+  "Nezaúčtované účtovníkom": "Nezaúčtováno účetním",
+  "z čísla faktúry — dodávateľ VS neuviedol": "Odvozený z čísla faktury — dodavatel VS neuvedl",
   "Zobrazené sú len testovacie firmy — ostré uvidíte po odškrtnutí.": "Zobrazeny jsou jen testovací firmy — ostré uvidíte po odškrtnutí.",
   "Predajná cena nie je zadaná — zobrazená je nákupná": "Prodejní cena není zadaná — zobrazena je nákupní",
   "(nákupná)": "(nákupní)",

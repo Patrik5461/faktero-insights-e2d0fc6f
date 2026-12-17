@@ -3,7 +3,7 @@ import { obdobieOdpoctu, prijatieSkorNezVystavenie } from "@/lib/faktero/datum-p
 import { datumDphDokladu } from "@/lib/faktero/datum-dph";
 import { DatumDphOtaznik, POPIS_DATUM_DPH } from "@/components/faktero/DatumDphInfo";
 import { DatumPrijatiaOtaznik } from "@/components/faktero/DatumPrijatiaInfo";
-import { vsPrijatejNaZobrazenie } from "@/lib/faktero/variabilny-symbol";
+import { jeVsOdvodeny, POPIS_ODVODENEHO_VS, vsPrijatej, vsPrijatejNaZobrazenie } from "@/lib/faktero/variabilny-symbol";
 import { useT } from "@/lib/i18n/useT";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { OknoZdrojovehoMailu } from "@/components/faktero/ZdrojovyMail";
@@ -956,7 +956,7 @@ function PurchaseInvoiceDetail() {
     dodanie: row.delivery_date,
     prijatie: row.received_date ?? null,
     splatnost: row.due_date ? popisSplatnosti(row) : null,
-    vs: vsPrijatejNaZobrazenie(row) || null,
+    vs: vsPrijatej(row) || null,
     formaUhrady: row.payment_method ? t(row.payment_method) : null,
     mena: row.currency ?? "EUR",
     kurz: row.exchange_rate,
@@ -1071,7 +1071,14 @@ function PurchaseInvoiceDetail() {
         )}
         {vsPrijatejNaZobrazenie(row) && (
           <div className="text-sm text-muted-foreground">
-            {t("VS")}: <Kopirovatelne hodnota={vsPrijatejNaZobrazenie(row)} popis={t("VS")} />
+            {t("VS")}:{" "}
+            {jeVsOdvodeny(row) ? (
+              <span title={t(POPIS_ODVODENEHO_VS)}>
+                {vsPrijatejNaZobrazenie(row)} <span className="text-xs">({t(POPIS_ODVODENEHO_VS)})</span>
+              </span>
+            ) : (
+              <Kopirovatelne hodnota={vsPrijatejNaZobrazenie(row)} popis={t("VS")} />
+            )}
           </div>
         )}
       </div>
@@ -1305,8 +1312,12 @@ function PurchaseInvoiceDetail() {
                   <div className="group/kop flex justify-between gap-2">
                     <span className="text-muted-foreground">{t("VS")}</span>
                     <span className="flex items-center justify-end tabular-nums">
-                      <TlacidloKopirovat hodnota={vsPrijatejNaZobrazenie(row)} popis={t("VS")} className="-my-1 ml-0 mr-1" />
-                      {vsPrijatejNaZobrazenie(row)}
+                      {!jeVsOdvodeny(row) && (
+                        <TlacidloKopirovat hodnota={vsPrijatejNaZobrazenie(row)} popis={t("VS")} className="-my-1 ml-0 mr-1" />
+                      )}
+                      <span title={jeVsOdvodeny(row) ? t(POPIS_ODVODENEHO_VS) : undefined} className={jeVsOdvodeny(row) ? "italic" : undefined}>
+                        {vsPrijatejNaZobrazenie(row)}
+                      </span>
                     </span>
                   </div>
                 )}

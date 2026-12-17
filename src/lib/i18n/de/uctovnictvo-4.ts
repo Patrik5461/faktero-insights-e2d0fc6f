@@ -313,6 +313,8 @@ export default {
   "Nová zmluva": "Neuer Vertrag",
   "Zobraziť testovacie firmy ({n})": "Testfirmen anzeigen ({n})",
   "Len testovacie firmy ({n})": "Nur Testfirmen ({n})",
+  "Nezaúčtované účtovníkom": "Vom Buchhalter nicht gebucht",
+  "z čísla faktúry — dodávateľ VS neuviedol": "aus der Rechnungsnummer abgeleitet — der Lieferant hat kein VS angegeben",
   "Zobrazené sú len testovacie firmy — ostré uvidíte po odškrtnutí.": "Es werden nur Testfirmen angezeigt — echte Firmen sehen Sie nach dem Abwählen.",
   "Predajná cena nie je zadaná — zobrazená je nákupná": "Kein Verkaufspreis — angezeigt wird der Einkaufspreis",
   "(nákupná)": "(Einkauf)",
