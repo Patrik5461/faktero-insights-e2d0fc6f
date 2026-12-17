@@ -1298,3 +1298,14 @@ describe("Pohoda — zálohové faktúry (vydané aj prijaté)", () => {
     expect(zalohyPrePohodu([])).toBeNull();
   });
 });
+
+describe("polozkyZalohovej — okrajové prípady (code-review 17. 12. 2026)", () => {
+  it("položky s opačným znamienkom sa otočia; veľký rozdiel ide súhrnom", async () => {
+    const { polozkyZalohovej } = await import("./prijate-do-pohody");
+    const otocene = polozkyZalohovej({ items: [{ name: "A", quantity: 1, total: -500, vat_rate: 0 }] }, 500);
+    expect(otocene?.[0].zaklad).toBe(500);
+    const vela = Array.from({ length: 40 }, (_, i) => ({ name: `P${i}`, quantity: 1, total: 25.01, vat_rate: 0 }));
+    expect(polozkyZalohovej({ items: vela }, 1000)).toBeNull();
+    expect(polozkyZalohovej({ items: [{ name: "Bez sadzby", total: 100 }, { name: "S", total: 100, vat_rate: 23 }] }, 223)).toBeNull();
+  });
+});

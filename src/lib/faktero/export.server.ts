@@ -2747,7 +2747,7 @@ export function polozkyDokladov(opts: {
             Prijatá zálohová (Timotea 17. 12. 2026): položky bez DPH, bez
             predkontácie, členenia DPH a KV — zálohová sa neúčtuje (invoice.xsd).
           */
-          const zalohovaPol = Boolean(d?._zalohova);
+          const zalohovaPol = zalohovaPrijata || Boolean(d?._zalohova);
           const cl = zalohovaPol
             ? null
             : x._samoz && cleneniaSamoz

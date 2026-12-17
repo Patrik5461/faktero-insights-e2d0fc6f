@@ -316,13 +316,25 @@ export function polozkyZalohovej(p: any, spolu: number): PolozkaPrijatej[] | nul
       ? t
       : (Number(x?.quantity ?? 1) || 1) * Number(x?.unit_price ?? 0);
   };
-  const tol = Math.max(0.03, 0.01 * items.length);
+  // Pevná tolerancia pár centov — väčší rozdiel by sa schoval do jednej položky (code-review).
+  const tol = 0.03;
   const sDph = items.map((x) => suma(x));
   const sucetS = sDph.reduce((a, b) => a + b, 0);
-  // Položky môžu byť prečítané s DPH, alebo bez nej — skúsi sa oboje.
-  const prepocitane = items.map((x, i) => sDph[i] * (1 + (Number(x?.vat_rate) || 0) / 100));
-  const sucetP = prepocitane.reduce((a, b) => a + b, 0);
-  const brutto = Math.abs(sucetS - spolu) <= tol ? sDph : Math.abs(sucetP - spolu) <= tol ? prepocitane : null;
+  // Položky bez DPH sa prepočítajú len vtedy, keď majú všetky sadzbu (ako `polozkyPrijatej`).
+  const vsetkySadzby = items.every((x) => x?.vat_rate !== null && x?.vat_rate !== undefined && Number.isFinite(Number(x.vat_rate)));
+  const prepocitane = vsetkySadzby ? items.map((x, i) => sDph[i] * (1 + Number(x.vat_rate) / 100)) : null;
+  const sucetP = prepocitane ? prepocitane.reduce((a, b) => a + b, 0) : NaN;
+  const blizko = (a: number) => Math.abs(a - spolu) <= tol;
+  // Položky môžu byť aj s opačným znamienkom než záloha — vtedy sa otočia.
+  const brutto = blizko(sucetS)
+    ? sDph
+    : blizko(-sucetS)
+      ? sDph.map((v) => -v)
+      : prepocitane && blizko(sucetP)
+        ? prepocitane
+        : prepocitane && blizko(-sucetP)
+          ? prepocitane.map((v) => -v)
+          : null;
   if (!brutto) return null;
   const out: PolozkaPrijatej[] = items.map((x, i) => {
     const mnozstvo = Math.abs(Number(x?.quantity ?? 1)) || 1;
@@ -396,8 +408,9 @@ function danovyKPlatbeAkoDoklad(d: Record<string, unknown>, p: any): Record<stri
  * Prijatá zálohová faktúra (`type = 'proforma'`) do Pohody ako „Prijatá
  * zálohová faktúra“ (`receivedAdvanceInvoice`). Nie je daňový doklad: celá
  * suma ide bez DPH (`priceNone`), bez členenia DPH a KV (invoice.xsd:
- * „Nepoužívá se u typů Proforma a Zálohová faktura“), bez položiek a
- * rozúčtovania. Eviduje sa kvôli úhrade a odpočtu zálohy na ostrej faktúre.
+ * „Nepoužívá se u typů Proforma a Zálohová faktura“) a bez rozúčtovania.
+ * Od 17. 12. 2026 s položkami bez DPH, keď sedia so sumou (`polozkyZalohovej`),
+ * inak jedným súhrnom. Eviduje sa kvôli úhrade a odpočtu zálohy na ostrej faktúre.
  */
 function zalohovaAkoDoklad(d: Record<string, unknown>, spolu: number, p?: any): Record<string, unknown> {
   return {
