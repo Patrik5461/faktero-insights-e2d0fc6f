@@ -62,8 +62,12 @@ export function filterObdobia(
   };
 }
 
-/** Zaúčtované = má predkontáciu / `zauctovane_at` (pri nespracovaných: návrh zaúčtovania). */
-export function filterZauctovania(key = "zauct"): FilterDef {
+/**
+ * Zaúčtované = má predkontáciu / `zauctovane_at` (pri nespracovaných: návrh zaúčtovania).
+ * `preUctovnika` (firma má účtovníka) pridá voľbu „nezaúčtované účtovníkom“ —
+ * tú otvára odznak v menu (nezauctovane-menu.ts, `?f[zauct]=uctovnik`).
+ */
+export function filterZauctovania(key = "zauct", preUctovnika = false): FilterDef {
   return {
     key,
     label: NAZVY_FILTROV.zauct,
@@ -71,6 +75,7 @@ export function filterZauctovania(key = "zauct"): FilterDef {
     options: [
       { value: "ano", label: "Zaúčtované" },
       { value: "nie", label: "Nezaúčtované" },
+      ...(preUctovnika ? [{ value: "uctovnik", label: "Nezaúčtované účtovníkom" }] : []),
     ],
   };
 }

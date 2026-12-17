@@ -21,6 +21,7 @@ import type { ActiveProduct } from "@/lib/faktero/active-product";
 import type { KrajinaDane } from "@/lib/faktero/vat-rates";
 import { nedostupneAgendy } from "@/lib/faktero/agendy-krajiny";
 import type { DruhNezauctovanych, PoctyNezauctovanych } from "@/lib/faktero/nezauctovane-menu";
+import { filterOdznaku } from "@/lib/faktero/nezauctovane-menu";
 import { CESTA_PRIJATYCH_EFAKTUR } from "@/lib/faktero/efaktura/upozornenie-prijatej";
 
 /**
@@ -116,7 +117,15 @@ const ODDIELY_FAKTURACIE: NavChild[][] = [
     { to: "/faktury", search: { type: "credit" }, label: "Dobropisy", smer: "vydane", nezauctovane: "dobropisy" },
     /* Zaúčtovaný (spracovaný) bloček z Nespracovaných — tá istá agenda ako
        Doklady → Bločky, len rovno na záložke Spracované. */
-    { to: "/doklady", search: { stav: "spracovane" }, label: "Prijaté bločky", smer: "prijate" },
+    /* Vo firme s účtovníkom odznak nezaúčtovaných účtovníkom (druh `blocky`),
+       inak nespracované bločky ako doteraz (poctyPolozky). */
+    {
+      to: "/doklady",
+      search: { stav: "spracovane" },
+      label: "Prijaté bločky",
+      smer: "prijate",
+      nezauctovane: "blocky",
+    },
   ],
   [
     { to: "/ponuky", label: "Cenové ponuky" },
@@ -464,7 +473,9 @@ export function poctyPolozky(
     nezauctovane?: PoctyNezauctovanych;
   },
 ): number | undefined {
-  if (c.nezauctovane) return p.nezauctovane?.[c.nezauctovane] || undefined;
+  // Prijaté bločky bez účtovníka vo firme: nespracované bločky ako doteraz.
+  if (c.nezauctovane && filterOdznaku(c.nezauctovane, p.nezauctovane))
+    return p.nezauctovane?.[c.nezauctovane] || undefined;
   if (c.to === "/nespracovane") return p.nespracovane;
   if (c.to === "/doklady") return p.blocky;
   if (c.to === CESTA_PRIJATYCH_EFAKTUR) return p.efaktury;

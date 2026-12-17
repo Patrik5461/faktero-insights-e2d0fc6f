@@ -1,4 +1,5 @@
 import { usePoradieZoznamu } from "@/hooks/usePoradieZoznamu";
+import { useUctovniciFirmy } from "@/hooks/useUctovniciFirmy";
 import { preloz } from "@/lib/i18n/jazyk";
 import { useSmiePridatPredkontaciu } from "@/components/faktero/PridatPredkontaciuOkno";
 import { orHladania } from "@/lib/faktero/hladanie-zoznamu";
@@ -356,6 +357,8 @@ function PurchaseInvoicesPage() {
   const { od: obdobieOd, do: obdobieDo } = lf.rozsah("obdobie");
   const exportovane = lf.filter("export") as "" | "ano" | "nie";
   const zauctFiltra = lf.filter("zauct");
+  // Účtovníci firmy — pre voľbu „nezaúčtované účtovníkom“ (odznak v menu, nezauctovane-menu.ts).
+  const uctovnici = useUctovniciFirmy(getActiveCompanyId());
   const uhradaFiltra = lf.filter("uhrada");
   const stavFiltra = lf.filter("stavDokladu");
   const stitokFiltra = lf.filter("stitok");
@@ -960,7 +963,7 @@ function PurchaseInvoicesPage() {
       if (stavFiltra === "_bez") q = q.is("stav_id", null);
       else if (stavFiltra) q = q.eq("stav_id", stavFiltra);
       if (stitokFiltra) q = q.contains("stitky", [stitokFiltra]);
-      q = pouziFiltrePrijatych(q, { zauct: zauctFiltra, uhrada: uhradaFiltra });
+      q = pouziFiltrePrijatych(q, { zauct: zauctFiltra, uhrada: uhradaFiltra, uctovnici });
       return q;
     };
     let nacitane: any[] | null = null;
@@ -1055,7 +1058,7 @@ function PurchaseInvoicesPage() {
   useEffect(() => {
     load();
     // `poExp.nacitane` — po obnovení stránky sa práve exportované dotiahnu do filtra Neexportované.
-  }, [status, obdobieOd, obdobieDo, supplier, podla, exportovane, zauctFiltra, uhradaFiltra, stavFiltra, stitokFiltra, typFiltra, poExp.nacitane && exportovane === "nie" ? poExp.podpis : ""]);
+  }, [status, obdobieOd, obdobieDo, supplier, podla, exportovane, zauctFiltra, zauctFiltra === "uctovnik" ? (uctovnici ?? []).join(",") : "", uhradaFiltra, stavFiltra, stitokFiltra, typFiltra, poExp.nacitane && exportovane === "nie" ? poExp.podpis : ""]);
 
   useEffect(() => {
     const cid = getActiveCompanyId();
@@ -1265,7 +1268,7 @@ function PurchaseInvoicesPage() {
                 ...(danove ? [] : [{ value: CIASTOCNE, label: "Čiastočne uhradená" }]),
               ]),
               filterObdobia(["prijatie", "vystavenie", "dodanie", "splatnost"]),
-              filterZauctovania(),
+              filterZauctovania("zauct", !!uctovnici?.length),
               filterExportu(),
               // Daňový doklad k platbe sa neplatí — filter platby nemá zmysel.
               // Párovanie je v adrese historicky pod kľúčom `platba`.

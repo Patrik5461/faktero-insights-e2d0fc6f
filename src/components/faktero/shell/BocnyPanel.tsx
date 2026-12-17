@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Logo } from "@/components/faktero/Logo";
 import { useT } from "@/lib/i18n/useT";
-import { searchSOdznakom } from "@/lib/faktero/nezauctovane-menu";
+import { searchSOdznakom, type FilterOdznaku } from "@/lib/faktero/nezauctovane-menu";
 
 /**
  * Bočná navigácia.
@@ -27,8 +27,11 @@ export type PolozkaPanela = {
   label: string;
   /** Počet, ktorý čaká na vybavenie (napr. nespracované doklady). */
   pocet?: number;
-  /** Počet sú nezaúčtované doklady — odkaz s odznakom ide rovno na filter Nezaúčtované. */
-  nezauctovane?: boolean;
+  /**
+   * Počet sú nezaúčtované doklady — odkaz s odznakom ide rovno na tento filter
+   * Zaúčtovanie („nie“, vo firme s účtovníkom „uctovnik“); `null` = obyčajný počet.
+   */
+  nezauctovane?: FilterOdznaku | null;
   /** Podsekcia (nadpis nad skupinou položiek) — pozri `NavChild.skupina`. */
   skupina?: string;
 };
@@ -249,7 +252,7 @@ export function SekcieNavigacie({
                       <li key={p.to + p.label}>
                         <Link
                           to={p.to as any}
-                          search={(p.nezauctovane ? searchSOdznakom(p.search, p.pocet) : p.search) as any}
+                          search={(p.nezauctovane ? searchSOdznakom(p.search, p.pocet, p.nezauctovane) : p.search) as any}
                           onClick={onPrejdi}
                           aria-current={je ? "page" : undefined}
                           data-w-polozka-menu

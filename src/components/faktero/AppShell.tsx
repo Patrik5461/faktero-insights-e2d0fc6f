@@ -117,6 +117,7 @@ import { GlobalneHladanie } from "./GlobalneHladanie";
 import { useLepiveHlavickyTabuliek } from "@/hooks/useLepiveHlavickyTabuliek";
 import {
   ZIADNE_NEZAUCTOVANE,
+  filterOdznaku,
   searchSOdznakom,
   type PoctyNezauctovanych,
 } from "@/lib/faktero/nezauctovane-menu";
@@ -390,7 +391,7 @@ export function AppShell({
       label: c.label,
       skupina: c.skupina,
       pocet: pocetPriPolozke(c),
-      nezauctovane: !!c.nezauctovane,
+      nezauctovane: filterOdznaku(c.nezauctovane, pocty.nezauctovane),
     })),
   }));
 
@@ -808,11 +809,12 @@ export function AppShell({
                     const je = activeKey === c.to + c.label;
                     const Ikona = c.smer === "vydane" ? ArrowUpRight : c.smer === "prijate" ? ArrowDownLeft : null;
                     const pocet = pocetPriPolozke(c);
+                    const odznak = filterOdznaku(c.nezauctovane, pocty.nezauctovane);
                     return (
                       <li key={c.to + c.label} className="shrink-0">
                         <Link
                           to={c.to as any}
-                          search={(c.nezauctovane ? searchSOdznakom(c.search, pocet) : c.search) as any}
+                          search={(odznak ? searchSOdznakom(c.search, pocet, odznak) : c.search) as any}
                           data-aktivny-tab={je ? "" : undefined}
                           aria-current={je ? "page" : undefined}
                           className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm ${
@@ -832,9 +834,9 @@ export function AppShell({
                             <span
                               data-w-pocet
                               className="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold leading-4 text-primary-foreground tabular-nums"
-                              title={c.nezauctovane ? t("Nezaúčtované: {n}", { n: pocet }) : undefined}
+                              title={odznak ? t("Nezaúčtované: {n}", { n: pocet }) : undefined}
                               aria-label={
-                                c.nezauctovane ? t("Nezaúčtované: {n}", { n: pocet }) : t("{n} čaká", { n: pocet })
+                                odznak ? t("Nezaúčtované: {n}", { n: pocet }) : t("{n} čaká", { n: pocet })
                               }
                             >
                               {pocet > 99 ? "99+" : pocet}
@@ -998,7 +1000,7 @@ function MobileNav({
         efaktury: pocetEfaktur,
         nezauctovane,
       }),
-      nezauctovane: !!c.nezauctovane,
+      nezauctovane: filterOdznaku(c.nezauctovane, nezauctovane),
     })),
   }));
   const aktivna = aktivnaVListe(nav, pathname, locSearch);

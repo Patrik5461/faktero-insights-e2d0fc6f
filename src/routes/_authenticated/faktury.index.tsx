@@ -10,6 +10,8 @@ import { OdovzdaneIkona } from "@/components/faktero/OdovzdaneIkona";
 import { useExportDoProgramu } from "@/hooks/useExportDoProgramu";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
+import { useUctovniciFirmy } from "@/hooks/useUctovniciFirmy";
+import { FILTER_PRE_UCTOVNIKA, orNezauctovanychUctovnikom } from "@/lib/faktero/nezauctovane-menu";
 import { jeZapnute } from "@/lib/faktero/search-parametre";
 import { smerDobropisov } from "@/lib/faktero/prijate-dobropisy";
 import { KartyDobropisov, PrijateDobropisy } from "@/components/faktero/PrijateDobropisy";
@@ -255,7 +257,9 @@ function InvoicesPage() {
   const poExp = usePoExporte("vystavena");
   const overdueNoReminder = lf.zapnute("bezUpomienky");
   const stavFaktury = JE_STAV_FAKTURY.has(lf.filter("stav")) ? lf.filter("stav") : "";
-  const zauctovane = lf.filter("zauct") as "" | "ano" | "nie";
+  const zauctovane = lf.filter("zauct") as "" | "ano" | "nie" | typeof FILTER_PRE_UCTOVNIKA;
+  // Účtovníci firmy — pre voľbu „nezaúčtované účtovníkom“ (odznak v menu, nezauctovane-menu.ts).
+  const uctovnici = useUctovniciFirmy(getActiveCompanyId());
   const uhrada = KODY_UHRADY[lf.filter("uhrada")] ? lf.filter("uhrada") : "";
   // Opravné faktúry: dobropis `credit_note` a ťarchopis `debit_note`; v adrese je kratšie `credit`.
   const equals = useMemo(
@@ -296,6 +300,12 @@ function InvoicesPage() {
       if (zauctovane === "ano") d = d.or("zauctovane_at.not.is.null,exported_at.not.is.null");
       if (zauctovane === "nie")
         d = d.is("zauctovane_at", null).is("exported_at", null).not("status", "in", "(draft,cancelled)");
+      // Firma s účtovníkom: doklad, ktorý účtovník ešte sám nezaúčtoval (rovnako ako odznak v menu).
+      if (zauctovane === FILTER_PRE_UCTOVNIKA)
+        d = d
+          .or(orNezauctovanychUctovnikom(uctovnici ?? []))
+          .is("exported_at", null)
+          .not("status", "in", "(draft,cancelled)");
       if (uhrada === "prevod")
         d = d.or(`payment_method.is.null,payment_method.in.(${KODY_UHRADY.prevod.join(",")})`);
       else if (uhrada) d = d.in("payment_method", KODY_UHRADY[uhrada]);
@@ -315,7 +325,7 @@ function InvoicesPage() {
       });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [podla, obdobieOd, obdobieDo, exportovane, stavFaktury, zauctovane, uhrada, stavFiltra, stitokFiltra, neuhradene, poSplatnosti, overdueNoReminder, today, lf.q],
+    [podla, obdobieOd, obdobieDo, exportovane, stavFaktury, zauctovane, uctovnici, uhrada, stavFiltra, stitokFiltra, neuhradene, poSplatnosti, overdueNoReminder, today, lf.q],
   );
   const list = usePagedList({
     resource: "invoices",
@@ -335,7 +345,7 @@ function InvoicesPage() {
     // Šípky ‹ › v detaile faktúry idú po poradí tohto zoznamu (aj cez strany).
     poradie: "faktury",
     // Po načítaní práve exportovaných (obnovenie stránky) sa filter Neexportované načíta znova.
-    filterKey: `${podla}|${obdobieOd}|${obdobieDo}|${exportovane}${exportovane === "nie" && poExp.nacitane ? `+po${poExp.podpis}` : ""}|${stavFaktury}|${zauctovane}|${uhrada}|${stavFiltra}|${stitokFiltra}|${neuhradene ? 1 : 0}|${poSplatnosti ? 1 : 0}|${overdueNoReminder ? 1 : 0}|${today}`,
+    filterKey: `${podla}|${obdobieOd}|${obdobieDo}|${exportovane}${exportovane === "nie" && poExp.nacitane ? `+po${poExp.podpis}` : ""}|${stavFaktury}|${zauctovane}${zauctovane === FILTER_PRE_UCTOVNIKA ? `+${(uctovnici ?? []).join(",")}` : ""}|${uhrada}|${stavFiltra}|${stitokFiltra}|${neuhradene ? 1 : 0}|${poSplatnosti ? 1 : 0}|${overdueNoReminder ? 1 : 0}|${today}`,
   });
   // Zelená/červená obálka v riadku — odoslanie e-mailom podľa invoice_email_logs.
   const odoslaneEmailom = useOdoslaneEmailom(useMemo(() => list.rows.map((r: any) => r.id as string), [list.rows]));
@@ -1325,7 +1335,7 @@ function InvoicesPage() {
           filters={[
             filterStavu(STAVY_FAKTUR),
             filterObdobia(["vystavenie", "dodanie", "splatnost"]),
-            filterZauctovania(),
+            filterZauctovania("zauct", !!uctovnici?.length),
             filterExportu(),
             filterUhrady("uhrada", true),
             { key: "bezUpomienky", label: "Po splatnosti bez upomienky", type: "checkbox" },

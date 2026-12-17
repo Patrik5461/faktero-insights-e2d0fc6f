@@ -1,4 +1,5 @@
 import { usePoradieZoznamu } from "@/hooks/usePoradieZoznamu";
+import { useUctovniciFirmy } from "@/hooks/useUctovniciFirmy";
 import { preloz, lokalJazyka } from "@/lib/i18n/jazyk";
 import { useSmiePridatPredkontaciu } from "@/components/faktero/PridatPredkontaciuOkno";
 import { sFirmouAktivnej } from "@/lib/faktero/nazov-suboru-aktivnej-firmy";
@@ -316,6 +317,8 @@ function DokladyPage() {
   /** Export do účtovníctva a zaúčtovanie idú do dotazu (doklad-filtre-zoznamu.ts). */
   const exportFiltra = lf.filter("export");
   const zauctFiltra = lf.filter("zauct");
+  // Účtovníci firmy — pre voľbu „nezaúčtované účtovníkom“ (odznak Prijatých bločkov, nezauctovane-menu.ts).
+  const uctovnici = useUctovniciFirmy(getActiveCompanyId());
   // Overenie vo Finančnej správe (eKasa UID) — výsledky zvlášť, filter v prehliadači.
   const fsFiltra = lf.filter("fsOverenie");
   const idsSUid = useMemo(
@@ -779,7 +782,7 @@ function DokladyPage() {
           .range(od, po);
         // Neexportované: aj práve exportované — ostávajú, kým ich používateľ neprejde.
         const sPoExporte = exportFiltra === "nie" ? poExp.orNeexportovanych() : null;
-        q = pouziFiltreBlockov(q, { stav: status, export: sPoExporte ? "" : exportFiltra, zauct: zauctFiltra });
+        q = pouziFiltreBlockov(q, { stav: status, export: sPoExporte ? "" : exportFiltra, zauct: zauctFiltra, uctovnici });
         if (sPoExporte) q = q.or(sPoExporte);
         if (vObdobi) q = filtrujObdobieBlockov(q, podla, obdobieOd || null, obdobieDo || null);
         return q;
@@ -852,7 +855,7 @@ function DokladyPage() {
 
   useEffect(() => {
     refresh(); /* eslint-disable-next-line */
-  }, [status, vObdobi, obdobieOd, obdobieDo, podla, exportFiltra, zauctFiltra, poExp.nacitane && exportFiltra === "nie" ? poExp.podpis : ""]);
+  }, [status, vObdobi, obdobieOd, obdobieDo, podla, exportFiltra, zauctFiltra, zauctFiltra === "uctovnik" ? (uctovnici ?? []).join(",") : "", poExp.nacitane && exportFiltra === "nie" ? poExp.podpis : ""]);
 
   // Záložka mení len `stav` — hľadanie, mesiac a filtre z adresy ostávajú.
   function prepniZalozku(kluc: ZalozkaDokladov) {
@@ -1266,7 +1269,7 @@ function DokladyPage() {
             // Jednotné poradie (filtre-dokladov.ts). Stav riešia záložky.
             // Nespracované ukazujú všetky dátumy — obdobie tam nemá zmysel.
             ...(bezMesiaca ? [] : [filterObdobia(["vystavenie", "nahratie"])]),
-            filterZauctovania(),
+            filterZauctovania("zauct", !!uctovnici?.length),
             filterExportu(),
             // Historické kľúče: `stavPlatby` = párovanie, `platba` = spôsob úhrady.
             filterPlatby("stavPlatby"),
