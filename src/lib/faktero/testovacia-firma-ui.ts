@@ -40,8 +40,15 @@ export function skutocnaFirmaPre(
 export function zoradPrepinacSTestovacimi<F extends FirmaZoZoznamu>(
   z: ZoradeneFirmy<F>,
 ): ZoradeneFirmy<F> {
-  const posledne = zoradSTestovacimi(z.posledne);
-  const ostatne = zoradSTestovacimi(z.ostatne);
+  /*
+    Testovacia kópia naposledy použitej firmy ide hore k nej — inak skončila
+    na konci „ostatných“, pri desiatkach firiem až na poslednej strane
+    (Jarmila 17. 12. 2026: „zaškrtnem testovacie a nezobrazia sa“).
+  */
+  const hore = new Set(z.posledne.map((f) => f.id));
+  const kRodicovi = z.ostatne.filter((f) => f.testovacia_pre && hore.has(f.testovacia_pre));
+  const posledne = zoradSTestovacimi([...z.posledne, ...kRodicovi]);
+  const ostatne = zoradSTestovacimi(z.ostatne.filter((f) => !kRodicovi.includes(f)));
   return { posledne, ostatne, vsetky: [...posledne, ...ostatne] };
 }
 

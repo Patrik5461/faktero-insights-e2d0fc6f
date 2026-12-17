@@ -31,6 +31,17 @@ describe("prepínač firiem s testovacími", () => {
     expect(z.vsetky).toHaveLength(12);
   });
 
+  it("testovacia kópia naposledy použitej firmy ide hore pod ňu, nie na koniec zoznamu", () => {
+    const vela = Array.from({ length: 30 }, (_, i) => ({ id: `x${i}`, name: `Firma ${i}`, testovacia_pre: null }));
+    const TX = { id: "tx", name: "Test – Zeta", testovacia_pre: "x29" };
+    const z = zoradPrepinacSTestovacimi(zoradFirmy([...vela, A, TA, B, TB, TX], "", "a", ["a", "b"]));
+    expect(z.posledne.map((f) => f.id)).toEqual(["a", "ta", "b", "tb"]);
+    expect(z.ostatne.some((f) => f.id === "ta" || f.id === "tb")).toBe(false);
+    const i = z.ostatne.findIndex((f) => f.id === "x29");
+    expect(z.ostatne[i + 1].id).toBe("tx");
+    expect(z.vsetky).toHaveLength(35);
+  });
+
   it("testovacia bez rodiča vo výsledku hľadania ostane v zozname", () => {
     const z = zoradPrepinacSTestovacimi(zoradFirmy([A, TA, B], "Test", null, []));
     expect(z.vsetky.map((f) => f.id)).toEqual(["ta"]);
