@@ -2743,15 +2743,22 @@ export function polozkyDokladov(opts: {
           */
           // Nadobudnutie z EÚ: položky nesú PDnadEU dokladu, nie členenie prenesenia (V6).
           // Samozdanená položka (model SK): PDsluz / PDnadEU — pri celej faktúre členenie dokladu.
-          const cl = x._samoz && cleneniaSamoz
+          /*
+            Prijatá zálohová (Timotea 17. 12. 2026): položky bez DPH, bez
+            predkontácie, členenia DPH a KV — zálohová sa neúčtuje (invoice.xsd).
+          */
+          const zalohovaPol = Boolean(d?._zalohova);
+          const cl = zalohovaPol
+            ? null
+            : x._samoz && cleneniaSamoz
             ? (fakturaSamoz ? clenenie : null) || cleneniaSamoz.faktura
             : x.pdp && !nadobudnutieEu
             ? clenenieprijatejPdp(nastavenia, cz) || x.clenenie
             : x.clenenie || clenenie;
           // KV na položke s DPH — Pohoda ho z hlavičky do položiek nevezme (aj prijatá faktúra).
-          const kvx = kvPolozky(x, cl);
+          const kvx = zalohovaPol ? null : kvPolozky(x, cl);
           // Položka „ako doklad“ dostane predkontáciu dokladu výslovne — Pohoda ju do položiek sama nedoplní.
-          const pk = kodPolozky(x);
+          const pk = zalohovaPol ? "" : kodPolozky(x);
           /*
             POHODA si cenu položky prepočíta ako množstvo × jednotková cena
             (na 2 desatinné miesta). Keď to so základom nesedí (14 × 31,0143 =

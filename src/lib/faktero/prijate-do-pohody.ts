@@ -298,6 +298,58 @@ export function rozpisPrijatej(p: any): RiadokRozpisuPrijatej[] {
   return [{ sadzba, zaklad: r2(zaklad), dph: r2(dph), ...(celaPdp(p) ? { pdp: true } : {}) }];
 }
 
+/**
+ * Položky prijatej zálohovej faktúry do Pohody (Timotea 17. 12. 2026: kvôli
+ * eFaktúre od 1. 1. 2027 aj záloha s položkami). Zálohová nie je daňový
+ * doklad, preto — rovnako ako vydaná zálohová (`polozkyZalohyBezDph`) —
+ * každá položka ide v sadzbe „bez DPH“ so sumou na úhradu (s DPH), bez
+ * predkontácie, členenia DPH a KV. Súčet sa dorovná na sumu zálohy; keď
+ * položky so sumou nesedia (ani s DPH, ani bez), vráti null — záloha ide
+ * jedným súhrnom ako doteraz.
+ */
+export function polozkyZalohovej(p: any, spolu: number): PolozkaPrijatej[] | null {
+  const items: any[] = Array.isArray(p?.items) ? p.items.filter((x: any) => String(x?.name ?? "").trim()) : [];
+  if (!items.length || !(Math.abs(spolu) > 0)) return null;
+  const suma = (x: any) => {
+    const t = Number(x?.total);
+    return Number.isFinite(t) && x?.total !== null && x?.total !== undefined
+      ? t
+      : (Number(x?.quantity ?? 1) || 1) * Number(x?.unit_price ?? 0);
+  };
+  const tol = Math.max(0.03, 0.01 * items.length);
+  const sDph = items.map((x) => suma(x));
+  const sucetS = sDph.reduce((a, b) => a + b, 0);
+  // Položky môžu byť prečítané s DPH, alebo bez nej — skúsi sa oboje.
+  const prepocitane = items.map((x, i) => sDph[i] * (1 + (Number(x?.vat_rate) || 0) / 100));
+  const sucetP = prepocitane.reduce((a, b) => a + b, 0);
+  const brutto = Math.abs(sucetS - spolu) <= tol ? sDph : Math.abs(sucetP - spolu) <= tol ? prepocitane : null;
+  if (!brutto) return null;
+  const out: PolozkaPrijatej[] = items.map((x, i) => {
+    const mnozstvo = Math.abs(Number(x?.quantity ?? 1)) || 1;
+    const zaklad = r2(brutto[i]);
+    return {
+      nazov: String(x.name).trim(),
+      mnozstvo,
+      mj: x?.unit ? String(x.unit) : null,
+      cena: r2(zaklad / mnozstvo),
+      sadzba: 0,
+      zaklad,
+      dph: 0,
+      pdp: false,
+      predkontacia: null,
+      clenenie: null,
+      kv: null,
+    } as PolozkaPrijatej;
+  });
+  const rozdiel = r2(r2(spolu) - out.reduce((a, x) => a + x.zaklad, 0));
+  if (rozdiel) {
+    const naj = [...out].sort((a, b) => Math.abs(b.zaklad) - Math.abs(a.zaklad))[0];
+    naj.zaklad = r2(naj.zaklad + rozdiel);
+    naj.cena = r2(naj.zaklad / naj.mnozstvo);
+  }
+  return out;
+}
+
 /** Text prijatej faktúry pre Pohodu — čo sa fakturuje. */
 export function textPrijatej(p: any): string {
   return textPrijatejFaktury(p);
@@ -307,7 +359,7 @@ export function textPrijatej(p: any): string {
 export function prijataAkoDoklad(p: any): Record<string, unknown> {
   const spolu = Number(p?.amount_total ?? 0);
   const doklad = prijataAkoDokladZaklad(p, spolu);
-  if (p?.type === "proforma") return zalohovaAkoDoklad(doklad, spolu);
+  if (p?.type === "proforma") return zalohovaAkoDoklad(doklad, spolu, p);
   return jePrijatyDanovyDoklad(p) ? danovyKPlatbeAkoDoklad(doklad, p) : doklad;
 }
 
@@ -347,11 +399,12 @@ function danovyKPlatbeAkoDoklad(d: Record<string, unknown>, p: any): Record<stri
  * „Nepoužívá se u typů Proforma a Zálohová faktura“), bez položiek a
  * rozúčtovania. Eviduje sa kvôli úhrade a odpočtu zálohy na ostrej faktúre.
  */
-function zalohovaAkoDoklad(d: Record<string, unknown>, spolu: number): Record<string, unknown> {
+function zalohovaAkoDoklad(d: Record<string, unknown>, spolu: number, p?: any): Record<string, unknown> {
   return {
     ...d,
     vat_breakdown: spolu ? [{ sadzba: 0, zaklad: r2(spolu), dph: 0 }] : [],
-    _polozkyPrijatej: null,
+    // Položky bez DPH so sumou na úhradu (Timotea 17. 12. 2026, eFaktúra od 2027) — ako vydaná zálohová.
+    _polozkyPrijatej: p ? polozkyZalohovej(p, spolu) : null,
     rozuctovanie: null,
     vehicle_id: null,
     pohoda_clenenie_dph: null,

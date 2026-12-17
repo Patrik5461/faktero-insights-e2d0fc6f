@@ -34,6 +34,20 @@
         <inv:paymentType><typ:paymentType>draft</typ:paymentType></inv:paymentType>
         <inv:paymentAccount><typ:accountNo>SK8975000000000012345671</typ:accountNo><typ:bankCode>7500</typ:bankCode></inv:paymentAccount>
       </inv:invoiceHeader>
+      <inv:invoiceDetail>
+        <inv:invoiceItem>
+          <inv:text>Záloha na dodávku</inv:text>
+          <inv:quantity>1</inv:quantity>
+          <inv:payVAT>false</inv:payVAT>
+          <inv:rateVAT>none</inv:rateVAT>
+          <inv:homeCurrency>
+            <typ:unitPrice>2566.70</typ:unitPrice>
+            <typ:price>2566.70</typ:price>
+            <typ:priceVAT>0.00</typ:priceVAT>
+            <typ:priceSum>2566.70</typ:priceSum>
+          </inv:homeCurrency>
+        </inv:invoiceItem>
+      </inv:invoiceDetail>
       <inv:invoiceSummary>
         <inv:roundingDocument>none</inv:roundingDocument>
         <inv:roundingVAT>none</inv:roundingVAT>

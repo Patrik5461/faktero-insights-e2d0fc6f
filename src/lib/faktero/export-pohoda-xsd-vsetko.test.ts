@@ -1147,7 +1147,67 @@ describe("Pohoda — zálohové faktúry (vydané aj prijaté)", () => {
     expect(x).not.toContain("<inv:dateDelivery>");
     // Rad prijatých faktúr na zálohovú nepatrí (Pohoda má pre ňu vlastný).
     expect(x).not.toContain("<typ:ids>PF</typ:ids>");
+    // Od 17. 12. 2026 aj s položkami (Timotea, eFaktúra 2027) — bez DPH, bez predkontácie a členenia.
+    expect(x).toContain("<inv:invoiceDetail>");
+    expect(x).toContain("Záloha na dodávku");
+    expect(x).toContain("<inv:rateVAT>none</inv:rateVAT>");
+    expect(hodnota(x, "typ:priceSum")).toBe("2566.70");
+  });
+
+  it("prijatá zálohová s položkami s DPH: položky v sume s DPH, súčet sedí so zálohou", () => {
+    const x = buildPohodaExpensesXml({
+      company: firmaSK,
+      nastavenia,
+      doklady: [
+        prijataAkoDoklad(
+          prijata({
+            id: "pz-3",
+            type: "proforma",
+            invoice_number: "ZF40000171",
+            amount_without_vat: 224.2,
+            vat_amount: 51.56,
+            amount_total: 275.76,
+            pohoda_predkontacia: "Bez",
+            pohoda_clenenie_dph: null,
+            items: [
+              { name: "Tabuľa A", quantity: 2, unit_price: 56.05, total: 112.1, vat_rate: 23 },
+              { name: "Tabuľa B", quantity: 1, unit_price: 112.1, total: 112.1, vat_rate: 23 },
+            ],
+          }),
+        ),
+      ],
+    });
+    expect(chybySchemy(x)).toEqual([]);
+    expect(hodnota(x, "inv:invoiceType")).toBe("receivedAdvanceInvoice");
+    expect(x).toContain("<inv:invoiceDetail>");
+    expect((x.match(/<inv:rateVAT>none<\/inv:rateVAT>/g) ?? []).length).toBe(2);
+    const sumy = [...x.matchAll(/<typ:priceSum>([\d.]+)<\/typ:priceSum>/g)].map((m) => Number(m[1]));
+    expect(Math.round(sumy.reduce((a, b) => a + b, 0) * 100) / 100).toBe(275.76);
+    expect(x).not.toContain("<inv:accounting>");
+    expect(x).not.toContain("<inv:classificationVAT>");
+    expect(hodnota(x, "typ:priceNone")).toBe("275.76");
+  });
+
+  it("prijatá zálohová, ktorej položky nesedia so sumou, ide súhrnom ako doteraz", () => {
+    const x = buildPohodaExpensesXml({
+      company: firmaSK,
+      nastavenia,
+      doklady: [
+        prijataAkoDoklad(
+          prijata({
+            id: "pz-4",
+            type: "proforma",
+            amount_without_vat: 0,
+            vat_amount: 0,
+            amount_total: 500,
+            items: [{ name: "Niečo", quantity: 1, unit_price: 10, total: 10, vat_rate: 23 }],
+          }),
+        ),
+      ],
+    });
+    expect(chybySchemy(x)).toEqual([]);
     expect(x).not.toContain("<inv:invoiceDetail>");
+    expect(hodnota(x, "typ:priceNone")).toBe("500.00");
   });
 
   it("prijatá zálohová s DPH na doklade dodávateľa ide tiež bez DPH a bez vlastnej predkontácie", () => {
