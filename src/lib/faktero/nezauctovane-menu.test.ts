@@ -239,3 +239,11 @@ describe("firma s účtovníkom — číslo kým účtovník sám nezaúčtuje",
     expect(volania.some((v) => v[0] === "or")).toBe(false);
   });
 });
+
+import { popisOdznakuKluc } from "./nezauctovane-menu";
+describe("popis čísla v lište", () => {
+  it("vo firme s účtovníkom „Nové pre účtovníka“, inak „Nezaúčtované“", () => {
+    expect(popisOdznakuKluc("uctovnik")).toBe("Nové pre účtovníka: {n}");
+    expect(popisOdznakuKluc("nie")).toBe("Nezaúčtované: {n}");
+  });
+});

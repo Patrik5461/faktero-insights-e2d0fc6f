@@ -75,7 +75,7 @@ export function filterZauctovania(key = "zauct", preUctovnika = false): FilterDe
     options: [
       { value: "ano", label: "Zaúčtované" },
       { value: "nie", label: "Nezaúčtované" },
-      ...(preUctovnika ? [{ value: "uctovnik", label: "Nezaúčtované účtovníkom" }] : []),
+      ...(preUctovnika ? [{ value: "uctovnik", label: "Nové pre účtovníka" }] : []),
     ],
   };
 }

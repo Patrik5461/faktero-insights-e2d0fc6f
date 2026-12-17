@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Logo } from "@/components/faktero/Logo";
 import { useT } from "@/lib/i18n/useT";
-import { searchSOdznakom, type FilterOdznaku } from "@/lib/faktero/nezauctovane-menu";
+import { popisOdznakuKluc, searchSOdznakom, type FilterOdznaku } from "@/lib/faktero/nezauctovane-menu";
 
 /**
  * Bočná navigácia.
@@ -270,10 +270,10 @@ export function SekcieNavigacie({
                             <span
                               data-w-pocet
                               className="shrink-0 rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold leading-4 text-primary-foreground tabular-nums"
-                              title={p.nezauctovane ? t("Nezaúčtované: {n}", { n: p.pocet }) : undefined}
+                              title={p.nezauctovane ? t(popisOdznakuKluc(p.nezauctovane), { n: p.pocet }) : undefined}
                               aria-label={
                                 p.nezauctovane
-                                  ? t("Nezaúčtované: {n}", { n: p.pocet })
+                                  ? t(popisOdznakuKluc(p.nezauctovane), { n: p.pocet })
                                   : t("{n} čaká", { n: p.pocet })
                               }
                             >

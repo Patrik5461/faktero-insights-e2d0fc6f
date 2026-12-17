@@ -120,6 +120,7 @@ import {
   filterOdznaku,
   searchSOdznakom,
   type PoctyNezauctovanych,
+  popisOdznakuKluc,
 } from "@/lib/faktero/nezauctovane-menu";
 type Company = {
   id: string;
@@ -834,9 +835,9 @@ export function AppShell({
                             <span
                               data-w-pocet
                               className="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold leading-4 text-primary-foreground tabular-nums"
-                              title={odznak ? t("Nezaúčtované: {n}", { n: pocet }) : undefined}
+                              title={odznak ? t(popisOdznakuKluc(odznak), { n: pocet }) : undefined}
                               aria-label={
-                                odznak ? t("Nezaúčtované: {n}", { n: pocet }) : t("{n} čaká", { n: pocet })
+                                odznak ? t(popisOdznakuKluc(odznak), { n: pocet }) : t("{n} čaká", { n: pocet })
                               }
                             >
                               {pocet > 99 ? "99+" : pocet}

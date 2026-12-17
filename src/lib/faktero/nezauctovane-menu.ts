@@ -183,6 +183,11 @@ export type FilterOdznaku = "nie" | typeof FILTER_PRE_UCTOVNIKA;
  * odznak nezaúčtovaných nemá (Prijaté bločky vo firme bez účtovníka ukazujú
  * nespracované, ako doteraz).
  */
+/** Text pri čísle (bublina, čítačka): vo firme s účtovníkom „Nové pre účtovníka“ (Patrik 17. 12. 2026). */
+export function popisOdznakuKluc(f: FilterOdznaku): "Nové pre účtovníka: {n}" | "Nezaúčtované: {n}" {
+  return f === FILTER_PRE_UCTOVNIKA ? "Nové pre účtovníka: {n}" : "Nezaúčtované: {n}";
+}
+
 export function filterOdznaku(
   druh: DruhNezauctovanych | undefined,
   pocty: Pick<PoctyNezauctovanych, "preUctovnika"> | undefined,
