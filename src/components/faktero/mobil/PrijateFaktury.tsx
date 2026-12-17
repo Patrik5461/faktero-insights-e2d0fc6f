@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { vsPrijatej } from "@/lib/faktero/variabilny-symbol";
+import { vsPrijatejNaZobrazenie } from "@/lib/faktero/variabilny-symbol";
 import { toast } from "sonner";
 import { CheckCircle2, FileText, Landmark, Plus, Search, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -650,7 +650,7 @@ function DetailPrijatej({
         <Card className="space-y-2 p-4 text-[14px]">
           <Riadok label={t("pd.ico")} value={f.supplier_ico ?? "—"} />
           <Riadok label={t("pf.cislo")} value={f.invoice_number || "—"} />
-          <Riadok label={t("pf.vs")} value={vsPrijatej(f) || "—"} />
+          <Riadok label={t("pf.vs")} value={vsPrijatejNaZobrazenie(f) || "—"} />
           <Riadok label={t("pf.datumVystavenia")} value={datum(f.issue_date, loc)} />
         </Card>
 

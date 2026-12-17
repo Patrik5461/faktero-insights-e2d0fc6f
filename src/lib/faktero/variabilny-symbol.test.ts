@@ -72,3 +72,21 @@ describe("číslo prijatej faktúry na uloženie (bez čísla → VS → prázdn
     expect(cisloPrijatejNaUlozenie("  ", "")).toBe("");
   });
 });
+
+import { vsPrijatej as vsPrijatejPrisny, vsPrijatejNaZobrazenie, vsPrijatejNaUlozenie as naUlozenie } from "./variabilny-symbol";
+
+describe("VS prijatej na zobrazenie (Jarmila 17. 12. 2026)", () => {
+  it("číslo s písmenami → číslice, posledných 10", () => {
+    expect(vsPrijatejNaZobrazenie({ invoice_number: "FBADS-161-107011605" })).toBe("1107011605");
+  });
+  it("zadaný VS má prednosť", () => {
+    expect(vsPrijatejNaZobrazenie({ variable_symbol: "123", invoice_number: "FBADS-161-1" })).toBe("123");
+  });
+  it("číslo bez číslic → prázdne", () => {
+    expect(vsPrijatejNaZobrazenie({ invoice_number: "ABC" })).toBe("");
+  });
+  it("na export a uloženie sa nič nevymýšľa", () => {
+    expect(vsPrijatejPrisny({ invoice_number: "FBADS-161-107011605" })).toBe("");
+    expect(naUlozenie(null, "FBADS-161-107011605")).toBeNull();
+  });
+});

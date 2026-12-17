@@ -46,6 +46,17 @@ export function vsPrijatej(d: Doklad | null | undefined): string {
   return text(d?.variable_symbol) || vsZCislaPrijatej(d?.invoice_number);
 }
 
+/**
+ * VS prijatej faktúry len na ZOBRAZENIE vo Fakteri (zoznam, detail, appka):
+ * ako `vsPrijatej`, a keď nič, číslice z čísla — posledných 10 (Jarmila
+ * 17. 12. 2026: Meta „FBADS-161-107011605“ → 1107011605). Do faktúry sa
+ * neukladá a NEIDE do exportov ani príkazov na úhradu — dodávateľ taký
+ * symbol nevystavil a Pohoda by ho použila na párovanie aj na príkaz.
+ */
+export function vsPrijatejNaZobrazenie(d: Doklad | null | undefined): string {
+  return vsPrijatej(d) || vsZCislaDokladu(d?.invoice_number);
+}
+
 /** Na uloženie vystaveného dokladu: zadaný VS, inak odvodený, inak null. */
 export function vsNaUlozenie(zadany: unknown, cislo: unknown): string | null {
   return text(zadany) || vsZCislaDokladu(cislo) || null;

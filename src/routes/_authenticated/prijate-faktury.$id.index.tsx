@@ -3,7 +3,7 @@ import { obdobieOdpoctu, prijatieSkorNezVystavenie } from "@/lib/faktero/datum-p
 import { datumDphDokladu } from "@/lib/faktero/datum-dph";
 import { DatumDphOtaznik, POPIS_DATUM_DPH } from "@/components/faktero/DatumDphInfo";
 import { DatumPrijatiaOtaznik } from "@/components/faktero/DatumPrijatiaInfo";
-import { vsPrijatej } from "@/lib/faktero/variabilny-symbol";
+import { vsPrijatejNaZobrazenie } from "@/lib/faktero/variabilny-symbol";
 import { useT } from "@/lib/i18n/useT";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { OknoZdrojovehoMailu } from "@/components/faktero/ZdrojovyMail";
@@ -956,7 +956,7 @@ function PurchaseInvoiceDetail() {
     dodanie: row.delivery_date,
     prijatie: row.received_date ?? null,
     splatnost: row.due_date ? popisSplatnosti(row) : null,
-    vs: vsPrijatej(row) || null,
+    vs: vsPrijatejNaZobrazenie(row) || null,
     formaUhrady: row.payment_method ? t(row.payment_method) : null,
     mena: row.currency ?? "EUR",
     kurz: row.exchange_rate,
@@ -1069,9 +1069,9 @@ function PurchaseInvoiceDetail() {
             <Kopirovatelne hodnota={row.supplier_iban} popis={t("IBAN")} />
           </div>
         )}
-        {vsPrijatej(row) && (
+        {vsPrijatejNaZobrazenie(row) && (
           <div className="text-sm text-muted-foreground">
-            {t("VS")}: <Kopirovatelne hodnota={vsPrijatej(row)} popis={t("VS")} />
+            {t("VS")}: <Kopirovatelne hodnota={vsPrijatejNaZobrazenie(row)} popis={t("VS")} />
           </div>
         )}
       </div>
@@ -1301,12 +1301,12 @@ function PurchaseInvoiceDetail() {
                     )}
                   </span>
                 </div>
-                {vsPrijatej(row) && (
+                {vsPrijatejNaZobrazenie(row) && (
                   <div className="group/kop flex justify-between gap-2">
                     <span className="text-muted-foreground">{t("VS")}</span>
                     <span className="flex items-center justify-end tabular-nums">
-                      <TlacidloKopirovat hodnota={vsPrijatej(row)} popis={t("VS")} className="-my-1 ml-0 mr-1" />
-                      {vsPrijatej(row)}
+                      <TlacidloKopirovat hodnota={vsPrijatejNaZobrazenie(row)} popis={t("VS")} className="-my-1 ml-0 mr-1" />
+                      {vsPrijatejNaZobrazenie(row)}
                     </span>
                   </div>
                 )}

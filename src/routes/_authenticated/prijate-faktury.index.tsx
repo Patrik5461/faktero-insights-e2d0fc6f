@@ -5,7 +5,7 @@ import { orHladania } from "@/lib/faktero/hladanie-zoznamu";
 import { sFirmouAktivnej } from "@/lib/faktero/nazov-suboru-aktivnej-firmy";
 import { poDavkach } from "@/lib/faktero/po-davkach";
 import { textClenenia, textZauctovania } from "@/lib/faktero/clenenie-text";
-import { vsPrijatej } from "@/lib/faktero/variabilny-symbol";
+import { vsPrijatejNaZobrazenie } from "@/lib/faktero/variabilny-symbol";
 import { useT } from "@/lib/i18n/useT";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { OdovzdaneIkona } from "@/components/faktero/OdovzdaneIkona";
@@ -246,7 +246,7 @@ const TRIEDENIE_PRIJATYCH: MapaTriedenia = {
   invoice_number: {},
   supplier_name: {},
   supplier_ico: {},
-  vs: { hodnota: (r: any) => vsPrijatej(r) },
+  vs: { hodnota: (r: any) => vsPrijatejNaZobrazenie(r) },
   issue_date: {},
   delivery_date: {},
   datumDph: { hodnota: (r: any) => (r.type === "proforma" ? null : datumDphDokladu(r, "prijata")) },
@@ -1100,7 +1100,7 @@ function PurchaseInvoicesPage() {
                           { nazov: t("Dodávateľ"), hodnota: (x: any) => x.supplier_name },
                           { nazov: t("IČO"), hodnota: (x: any) => x.supplier_ico },
                           { nazov: t("IČ DPH"), hodnota: (x: any) => x.supplier_ic_dph },
-                          { nazov: t("VS"), hodnota: (x: any) => vsPrijatej(x) },
+                          { nazov: t("VS"), hodnota: (x: any) => vsPrijatejNaZobrazenie(x) },
                           { nazov: t("Vystavená"), hodnota: (x: any) => x.issue_date },
                           { nazov: t("DUZP"), hodnota: (x: any) => x.delivery_date },
                           { nazov: t("Splatnosť"), hodnota: (x: any) => x.due_date },
@@ -1668,7 +1668,7 @@ function PurchaseInvoicesPage() {
                   )}
                   {je("vs") && (
                     <td className="p-3 tabular-nums text-muted-foreground">
-                      {vsPrijatej(r) || "—"}
+                      {vsPrijatejNaZobrazenie(r) || "—"}
                     </td>
                   )}
                   {je("vystavena") && (
