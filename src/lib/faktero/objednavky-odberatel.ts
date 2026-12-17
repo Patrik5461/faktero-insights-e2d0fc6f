@@ -204,3 +204,162 @@ export function jePoTermine(
   if (!jeOtvorena(stav) || stav === "draft") return false;
   return requested_date < dnes;
 }
+
+/* ------------------------------------------------------------------------- */
+/* Skladová karta položky, úprava položiek a zálohová faktúra (2026-12-17)   */
+/* ------------------------------------------------------------------------- */
+
+export type SkladovaKarta = {
+  id: string;
+  product_id: string | null;
+  archived_at?: string | null;
+  created_at?: string | null;
+};
+
+/**
+ * Skladová karta ku každému produktu — rovnako ako faktúra pri výbere z
+ * katalógu (`stock_items.product_id`). Bez nej faktúra z objednávky tovar zo
+ * skladu nevydá (`trg_invoice_stock_sync` vydáva len riadky so
+ * `stock_item_id`). Prednosť má nearchivovaná, potom najstaršia karta.
+ */
+export function kartyPodlaProduktu(karty: SkladovaKarta[]): Map<string, string> {
+  const zoradene = [...(karty ?? [])]
+    .filter((k) => k.product_id)
+    .sort((a, b) => {
+      const aa = a.archived_at ? 1 : 0;
+      const bb = b.archived_at ? 1 : 0;
+      if (aa !== bb) return aa - bb;
+      return String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")) || a.id.localeCompare(b.id);
+    });
+  const m = new Map<string, string>();
+  for (const k of zoradene) if (!m.has(k.product_id!)) m.set(k.product_id!, k.id);
+  return m;
+}
+
+export type UlozenaPolozka = {
+  id: string;
+  name: string;
+  product_id?: string | null;
+  invoiced_quantity?: unknown;
+};
+
+export type PlanPoloziek<T> = {
+  /** Položky, ktoré ostávajú — aj so zmenami (id ostáva, väzba z faktúr sa nestratí). */
+  upravit: (T & { id: string; position: number })[];
+  pridat: (T & { position: number })[];
+  zmazat: string[];
+  /** Názvy odstránených položiek, ktoré sú už (čiastočne) vyfakturované. */
+  vyfakturovaneOdstranene: string[];
+};
+
+/**
+ * Ako zapísať upravené položky objednávky. Položky sa už neprepisujú celé —
+ * riadky faktúr na ne ukazujú cez `sales_order_item_id`, nové id by väzbu
+ * zahodilo. Párovanie: najprv podľa `id` z formulára, potom (formulár bez id,
+ * napr. staršia karta) podľa `product_id|name`. Odstrániť vyfakturovanú
+ * položku nejde — faktúra na ňu ostáva.
+ */
+export function planPoloziek<T extends { id?: string | null; name: string; product_id?: string | null }>(
+  ulozene: UlozenaPolozka[],
+  nove: T[],
+): PlanPoloziek<T> {
+  const volne = new Map((ulozene ?? []).map((p) => [p.id, p]));
+  const kluc = (p: { product_id?: string | null; name: string }) => `${p.product_id ?? ""}|${p.name}`;
+  const upravit: PlanPoloziek<T>["upravit"] = [];
+  const pridat: PlanPoloziek<T>["pridat"] = [];
+
+  nove.forEach((p, position) => {
+    let id = p.id && volne.has(p.id) ? p.id : null;
+    if (!id && !p.id) {
+      for (const u of volne.values()) {
+        if (kluc(u) === kluc(p)) {
+          id = u.id;
+          break;
+        }
+      }
+    }
+    if (id) {
+      volne.delete(id);
+      upravit.push({ ...p, id, position });
+    } else {
+      const { id: _bezId, ...zvysok } = p;
+      pridat.push({ ...(zvysok as T), position });
+    }
+  });
+
+  const zmazat = [...volne.keys()];
+  const vyfakturovaneOdstranene = [...volne.values()]
+    .filter((p) => cislo(p.invoiced_quantity) > 0)
+    .map((p) => p.name);
+  return { upravit, pridat, zmazat, vyfakturovaneOdstranene };
+}
+
+export type ZadanieZalohy = { percento: number } | { suma: number };
+
+/**
+ * „30 %“ / „30%“ → percento, „500“ / „500,50“ → suma s DPH. Neplatné alebo
+ * nulové zadanie → null; percento nad 100 tiež.
+ */
+export function zadanieZalohy(text: string | null | undefined): ZadanieZalohy | null {
+  const t = String(text ?? "").trim().replace(/\s+/g, "");
+  if (!t) return null;
+  const percento = t.endsWith("%");
+  const n = Number(t.replace("%", "").replace(",", "."));
+  if (!Number.isFinite(n) || n <= 0) return null;
+  if (percento) return n <= 100 ? { percento: n } : null;
+  return { suma: centy(n) };
+}
+
+export type RiadokZalohy = {
+  name: string;
+  quantity: number;
+  unit: string;
+  unit_price: number;
+  vat_rate: number;
+};
+
+/**
+ * Riadky zálohovej faktúry z objednávky — jeden na každú sadzbu DPH, aby
+ * pomer sadzieb sedel s objednávkou (daňový doklad k platbe a odpočet zálohy
+ * na ostrej faktúre ho rozdeľujú podľa sadzieb). Počíta sa zo zostávajúcej
+ * (nevyfakturovanej) hodnoty objednávky. Percento sa berie zo základu, suma je
+ * s DPH a prepočíta sa koeficientom na celú objednávku. Zálohová faktúra nie
+ * je daňový doklad — DPH tu len rozpisuje sumu, nič sa nepriznáva.
+ */
+export function riadkyZalohyZObjednavky(
+  polozky: PolozkaObjednavky[],
+  zadanie: ZadanieZalohy,
+  cisloObjednavky: string,
+  /** Text riadku v jazyku používateľa; predvolene slovensky. */
+  vlastnyPopis?: string,
+): RiadokZalohy[] {
+  const zaklady = new Map<number, number>();
+  for (const p of polozky ?? []) {
+    const zaklad = zostavaVybavit(p) * cislo(p.unit_price);
+    if (zaklad <= 0) continue;
+    const s = cislo(p.vat_rate);
+    zaklady.set(s, (zaklady.get(s) ?? 0) + zaklad);
+  }
+  if (!zaklady.size) return [];
+  const spoluSDph = [...zaklady].reduce((s, [sadzba, z]) => s + z * (1 + sadzba / 100), 0);
+  if (spoluSDph <= 0) return [];
+  const k =
+    "percento" in zadanie
+      ? Math.min(zadanie.percento, 100) / 100
+      : Math.min(zadanie.suma / spoluSDph, 1);
+  const popis =
+    vlastnyPopis ??
+    ("percento" in zadanie
+      ? `Záloha ${zadanie.percento} % k objednávke ${cisloObjednavky}`
+      : `Záloha k objednávke ${cisloObjednavky}`);
+  return [...zaklady]
+    .sort((a, b) => b[0] - a[0])
+    .map(([sadzba, zaklad]) => ({
+      name: zaklady.size > 1 ? `${popis} (DPH ${sadzba} %)` : popis,
+      quantity: 1,
+      unit: "ks",
+      // Päť desatinných miest ako ceny v cenníku — súčet s DPH sedí na zadanú sumu.
+      unit_price: Math.round(zaklad * k * 1e5) / 1e5,
+      vat_rate: sadzba,
+    }));
+}

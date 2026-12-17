@@ -10,6 +10,7 @@ import {
   PoTermine,
   PrimarnaAkcia,
 } from "@/components/faktero/DocumentDetailHeader";
+import { TlacObjednavky } from "@/components/faktero/TlacObjednavky";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { listWarehousesForCompany } from "@/lib/faktero/stock.functions";
 import {
@@ -19,8 +20,13 @@ import {
   receivePurchaseOrder,
   sendPurchaseOrder,
 } from "@/lib/faktero/purchase-orders.functions";
+import {
+  listPrijateZObjednavky,
+  vytvorPrijatuZObjednavky,
+} from "@/lib/faktero/prijata-z-objednavky.functions";
+import { prijemNadObjednane } from "@/lib/faktero/prijata-z-objednavky";
 import { STAV_POPIS, type StavObjednavky } from "@/lib/faktero/objednavky-dodavatel";
-import { PackageCheck, Pencil, Send, Trash2, Truck, X } from "lucide-react";
+import { FileInput, PackageCheck, Pencil, Send, Trash2, Truck, X } from "lucide-react";
 import { formatovacMeny, formatujCislo, formatujJednotkovuCenu } from "@/lib/faktero/mena";
 import { InfoKurzuSkladu, useKurzSkladu } from "@/components/faktero/KurzSkladu";
 import { bankaZoZdroja, datumKurzu, popisKurzu } from "@/lib/faktero/sklad-mena";
@@ -73,6 +79,14 @@ function PurchaseOrderDetail() {
   const doCancel = useServerFn(cancelPurchaseOrder);
   const doDelete = useServerFn(deletePurchaseOrder);
   const doReceive = useServerFn(receivePurchaseOrder);
+  const fetchFaktury = useServerFn(listPrijateZObjednavky);
+  const doFaktura = useServerFn(vytvorPrijatuZObjednavky);
+  /* Prijaté faktúry vytvorené z tejto objednávky (väzba na položkách). */
+  const [faktury, setFaktury] = useState<{
+    faktury: any[];
+    fakturovane: Record<string, number>;
+    zostavaFakturovat: boolean;
+  } | null>(null);
 
   const [data, setData] = useState<any>(null);
   const [warehouses, setWarehouses] = useState<any[]>([]);
@@ -105,6 +119,10 @@ function PurchaseOrderDetail() {
             if (it.zostava > 0) predvolba[it.id] = it.zostava;
           });
           setPrijem(predvolba);
+          // Zoznam faktúr je doplnok — jeho chyba detail nezhodí.
+          fetchFaktury({ data: { company_id: cid, id } })
+            .then((f: any) => setFaktury(f))
+            .catch(() => setFaktury(null));
         })
         /* Neexistujúca alebo cudzia objednávka: server ju odmietne a stránka
          ukáže „Objednávka sa nenašla". Bez zachytenia odišla chyba ako
@@ -112,7 +130,7 @@ function PurchaseOrderDetail() {
         .catch(() => setData(null))
         .finally(() => setLoading(false))
     );
-  }, [cid, id, fetchOrder]);
+  }, [cid, id, fetchOrder, fetchFaktury]);
 
   useEffect(() => {
     nacitaj();
@@ -190,7 +208,24 @@ function PurchaseOrderDetail() {
           />
         }
         primaryAction={
-          stav === "draft" ? (
+          stav !== "draft" && stav !== "cancelled" && faktury?.zostavaFakturovat ? (
+            <PrimarnaAkcia
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setError(null);
+                try {
+                  const r: any = await doFaktura({ data: { company_id: cid!, id } });
+                  nav({ to: "/prijate-faktury/$id/upravit", params: { id: r.id } });
+                } catch (e: any) {
+                  setError(e?.message ?? t("Akcia zlyhala"));
+                  setBusy(false);
+                }
+              }}
+            >
+              <FileInput /> {t("Vytvoriť prijatú faktúru")}
+            </PrimarnaAkcia>
+          ) : stav === "draft" ? (
             <PrimarnaAkcia
               disabled={busy}
               onClick={() =>
@@ -203,6 +238,9 @@ function PurchaseOrderDetail() {
               <Send /> {t("Označiť ako odoslanú")}
             </PrimarnaAkcia>
           ) : null
+        }
+        secondaryActions={
+          <TlacObjednavky companyId={cid!} druh="vydana" id={id} zrusena={stav === "cancelled"} onOdoslane={nacitaj} />
         }
         menuActions={
           <MenuSkupina>
@@ -419,7 +457,6 @@ function PurchaseOrderDetail() {
                           type="number"
                           step="any"
                           min="0"
-                          max={it.zostava}
                           value={prijem[it.id] ?? 0}
                           onChange={(e) =>
                             setPrijem((p) => ({ ...p, [it.id]: Number(e.target.value) }))
@@ -436,12 +473,49 @@ function PurchaseOrderDetail() {
             </PolozkyKontajner>
           </div>
 
+          {faktury && faktury.faktury.length > 0 && (
+            <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
+              <h2 className="mb-1 text-base font-semibold">{t("Prijaté faktúry")}</h2>
+              <p className="mb-3 max-w-prose text-sm text-muted-foreground">
+                {t(
+                  "Faktúra naskladní len tovar, ktorý ešte neprišiel príjemkou z tejto objednávky — nič sa nezapočíta dvakrát.",
+                )}
+              </p>
+              <ul className="divide-y divide-border text-sm">
+                {faktury.faktury.map((f: any) => (
+                  <li key={f.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                    <Link
+                      to="/prijate-faktury/$id"
+                      params={{ id: f.id }}
+                      className="min-w-0 font-medium text-primary hover:underline [overflow-wrap:anywhere]"
+                    >
+                      {f.invoice_number || t("Koncept bez čísla")}
+                    </Link>
+                    {f.status === "draft" && (
+                      <StavWeb ton="neutralny" maly>
+                        {t("Koncept")}
+                      </StavWeb>
+                    )}
+                    {f.naskladnene_at && (
+                      <StavWeb ton="uspech" maly>
+                        {t("naskladnené")}
+                      </StavWeb>
+                    )}
+                    <span className="ml-auto suma tabular-nums">
+                      {suma(f.amount_total, f.currency ?? o.currency)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {otvorena && riadkyNaPrijem.length > 0 && (
             <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
               <h2 className="mb-1 text-base font-semibold">{t("Príjem na sklad")}</h2>
               <p className="mb-4 max-w-prose text-sm text-muted-foreground">
                 {t(
-                  "Príjem vytvorí skladový pohyb s cenou z objednávky, takže sa premietne do váženej nákupnej ceny zásoby. Prijať sa dá najviac to, čo zostáva.",
+                  "Príjem vytvorí skladový pohyb s cenou z objednávky, takže sa premietne do váženej nákupnej ceny zásoby. Keď dodávateľ poslal viac, než zostáva, prijme sa to po potvrdení.",
                 )}
               </p>
               {cudziaMena && (
@@ -486,7 +560,7 @@ function PurchaseOrderDetail() {
                 <button
                   type="button"
                   disabled={busy || !prijemSklad || prijemBezKurzu}
-                  onClick={() => {
+                  onClick={async () => {
                     const lines = Object.entries(prijem)
                       .map(([item_id, quantity]) => ({ item_id, quantity: Number(quantity) }))
                       .filter((l) => l.quantity > 0);
@@ -494,6 +568,36 @@ function PurchaseOrderDetail() {
                       setError(t("Zadajte aspoň jedno množstvo na príjem."));
                       return;
                     }
+                    /* Viac, než zostáva: neorezáva sa ticho — prijme sa po potvrdení. */
+                    const navyse = prijemNadObjednane(
+                      (data.items ?? []).map((it: any) => ({
+                        id: it.id,
+                        name: it.name,
+                        quantity: Number(it.quantity ?? 0),
+                        received_quantity: Number(it.received_quantity ?? 0),
+                      })),
+                      lines,
+                    );
+                    if (
+                      navyse.length &&
+                      !(await potvrd(
+                        t(
+                          "Prijímate viac, než zostáva z objednávky: {riadky}. Naskladní sa celé zadané množstvo.",
+                          {
+                            riadky: navyse
+                              .map((n) =>
+                                t("„{nazov}“ o {navyse} viac", {
+                                  nazov: n.name,
+                                  navyse: formatujCislo(n.navyse, 0, 4),
+                                }),
+                              )
+                              .join(", "),
+                          },
+                        ),
+                        { potvrdit: t("Prijať aj nad objednané"), zrusit: t("Späť") },
+                      ))
+                    )
+                      return;
                     akcia(
                       () =>
                         doReceive({
@@ -503,6 +607,7 @@ function PurchaseOrderDetail() {
                             warehouse_id: prijemSklad,
                             lines,
                             delivery_date: datumDl || null,
+                            nad_objednane: navyse.length > 0,
                           },
                         }),
                       t("Tovar je naskladnený."),

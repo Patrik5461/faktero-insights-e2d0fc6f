@@ -64,7 +64,7 @@ describe("objednávky (D-03, D-04, D-11, D-12, K-15)", () => {
     expect(s).toContain("domacaMena(firma?.country)");
     expect(s).toContain("if (data.quote_id !== undefined) hlavicka.quote_id");
     expect(s).toMatch(
-      /select\("id, invoice_number, issue_date, status, total, currency, deleted_at"\)/,
+      /select\("id, invoice_number, type, issue_date, status, total, currency, deleted_at"\)/,
     );
   });
   it("formulár posiela menu a sadzbu režimu", () => {

@@ -6,7 +6,8 @@ import { domacaMena } from "./kurzy";
 import { vsetkyRiadkySubezne } from "./strankovanie";
 import {
   cislo,
-  novoVybavene,
+  kartyPodlaProduktu,
+  planPoloziek,
   polozkyNaFakturu,
   polozkyZPonuky,
   stavPodlaVybavenia,
@@ -27,6 +28,8 @@ const CompanyScoped = z.object({ company_id: z.string().uuid() });
 const prazdneNaNull = (v: unknown) => (v === "" || v === undefined ? null : v);
 
 const Polozka = z.object({
+  /** Id uloženej položky — úprava ju zmení na mieste, aby väzba z faktúr ostala. */
+  id: z.preprocess(prazdneNaNull, z.string().uuid().nullable().optional()),
   product_id: z.preprocess(prazdneNaNull, z.string().uuid().nullable().optional()),
   stock_item_id: z.preprocess(prazdneNaNull, z.string().uuid().nullable().optional()),
   name: z.string().trim().min(1, "Položka musí mať názov."),
@@ -46,6 +49,47 @@ async function dalsieCislo(
 ): Promise<{ cislo: string; seriesId: string | null }> {
   const datum = `${rok}-01-01`;
   return cisloZRadu(supabase, companyId, "sales_order", { datum, seriesId });
+}
+
+/**
+ * Doplní skladovú kartu podľa produktu (rovnako ako faktúra pri výbere z
+ * katalógu). Bez nej faktúra z objednávky tovar zo skladu nevydá a rezervácia
+ * nemá na čo vzniknúť.
+ */
+async function doplnSkladoveKarty<T extends { product_id?: string | null; stock_item_id?: string | null }>(
+  sb: any,
+  companyId: string,
+  polozky: T[],
+): Promise<(T & { stock_item_id: string | null })[]> {
+  const idProduktov = [
+    ...new Set(polozky.filter((p) => !p.stock_item_id && p.product_id).map((p) => p.product_id as string)),
+  ];
+  let mapa = new Map<string, string>();
+  if (idProduktov.length) {
+    const { data: karty, error } = await sb
+      .from("stock_items")
+      .select("id, product_id, archived_at, created_at")
+      .eq("company_id", companyId)
+      .in("product_id", idProduktov);
+    if (error) throw new Error(`Skladové karty sa nepodarilo načítať: ${error.message}`);
+    mapa = kartyPodlaProduktu(karty ?? []);
+  }
+  return polozky.map((p) => ({
+    ...p,
+    stock_item_id: p.stock_item_id ?? (p.product_id ? (mapa.get(p.product_id) ?? null) : null),
+  }));
+}
+
+/**
+ * Vybavenie, stav a rezervácie objednávky prepočíta databáza
+ * (`prepocitaj_vybavenie_objednavky`) zo skutočných faktúr — len ostré, nie
+ * zmazané ani stornované. Spúšťače na faktúrach to robia samé; toto volanie
+ * je pre zmeny na objednávke a aby chyba nezostala nepovšimnutá.
+ */
+async function prepocitajVybavenie(sb: any, id: string): Promise<StavPrijatejObjednavky> {
+  const { data, error } = await sb.rpc("prepocitaj_vybavenie_objednavky", { _so: id });
+  if (error) throw new Error(`Vybavenie a rezervácie objednávky sa nepodarilo prepočítať: ${error.message}`);
+  return data as StavPrijatejObjednavky;
 }
 
 async function nacitajObjednavku(supabase: any, companyId: string, id: string) {
@@ -109,7 +153,7 @@ export const getSalesOrder = createServerFn({ method: "POST" })
     const o = await nacitajObjednavku(context.supabase, data.company_id, data.id);
     const { data: faktury } = await context.supabase
       .from("invoices")
-      .select("id, invoice_number, issue_date, status, total, currency, deleted_at")
+      .select("id, invoice_number, type, issue_date, status, total, currency, deleted_at")
       .eq("company_id", data.company_id)
       .eq("sales_order_id", data.id)
       .order("issue_date", { ascending: false });
@@ -193,6 +237,11 @@ export const saveSalesOrder = createServerFn({ method: "POST" })
     if (data.currency) hlavicka.currency = data.currency;
     if (data.quote_id !== undefined) hlavicka.quote_id = data.quote_id;
 
+    // Položky sa zapisujú na mieste (nie zmazať a vložiť), lebo riadky faktúr
+    // na ne ukazujú cez `sales_order_item_id`. Plán sa overí ešte pred zápisom.
+    const polozky = await doplnSkladoveKarty(sb, data.company_id, data.polozky);
+    let plan = planPoloziek([], polozky);
+
     let id = data.id;
     if (id) {
       const { data: stara } = await sb
@@ -201,10 +250,22 @@ export const saveSalesOrder = createServerFn({ method: "POST" })
         .eq("id", id)
         .eq("company_id", data.company_id)
         .maybeSingle();
+      if (!stara) throw new Error("Objednávka sa nenašla.");
       // Vybavenú ani zrušenú objednávku už meniť nedáva zmysel — faktúry z nej
       // sú vystavené a zmena položiek by rozbila prepočet vybavenia.
-      if (stara && (stara.status === "completed" || stara.status === "cancelled")) {
+      if (stara.status === "completed" || stara.status === "cancelled") {
         throw new Error("Vybavenú ani zrušenú objednávku už meniť nemožno.");
+      }
+      const { data: povodne, error: ep } = await sb
+        .from("sales_order_items")
+        .select("id, name, product_id, invoiced_quantity")
+        .eq("sales_order_id", id);
+      if (ep) throw new Error(ep.message);
+      plan = planPoloziek(povodne ?? [], polozky);
+      if (plan.vyfakturovaneOdstranene.length) {
+        throw new Error(
+          `Položku „${plan.vyfakturovaneOdstranene.join("“, „")}“ už obsahuje faktúra, odstrániť sa nedá. Znížte jej množstvo alebo objednávku zrušte.`,
+        );
       }
       const { error } = await sb
         .from("sales_orders")
@@ -243,38 +304,44 @@ export const saveSalesOrder = createServerFn({ method: "POST" })
       id = row.id;
     }
 
-    // Vyfakturované množstvá sa pri prepise položiek musia zachovať, inak by
-    // úprava objednávky vynulovala jej vybavenie a faktúry by sa dali vystaviť
-    // druhýkrát.
-    const { data: povodne } = await sb
-      .from("sales_order_items")
-      .select("id, name, product_id, invoiced_quantity")
-      .eq("sales_order_id", id!);
-    const vybavene = new Map<string, number>();
-    for (const p of povodne ?? []) {
-      vybavene.set(`${p.product_id ?? ""}|${p.name}`, cislo(p.invoiced_quantity));
+    const riadok = (p: (typeof polozky)[number], position: number) => ({
+      product_id: p.product_id ?? null,
+      stock_item_id: p.stock_item_id ?? null,
+      position,
+      name: p.name,
+      description: p.description ?? null,
+      quantity: p.quantity,
+      unit: p.unit,
+      unit_price: p.unit_price,
+      vat_rate: p.vat_rate,
+    });
+
+    if (plan.zmazat.length) {
+      const { error } = await sb
+        .from("sales_order_items")
+        .delete()
+        .eq("sales_order_id", id!)
+        .in("id", plan.zmazat);
+      if (error) throw new Error(error.message);
+    }
+    // Vyfakturované množstvo sa tu nezapisuje — počíta ho databáza z faktúr.
+    for (const p of plan.upravit) {
+      const { error } = await sb
+        .from("sales_order_items")
+        .update(riadok(p, p.position))
+        .eq("id", p.id)
+        .eq("sales_order_id", id!);
+      if (error) throw new Error(error.message);
+    }
+    if (plan.pridat.length) {
+      const { error } = await sb
+        .from("sales_order_items")
+        .insert(plan.pridat.map((p) => ({ sales_order_id: id!, ...riadok(p, p.position) })));
+      if (error) throw new Error(error.message);
     }
 
-    await sb.from("sales_order_items").delete().eq("sales_order_id", id!);
-    const { error: e2 } = await sb.from("sales_order_items").insert(
-      data.polozky.map((p, i) => ({
-        sales_order_id: id!,
-        product_id: p.product_id ?? null,
-        stock_item_id: p.stock_item_id ?? null,
-        position: i,
-        name: p.name,
-        description: p.description ?? null,
-        quantity: p.quantity,
-        invoiced_quantity: Math.min(
-          vybavene.get(`${p.product_id ?? ""}|${p.name}`) ?? 0,
-          p.quantity,
-        ),
-        unit: p.unit,
-        unit_price: p.unit_price,
-        vat_rate: p.vat_rate,
-      })),
-    );
-    if (e2) throw new Error(e2.message);
+    // Zmena množstva mení zostatok, stav aj rezerváciu.
+    await prepocitajVybavenie(sb, id!);
 
     return { id: id! };
   });
@@ -298,70 +365,13 @@ export const setSalesOrderStatus = createServerFn({ method: "POST" })
       .eq("company_id", data.company_id);
     if (error) throw new Error(error.message);
 
-    // Potvrdením sa tovar rezervuje, aby ho medzitým nepredal niekto iný.
-    // Rezervuje sa len to, čo má skladovú kartu a sleduje sa na sklade.
-    if (data.status === "confirmed") {
-      const o = await nacitajObjednavku(sb, data.company_id, data.id);
-      if (o.reserve_stock) {
-        const idProduktov = (o.sales_order_items ?? [])
-          .map((p: any) => p.product_id)
-          .filter(Boolean);
-        const [{ data: karty }, { data: sklad }] = await Promise.all([
-          idProduktov.length
-            ? sb
-                .from("stock_items")
-                .select("id, product_id")
-                .eq("company_id", data.company_id)
-                .eq("track_stock", true)
-                .in("product_id", idProduktov)
-                .is("archived_at", null)
-            : Promise.resolve({ data: [] as any[] }),
-          sb
-            .from("warehouses")
-            .select("id")
-            .eq("company_id", data.company_id)
-            .eq("active", true)
-            .order("created_at")
-            .limit(1)
-            .maybeSingle(),
-        ]);
-        const podlaProduktu = new Map<string, string>();
-        (karty ?? []).forEach((k: any) => podlaProduktu.set(k.product_id, k.id));
-
-        if (sklad?.id) {
-          for (const p of o.sales_order_items ?? []) {
-            const kartaId = p.product_id ? podlaProduktu.get(p.product_id) : null;
-            const mnozstvo = cislo(p.quantity) - cislo(p.invoiced_quantity);
-            if (!kartaId || mnozstvo <= 0) continue;
-            // Duplicitu odmietne jedinečný index; ticho ju preskočíme, aby
-            // opakované potvrdenie objednávky nespadlo.
-            await sb.from("stock_reservations").insert({
-              company_id: data.company_id,
-              stock_item_id: kartaId,
-              warehouse_id: sklad.id,
-              quantity: mnozstvo,
-              source_document_type: "sales_order",
-              source_document_id: data.id,
-              status: "active",
-              expires_at: null,
-              note: `Objednávka ${o.order_number}`,
-              created_by: context.userId,
-            });
-          }
-        }
-      }
-    }
-
-    // Zrušená objednávka nesmie ďalej držať tovar zarezervovaný.
-    if (data.status === "cancelled") {
-      await sb
-        .from("stock_reservations")
-        .update({ status: "cancelled" })
-        .eq("company_id", data.company_id)
-        .eq("source_document_type", "sales_order")
-        .eq("source_document_id", data.id)
-        .eq("status", "active");
-    }
+    // Rezervácie zosúladí spúšťač `sales_orders_rezervacie` v tej istej
+    // transakcii ako zmenu stavu — keď rezervácia zlyhá, stav sa nezmení.
+    // Potvrdená objednávka s `reserve_stock` drží tovar (objednané −
+    // vyfakturované) na predvolenom sklade firmy; zrušená ani koncept nič.
+    // Prepočet ešte opraví stav podľa faktúr (opätovne potvrdená čiastočne
+    // vyfakturovaná objednávka nesmie ostať „Potvrdená“).
+    await prepocitajVybavenie(sb, data.id);
     return { ok: true };
   });
 
@@ -407,9 +417,14 @@ export const getSalesOrderForInvoice = createServerFn({ method: "POST" })
   .validator((d: unknown) => CompanyScoped.extend({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const o = await nacitajObjednavku(context.supabase, data.company_id, data.id);
-    const polozky = polozkyNaFakturu(
-      [...(o.sales_order_items ?? [])].sort(
-        (a: any, b: any) => (a.position ?? 0) - (b.position ?? 0),
+    // Staršie objednávky kartu uloženú nemajú — doplní sa podľa produktu.
+    const polozky = await doplnSkladoveKarty(
+      context.supabase,
+      data.company_id,
+      polozkyNaFakturu(
+        [...(o.sales_order_items ?? [])].sort(
+          (a: any, b: any) => (a.position ?? 0) - (b.position ?? 0),
+        ),
       ),
     );
     return {
@@ -419,7 +434,15 @@ export const getSalesOrderForInvoice = createServerFn({ method: "POST" })
       job_id: o.job_id,
       currency: o.currency,
       note: o.note,
+      /** Celé položky (aj vyfakturované) — zálohová faktúra sa počíta zo zostatku. */
+      vsetky_polozky: (o.sales_order_items ?? []).map((p: any) => ({
+        quantity: cislo(p.quantity),
+        invoiced_quantity: cislo(p.invoiced_quantity),
+        unit_price: cislo(p.unit_price),
+        vat_rate: cislo(p.vat_rate),
+      })),
       polozky: polozky.map((p: any) => ({
+        sales_order_item_id: p.id as string,
         product_id: p.product_id,
         stock_item_id: p.stock_item_id,
         name: p.name,
@@ -433,9 +456,11 @@ export const getSalesOrderForInvoice = createServerFn({ method: "POST" })
   });
 
 /**
- * Zapíše, že z objednávky bola vystavená faktúra, a posunie vybavenie položiek.
- * Volá sa až po tom, čo faktúra naozaj vznikla — inak by objednávka vyzerala
- * vybavená bez toho, aby existoval doklad.
+ * Pripojí faktúru k objednávke a nechá databázu prepočítať vybavenie. Volá sa
+ * až po tom, čo faktúra naozaj vznikla. Vybavenie posúva len ostrá faktúra
+ * (`regular`) — zálohová, dobropis ani daňový doklad k platbe nie; riadky sa
+ * párujú podľa `sales_order_item_id`, záložne podľa produktu a názvu. Zmazanie
+ * alebo storno faktúry vybavenie vráti (spúšťač na faktúrach).
  */
 export const markSalesOrderInvoiced = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -443,75 +468,23 @@ export const markSalesOrderInvoiced = createServerFn({ method: "POST" })
     CompanyScoped.extend({
       id: z.string().uuid(),
       invoice_id: z.string().uuid(),
-      polozky: z
-        .array(
-          z.object({
-            name: z.string(),
-            product_id: z.preprocess(prazdneNaNull, z.string().uuid().nullable().optional()),
-            quantity: z.coerce.number().min(0),
-          }),
-        )
-        .default([]),
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const sb = context.supabase;
-    const o = await nacitajObjednavku(sb, data.company_id, data.id);
+    await nacitajObjednavku(sb, data.company_id, data.id);
 
-    // Riadky faktúry sa na položky objednávky páruje podľa produktu a názvu —
-    // faktúru mohol používateľ pred uložením ešte upraviť.
-    const fakturovane = new Map<string, number>();
-    for (const p of data.polozky) {
-      const kluc = `${p.product_id ?? ""}|${p.name}`;
-      fakturovane.set(kluc, (fakturovane.get(kluc) ?? 0) + cislo(p.quantity));
-    }
-
-    const nove: { id: string; invoiced_quantity: number }[] = [];
-    for (const p of o.sales_order_items ?? []) {
-      const kluc = `${p.product_id ?? ""}|${p.name}`;
-      const f = fakturovane.get(kluc);
-      if (!f) continue;
-      nove.push({ id: p.id, invoiced_quantity: novoVybavene(p, f) });
-    }
-
-    for (const n of nove) {
-      await sb
-        .from("sales_order_items")
-        .update({ invoiced_quantity: n.invoiced_quantity })
-        .eq("id", n.id)
-        .eq("sales_order_id", data.id);
-    }
-
-    // Stav sa počíta z čerstvých množstiev, nie z tých, s ktorými sme prišli.
-    const poUprave = (o.sales_order_items ?? []).map((p: any) => {
-      const zmena = nove.find((n) => n.id === p.id);
-      return zmena ? { ...p, invoiced_quantity: zmena.invoiced_quantity } : p;
-    });
-    const stav = stavPodlaVybavenia(poUprave, o.status as StavPrijatejObjednavky);
-
-    await sb
-      .from("sales_orders")
-      .update({ status: stav })
-      .eq("id", data.id)
-      .eq("company_id", data.company_id);
-
-    await sb
+    const { data: f, error } = await sb
       .from("invoices")
       .update({ sales_order_id: data.id })
       .eq("id", data.invoice_id)
-      .eq("company_id", data.company_id);
+      .eq("company_id", data.company_id)
+      .select("id")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!f) throw new Error("Faktúra sa nenašla.");
 
-    // Vybavená objednávka už tovar držať nemusí — je vyskladnený faktúrou.
-    if (stav === "completed") {
-      await sb
-        .from("stock_reservations")
-        .update({ status: "released" })
-        .eq("company_id", data.company_id)
-        .eq("source_document_type", "sales_order")
-        .eq("source_document_id", data.id)
-        .eq("status", "active");
-    }
-
+    const stav = await prepocitajVybavenie(sb, data.id);
     return { status: stav };
   });
 
@@ -531,9 +504,13 @@ export const createSalesOrderFromQuote = createServerFn({ method: "POST" })
     if (!q) throw new Error("Ponuka sa nenašla.");
 
     // Zľava riadku aj zľava na celú ponuku sa premietnu do ceny (D-05).
-    const polozky = polozkyZPonuky(
-      [...(q.quote_items ?? [])].sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0)),
-      q.discount_total,
+    const polozky = await doplnSkladoveKarty(
+      sb,
+      data.company_id,
+      polozkyZPonuky(
+        [...(q.quote_items ?? [])].sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0)),
+        q.discount_total,
+      ),
     );
     if (!polozky.length) throw new Error("Ponuka nemá žiadne položky.");
 
@@ -569,6 +546,8 @@ export const createSalesOrderFromQuote = createServerFn({ method: "POST" })
       polozky.map((p: any, i: number) => ({
         sales_order_id: row.id,
         product_id: p.product_id ?? null,
+        // Bez karty by faktúra z objednávky tovar zo skladu nevydala.
+        stock_item_id: p.stock_item_id ?? null,
         position: i,
         name: p.name,
         description: p.description ?? null,
@@ -580,5 +559,6 @@ export const createSalesOrderFromQuote = createServerFn({ method: "POST" })
     );
     if (e2) throw new Error(e2.message);
 
+    // Nová objednávka je koncept — rezervuje sa až potvrdením.
     return { id: row.id };
   });

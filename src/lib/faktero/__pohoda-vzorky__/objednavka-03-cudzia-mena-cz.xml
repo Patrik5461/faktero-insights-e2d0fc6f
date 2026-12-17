@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<dat:dataPack id="FAKTERO" ico="12345678" application="Faktero" version="2.0" note="Prijaté objednávky z Faktero"
+  xmlns:dat="http://www.stormware.cz/schema/version_2/data.xsd"
+  xmlns:ord="http://www.stormware.cz/schema/version_2/order.xsd"
+  xmlns:typ="http://www.stormware.cz/schema/version_2/type.xsd">
+  <dat:dataPackItem id="OP-11111111-1111-4111-8111-111111111111" version="2.0">
+    <ord:order version="2.0">
+      <ord:orderHeader>
+        <ord:orderType>receivedOrder</ord:orderType>
+        <ord:number><typ:numberRequested>OP20260001</typ:numberRequested></ord:number>
+        <ord:numberOrder>PO-77</ord:numberOrder>
+        <ord:date>2026-12-17</ord:date>
+        <ord:dateDelivery>2026-12-24</ord:dateDelivery>
+        <ord:text>Prijatá objednávka OP20260001 (obj. odberateľa PO-77)</ord:text>
+        <ord:partnerIdentity>
+          <typ:address linkToAddress="true">
+            <typ:company>Odberateľ s. r. o.</typ:company>
+            <typ:street>Hlavná 1</typ:street>
+            <typ:city>Nitra</typ:city>
+            <typ:zip>94901</typ:zip>
+            <typ:country><typ:ids>SK</typ:ids></typ:country>
+            <typ:ico>87654321</typ:ico>
+            <typ:dic>2020202020</typ:dic>
+            <typ:icDph>SK2020202020</typ:icDph>
+            <typ:email>nakup@odberatel.sk</typ:email>
+          </typ:address>
+        </ord:partnerIdentity>
+        <ord:note>Dodať do skladu B</ord:note>
+      </ord:orderHeader>
+      <ord:orderDetail>
+        <ord:orderItem>
+          <ord:text>Služba</ord:text>
+          <ord:quantity>1</ord:quantity>
+          <ord:unit>ks</ord:unit>
+          <ord:payVAT>false</ord:payVAT>
+          <ord:rateVAT>high</ord:rateVAT>
+          <ord:foreignCurrency>
+            <typ:unitPrice>100.00</typ:unitPrice>
+            <typ:price>100.00</typ:price>
+            <typ:priceVAT>21.00</typ:priceVAT>
+            <typ:priceSum>121.00</typ:priceSum>
+          </ord:foreignCurrency>
+        </ord:orderItem>
+      </ord:orderDetail>
+      <ord:orderSummary>
+        <ord:roundingDocument>none</ord:roundingDocument>
+        <ord:roundingVAT>none</ord:roundingVAT>
+        <ord:foreignCurrency>
+          <typ:currency><typ:ids>EUR</typ:ids></typ:currency>
+          <typ:priceSum>121.00</typ:priceSum>
+        </ord:foreignCurrency>
+      </ord:orderSummary>
+    </ord:order>
+  </dat:dataPackItem>
+</dat:dataPack>

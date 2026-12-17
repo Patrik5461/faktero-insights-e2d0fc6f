@@ -28,15 +28,18 @@ import {
   jePoTermine,
   percentoVybavenia,
   saDaZmazat,
+  zadanieZalohy,
   zostavaVybavit,
   type StavPrijatejObjednavky,
 } from "@/lib/faktero/objednavky-odberatel";
-import { FileText, Pencil, Trash2, Ban, Check } from "lucide-react";
+import { FileText, Pencil, Trash2, Ban, Check, Receipt } from "lucide-react";
 import { toast } from "sonner";
 import { formatujCislo, formatujMnozstvo } from "@/lib/faktero/mena";
 import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { useFormatMenyFirmy } from "@/components/faktero/SuctyPoMenach";
-import { potvrd } from "@/lib/potvrdenie";
+import { potvrd, zadaj } from "@/lib/potvrdenie";
+import { TlacObjednavky } from "@/components/faktero/TlacObjednavky";
+import { DoobjednatZObjednavky } from "@/components/faktero/DoobjednatZObjednavky";
 
 export const Route = createFileRoute("/_authenticated/objednavky/$id")({
   head: ({ match }) => ({ meta: [{ title: preloz(match.context.jazyk, "Objednávka — Faktero") }] }),
@@ -125,6 +128,33 @@ function OrderDetail() {
   const zostavaNieco = polozky.some((p: any) => zostavaVybavit(p) > 0);
   const daSaFakturovat = zostavaNieco && stav !== "cancelled" && stav !== "draft";
 
+  /**
+   * Zálohová faktúra z objednávky — percento alebo suma s DPH zo zostatku.
+   * Nie je daňový doklad a vybavenie objednávky neposúva; ostrú faktúru z
+   * objednávky potom Faktero ponúkne s odpočtom tejto zálohy (keď je uhradená).
+   */
+  async function vystavZalohu() {
+    const text = await zadaj(
+      t("Výška zálohy — percento zo zostatku objednávky (napr. 30 %) alebo suma s DPH (napr. 500):"),
+      { predvolene: "30 %", placeholder: "30 %" },
+      { potvrdit: t("Pokračovať") },
+    );
+    if (text === null) return;
+    const zadanie = zadanieZalohy(text);
+    if (!zadanie) {
+      toast.error(t("Zadajte percento do 100 % alebo kladnú sumu."));
+      return;
+    }
+    nav({
+      to: "/faktury/nova",
+      search: {
+        type: "proforma",
+        sales_order: id,
+        zaloha: "percento" in zadanie ? `${zadanie.percento}%` : String(zadanie.suma),
+      },
+    });
+  }
+
   async function nastav(novy: "draft" | "confirmed" | "cancelled", otazka?: string) {
     if (otazka && !(await potvrd(otazka))) return;
     try {
@@ -178,8 +208,23 @@ function OrderDetail() {
             </PrimarnaAkcia>
           ) : null
         }
+        secondaryActions={
+          <>
+            <TlacObjednavky companyId={cid!} druh="prijata" id={id} zrusena={stav === "cancelled"} onOdoslane={nacitajDetail} />
+            {stav !== "draft" && stav !== "completed" && stav !== "cancelled" && cid ? (
+              <DoobjednatZObjednavky companyId={cid} salesOrderId={id} />
+            ) : null}
+          </>
+        }
         menuActions={
           <>
+            {daSaFakturovat && (
+              <MenuSkupina label={t("Fakturácia")}>
+                <MenuAkcia ikona={Receipt} onClick={vystavZalohu}>
+                  {t("Vystaviť zálohovú faktúru")}
+                </MenuAkcia>
+              </MenuSkupina>
+            )}
             {stav !== "completed" && stav !== "cancelled" && (
               <MenuSkupina label={t("Úpravy")}>
                 <MenuAkcia asChild>
@@ -418,6 +463,12 @@ function OrderDetail() {
                         {f.invoice_number}
                       </Link>
                       <TlacidloKopirovat hodnota={f.invoice_number} popis={t("Číslo faktúry")} />
+                      {f.type === "proforma" && (
+                        <span className="ml-2 text-xs text-muted-foreground">{t("zálohová")}</span>
+                      )}
+                      {f.status === "cancelled" && (
+                        <span className="ml-2 text-xs text-muted-foreground">{t("stornovaná")}</span>
+                      )}
                     </span>
                     <span className="whitespace-nowrap text-muted-foreground">
                       {datum(f.issue_date)} ·{" "}

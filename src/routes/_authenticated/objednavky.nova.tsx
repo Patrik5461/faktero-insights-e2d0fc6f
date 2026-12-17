@@ -37,7 +37,11 @@ export const Route = createFileRoute("/_authenticated/objednavky/nova")({
 });
 
 type Polozka = {
+  /** Id uloženej položky — server ju pri úprave zmení na mieste (väzba z faktúr ostane). */
+  id?: string;
   product_id?: string | null;
+  /** Skladová karta — bez nej faktúra z objednávky tovar nevydá. Pri úprave sa nesmie stratiť. */
+  stock_item_id?: string | null;
   name: string;
   description?: string;
   quantity: number | string;
@@ -163,7 +167,9 @@ function NewOrder() {
         });
         setPolozky(
           (o.sales_order_items ?? []).map((p: any) => ({
+            id: p.id,
             product_id: p.product_id,
+            stock_item_id: p.stock_item_id ?? null,
             name: p.name,
             description: p.description ?? "",
             quantity: Number(p.quantity),
@@ -279,7 +285,9 @@ function NewOrder() {
           // ponuku formulár neposiela, takže ostane (D-04).
           currency: mena,
           polozky: platne.map((p) => ({
+            id: p.id || null,
             product_id: p.product_id ?? null,
+            stock_item_id: p.stock_item_id ?? null,
             name: p.name.trim(),
             description: p.description || null,
             quantity: p.quantity,
@@ -444,6 +452,13 @@ function NewOrder() {
                         onChange={(e) => nastavPolozku(i, { name: e.target.value })}
                         placeholder={t("Názov položky")}
                       />
+                      <input
+                        aria-label={t("Poznámka k položke")}
+                        className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs text-foreground"
+                        value={p.description ?? ""}
+                        onChange={(e) => nastavPolozku(i, { description: e.target.value })}
+                        placeholder={t("Poznámka")}
+                      />
                     </label>
                     <button
                       type="button"
@@ -541,6 +556,13 @@ function NewOrder() {
                           value={p.name}
                           onChange={(e) => nastavPolozku(i, { name: e.target.value })}
                           placeholder={t("Názov položky")}
+                        />
+                        <input
+                          aria-label={t("Poznámka k položke")}
+                          className="mt-1 w-full min-w-40 rounded-md border border-input bg-background px-2 py-1 text-xs text-muted-foreground hover:border-primary/50 focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/20"
+                          value={p.description ?? ""}
+                          onChange={(e) => nastavPolozku(i, { description: e.target.value })}
+                          placeholder={t("Poznámka")}
                         />
                       </td>
                       <td className="py-2 pl-3">

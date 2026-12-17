@@ -9,6 +9,7 @@ import { STAV_POPIS, type StavObjednavky } from "@/lib/faktero/objednavky-dodava
 import { Plus, SearchX, Truck } from "lucide-react";
 import { formatovacMeny } from "@/lib/faktero/mena";
 import { OdkazNaRady } from "@/components/faktero/OdkazNaRady";
+import { ExportObjednavokPohoda } from "@/components/faktero/ExportObjednavokPohoda";
 import { datumNaDoklade } from "@/lib/faktero/faktura-jazyk";
 import { datumKurzu } from "@/lib/faktero/sklad-mena";
 import { useT } from "@/lib/i18n/useT";
@@ -124,6 +125,7 @@ function PurchaseOrdersPage() {
         action={
           <div className="flex flex-wrap gap-2">
             <OdkazNaRady />
+            <ExportObjednavokPohoda companyId={getActiveCompanyId()} druh="vydana" />
             <Link
               to="/sklad/objednavky/nova"
               className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover"

@@ -1,5 +1,5 @@
 {
- "vytvorene": "2026-12-09",
+ "vytvorene": "2026-12-17",
  "clanky": [
   {
    "cesta": "/pomoc/ai-asistent",
@@ -803,7 +803,7 @@
     },
     {
      "nadpis": "Ako objednávka vznikne",
-     "text": "<>\nDvoma spôsobmi:\n-\nručne v Objednávky → Nová objednávka (/objednavky/nova),\n-\nz prijatej cenovej ponuky tlačidlom Vytvoriť objednávku — položky aj\nceny prejdú tak, ako ich odberateľ videl.\nČíslo pridelí Faktero v tvare OBJ . Zvlášť sa eviduje\nčíslo objednávky u odberateľa — to sa potom napíše na faktúru, aby ju\nodberateľ vedel spárovať.\nCeny sa dopĺňajú z cenníka (/pomoc/ceny) rovnako ako na faktúre."
+     "text": "<>\nDvoma spôsobmi:\n-\nručne v Objednávky → Nová objednávka (/objednavky/nova),\n-\nz prijatej cenovej ponuky tlačidlom Vytvoriť objednávku — položky aj\nceny prejdú tak, ako ich odberateľ videl.\nČíslo pridelí Faktero v tvare OP . Zvlášť sa eviduje\nčíslo objednávky u odberateľa — to sa potom napíše na faktúru, aby ju\nodberateľ vedel spárovať.\nCeny sa dopĺňajú z cenníka (/pomoc/ceny) rovnako ako na faktúre."
     },
     {
      "nadpis": "Stavy objednávky",

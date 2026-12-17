@@ -272,8 +272,13 @@ const PREDPONA: Record<DruhRadu, string> = {
   proforma: "ZF",
   advance_payment: "DDP",
   quote: "Q",
-  sales_order: "OBJ",
-  purchase_order: "OBJ",
+  /*
+    Prijaté a vydané objednávky majú vlastné predpony (OP/OV, 17. 12. 2026)
+    — s rovnakým „OBJ“ mali obe agendy totožné čísla a v Pohode aj v maile sa
+    nedalo rozoznať, ktorá je ktorá. Existujúce rady firiem ostávajú.
+  */
+  sales_order: "OP",
+  purchase_order: "OV",
   cash: "PD",
   self_billing: "SF",
   financing: "SPL",

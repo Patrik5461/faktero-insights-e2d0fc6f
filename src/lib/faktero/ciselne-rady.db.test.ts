@@ -248,8 +248,9 @@ describe.skipIf(bezPristupu)("číslovanie dokladov proti databáze", () => {
   it("každá agenda má vlastný rad a vlastnú predponu", async () => {
     const ocakavane: Record<Agenda, string> = {
       quote: "Q20290001",
-      sales_order: "OBJ20290001",
-      purchase_order: "OBJ20290001",
+      // Od migrácie 20261217231500 (OP/OV) — dovtedy oba „OBJ".
+      sales_order: "OP20290001",
+      purchase_order: "OV20290001",
       cash: "PD20290001",
     };
     for (const druh of Object.keys(AGENDY) as Agenda[]) {
@@ -261,13 +262,13 @@ describe.skipIf(bezPristupu)("číslovanie dokladov proti databáze", () => {
     }
   });
 
-  /* Prijaté a vydané objednávky majú rovnakú predponu, ale vlastnú tabuľku
-     — čísla si nesmú prekážať. */
+  /* Prijaté a vydané objednávky majú vlastný rad aj predponu (OP/OV)
+     a vlastnú tabuľku — čísla si nesmú prekážať. */
   it("objednávky prijaté a vydané sa navzájom nepretekajú", async () => {
     const prijata = await dalsiDoklad("sales_order", "2029-04-01");
     const vydana = await dalsiDoklad("purchase_order", "2029-04-01");
-    expect(prijata.number).toBe("OBJ20290002");
-    expect(vydana.number).toBe("OBJ20290002");
+    expect(prijata.number).toBe("OP20290002");
+    expect(vydana.number).toBe("OV20290002");
     expect(prijata.series_id).not.toBe(vydana.series_id);
   });
 

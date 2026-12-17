@@ -16,6 +16,8 @@ import {
 import { Plus, ClipboardList, AlertTriangle } from "lucide-react";
 import { SuctyPoMenach, useFormatMenyFirmy } from "@/components/faktero/SuctyPoMenach";
 import { OdkazNaRady } from "@/components/faktero/OdkazNaRady";
+import { ExportObjednavokPohoda } from "@/components/faktero/ExportObjednavokPohoda";
+import { TlacidloNahratObjednavku } from "@/components/faktero/NahratObjednavku";
 import { DocumentListToolbar, type StlpecTriedenia } from "@/components/faktero/DocumentListToolbar";
 import { TriedenaHlavicka, useTriedenieZoznamu } from "@/components/faktero/TriedenaHlavicka";
 import { cisloAleboNic, type MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
@@ -148,6 +150,8 @@ function OrdersPage() {
         action={
           <div className="flex flex-wrap gap-2">
             <OdkazNaRady />
+            <ExportObjednavokPohoda companyId={getActiveCompanyId()} druh="prijata" />
+            <TlacidloNahratObjednavku />
             <Link
               to="/objednavky/nova"
               className="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"

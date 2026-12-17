@@ -462,7 +462,17 @@ export function PrijataFakturaForm({
         note: data.note ?? "",
         job_id: data.job_id ?? "",
         vehicle_id: (data as any).vehicle_id ?? "",
-        status: (data.status ?? "received") as typeof form.status,
+        /*
+          Koncept z objednávky u dodávateľa (bez čísla, položky s väzbou na
+          objednávku) sa dopĺňa práve preto, aby sa z neho stala prijatá
+          faktúra — stav sa predvolí na Prijaté, človek ho môže vrátiť.
+        */
+        status: (data.status === "draft" &&
+        !String(data.invoice_number ?? "").trim() &&
+        Array.isArray(data.items) &&
+        (data.items as any[]).some((p) => p?.purchase_order_item_id)
+          ? "received"
+          : (data.status ?? "received")) as typeof form.status,
         dph_rezim: (data.dph_rezim ?? "") as typeof form.dph_rezim,
         delivery_date: data.delivery_date ?? "",
         datum_dph: normalizujDatumDph((data as any).datum_dph) ?? "",

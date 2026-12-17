@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<dat:dataPack id="FAKTERO" ico="12345678" application="Faktero" version="2.0" note="Vydané objednávky z Faktero"
+  xmlns:dat="http://www.stormware.cz/schema/version_2/data.xsd"
+  xmlns:ord="http://www.stormware.cz/schema/version_2/order.xsd"
+  xmlns:typ="http://www.stormware.cz/schema/version_2/type.xsd">
+  <dat:dataPackItem id="OV-22222222-2222-4222-8222-222222222222" version="2.0">
+    <ord:order version="2.0">
+      <ord:orderHeader>
+        <ord:orderType>issuedOrder</ord:orderType>
+        <ord:number><typ:numberRequested>OV20260001</typ:numberRequested></ord:number>
+        <ord:date>2026-12-17</ord:date>
+        <ord:dateDelivery>2027-01-05</ord:dateDelivery>
+        <ord:text>Objednávka OV20260001</ord:text>
+        <ord:partnerIdentity>
+          <typ:address linkToAddress="true">
+            <typ:company>Dodávateľ a. s.</typ:company>
+            <typ:city>Žilina</typ:city>
+            <typ:country><typ:ids>SK</typ:ids></typ:country>
+            <typ:ico>11223344</typ:ico>
+          </typ:address>
+        </ord:partnerIdentity>
+      </ord:orderHeader>
+      <ord:orderDetail>
+        <ord:orderItem>
+          <ord:text>Skrutka M8</ord:text>
+          <ord:quantity>1000</ord:quantity>
+          <ord:unit>ks</ord:unit>
+          <ord:payVAT>false</ord:payVAT>
+          <ord:rateVAT>high</ord:rateVAT>
+          <ord:homeCurrency>
+            <typ:unitPrice>0.08</typ:unitPrice>
+            <typ:price>80.00</typ:price>
+            <typ:priceVAT>18.40</typ:priceVAT>
+            <typ:priceSum>98.40</typ:priceSum>
+          </ord:homeCurrency>
+          <ord:stockItem>
+            <typ:store><typ:ids>HLAVNY</typ:ids></typ:store>
+            <typ:stockItem>
+              <typ:ids>SKR-M8</typ:ids>
+            </typ:stockItem>
+          </ord:stockItem>
+        </ord:orderItem>
+        <ord:orderItem>
+          <ord:text>Doprava</ord:text>
+          <ord:quantity>1</ord:quantity>
+          <ord:unit>ks</ord:unit>
+          <ord:payVAT>false</ord:payVAT>
+          <ord:rateVAT>high</ord:rateVAT>
+          <ord:homeCurrency>
+            <typ:unitPrice>15.00</typ:unitPrice>
+            <typ:price>15.00</typ:price>
+            <typ:priceVAT>3.45</typ:priceVAT>
+            <typ:priceSum>18.45</typ:priceSum>
+          </ord:homeCurrency>
+        </ord:orderItem>
+      </ord:orderDetail>
+      <ord:orderSummary>
+        <ord:roundingDocument>none</ord:roundingDocument>
+        <ord:roundingVAT>none</ord:roundingVAT>
+        <ord:homeCurrency>
+          <typ:priceNone>0.00</typ:priceNone>
+          <typ:priceLow>0.00</typ:priceLow>
+          <typ:priceLowVAT>0.00</typ:priceLowVAT>
+          <typ:priceHigh>95.00</typ:priceHigh>
+          <typ:priceHighVAT>21.85</typ:priceHighVAT>
+          <typ:price3>0.00</typ:price3>
+          <typ:price3VAT>0.00</typ:price3VAT>
+        </ord:homeCurrency>
+      </ord:orderSummary>
+    </ord:order>
+  </dat:dataPackItem>
+</dat:dataPack>

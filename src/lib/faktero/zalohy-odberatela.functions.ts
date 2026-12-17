@@ -23,6 +23,8 @@ export type NezuctovanaZaloha = {
   currency: string;
   /** Daňový doklad k prijatej platbe, ak už bol vystavený. */
   doklad_k_platbe: string | null;
+  /** Prijatá objednávka, z ktorej záloha vznikla — faktúra z nej ju ponúkne ako prvú. */
+  sales_order_id: string | null;
 };
 
 export const nezuctovaneZalohyFn = createServerFn({ method: "GET" })
@@ -33,7 +35,7 @@ export const nezuctovaneZalohyFn = createServerFn({ method: "GET" })
 
     const { data: zalohy } = await supabase
       .from("invoices")
-      .select("id, invoice_number, issue_date, total, currency")
+      .select("id, invoice_number, issue_date, total, currency, sales_order_id")
       .eq("company_id", data.company_id)
       .eq("customer_id", data.customer_id)
       .eq("type", "proforma")
@@ -82,6 +84,7 @@ export const nezuctovaneZalohyFn = createServerFn({ method: "GET" })
         total: Math.round((Number(z.total) - (odpocitane.get(z.id) ?? 0)) * 100) / 100,
         currency: z.currency,
         doklad_k_platbe: doklady.get(z.id) ?? null,
+        sales_order_id: z.sales_order_id ?? null,
       }))
       .filter((z: NezuctovanaZaloha) => z.total > 0);
   });

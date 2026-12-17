@@ -523,6 +523,11 @@ export const receivePurchaseOrder = createServerFn({ method: "POST" })
           }),
         )
         .min(1),
+      /**
+       * Človek potvrdil príjem nad objednané množstvo (dodávateľ poslal viac).
+       * Bez potvrdenia server taký príjem odmietne a povie, ktoré riadky.
+       */
+      nad_objednane: z.boolean().optional(),
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -530,6 +535,30 @@ export const receivePurchaseOrder = createServerFn({ method: "POST" })
     const { order, items } = await nacitajObjednavku(supabase, data.company_id, data.id);
     if (!jeOtvorena(order.status as StavObjednavky)) {
       throw new Error("Prijímať sa dá len z odoslanej objednávky.");
+    }
+
+    /*
+      Viac, než bolo objednané: predtým sa ticho orezalo na zvyšok a na sklade
+      chýbalo, čo naozaj prišlo. Teraz sa to prijme, ale len po výslovnom
+      potvrdení (`nad_objednane`) — preklep „100“ namiesto „10“ sa tak
+      nenaskladní bez otázky.
+    */
+    const { prijemNadObjednane } = await import("./prijata-z-objednavky");
+    const navyse = prijemNadObjednane(
+      items.map((it: any) => ({
+        id: it.id,
+        name: it.name,
+        quantity: Number(it.quantity ?? 0),
+        received_quantity: Number(it.received_quantity ?? 0),
+      })),
+      data.lines,
+    );
+    if (navyse.length && !data.nad_objednane) {
+      throw new Error(
+        `Prijímate viac, než zostáva z objednávky: ${navyse
+          .map((n) => `„${n.name}" o ${n.navyse} viac`)
+          .join(", ")}. Potvrďte príjem nad objednané.`,
+      );
     }
 
     const { data: wh } = await supabase
@@ -566,11 +595,10 @@ export const receivePurchaseOrder = createServerFn({ method: "POST" })
       if (!it.stock_item_id) {
         throw new Error(`Položka „${it.name}" nemá skladovú kartu, nedá sa naskladniť.`);
       }
+      // Nad zvyšok len po potvrdení (kontrola vyššie); inak presne zadané.
       const zostatok = zostavaPrijat(it);
-      if (zostatok <= 0) continue;
-      // Viac, než bolo objednané, sa neprijme — inak by sa dalo cez objednávku
-      // naskladniť ľubovoľné množstvo.
-      const mnozstvo = Math.min(line.quantity, zostatok);
+      const mnozstvo = data.nad_objednane ? line.quantity : Math.min(line.quantity, zostatok);
+      if (mnozstvo <= 0) continue;
 
       const ceny = pohybPrijmuVMene({
         cena: Number(it.unit_price ?? 0),

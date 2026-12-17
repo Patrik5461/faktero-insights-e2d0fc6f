@@ -38,6 +38,7 @@ import {
 } from "@/components/faktero/ZvyraznenieVytazenych";
 import { udajeZPrijatej, type UdajeNespracovaneho } from "@/lib/faktero/nespracovane";
 import { SamofakturaPanel } from "@/components/faktero/SamofakturaPanel";
+import { NaskladneniePrijatej } from "@/components/faktero/NaskladneniePrijatej";
 import { RegistrPlatcuDph } from "@/components/faktero/RegistrPlatcuDph";
 import { FsKontrolaDodavatela } from "@/components/faktero/FsKontrolaDodavatela";
 import { PredlzitSplatnost } from "@/components/faktero/PredlzitSplatnost";
@@ -816,6 +817,7 @@ function PurchaseInvoiceDetail() {
                   </div>
                 ) : null}
                 {samo && <SamofakturaPanel row={row} onZmena={load} />}
+                {!samo && <NaskladneniePrijatej row={row} onZmena={load} />}
                 {kartaPohodaZalohy}
                 <AutomatickyZaradena
                   id={row.id}
@@ -1177,6 +1179,7 @@ function PurchaseInvoiceDetail() {
   const kartyHore = (
     <>
       {samo && <SamofakturaPanel row={row} onZmena={load} />}
+      {!samo && <NaskladneniePrijatej row={row} onZmena={load} />}
       <RegistrPlatcuDph
         companyId={row.company_id}
         dic={row.supplier_dic}

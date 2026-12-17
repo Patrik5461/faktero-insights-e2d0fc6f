@@ -20,8 +20,8 @@ export default {
     "manuell unter <0>Bestellungen → Neue Bestellung</0>,",
   "z prijatej cenovej ponuky tlačidlom <0>Vytvoriť objednávku</0> — položky aj ceny prejdú tak, ako ich odberateľ videl.":
     "aus einem angenommenen Angebot über die Schaltfläche <0>Bestellung erstellen</0> — Positionen und Preise werden so übernommen, wie der Kunde sie gesehen hat.",
-  "Číslo pridelí Faktero v tvare <0>OBJ{rok}{poradie}</0>. Zvlášť sa eviduje <1>číslo objednávky u odberateľa</1> — to sa potom napíše na faktúru, aby ju odberateľ vedel spárovať.":
-    "Die Nummer vergibt Faktero im Format <0>OBJ{rok}{poradie}</0>. Separat erfasst wird die <1>Bestellnummer des Kunden</1> — sie wird dann auf die Rechnung gedruckt, damit der Kunde sie zuordnen kann.",
+  "Číslo pridelí Faktero v tvare <0>OP{rok}{poradie}</0>. Zvlášť sa eviduje <1>číslo objednávky u odberateľa</1> — to sa potom napíše na faktúru, aby ju odberateľ vedel spárovať.":
+    "Die Nummer vergibt Faktero im Format <0>OP{rok}{poradie}</0>. Separat erfasst wird die <1>Bestellnummer des Kunden</1> — sie wird dann auf die Rechnung gedruckt, damit der Kunde sie zuordnen kann.",
   "Ceny sa dopĺňajú z <0>cenníka</0> rovnako ako na faktúre.":
     "Preise werden wie auf der Rechnung aus der <0>Preisliste</0> ergänzt.",
   "Stavy objednávky": "Bestellstatus",

@@ -77,6 +77,8 @@ type Item = {
   discount_percent?: number;
   stock_item_id?: string | null;
   product_id?: string | null;
+  /** Položka prijatej objednávky — úprava faktúry väzbu nesmie zahodiť. */
+  sales_order_item_id?: string | null;
   /** Prenesenie daňovej povinnosti len na túto položku. */
   prenesenie?: boolean;
   /** Colný kód (KN), krajina pôvodu a hmotnosť. */
@@ -317,6 +319,7 @@ function EditInvoice() {
           discount_percent: Number(r.discount_percent ?? 0),
           stock_item_id: r.stock_item_id ?? null,
           product_id: r.product_id ?? null,
+          sales_order_item_id: r.sales_order_item_id ?? null,
           prenesenie: Boolean(r.prenesenie),
           colny_kod: r.colny_kod ?? null,
           krajina_povodu: r.krajina_povodu ?? null,
@@ -582,6 +585,8 @@ function EditInvoice() {
           stock_item_id: it.stock_item_id ?? null,
           // Väzba na cenník sa pri úprave nesmie stratiť (predtým sa zahodila).
           product_id: it.product_id ?? null,
+          // Väzba na položku objednávky — inak by sa vybavenie párovalo len podľa názvu.
+          ...(it.sales_order_item_id ? { sales_order_item_id: it.sales_order_item_id } : {}),
           ...colneUdajeNaZapis(it),
           ...(it._kody ?? {}),
           subtotal: Number(s.toFixed(2)),

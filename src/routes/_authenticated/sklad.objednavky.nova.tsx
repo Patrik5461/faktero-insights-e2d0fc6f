@@ -14,6 +14,7 @@ import {
   listStockItemsForOrder,
   updatePurchaseOrder,
 } from "@/lib/faktero/purchase-orders.functions";
+import { navrhDoobjednaniaZPrijatej } from "@/lib/faktero/doobjednanie-z-objednavky.functions";
 import { suctyObjednavky } from "@/lib/faktero/objednavky-dodavatel";
 import { VyberRadu } from "@/components/faktero/VyberRadu";
 import { vatRateOptions, zakladnaSadzba } from "@/lib/faktero/vat-rates";
@@ -29,9 +30,17 @@ export const Route = createFileRoute("/_authenticated/sklad/objednavky/nova")({
   head: ({ match }) => ({
     meta: [{ title: preloz(match.context.jazyk, "Nová objednávka — Faktero") }],
   }),
-  /* `?id=` = úprava rozpracovanej objednávky (F-06). */
-  validateSearch: (s: Record<string, unknown>): { id?: string } => ({
+  /*
+    `?id=` = úprava rozpracovanej objednávky (F-06).
+    `?doobjednat=<prijatá objednávka>&dodavatel=<id | bez>` = predvyplnenie
+    tovarom, ktorý chýba na objednávku od odberateľa (DoobjednatZObjednavky).
+  */
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { id?: string; doobjednat?: string; dodavatel?: string } => ({
     id: typeof s.id === "string" && s.id ? s.id : undefined,
+    doobjednat: typeof s.doobjednat === "string" && s.doobjednat ? s.doobjednat : undefined,
+    dodavatel: typeof s.dodavatel === "string" && s.dodavatel ? s.dodavatel : undefined,
   }),
   component: NewPurchaseOrder,
 });
@@ -65,7 +74,8 @@ function NewPurchaseOrder() {
   const doCreate = useServerFn(createPurchaseOrder);
   const doUpdate = useServerFn(updatePurchaseOrder);
   const fetchOrder = useServerFn(getPurchaseOrder);
-  const { id: upravaId } = Route.useSearch();
+  const { id: upravaId, doobjednat, dodavatel } = Route.useSearch();
+  const fetchDoobjednanie = useServerFn(navrhDoobjednaniaZPrijatej);
   const [cisloObjednavky, setCisloObjednavky] = useState<string | null>(null);
   const fetchZasoby = useServerFn(listStockItemsForOrder);
 
@@ -154,6 +164,44 @@ function NewPurchaseOrder() {
       })
       .catch((e: any) => setError(e?.message ?? t("Objednávka nenájdená.")));
   }, [cid, upravaId, fetchOrder]);
+
+  /*
+    Doobjednanie z prijatej objednávky: položky, ktoré u tohto dodávateľa
+    chýbajú. Návrh sa prepočíta tu (nie z odkazu), takže je vždy aktuálny.
+  */
+  useEffect(() => {
+    if (!cid || upravaId || !doobjednat) return;
+    let zive = true;
+    fetchDoobjednanie({ data: { company_id: cid, sales_order_id: doobjednat } })
+      .then((n: any) => {
+        if (!zive) return;
+        const skupina = (n?.skupiny ?? []).find((s: any) =>
+          dodavatel === "bez" ? !s.supplier_id : s.supplier_id === dodavatel,
+        );
+        if (!skupina) {
+          setError(t("Pre tohto dodávateľa už nie je čo doobjednať."));
+          return;
+        }
+        if (skupina.supplier_id) setSupplierId(skupina.supplier_id);
+        setNote((x) => x || t("Doobjednanie k objednávke {cislo}", { cislo: n.order_number }));
+        setItems(
+          skupina.polozky.map((p: any) => ({
+            stock_item_id: p.stock_item_id,
+            name: p.nazov,
+            unit: p.unit ?? "ks",
+            quantity: p.objednat,
+            // Nákupná cena karty je v mene firmy (objednávka začína v mene firmy).
+            unit_price: p.purchase_price ?? 0,
+            vat_rate: p.vat_rate ?? zakladnaSadzba(krajina),
+            _dph_rucne: p.vat_rate != null,
+          })),
+        );
+      })
+      .catch((e: any) => zive && setError(e?.message ?? t("Návrh sa nepodarilo načítať")));
+    return () => {
+      zive = false;
+    };
+  }, [cid, upravaId, doobjednat, dodavatel, fetchDoobjednanie]);
 
   /**
    * Popis v zozname je zároveň kľúč. Bez väzby na skladovú kartu sa objednávka

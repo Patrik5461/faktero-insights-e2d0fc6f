@@ -160,6 +160,7 @@ export const NAZOV_UCELU: Record<string, string> = {
   asistent: "AI asistent",
   "faktura-z-textu": "Faktúra z textu",
   "vyber-z-dokladu": "Výber z náhľadu dokladu",
+  "objednavka-import": "Prijaté objednávky (nahratie)",
   ai_predkontacia: "Návrh zaúčtovania",
   "ciselnik-obrazok": "Číselník z obrázka (Pohoda)",
   podpora: "Podpora na webe",

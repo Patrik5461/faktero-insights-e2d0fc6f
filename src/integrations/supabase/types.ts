@@ -5502,6 +5502,7 @@ export type Database = {
           name: string
           position: number
           product_id: string | null
+          sales_order_item_id: string | null
           quantity: number
           stock_item_id: string | null
           subtotal: number
@@ -5529,6 +5530,7 @@ export type Database = {
           name: string
           position?: number
           product_id?: string | null
+          sales_order_item_id?: string | null
           quantity?: number
           stock_item_id?: string | null
           subtotal?: number
@@ -5556,6 +5558,7 @@ export type Database = {
           name?: string
           position?: number
           product_id?: string | null
+          sales_order_item_id?: string | null
           quantity?: number
           stock_item_id?: string | null
           subtotal?: number

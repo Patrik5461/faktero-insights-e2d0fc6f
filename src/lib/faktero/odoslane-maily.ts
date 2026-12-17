@@ -49,6 +49,8 @@ export const DRUHY_MAILOV: { druh: string; nazov: string }[] = [
   { druh: "upomienka", nazov: "Upomienky" },
   { druh: "ponuka", nazov: "Cenové ponuky" },
   { druh: "samofaktura", nazov: "Samofaktúry" },
+  { druh: "objednavka_prijata", nazov: "Potvrdenia objednávok" },
+  { druh: "objednavka_vydana", nazov: "Objednávky dodávateľom" },
   { druh: "splatnost", nazov: "Predĺženie splatnosti" },
   { druh: "podklady", nazov: "Podklady účtovníkovi" },
   { druh: "schvalenie", nazov: "Žiadosti o schválenie" },

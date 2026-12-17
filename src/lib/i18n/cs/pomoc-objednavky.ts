@@ -19,8 +19,8 @@ export default {
   "ručne v <0>Objednávky → Nová objednávka</0>,": "ručně v <0>Objednávky → Nová objednávka</0>,",
   "z prijatej cenovej ponuky tlačidlom <0>Vytvoriť objednávku</0> — položky aj ceny prejdú tak, ako ich odberateľ videl.":
     "z přijaté cenové nabídky tlačítkem <0>Vytvořit objednávku</0> — položky i ceny přejdou tak, jak je odběratel viděl.",
-  "Číslo pridelí Faktero v tvare <0>OBJ{rok}{poradie}</0>. Zvlášť sa eviduje <1>číslo objednávky u odberateľa</1> — to sa potom napíše na faktúru, aby ju odberateľ vedel spárovať.":
-    "Číslo přidělí Faktero ve tvaru <0>OBJ{rok}{poradie}</0>. Zvlášť se eviduje <1>číslo objednávky u odběratele</1> — to se pak napíše na fakturu, aby ji odběratel uměl spárovat.",
+  "Číslo pridelí Faktero v tvare <0>OP{rok}{poradie}</0>. Zvlášť sa eviduje <1>číslo objednávky u odberateľa</1> — to sa potom napíše na faktúru, aby ju odberateľ vedel spárovať.":
+    "Číslo přidělí Faktero ve tvaru <0>OP{rok}{poradie}</0>. Zvlášť se eviduje <1>číslo objednávky u odběratele</1> — to se pak napíše na fakturu, aby ji odběratel uměl spárovat.",
   "Ceny sa dopĺňajú z <0>cenníka</0> rovnako ako na faktúre.":
     "Ceny se doplňují z <0>ceníku</0> stejně jako na faktuře.",
   "Stavy objednávky": "Stavy objednávky",

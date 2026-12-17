@@ -44,6 +44,7 @@ import {
   getSalesOrderForInvoice,
   markSalesOrderInvoiced,
 } from "@/lib/faktero/sales-orders.functions";
+import { riadkyZalohyZObjednavky, zadanieZalohy } from "@/lib/faktero/objednavky-odberatel";
 import { cenaZPodkladov, type Podklady } from "@/lib/faktero/ceny";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import {
@@ -161,6 +162,11 @@ export const Route = createFileRoute("/_authenticated/faktury/nova")({
     total_hint?: string;
     /** Faktúra vystavovaná z prijatej objednávky. */
     sales_order?: string;
+    /**
+     * Zálohová faktúra z objednávky: „30%“ (percento zo základu) alebo „500“
+     * (suma s DPH) — z tlačidla „Vystaviť zálohovú faktúru“ na detaile objednávky.
+     */
+    zaloha?: string;
     /** Dobropis k tejto faktúre — z tlačidla „Vystaviť dobropis“ na detaile. */
     opravuje?: string;
     /** Ostrá faktúra zo zálohovej faktúry alebo daňového dokladu k platbe (ich id). */
@@ -168,7 +174,12 @@ export const Route = createFileRoute("/_authenticated/faktury/nova")({
   } => ({
     zo_zalohy: typeof s.zo_zalohy === "string" && /^[0-9a-f-]{36}$/i.test(s.zo_zalohy) ? s.zo_zalohy : undefined,
     opravuje: typeof s.opravuje === "string" && /^[0-9a-f-]{36}$/i.test(s.opravuje) ? s.opravuje : undefined,
-    sales_order: typeof s.sales_order === "string" && s.sales_order ? s.sales_order : undefined,
+    sales_order:
+      typeof s.sales_order === "string" && /^[0-9a-f-]{36}$/i.test(s.sales_order) ? s.sales_order : undefined,
+    zaloha:
+      (typeof s.zaloha === "string" || typeof s.zaloha === "number") && String(s.zaloha).trim()
+        ? String(s.zaloha)
+        : undefined,
     type: (s.type === "proforma" || s.type === "credit_note" || s.type === "debit_note" ? s.type : undefined) as
       "proforma" | "credit_note" | "debit_note" | undefined,
     supplier_hint:
@@ -195,6 +206,8 @@ type Item = {
   discount_percent?: number;
   product_id?: string | null;
   stock_item_id?: string | null;
+  /** Položka prijatej objednávky, ktorú riadok vybavuje (párovanie podľa id, nie názvu). */
+  sales_order_item_id?: string | null;
   /**
    * Prenesenie daňovej povinnosti len na túto položku (zmiešaná faktúra —
    * napr. železo podľa § 69 ods. 12 bez DPH, montáž s DPH).
@@ -508,6 +521,19 @@ function NewInvoice() {
           toast.error(t("Objednávka je už celá vyfakturovaná."));
           return;
         }
+        // Zálohová faktúra z objednávky — riadky po sadzbách DPH zo zostatku
+        // objednávky. Vybavenie neposúva (počíta sa len ostrá faktúra).
+        const zadanie = search.type === "proforma" ? zadanieZalohy(search.zaloha) : null;
+        const riadkyZalohy = zadanie
+          ? riadkyZalohyZObjednavky(
+              o.vsetky_polozky ?? [],
+              zadanie,
+              o.order_number,
+              "percento" in zadanie
+                ? t("Záloha {p} % k objednávke {cislo}", { p: String(zadanie.percento), cislo: o.order_number })
+                : t("Záloha k objednávke {cislo}", { cislo: o.order_number }),
+            )
+          : [];
         setForm((f) => ({
           ...f,
           customer_id: o.customer_id ?? f.customer_id,
@@ -515,6 +541,17 @@ function NewInvoice() {
           job_id: o.job_id ?? f.job_id,
           currency: o.currency ?? f.currency,
         }));
+        if (riadkyZalohy.length) {
+          setItems(
+            riadkyZalohy.map((r) => ({
+              ...EMPTY_ITEM,
+              ...r,
+              vat_rate: rezim.platitel ? r.vat_rate : 0,
+              _cena_rucne: true,
+            })),
+          );
+          return;
+        }
         setItems(
           o.polozky.map((p: any) => ({
             ...EMPTY_ITEM,
@@ -527,13 +564,14 @@ function NewInvoice() {
             vat_rate: rezim.platitel ? Number(p.vat_rate) : 0,
             product_id: p.product_id ?? null,
             stock_item_id: p.stock_item_id ?? null,
+            sales_order_item_id: p.sales_order_item_id ?? null,
             // Ceny dohodnuté v objednávke sa cenníkom neprepisujú.
             _cena_rucne: true,
           })),
         );
       })
       .catch((e: any) => toast.error(e?.message ?? t("Objednávku sa nepodarilo načítať")));
-  }, [search.sales_order, nacitajObjednavku]);
+  }, [search.sales_order, search.zaloha, nacitajObjednavku]);
 
   /*
     Dobropis z detailu faktúry: odberateľ, mena, režim DPH, väzba na faktúru a
@@ -1183,7 +1221,14 @@ function NewInvoice() {
   }, [riadkyZapis, totals, form.reverse_charge]);
 
   /* Nezúčtované zálohy, ktoré ešte nie sú odpočítané na tejto faktúre — veta aj zoznam z jedného zdroja. */
-  const zostavajuceZalohy = nezuctovane.filter((z) => !odpocty.some((o) => o.id === z.id));
+  const zostavajuceZalohy = nezuctovane
+    .filter((z) => !odpocty.some((o) => o.id === z.id))
+    // Záloha vystavená z tej istej objednávky ide prvá — tú treba odpočítať určite.
+    .sort(
+      (a, b) =>
+        Number(Boolean(search.sales_order) && b.sales_order_id === search.sales_order) -
+        Number(Boolean(search.sales_order) && a.sales_order_id === search.sales_order),
+    );
 
   /* Strop hotovosti podľa krajiny firmy a meny dokladu (SK 5 000 €, CZ 270 000 Kč, DE žiadny). */
   const stropHotovosti = prekrocenyStropHotovosti(totals.payable, form.payment_method, {
@@ -1447,6 +1492,9 @@ function NewInvoice() {
           // Prvá záloha aj v stĺpci kvôli staršiemu rozhraniu; celý zoznam sa
           // zapisuje nižšie do `invoice_advances`.
           advance_invoice_id: odpocty[0]?.id ?? null,
+          // Väzba na prijatú objednávku hneď pri zápise — vybavenie prepočíta databáza
+          // (len ostrá faktúra; zálohová ostane pripojená, ale vybavenie neposúva).
+          ...(search.sales_order ? { sales_order_id: search.sales_order } : {}),
           payment_account_id: form.payment_account_id || null,
           // Dodacím listom môže byť len bežná faktúra.
           dodaci_list: form.type === "regular" && form.dodaci_list,
@@ -1549,6 +1597,8 @@ function NewInvoice() {
           description: it.description?.trim() || null,
           product_id: it.product_id ?? null,
           stock_item_id: it.stock_item_id ?? null,
+          // Len pri faktúre z objednávky (stĺpec z migrácie 20261217230000).
+          ...(search.sales_order && it.sales_order_item_id ? { sales_order_item_id: it.sales_order_item_id } : {}),
           ...colneUdajeNaZapis(it),
           // Prenesenie po položke má zmysel len bez celofaktúrového prenesenia.
           prenesenie: !form.reverse_charge && Boolean(it.prenesenie),
@@ -1631,22 +1681,12 @@ function NewInvoice() {
         console.warn("[webhook] invoice.created trigger zlyhal", e);
       }
 
-      // Vybavenie objednávky sa posúva až tu — keď faktúra naozaj existuje.
+      // Vybavenie objednávky prepočíta databáza už pri zápise položiek; toto
+      // volanie len overí, že prepočet prešiel (inak ukáže chybu).
       if (search.sales_order) {
         try {
           await oznacVyfakturovane({
-            data: {
-              company_id: cid,
-              id: search.sales_order,
-              invoice_id: inv.id,
-              polozky: items
-                .filter((it) => it.name?.trim())
-                .map((it) => ({
-                  name: it.name.trim(),
-                  product_id: it.product_id ?? null,
-                  quantity: znForm * Number(it.quantity) || 0,
-                })),
-            },
+            data: { company_id: cid, id: search.sales_order, invoice_id: inv.id },
           });
         } catch (e: any) {
           toast.error(
@@ -2093,6 +2133,9 @@ function NewInvoice() {
                           <span className="text-xs opacity-80">
                             {t("daň priznaná dokladom {cislo}", { cislo: z.doklad_k_platbe })}
                           </span>
+                        )}
+                        {search.sales_order && z.sales_order_id === search.sales_order && (
+                          <span className="text-xs font-medium">{t("k tejto objednávke")}</span>
                         )}
                         <button
                           type="button"

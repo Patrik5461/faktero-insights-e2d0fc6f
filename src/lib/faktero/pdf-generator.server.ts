@@ -103,6 +103,13 @@ export type InvoicePdfInput = {
    * vzhľad firmy (`companies.invoice_vzhlad`) sa tým nemení.
    */
   vzhlad?: string | null;
+  /**
+   * Nadpisy rámikov strán (predvolene DODÁVATEĽ vľavo, ODBERATEĽ vpravo).
+   * Objednávka dodávateľovi: vľavo je firma ako ODBERATEĽ, vpravo dodávateľ.
+   */
+  popiskyStran?: { dodavatel?: string; odberatel?: string } | null;
+  /** Popis veľkej sumy (predvolene „Spolu k úhrade“) — objednávka nie je výzva na platbu. */
+  sumaPopis?: string | null;
 };
 
 export async function generateInvoicePdfBytes(input: InvoicePdfInput): Promise<Uint8Array> {
@@ -161,7 +168,15 @@ export function pripravDoklad(input: InvoicePdfInput) {
     (invoice as any).language || (input as any).language || jazykFirmyDokladov(company),
   );
   // Nemecké „RECHNUNGSKORREKTUR“ len pre firmu z Nemecka, inak „GUTSCHRIFT“ (dobropis-de.ts).
-  const t = popisky(jazyk, krajinaDane(company.country));
+  const tZaklad = popisky(jazyk, krajinaDane(company.country));
+  // Objednávka dodávateľovi má strany naopak (pozri `popiskyStran`).
+  const t = input.popiskyStran
+    ? {
+        ...tZaklad,
+        dodavatel: input.popiskyStran.dodavatel || tZaklad.dodavatel,
+        odberatel: input.popiskyStran.odberatel || tZaklad.odberatel,
+      }
+    : tZaklad;
   /*
     Kleinunternehmer (§ 19 UStG) prenesenie neuplatňuje — ani § 13b, ani
     oslobodené dodanie do EÚ. Faktúra označená ako prenesenie sa preto
@@ -367,7 +382,7 @@ export function pripravDoklad(input: InvoicePdfInput) {
   // Ani pri dobierke, zápočte, úhrade zálohou, bráne či PayPale — QR by navádzal platiť druhýkrát.
   const kresliQr =
     Boolean(company.iban) && naUhradu > 0 && !dobropis && platbaNaUcetQrom(invoice.payment_method);
-  const heroText = isPaid ? t.uhradene : typDokladu === "advance_payment" ? t.sumaNaUhradu : lenOprava || dobropis ? t.celkom : t.spoluKUhrade;
+  const heroText = input.sumaPopis ? input.sumaPopis : isPaid ? t.uhradene : typDokladu === "advance_payment" ? t.sumaNaUhradu : lenOprava || dobropis ? t.celkom : t.spoluKUhrade;
   const peciatkaZapnuta =
     typeof (invoice as any).zobrazit_peciatku === "boolean"
       ? (invoice as any).zobrazit_peciatku

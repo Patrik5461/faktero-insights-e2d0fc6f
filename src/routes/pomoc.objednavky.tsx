@@ -56,7 +56,7 @@ const sections: HelpSection[] = [
           </li>
         </ol>
         <p>
-          Číslo pridelí Faktero v tvare <code>OBJ{"{rok}{poradie}"}</code>. Zvlášť sa eviduje{" "}
+          Číslo pridelí Faktero v tvare <code>OP{"{rok}{poradie}"}</code>. Zvlášť sa eviduje{" "}
           <strong>číslo objednávky u odberateľa</strong> — to sa potom napíše na faktúru, aby ju
           odberateľ vedel spárovať.
         </p>

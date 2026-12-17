@@ -83,7 +83,11 @@ export type DruhMailu =
   | "test_sablony"
   | "pozvanka"
   /** Upozornenie firme na prijatú eFaktúru (na jej vlastnú adresu). */
-  | "efaktura_prijata";
+  | "efaktura_prijata"
+  /** Potvrdenie prijatej objednávky odberateľovi. */
+  | "objednavka_prijata"
+  /** Objednávka dodávateľovi. */
+  | "objednavka_vydana";
 
 /** Mail neodišiel kvôli strážcovi — správa je určená človeku. */
 export class OdosielanieZastavene extends Error {

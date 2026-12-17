@@ -470,6 +470,7 @@ const SCHEMY: Record<string, string> = {
   vyd: "vydejka.xsd",
   ftr: "filter.xsd",
   lqd: "automaticLiquidation.xsd",
+  ord: "order.xsd",
 };
 
 /** Obálka `dataPack` okolo hotových položiek. */
@@ -4900,4 +4901,205 @@ function kodyPolozkyBlockuXml(
     (k.clenenie ? `\n          <${p}:classificationVAT><typ:ids>${esc(k.clenenie)}</typ:ids></${p}:classificationVAT>` : "") +
     (k.kv ? `\n          <${p}:classificationKVDPH><typ:ids>${esc(k.kv)}</typ:ids></${p}:classificationKVDPH>` : "")
   );
+}
+
+/* ───────────────────────── Objednávky (ord:order) ───────────────────────── */
+
+/**
+ * Objednávka pre export do Pohody — prijatá od odberateľa (`receivedOrder`,
+ * agenda Prijaté objednávky) alebo vydaná dodávateľovi (`issuedOrder`,
+ * Vydané objednávky). Ceny položiek sú bez DPH (`unit_price`).
+ */
+export type ObjednavkaPrePohodu = {
+  druh: "prijata" | "vydana";
+  objednavka: Record<string, any>;
+  /** Položky; `sku` je kód skladovej karty (ak má položka kartu). */
+  polozky: Record<string, any>[];
+  /** Karta partnera z adresára (odberateľ / dodávateľ). */
+  partner?: Record<string, any> | null;
+};
+
+/** Predpona položky dávky — Pohoda podľa nej (s id balíka) odmietne druhý import. */
+export function idObjednavkyPohody(druh: "prijata" | "vydana", id: unknown): string {
+  return `${druh === "prijata" ? "OP" : "OV"}-${String(id ?? "")}`.slice(0, 64);
+}
+
+/**
+ * Položky dávky pre objednávky.
+ *
+ * Položka so skladovou kartou ide ako zásoba (`stockItem`), keď má firma
+ * v Pohode nastavený sklad (`nastavenia.sklad`): karty, ktoré Faktero do
+ * Pohody posiela (`skladKartyZFaktera`), sa nájdu podľa `extId`, inak podľa
+ * kódu zásoby (`sku`). Karta bez kódu, ktorú Faktero neposiela, ani položka
+ * bez karty ide ako textová položka (kód zásoby len v `code`).
+ * Sumy a sadzby DPH ako pri faktúre: priehradka podľa krajiny firmy a dňa
+ * objednávky, sumy riadkov zaokrúhlené na centy, súhrn zo súčtu riadkov.
+ */
+export function polozkyObjednavok(opts: {
+  company: CompanyRow;
+  objednavky: ObjednavkaPrePohodu[];
+  nastavenia?: PohodaNastavenia;
+  /** Skladové karty idú do Pohody z Faktera (`pohoda_posielat_sklad`) — odkaz cez extId. */
+  skladKartyZFaktera?: boolean;
+}): string {
+  const { company, nastavenia } = opts;
+  const ex = exportFirmy(company, nastavenia);
+  const sklad = String(nastavenia?.sklad ?? "").trim();
+  const domaca = domacaMenaFirmy(company);
+  const na2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+  return opts.objednavky
+    .map(({ druh, objednavka: o, polozky, partner }) => {
+      const p = partner ?? {};
+      const den = String(o.order_date ?? "");
+      const tab = sadzbyKuDnu(den, krajinaDane(company?.country));
+      const mena = String(o.currency ?? domaca).toUpperCase() || domaca;
+      const cudzia = mena !== domaca;
+      const menaBlok = cudzia ? "foreignCurrency" : "homeCurrency";
+
+      const riadky = [...(polozky ?? [])]
+        .sort((a, b) => Number(a?.position ?? 0) - Number(b?.position ?? 0))
+        .map((it) => {
+          const zaklad = na2(Number(it?.quantity ?? 0) * Number(it?.unit_price ?? 0));
+          const dph = na2((zaklad * Number(it?.vat_rate ?? 0)) / 100);
+          return { it, kod: kodSadzby(Number(it?.vat_rate ?? 0), tab), zaklad, dph };
+        });
+
+      const polozkyXml = riadky
+        .map(({ it, kod, zaklad, dph }) => {
+          const sku = skrat(it?.sku, 64);
+          const kartou = Boolean(sklad && it?.stock_item_id && (opts.skladKartyZFaktera || sku));
+          const zasoba = kartou
+            ? `
+          <ord:stockItem>
+            <typ:store><typ:ids>${esc(sklad)}</typ:ids></typ:store>
+            <typ:stockItem>${
+              opts.skladKartyZFaktera
+                ? extId("typ", it.stock_item_id, "              ")
+                : `\n              <typ:ids>${esc(sku)}</typ:ids>`
+            }
+            </typ:stockItem>
+          </ord:stockItem>`
+            : "";
+          return `
+        <ord:orderItem>
+          <ord:text>${esc(skrat(it?.name, 90) || "Položka")}</ord:text>
+          <ord:quantity>${mnozstvoPohody(Number(it?.quantity ?? 0))}</ord:quantity>${el(
+            "ord:unit",
+            skrat(it?.unit ?? "ks", 10),
+            "          ",
+          )}
+          <ord:payVAT>false</ord:payVAT>
+          <ord:rateVAT>${kod}</ord:rateVAT>
+          <ord:${menaBlok}>${elSuma("typ:unitPrice", it?.unit_price, "            ")}${elSuma(
+            "typ:price",
+            zaklad,
+            "            ",
+          )}${elSuma("typ:priceVAT", dph, "            ")}${elSuma("typ:priceSum", na2(zaklad + dph), "            ")}
+          </ord:${menaBlok}>${el("ord:note", skrat(it?.description, 90), "          ")}${
+            kartou ? "" : el("ord:code", sku, "          ")
+          }${zasoba}
+        </ord:orderItem>`;
+        })
+        .join("");
+
+      const kosik = (pr: Priehradka) => riadky.filter((r) => priehradka(r.kod) === pr);
+      const zakl = (arr: typeof riadky) => arr.reduce((a, r) => a + r.zaklad, 0);
+      const dan = (arr: typeof riadky) => arr.reduce((a, r) => a + r.dph, 0);
+      const spolu = na2(zakl(riadky) + dan(riadky));
+
+      const adresa = [
+        el("typ:company", skrat(o.customer_name || o.supplier_name || p.name, 96), "            "),
+        el("typ:street", skrat(p.street, 64), "            "),
+        el("typ:city", skrat(p.city, 45), "            "),
+        el("typ:zip", skrat(p.zip, 15), "            "),
+        kodStatu(p.country) ? `\n            <typ:country><typ:ids>${kodStatu(p.country)}</typ:ids></typ:country>` : "",
+        el(
+          "typ:ico",
+          skrat(
+            icoPrePohodu(o.customer_ico || p.ico, o.customer_name || o.supplier_name || p.name, p.country, (company as any)?.pohoda_ico_z_mena),
+            15,
+          ),
+          "            ",
+        ),
+        el("typ:dic", skrat(p.dic, 18), "            "),
+        el("typ:icDph", skrat(p.ic_dph, 18), "            "),
+        el("typ:email", skrat(o.customer_email || p.email, 98), "            "),
+      ].join("");
+      const partnerId = druh === "prijata" ? o.customer_id : o.supplier_id;
+      const partnerXml = adresa
+        ? `
+        <ord:partnerIdentity>${extIdPartnera(ex, nastavenia, partnerId)}
+          ${zaciatokAdresyPartnera(adresa)}${adresa}
+          </typ:address>
+        </ord:partnerIdentity>`
+        : "";
+
+      const termin = druh === "prijata" ? o.requested_date : o.expected_date;
+      const text =
+        druh === "prijata"
+          ? `Prijatá objednávka ${o.order_number ?? ""}${o.customer_order_number ? ` (obj. odberateľa ${o.customer_order_number})` : ""}`
+          : `Objednávka ${o.order_number ?? ""}`;
+
+      return `
+  <dat:dataPackItem id="${esc(idObjednavkyPohody(druh, o.id))}" version="2.0">
+    <ord:order version="2.0">
+      <ord:orderHeader>
+        <ord:orderType>${druh === "prijata" ? "receivedOrder" : "issuedOrder"}</ord:orderType>
+        <ord:number><typ:numberRequested>${esc(skrat(o.order_number, 32))}</typ:numberRequested></ord:number>${
+          druh === "prijata" ? el("ord:numberOrder", skrat(o.customer_order_number, 32), "        ") : ""
+        }
+        <ord:date>${esc(den)}</ord:date>${el("ord:dateDelivery", termin, "        ")}
+        <ord:text>${esc(skrat(text.trim(), 240))}</ord:text>${partnerXml}${el("ord:note", o.note, "        ")}
+      </ord:orderHeader>
+      <ord:orderDetail>${polozkyXml}
+      </ord:orderDetail>
+      <ord:orderSummary>
+        <ord:roundingDocument>none</ord:roundingDocument>
+        <ord:roundingVAT>none</ord:roundingVAT>${
+          cudzia
+            ? `
+        <ord:foreignCurrency>
+          <typ:currency><typ:ids>${esc(mena)}</typ:ids></typ:currency>
+          <typ:priceSum>${fixed2(spolu)}</typ:priceSum>
+        </ord:foreignCurrency>`
+            : `
+        <ord:homeCurrency>${elSuma("typ:priceNone", zakl(kosik("none")), "          ")}${elSuma(
+              "typ:priceLow",
+              zakl(kosik("low")),
+              "          ",
+            )}${elSuma("typ:priceLowVAT", dan(kosik("low")), "          ")}${elSuma(
+              "typ:priceHigh",
+              zakl(kosik("high")),
+              "          ",
+            )}${elSuma("typ:priceHighVAT", dan(kosik("high")), "          ")}${elSuma(
+              "typ:price3",
+              zakl(kosik("third")),
+              "          ",
+            )}${elSuma("typ:price3VAT", dan(kosik("third")), "          ")}
+        </ord:homeCurrency>`
+        }
+      </ord:orderSummary>
+    </ord:order>
+  </dat:dataPackItem>`;
+    })
+    .join("");
+}
+
+/** Objednávky samostatne — ručný import (Súbor → Dátová komunikácia → XML import). */
+export function buildPohodaOrdersXml(opts: {
+  company: CompanyRow;
+  objednavky: ObjednavkaPrePohodu[];
+  nastavenia?: PohodaNastavenia;
+  skladKartyZFaktera?: boolean;
+}): string {
+  const prijate = opts.objednavky.every((o) => o.druh === "prijata");
+  const vydane = opts.objednavky.every((o) => o.druh === "vydana");
+  return obalka({
+    nastavenia: opts.nastavenia,
+    ico: opts.company?.ico,
+    note: prijate ? "Prijaté objednávky z Faktero" : vydane ? "Vydané objednávky z Faktero" : "Objednávky z Faktero",
+    prefixy: ["ord"],
+    entries: polozkyObjednavok(opts),
+  });
 }
