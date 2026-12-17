@@ -312,6 +312,8 @@ export default {
     "Ratenplan mit Aufteilung in Tilgung, Zinsen und MwSt. sowie Kontokorrentkredite. Bankzahlungen werden den Raten und Zinsen dem Kontokorrent automatisch zugeordnet.",
   "Nová zmluva": "Neuer Vertrag",
   "Zobraziť testovacie firmy ({n})": "Testfirmen anzeigen ({n})",
+  "Len testovacie firmy ({n})": "Nur Testfirmen ({n})",
+  "Zobrazené sú len testovacie firmy — ostré uvidíte po odškrtnutí.": "Es werden nur Testfirmen angezeigt — echte Firmen sehen Sie nach dem Abwählen.",
   "Predajná cena nie je zadaná — zobrazená je nákupná": "Kein Verkaufspreis — angezeigt wird der Einkaufspreis",
   "(nákupná)": "(Einkauf)",
   "Vrátiť do Nespracovaných": "Zurück zu Unbearbeitet",

@@ -305,6 +305,8 @@ export default {
     "Splátkový kalendář s rozpadem na jistinu, úrok a DPH, i kontokorentní úvěry. Platby z banky se ke splátkám a úroky ke kontokorentu párují samy.",
   "Nová zmluva": "Nová smlouva",
   "Zobraziť testovacie firmy ({n})": "Zobrazit testovací firmy ({n})",
+  "Len testovacie firmy ({n})": "Jen testovací firmy ({n})",
+  "Zobrazené sú len testovacie firmy — ostré uvidíte po odškrtnutí.": "Zobrazeny jsou jen testovací firmy — ostré uvidíte po odškrtnutí.",
   "Predajná cena nie je zadaná — zobrazená je nákupná": "Prodejní cena není zadaná — zobrazena je nákupní",
   "(nákupná)": "(nákupní)",
   "Vrátiť do Nespracovaných": "Vrátit do Nezpracovaných",

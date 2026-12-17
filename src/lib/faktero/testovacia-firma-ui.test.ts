@@ -88,3 +88,16 @@ describe("nastavenia firmy", () => {
     expect(nastaveniaTestovacej(TA, "employee").sekcia).toBe(true);
   });
 });
+
+import { bezTestovacich } from "./testovacia-firma-ui";
+
+describe("prepínač „Len testovacie firmy“ (Jarmila 17. 12. 2026)", () => {
+  const firmy = [A, TA, B, TB];
+  it("zaškrtnutý → len testovacie, bez ostrých", () => {
+    expect(bezTestovacich(firmy, true, "a").map((f) => f.id)).toEqual(["ta", "tb"]);
+  });
+  it("nezaškrtnutý → len ostré, aktívna testovacia ostane", () => {
+    expect(bezTestovacich(firmy, false, null).map((f) => f.id)).toEqual(["a", "b"]);
+    expect(bezTestovacich(firmy, false, "tb").map((f) => f.id)).toEqual(["a", "b", "tb"]);
+  });
+});

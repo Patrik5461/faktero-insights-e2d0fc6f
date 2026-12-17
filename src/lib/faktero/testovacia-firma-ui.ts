@@ -101,9 +101,13 @@ export function ulozZobrazitTestovacie(v: boolean): void {
   }
 }
 
-/** Firmy bez testovacích (okrem aktívnej), keď ich používateľ nechce vidieť. */
-export function bezTestovacich<F extends FirmaZoZoznamu>(firmy: F[], zobrazit: boolean, activeId?: string | null): F[] {
-  if (zobrazit) return firmy;
+/**
+ * Výber podľa prepínača „Len testovacie firmy“ (Jarmila 17. 12. 2026):
+ * zaškrtnutý = len testovacie firmy (všetky spolu, bez ostrých); nezaškrtnutý
+ * = len ostré (aktívna testovacia ostane, aby bolo vidieť, kde človek je).
+ */
+export function bezTestovacich<F extends FirmaZoZoznamu>(firmy: F[], lenTestovacie: boolean, activeId?: string | null): F[] {
+  if (lenTestovacie) return firmy.filter((f) => f.testovacia_pre);
   return firmy.filter((f) => !f.testovacia_pre || f.id === activeId);
 }
 

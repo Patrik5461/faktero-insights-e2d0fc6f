@@ -274,8 +274,13 @@ export function ZoznamFiriem({
                 ulozZobrazitTestovacie(e.target.checked);
               }}
             />
-            {t("Zobraziť testovacie firmy ({n})", { n: skrytychTestovacich })}
+            {t("Len testovacie firmy ({n})", { n: skrytychTestovacich })}
           </label>
+        )}
+        {skrytychTestovacich > 0 && ukazTestovacie && (
+          <p className="px-3 pb-2 text-xs font-medium text-amber-700 dark:text-amber-400">
+            {t("Zobrazené sú len testovacie firmy — ostré uvidíte po odškrtnutí.")}
+          </p>
         )}
       </div>
     </div>
