@@ -115,3 +115,36 @@ describe("kusy", () => {
     expect(kusy([])).toEqual([]);
   });
 });
+
+import { BEZ_FILTROV_FIRIEM, vyhovujeFiltromFiriem, type StavFirmy as SF } from "./prehlad-firiem";
+
+describe("filtre v Správe firiem (Timotea 17. 12. 2026)", () => {
+  const s = (o: Partial<SF>): SF => ({
+    nespracovane: 0,
+    neodovzdaneBlocky: 0,
+    efakturyNezaevidovane: 0,
+    poSplatnosti: 0,
+    efaktura: { rozsah: "odosielanie_prijimanie", poskytovatel: null },
+    banka: { spolu: 1, napojene: 1, problem: 0, suhlas: 0 },
+    ...o,
+  });
+  it("bez filtrov prejde všetko, aj nenačítaná firma", () => {
+    expect(vyhovujeFiltromFiriem(undefined, BEZ_FILTROV_FIRIEM)).toBe(true);
+  });
+  it("nespracované / bločky / po splatnosti: majú a nemajú", () => {
+    expect(vyhovujeFiltromFiriem(s({ nespracovane: 5 }), { ...BEZ_FILTROV_FIRIEM, nespracovane: "ano" })).toBe(true);
+    expect(vyhovujeFiltromFiriem(s({ nespracovane: 0 }), { ...BEZ_FILTROV_FIRIEM, nespracovane: "ano" })).toBe(false);
+    expect(vyhovujeFiltromFiriem(s({ neodovzdaneBlocky: 0 }), { ...BEZ_FILTROV_FIRIEM, blocky: "nie" })).toBe(true);
+    expect(vyhovujeFiltromFiriem(s({ poSplatnosti: null }), { ...BEZ_FILTROV_FIRIEM, splatnost: "nie" })).toBe(false);
+  });
+  it("eFaktúra a banka podľa skupín", () => {
+    expect(vyhovujeFiltromFiriem(s({ efaktura: { rozsah: "bez_portalu", poskytovatel: null } }), { ...BEZ_FILTROV_FIRIEM, efaktura: "neregistrovana" })).toBe(true);
+    expect(vyhovujeFiltromFiriem(s({}), { ...BEZ_FILTROV_FIRIEM, efaktura: "neregistrovana" })).toBe(false);
+    expect(vyhovujeFiltromFiriem(s({ banka: { spolu: 7, napojene: 7, problem: 7, suhlas: 0 } }), { ...BEZ_FILTROV_FIRIEM, banka: "chyba" })).toBe(true);
+    expect(vyhovujeFiltromFiriem(s({ banka: { spolu: 0, napojene: 0, problem: 0, suhlas: 0 } }), { ...BEZ_FILTROV_FIRIEM, banka: "nenapojena" })).toBe(true);
+    expect(vyhovujeFiltromFiriem(s({ banka: null }), { ...BEZ_FILTROV_FIRIEM, banka: "ok" })).toBe(false);
+  });
+  it("viac filtrov naraz musí platiť spolu", () => {
+    expect(vyhovujeFiltromFiriem(s({ nespracovane: 3, poSplatnosti: 0 }), { ...BEZ_FILTROV_FIRIEM, nespracovane: "ano", splatnost: "ano" })).toBe(false);
+  });
+});

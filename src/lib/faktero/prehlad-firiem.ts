@@ -122,3 +122,46 @@ export function kusy<T>(pole: T[], velkost = 500): T[][] {
   for (let i = 0; i < pole.length; i += velkost) out.push(pole.slice(i, i + velkost));
   return out;
 }
+
+/* ------------------------------------------------------------------
+   Filtre v Správe firiem (Timotea 17. 12. 2026). Prázdna hodnota = bez
+   filtra. Kým sa stav firmy nenačíta (alebo ho používateľ nesmie vidieť),
+   firma filtrom podľa stavu neprejde — inak by filter ukazoval nepravdu.
+------------------------------------------------------------------- */
+export type FiltreFiriem = {
+  efaktura: "" | "registrovana" | "v_procese" | "neregistrovana";
+  nespracovane: "" | "ano" | "nie";
+  blocky: "" | "ano" | "nie";
+  splatnost: "" | "ano" | "nie";
+  banka: "" | "ok" | "chyba" | "nenapojena";
+};
+
+export const BEZ_FILTROV_FIRIEM: FiltreFiriem = { efaktura: "", nespracovane: "", blocky: "", splatnost: "", banka: "" };
+
+export function maFiltreFiriem(f: FiltreFiriem): boolean {
+  return Object.values(f).some(Boolean);
+}
+
+const maPocet = (v: number | null | undefined, chce: "ano" | "nie") =>
+  v === null || v === undefined ? false : chce === "ano" ? v > 0 : v === 0;
+
+export function vyhovujeFiltromFiriem(s: StavFirmy | undefined, f: FiltreFiriem): boolean {
+  if (!maFiltreFiriem(f)) return true;
+  if (!s) return false;
+  if (f.efaktura) {
+    if (!s.efaktura) return false;
+    const r = s.efaktura.rozsah;
+    const skupina = r === "v_procese" ? "v_procese" : r === "bez_portalu" || r === "nefunkcne" ? "neregistrovana" : "registrovana";
+    if (skupina !== f.efaktura) return false;
+  }
+  if (f.nespracovane && !maPocet(s.nespracovane, f.nespracovane)) return false;
+  if (f.blocky && !maPocet(s.neodovzdaneBlocky, f.blocky)) return false;
+  if (f.splatnost && !maPocet(s.poSplatnosti, f.splatnost)) return false;
+  if (f.banka) {
+    if (!s.banka) return false;
+    const ton = stavBanky(s.banka).ton;
+    const skupina = ton === "ok" ? "ok" : ton === "chyba" ? "chyba" : "nenapojena";
+    if (skupina !== f.banka) return false;
+  }
+  return true;
+}

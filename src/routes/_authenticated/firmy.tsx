@@ -30,7 +30,7 @@ import { useZatvorNaEscape } from "@/hooks/useZatvorNaEscape";
 import { preloz, lokalJazyka } from "@/lib/i18n/jazyk";
 import { useT } from "@/lib/i18n/useT";
 import { HLADANIE_OD } from "@/lib/faktero/hladanie-firiem";
-import { citajPosledneFirmy, zoradFirmy } from "@/lib/faktero/poradie-firiem";
+import { zoradFirmy } from "@/lib/faktero/poradie-firiem";
 import { riadkyPreIds } from "@/lib/faktero/strankovanie";
 import { PROVIDER_EMAIL, pocetCezEmailPodlaFirmy } from "@/lib/faktero/pripojit-banku";
 import { AvatarFirmy, StitokTestovacej } from "@/components/faktero/PrepinacFiriem";
@@ -54,6 +54,10 @@ import {
   ukazatEfakturu,
   type StavFirmy,
   type Ton,
+  BEZ_FILTROV_FIRIEM,
+  maFiltreFiriem,
+  vyhovujeFiltromFiriem,
+  type FiltreFiriem,
 } from "@/lib/faktero/prehlad-firiem";
 import { jeAdminRola } from "@/lib/faktero/opravnenia";
 import { useListFilters, zoznamSearch } from "@/hooks/useListFilters";
@@ -120,7 +124,6 @@ function CompanyManagementPage() {
   const zmazFirmu = useServerFn(zmazFirmuFn);
   const [hladanie, setHladanie] = useState("");
   const [rola, setRola] = useState("");
-  const [posledne] = useState(citajPosledneFirmy);
   /** Stav firiem (eFaktúra, počty, banka); `null` = ešte sa načítava. */
   const [stav, setStav] = useState<Map<string, StavFirmy> | null>(null);
   /** Koľko napojených účtov firmy chodí len z e-mailových notifikácií (bez zostatku a výpisov banky). */
@@ -218,15 +221,20 @@ function CompanyManagementPage() {
   const roly = useMemo(() => [...new Set((rows ?? []).map((r) => r.role))], [rows]);
   const [ukazTestovacie, setUkazTestovacie] = useState(citajZobrazitTestovacie);
   const skrytychTestovacich = useMemo(() => pocetTestovacich(rows ?? [], activeId), [rows, activeId]);
+  const [filtre, setFiltre] = useState<FiltreFiriem>(BEZ_FILTROV_FIRIEM);
   const zobrazene = useMemo(() => {
-    const podlaRoly = bezTestovacich((rows ?? []).filter((r) => !rola || r.role === rola), ukazTestovacie, activeId);
-    // Testovacia firma hneď pod svojou skutočnou.
-    return zoradPrepinacSTestovacimi(zoradFirmy(podlaRoly, hladanie, activeId, posledne)).vsetky;
-  }, [rows, rola, hladanie, activeId, posledne, ukazTestovacie]);
+    const podlaRoly = bezTestovacich((rows ?? []).filter((r) => !rola || r.role === rola), ukazTestovacie, activeId)
+      .filter((r) => vyhovujeFiltromFiriem(stav?.get(r.id), filtre));
+    /*
+      Abecedne A → Z podľa názvu (Timotea 17. 12. 2026) — bez „naposledy
+      použitých“ hore; testovacia firma hneď pod svojou skutočnou.
+    */
+    return zoradPrepinacSTestovacimi(zoradFirmy(podlaRoly, hladanie, null, [])).vsetky;
+  }, [rows, rola, hladanie, activeId, ukazTestovacie, stav, filtre]);
   const sNastrojmi = (rows?.length ?? 0) >= HLADANIE_OD;
   // Účtovná kancelária má desiatky firiem — po 10/20/50/100 na stranu.
   const lf = useListFilters({ pageSizeKey: "firmy" });
-  const strankovanie = useStrankovanie(zobrazene, lf, { reset: [rola, hladanie] });
+  const strankovanie = useStrankovanie(zobrazene, lf, { reset: [rola, hladanie, filtre] });
 
   /**
    * Po zmazaní firmy sa treba prepnúť inam — inak by celá aplikácia ukazovala
@@ -532,6 +540,39 @@ function CompanyManagementPage() {
                   </option>
                 ))}
               </select>
+            )}
+            {(
+              [
+                ["efaktura", "eFaktúra", [["registrovana", "registrovaná"], ["v_procese", "v procese"], ["neregistrovana", "neregistrovaná"]]],
+                ["nespracovane", "Nespracované", [["ano", "majú"], ["nie", "nemajú"]]],
+                ["blocky", "Neexportované bločky", [["ano", "majú"], ["nie", "nemajú"]]],
+                ["splatnost", "Po splatnosti", [["ano", "majú"], ["nie", "nemajú"]]],
+                ["banka", "Banka", [["ok", "pripojená"], ["chyba", "pripojenie zlyhalo"], ["nenapojena", "nenapojená"]]],
+              ] as [keyof FiltreFiriem, string, [string, string][]][]
+            ).map(([kluc, nazov, volby]) => (
+              <select
+                key={kluc}
+                value={filtre[kluc]}
+                onChange={(e) => setFiltre((f) => ({ ...f, [kluc]: e.target.value }) as FiltreFiriem)}
+                aria-label={t(nazov)}
+                className="rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                <option value="">{t("{nazov}: všetky", { nazov: t(nazov) })}</option>
+                {volby.map(([v, popis]) => (
+                  <option key={v} value={v}>
+                    {t(nazov)}: {t(popis)}
+                  </option>
+                ))}
+              </select>
+            ))}
+            {maFiltreFiriem(filtre) && (
+              <button
+                type="button"
+                onClick={() => setFiltre(BEZ_FILTROV_FIRIEM)}
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                {t("Zrušiť filtre")}
+              </button>
             )}
             <span className="text-xs tabular-nums text-muted-foreground">
               {t("Zobrazené {n} z {spolu}", { n: zobrazene.length, spolu: rows?.length ?? 0 })}
