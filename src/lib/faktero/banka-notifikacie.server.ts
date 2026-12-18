@@ -18,6 +18,7 @@ import {
   bankaPodlaKodu,
   hlavicka,
   jeRovnakyPohyb,
+  kontrolaUctuSlsp,
   overOdosielatela,
   pohybZNotifikacie,
   povodnyOdosielatelZTela,
@@ -27,7 +28,7 @@ import {
   type Notifikacia,
   type Sposob,
 } from "./banka-notifikacie";
-import { citajPravidlom } from "./banka-notifikacie-parsery";
+import { citajPravidlom, doplnSymbolyPodrobne } from "./banka-notifikacie-parsery";
 import { notifikaciaZAi, PROMPT_NOTIFIKACIA } from "./banka-notifikacie-ai";
 
 import { dnesBratislava } from "@/lib/faktero/datum-vystavenia";
@@ -121,6 +122,7 @@ export async function zalozPohyb(
   // Ten istý pohyb z iného zdroja (výpis, API) — deň ± 1 a rovnaká suma.
   const od = new Date(Date.parse(riadok.booking_date) - 86_400_000).toISOString().slice(0, 10);
   const doDna = new Date(Date.parse(riadok.booking_date) + 86_400_000).toISOString().slice(0, 10);
+
   const { data: blizke } = await supabaseAdmin
     .from("bank_transactions")
     .select("id, booking_date, amount, variable_symbol, counterparty")
@@ -420,10 +422,45 @@ export async function prijmiBankovuNotifikaciu(args: {
         sposob = "ai";
       }
     }
+    // VS/SS/KS z „/VS…/SS…/KS…", keď ich pravidlo ani AI nevyplnili (P-1038):
+    // z poľa `referencia` výsledku, inak len z prvého riadku „Referencia:"
+    // a len pri jedinom pohybe — inak by sa symboly pomiešali.
+    let poistka: ReturnType<typeof doplnSymbolyPodrobne>[] = [];
+    if (zoznam) {
+      const jeden = zoznam.length === 1;
+      poistka = zoznam.map((n) =>
+        doplnSymbolyPodrobne(n, {
+          text: jeden ? naCitanie : null,
+          kodBanky: bankaPreCitanie?.kod ?? null,
+        }),
+      );
+      zoznam = poistka.map((p) => p.notifikacia);
+    }
 
     const ucet = await nacitajUcet(supabaseAdmin, adresa.bank_account_id);
     if (!ucet || ucet.company_id !== adresa.company_id)
       throw new Error("účet k adrese sa nenašiel");
+
+    // SLSP neuvádza IBAN, len názov účtu — pri viacerých účtoch v SLSP nemusí
+    // mail patriť účtu adresy (klient preposiela všetky na jednu adresu).
+    let dovodUctu: string | null = null;
+    if (bankaPreCitanie?.kod === "slsp" && zoznam?.some((n) => n.jePohyb)) {
+      const { data: uctyFirmy, error: eUcty } = await supabaseAdmin
+        .from("bank_accounts")
+        .select("id, iban, account_name")
+        .eq("company_id", ucet.company_id);
+      if (eUcty) throw new Error(`účty firmy sa nenačítali: ${eUcty.message}`);
+      const zoznamUctov = ((uctyFirmy ?? []) as { id: string; iban: string | null; account_name: string | null }[]).map(
+        (u) => ({ id: u.id, iban: u.iban, name: u.account_name }),
+      );
+      const ucetAdresy = zoznamUctov.find((u) => u.id === ucet.id) ?? { id: ucet.id, iban: ucet.iban, name: null };
+      dovodUctu = kontrolaUctuSlsp({
+        kodBanky: "slsp",
+        nazovUctu: zoznam.find((n) => n.nazovUctu)?.nazovUctu ?? null,
+        ucetAdresy,
+        uctyFirmy: zoznamUctov,
+      });
+    }
 
     const dnes = args.dnes ?? dnesBratislava();
     const datumMailu = Date.parse(
@@ -442,7 +479,11 @@ export async function prijmiBankovuNotifikaciu(args: {
       const validacia = n
         ? validujNotifikaciu(n, { dnes, menaUctu: ucet.currency, ibanUctu: ucet.iban })
         : null;
-      const r = rozhodni({ overenie, sposob, notifikacia: n, validacia, text: naCitanie });
+      let r = rozhodni({ overenie, sposob, notifikacia: n, validacia, text: naCitanie });
+      // VS doplnený z riadku mailu, ktorý nesie aj iné symboly — pohyb nezakladať.
+      const dovodPoistky = poistka[i]?.dovodKontroly ?? null;
+      if (r.akcia === "pohyb" && dovodPoistky) r = { akcia: "kontrola", dovod: dovodPoistky };
+      if (r.akcia === "pohyb" && dovodUctu) r = { akcia: "kontrola", dovod: dovodUctu };
 
       const pripona = i === 0 ? "" : `#${i + 1}`;
       const spolocne = {

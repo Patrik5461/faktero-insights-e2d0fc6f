@@ -565,7 +565,7 @@ export function ucetSedi(
   return b.endsWith(koniec) || b.replace(/^0+/, "").endsWith(koniec.replace(/^0+/, ""));
 }
 
-const MENY = new Set([
+export const MENY = new Set([
   "EUR",
   "CZK",
   "USD",
@@ -616,6 +616,8 @@ export type Notifikacia = {
   zostatok: number | null;
   /** Referencia pohybu od banky, keď ju mail nesie. */
   referencia: string | null;
+  /** Názov účtu z mailu („Podnikateľský účet"), keď mail nenesie IBAN (SLSP). */
+  nazovUctu?: string | null;
 };
 
 export const PRAZDNA_NOTIFIKACIA: Notifikacia = {
@@ -743,6 +745,47 @@ export function zhodnyPohyb(a: PohybNaPorovnanie, b: PohybNaPorovnanie): boolean
   const x = normMeno(a.counterparty);
   const y = normMeno(b.counterparty);
   return !x || !y || x === y || x.includes(y) || y.includes(x);
+}
+
+/** Bankový účet firmy na rozhodnutie, ku ktorému účtu notifikácia patrí. */
+export type UcetFirmy = { id: string; iban: string | null; name: string | null };
+
+/** Účet v Slovenskej sporiteľni — kód banky 0900 v slovenskom IBAN. */
+function jeUcetSlsp(iban: string | null): boolean {
+  const i = normIban(iban);
+  return i.startsWith("SK") && i.slice(4, 8) === "0900";
+}
+
+/**
+ * SLSP v notifikácii neuvádza IBAN, len názov účtu („Podnikateľský účet").
+ * Keď má firma viac účtov v SLSP, pohyb sa automaticky zapíše len vtedy, keď
+ * názov z mailu jednoznačne zodpovedá účtu, ku ktorému adresa notifikácií
+ * patrí. Inak vráti dôvod na kontrolu. Jeden účet v SLSP (alebo iná banka)
+ * = `null`, správanie bez zmeny.
+ */
+export function kontrolaUctuSlsp(args: {
+  kodBanky: string | null;
+  nazovUctu: string | null | undefined;
+  ucetAdresy: UcetFirmy;
+  uctyFirmy: UcetFirmy[];
+}): string | null {
+  if (args.kodBanky !== "slsp") return null;
+  // Účet bez IBAN môže byť tiež v SLSP — ráta sa medzi možné.
+  const slsp = args.uctyFirmy.filter((u) => jeUcetSlsp(u.iban) || !normIban(u.iban));
+  if (slsp.length <= 1) return null;
+  const meno = (s: string | null | undefined) =>
+    String(s ?? "")
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
+  const nazov = meno(args.nazovUctu);
+  if (nazov) {
+    const zhoda = slsp.filter((u) => meno(u.name) === nazov);
+    if (zhoda.length === 1 && zhoda[0]!.id === args.ucetAdresy.id) return null;
+  }
+  return "firma má viac účtov v SLSP — overte účet";
 }
 
 /** Existujúci pohyb na účte, ktorý je ten istý ako notifikácia (napr. už z nahratého výpisu). */

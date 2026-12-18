@@ -1,0 +1,24 @@
+Prijatá Okamžitá platba
+Účet: Podnikateľský účet
+17.12.2026 10:54:11
+
+92,25 EUR
+
+Disponibilný zostatok: 1200,00 EUR
+
+Aktuálny zostatok: 1200,00 EUR
+Vlastné zdroje:
+1200,00 EUR
+Protiúčet:
+SK3112000000198742637541 ODBERATEĽ A, S. R. O.
+
+Referencia: /VS1412026/SS/KS
+Poznámka:
+
+platba-za-fakturu
+
+Informácie o odosielateľovi: Slovenská sporiteľňa, a.s., Tomášikova 48, 832 37 Bratislava,
+
+IČO: 00 151 653 DIČ: 2020411536 zapísaná v Obchodnom registri Mestského súdu Bratislava III,
+
+Oddiel: Sa, vložka číslo: 601/B Orgán dohľadu: Národná banka Slovenska
