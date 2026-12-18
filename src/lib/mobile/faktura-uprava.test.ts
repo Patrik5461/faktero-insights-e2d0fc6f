@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { prelozit } from "./preklady";
 import {
   suctyFaktury,
   riadkyNaZapis,
@@ -63,11 +64,12 @@ describe("oprava faktúry v telefóne", () => {
     expect(moznoUpravit({ status: "paid" })).toEqual({ ok: true });
     expect(moznoUpravit({ status: "cancelled" })).toEqual({
       ok: false,
-      dovod: "Stornovaná faktúra sa už neopravuje.",
+      dovod: "faktury.dovod.stornovana",
     });
     const skladova = moznoUpravit({ status: "sent", maSkladovePolozky: true });
     expect(skladova.ok).toBe(false);
-    expect(skladova.ok === false && skladova.dovod).toContain("na počítači");
+    expect(skladova.ok === false && skladova.dovod).toBe("faktury.dovod.sklad");
+    expect(prelozit("sk", "faktury.dovod.sklad")).toContain("na počítači");
   });
 
   it("zmazať sa dá to, čo ešte zmazané nie je", () => {
@@ -80,7 +82,23 @@ describe("oprava v telefóne: zľava, prenesenie a súbeh s webom", () => {
   it("faktúru so zľavou alebo prenesením pošle na počítač", () => {
     const r = moznoUpravit({ status: "sent", maZlavuAleboPrenesenie: true });
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.dovod).toMatch(/zľavu/);
+    if (!r.ok) expect(prelozit("sk", r.dovod)).toMatch(/zľavu/);
+  });
+
+  /* Kontrola appky 18. 12. 2026 (#9): odovzdaná do Pohody a uzavreté obdobie. */
+  it("odovzdanú a zamknutú faktúru neopravuje, dôvod je preložený", () => {
+    expect(moznoUpravit({ status: "sent", exported_at: "2026-12-01T10:00:00Z" })).toEqual({
+      ok: false,
+      dovod: "faktury.dovod.exportovana",
+    });
+    expect(moznoUpravit({ status: "paid", zamknuta: true })).toEqual({
+      ok: false,
+      dovod: "faktury.dovod.zamknute",
+    });
+    // Odkaz na „Exporty → Vrátiť“ appka nemá — text posiela na web.
+    expect(prelozit("sk", "faktury.dovod.exportovana")).toContain("na webe v Exportoch");
+    for (const j of ["cs", "en", "de", "hu"] as const)
+      expect(prelozit(j, "faktury.dovod.zamknute")).not.toBe(prelozit("sk", "faktury.dovod.zamknute"));
   });
 
   it("konflikt pozná podľa nápovedy aj kódu z databázy", () => {
@@ -89,5 +107,44 @@ describe("oprava v telefóne: zľava, prenesenie a súbeh s webom", () => {
     expect(jeKonfliktOpravy({ message: "FAKTERO_SUBEH: Faktúru medzitým zmenil…" })).toBe(true);
     expect(jeKonfliktOpravy({ code: "42501", hint: null })).toBe(false);
     expect(jeKonfliktOpravy(null)).toBe(false);
+  });
+});
+
+describe("súčty opravy ako na webe (sumyFormulara)", () => {
+  it("hotovosť (retail) zaokrúhli celkovú sumu na 0,05 €, základ a DPH nie", () => {
+    // 10,01 + 23 % = 2,3023 → 2,30; spolu 12,31 → 12,30
+    const s = suctyFaktury([R({ unit_price: 10.01 })], { rounding_mode: "retail", mena: "EUR" });
+    expect(s).toEqual({ subtotal: 10.01, vat_total: 2.3, total: 12.3 });
+  });
+
+  it("hotovosť v korunách na celé Kč", () => {
+    const s = suctyFaktury([R({ unit_price: 100.4, vat_rate: 21 })], {
+      rounding_mode: "retail",
+      mena: "CZK",
+    });
+    expect(s.total).toBe(121);
+  });
+
+  it("po položkách zaokrúhli každý riadok zvlášť", () => {
+    // 3 × 0,333 = 0,999 → 1,00 na riadok; za doklad 3 × 0,999 = 2,997 → 3,00
+    const riadky = [R({ unit_price: 0.333, quantity: 3, vat_rate: 0 }), R({ unit_price: 0.005, vat_rate: 0 })];
+    expect(suctyFaktury(riadky, { rounding_mode: "per_item" }).subtotal).toBe(1.01);
+    expect(suctyFaktury(riadky, { rounding_mode: "per_document" }).subtotal).toBe(1);
+  });
+
+  it("prenesenie na celej faktúre nepočíta DPH ani pri nenulovej sadzbe", () => {
+    expect(suctyFaktury([R({})], { reverse_charge: true })).toEqual({
+      subtotal: 100,
+      vat_total: 0,
+      total: 100,
+    });
+  });
+
+  it("neznámy spôsob zaokrúhlenia sa berie ako za doklad", () => {
+    expect(suctyFaktury([R({ quantity: 3, unit_price: 3.33 })], { rounding_mode: "xyz" })).toEqual({
+      subtotal: 9.99,
+      vat_total: 2.3,
+      total: 12.29,
+    });
   });
 });

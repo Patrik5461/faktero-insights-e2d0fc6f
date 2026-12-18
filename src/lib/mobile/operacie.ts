@@ -39,6 +39,10 @@ export const OPERACIE = [
   "faktura-datum-kontrola",
   "faktura-datum-na-dnes",
   "faktury-uhradene",
+  // Zmeny stavu ako v detaile faktúry na webe: storno, späť na neuhradenú, odoslaná inak.
+  "faktura-storno",
+  "faktura-neuhradena",
+  "faktura-odoslana-inak",
   "faktura-upomienka",
   "vydavky-zoznam",
   "vydavok-uprav",

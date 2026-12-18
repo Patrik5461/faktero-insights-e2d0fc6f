@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { vsZCislaDokladu } from "@/lib/faktero/variabilny-symbol";
 import { z } from "zod";
 import { PAYMENT_METHODS, type PaymentMethodCode } from "@/lib/faktero/payment-method";
+import { platnaMena } from "@/lib/faktero/faktura-stav-appky";
 
 /** Spôsoby úhrady z formulára — každý má ekvivalent vo všetkých exportoch (`payment-method.ts`). */
 const KODY_UHRADY = PAYMENT_METHODS.map((m) => m.value) as [PaymentMethodCode, ...PaymentMethodCode[]];
@@ -22,6 +23,20 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
  */
 
 const DATUM = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Kurz a `*_eur` faktúry v cudzej mene (`prepocitajKurzFaktury`). Výpadok
+ * ECB/ČNB faktúru nezhodí — vystavená je; kurz doplní ďalšia úprava alebo
+ * web (Opraviť faktúru) a do výkazov DPH sa bez neho nedostane potichu zle.
+ */
+async function dopocitajKurz(supabase: any, invoiceId: string): Promise<void> {
+  try {
+    const { prepocitajKurzFaktury } = await import("./kurz-faktury.server");
+    await prepocitajKurzFaktury(supabase, invoiceId);
+  } catch (e) {
+    console.warn("[kurzy] kurz novej faktúry sa nepodarilo doplniť:", String((e as any)?.message ?? e));
+  }
+}
 
 const Polozka = z.object({
   name: z.string().trim().min(1).max(255),
@@ -51,7 +66,20 @@ const NovaFaktura = z.object({
   issue_date: z.string().regex(DATUM),
   due_date: z.string().regex(DATUM),
   payment_method: z.enum(KODY_UHRADY).default("bank_transfer"),
-  currency: z.string().length(3).default("EUR"),
+  /** Kód meny zo zoznamu `MENY` (EUR, CZK, USD…); malé písmená sa prijmú. */
+  currency: z
+    .string()
+    .trim()
+    .length(3)
+    .default("EUR")
+    .transform((m, ctx) => {
+      try {
+        return platnaMena(m);
+      } catch (e: any) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: e.message });
+        return z.NEVER;
+      }
+    }),
   notes: z.string().max(2000).nullable().optional(),
   /** Text nad tabuľkou položiek — čoho sa dodávka týka. `notes` ostáva pod nimi. */
   intro_note: z.string().max(2000).nullable().optional(),
@@ -138,6 +166,8 @@ export const vystavFakturuFn = createServerFn({ method: "POST" })
         .is("deleted_at", null)
         .maybeSingle();
       if (uz) {
+        // Prvý pokus mohol doklad zapísať, ale kurz už nestihol — doplní sa teraz.
+        await dopocitajKurz(supabase, uz.id);
         const { data: odb } = uz.customer_id
           ? await supabase.from("customers").select("email").eq("id", uz.customer_id).maybeSingle()
           : { data: null };
@@ -169,7 +199,7 @@ export const vystavFakturuFn = createServerFn({ method: "POST" })
     const { rezimNovejFaktury } = await import("./rezim-odberatela");
     const { data: firma } = await supabase
       .from("companies")
-      .select("vat_payer, country, vat_payer_od, vat_payer_do")
+      .select("vat_payer, country, vat_payer_od, vat_payer_do, default_currency")
       .eq("id", data.company_id)
       .maybeSingle();
     const { krajinaDane } = await import("./vat-rates");
@@ -258,6 +288,9 @@ export const vystavFakturuFn = createServerFn({ method: "POST" })
         : [];
 
     const zalohy: { id: string; suma: number }[] = [];
+    const { menaZalohySedi } = await import("./faktura-stav-appky");
+    const { domacaMena } = await import("./kurzy");
+    const menaFirmy = String((firma as any)?.default_currency || domacaMena(firma?.country));
     if (ziadaneZalohy.length) {
       if (data.type !== "regular") {
         throw new Error("Zálohu možno zúčtovať len na bežnej faktúre.");
@@ -268,7 +301,7 @@ export const vystavFakturuFn = createServerFn({ method: "POST" })
       }
       const { data: najdene } = await supabase
         .from("invoices")
-        .select("id, invoice_number, total, type, customer_id")
+        .select("id, invoice_number, total, type, customer_id, currency")
         .in("id", idcka)
         .eq("company_id", data.company_id)
         .is("deleted_at", null);
@@ -295,6 +328,12 @@ export const vystavFakturuFn = createServerFn({ method: "POST" })
         if (!zf || zf.type !== "proforma") throw new Error("Zálohová faktúra sa nenašla.");
         if (zf.customer_id !== odberatel.id) {
           throw new Error("Zálohová faktúra patrí inému odberateľovi.");
+        }
+        // Meny sa nesčítavajú — záloha bez meny je v mene firmy.
+        if (!menaZalohySedi(zf.currency, data.currency, menaFirmy)) {
+          throw new Error(
+            `Záloha ${zf.invoice_number} je v inej mene (${zf.currency || menaFirmy}) než faktúra (${data.currency}) — odpočítať sa nedá.`,
+          );
         }
         const zostatok = Number(zf.total) - (minute.get(zf.id) ?? 0);
         if (zostatok <= 0) {
@@ -432,6 +471,14 @@ export const vystavFakturuFn = createServerFn({ method: "POST" })
         .update({ used_at: new Date().toISOString(), invoice_id: faktura.id })
         .eq("id", rezervacia.id);
     }
+
+    /*
+      Faktúra v cudzej mene: kurz a sumy v domácej mene hneď, ako to robí web
+      po vystavení (prepocitajFakturuFn) — inak by ostala bez `*_eur` a výkazy
+      DPH by ju vynechali. Platí aj pre faktúru odloženú bez signálu, ktorá
+      príde neskôr: kurz sa berie k dňu dodania, nie k dňu doručenia.
+    */
+    await dopocitajKurz(supabase, faktura.id);
 
     // Členenie DPH, KV a predkontácia (clenenie-vystavenej.server.ts).
     {

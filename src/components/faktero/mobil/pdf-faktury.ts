@@ -10,6 +10,10 @@
  *    neplatí a prehliadač otvorenie zablokuje.
  */
 
+import { nazovSuboruPdf } from "@/lib/mobile/akcie-faktury-appky";
+import { prelozit } from "@/lib/mobile/preklady";
+import { nacitajJazyk } from "@/lib/mobile/jazyk";
+
 export function adresaNaZobrazenie(url: string): string {
   try {
     const u = new URL(url);
@@ -52,9 +56,10 @@ export async function zdielajPdfFaktury(
 
   const { sharePdf } = await import("@/lib/mobile/share-pdf");
   const r = await sharePdf({
-    fileName: `${cisloFaktury}.pdf`,
+    // „2026/001“ — lomka a iné znaky by zápis súboru v telefóne zhodili.
+    fileName: nazovSuboruPdf(cisloFaktury),
     base64,
-    title: `Faktúra ${cisloFaktury}`,
+    title: prelozit(nacitajJazyk(), "faktury.pdfNazov", { cislo: cisloFaktury }),
     text,
   });
   if (r.ok) return { zrusene: false };

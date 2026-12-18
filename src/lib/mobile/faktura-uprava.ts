@@ -12,6 +12,9 @@
  *   počítač.
  */
 
+import { sumyFormulara, sumyNaZapis } from "@/lib/faktero/faktura-formular-sumy";
+import type { Kluc } from "./preklady";
+
 export type RiadokFaktury = {
   name: string;
   quantity: number;
@@ -31,17 +34,43 @@ function nadva(n: number): number {
   return Number(n.toFixed(2));
 }
 
-/** Súčty počítané rovnako ako na webe: základ, DPH, spolu. */
-export function suctyFaktury(riadky: RiadokFaktury[]): SuctyFaktury {
-  let zaklad = 0;
-  let dph = 0;
-  for (const r of riadky) {
-    const s = Number(r.quantity) * Number(r.unit_price);
-    if (!Number.isFinite(s)) continue;
-    zaklad += s;
-    dph += s * (Number(r.vat_rate) / 100);
-  }
-  return { subtotal: nadva(zaklad), vat_total: nadva(dph), total: nadva(zaklad + dph) };
+/** Nastavenia faktúry, od ktorých závisia súčty — prečítané z opravovanej faktúry. */
+export type NastaveniaSuctov = {
+  /** `per_document` (predvolené), `per_item` alebo `retail` (hotovosť na 0,05 € / celé Kč). */
+  rounding_mode?: string | null;
+  /** Prenesenie daňovej povinnosti na celej faktúre — daň sa nevyčísľuje. */
+  reverse_charge?: boolean | null;
+  /** Mena faktúry — hotovosť v korunách sa zaokrúhľuje na celé Kč. */
+  mena?: string | null;
+};
+
+function rezimZaokruhlenia(v: string | null | undefined): "per_item" | "per_document" | "retail" {
+  return v === "per_item" || v === "retail" ? v : "per_document";
+}
+
+/**
+ * Súčty počítané rovnako ako na webe (`sumyFormulara` — tá istá funkcia, nie
+ * kópia): spôsob zaokrúhlenia faktúry a prenesenie na celej faktúre. Inak by
+ * oprava z telefónu uložila iný `total`, než aký faktúra mala pri vystavení.
+ */
+export function suctyFaktury(riadky: RiadokFaktury[], n: NastaveniaSuctov = {}): SuctyFaktury {
+  const s = sumyFormulara(
+    riadky
+      .map((r) => ({
+        quantity: Number(r.quantity),
+        unit_price: Number(r.unit_price),
+        vat_rate: Number(r.vat_rate),
+      }))
+      .filter((r) => Number.isFinite(r.quantity * r.unit_price)),
+    {
+      rounding_mode: rezimZaokruhlenia(n.rounding_mode),
+      reverse_charge: !!n.reverse_charge,
+      discount_type: null,
+      discount_value: 0,
+      mena: n.mena ?? null,
+    },
+  );
+  return sumyNaZapis(s);
 }
 
 /** Riadky pripravené na zápis — poradie aj sumy si počíta appka, nie databáza. */
@@ -83,32 +112,34 @@ export function jeKonfliktOpravy(
   );
 }
 
-export type MoznostUpravy = { ok: true } | { ok: false; dovod: string };
+export type MoznostUpravy = { ok: true } | { ok: false; dovod: Kluc };
 
 /**
  * Smie sa táto faktúra v telefóne opraviť?
  *
- * Dôvod je text pre človeka — vypíše sa mu na obrazovke, tak nech je z neho
- * jasné, čo má robiť ďalej.
+ * Dôvod je kľúč prekladu (`faktury.dovod.*`) — vypíše sa na obrazovke v jazyku
+ * appky, tak nech je z neho jasné, čo má človek robiť ďalej.
+ *
+ * Odovzdaná do Pohody (`exported_at`) a faktúra v uzavretom období
+ * (`companies.locked_until`) sa neopravujú ani na webe — prvú treba najprv
+ * vrátiť z exportu (to appka nevie, len web v Exportoch), druhú nezmení nikto,
+ * kým sa obdobie neotvorí.
  */
 export function moznoUpravit(f: {
   status: string | null;
   maSkladovePolozky?: boolean;
   /** Zľava na riadku či doklade alebo prenesenie po položkách — formulár v telefóne ich nepozná. */
   maZlavuAleboPrenesenie?: boolean;
+  /** Kedy bola faktúra odovzdaná do účtovného programu. */
+  exported_at?: string | null;
+  /** Je v uzavretom období (`jeZamknuta` z `akcie-faktury-appky`)? */
+  zamknuta?: boolean;
 }): MoznostUpravy {
-  if (f.status === "cancelled") return { ok: false, dovod: "Stornovaná faktúra sa už neopravuje." };
-  if (f.maSkladovePolozky)
-    return {
-      ok: false,
-      dovod: "Faktúra hýbe skladom — opravte ju na počítači, nech sedia zásoby.",
-    };
-  if (f.maZlavuAleboPrenesenie)
-    return {
-      ok: false,
-      dovod:
-        "Faktúra má zľavu alebo prenesenie daňovej povinnosti — opravte ju na počítači, telefón by ich pri uložení stratil.",
-    };
+  if (f.status === "cancelled") return { ok: false, dovod: "faktury.dovod.stornovana" };
+  if (f.zamknuta) return { ok: false, dovod: "faktury.dovod.zamknute" };
+  if (f.exported_at) return { ok: false, dovod: "faktury.dovod.exportovana" };
+  if (f.maSkladovePolozky) return { ok: false, dovod: "faktury.dovod.sklad" };
+  if (f.maZlavuAleboPrenesenie) return { ok: false, dovod: "faktury.dovod.zlava" };
   return { ok: true };
 }
 

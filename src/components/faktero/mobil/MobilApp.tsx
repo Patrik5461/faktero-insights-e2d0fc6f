@@ -39,6 +39,7 @@ import {
   Plus,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { potvrd } from "@/lib/potvrdenie";
 import { useKrajinaDane, useNeplatitelDph } from "@/lib/faktero/krajina-firmy";
 import { agendaPreKrajinu } from "@/lib/faktero/agendy-krajiny";
 import { nacitajUlozenuRelaciu } from "@/lib/mobile/relacia";
@@ -727,16 +728,60 @@ function ObsahApky() {
   }, []);
 
   /*
-   * Hardvérové tlačidlo Späť na Androide inak appku rovno zavrie — aj keď je
-   * človek uprostred skenovania. Na domovskej obrazovke ho necháme tak.
+   * Hardvérové tlačidlo Späť na Androide. Bez obsluhy appku rovno zavrie — aj
+   * keď je človek uprostred skenovania. Ide o krok späť: najprv vnorený
+   * pohľad obrazovky (detail faktúry → zoznam), potom krok appky (oprava →
+   * zoznam faktúr). Z rozpísanej faktúry či ponuky sa najprv spýta. Na Domove
+   * appku odloží do pozadia (`minimizeApp`, ako je na Androide zvykom; keby
+   * nešlo, `exitApp`).
    */
+  const spatRef = useRef({ t, firma, pocetFiriem: firmy.length });
+  spatRef.current = { t, firma, pocetFiriem: firmy.length };
   useEffect(() => {
     let odstran: (() => void) | undefined;
+    let pytamSa = false;
     (async () => {
       try {
         const { App } = await import("@capacitor/app");
-        const h = await App.addListener("backButton", () => {
-          setKrok((k) => (k === "domov" || k === "prihlasenie" || k === "nacitavam" ? k : "domov"));
+        const { cielSpat, vybavSpatVObrazovke } = await import("@/lib/mobile/spat-android");
+        const minimalizuj = async () => {
+          try {
+            await App.minimizeApp();
+          } catch {
+            await App.exitApp();
+          }
+        };
+        const h = await App.addListener("backButton", async () => {
+          if (pytamSa) return;
+          if (vybavSpatVObrazovke()) return;
+          const { t: tt, firma: f, pocetFiriem } = spatRef.current;
+          const k = krokRef.current;
+          // Výber firmy bez vybranej firmy (alebo nová prvá firma) — späť niet kam.
+          if ((k === "firma" && !f) || (k === "novaFirma" && pocetFiriem === 0)) {
+            await minimalizuj();
+            return;
+          }
+          const ciel = cielSpat(k, DOMOV);
+          if (ciel.akcia === "nic") return;
+          if (ciel.akcia === "minimalizuj") {
+            await minimalizuj();
+            return;
+          }
+          if (ciel.opytatSa) {
+            pytamSa = true;
+            try {
+              const odist = await potvrd(tt("app.spatOtazka"), {
+                potvrdit: tt("app.odist"),
+                zrusit: tt("app.zostat"),
+                nebezpecne: true,
+              });
+              if (!odist || krokRef.current !== k) return;
+            } finally {
+              pytamSa = false;
+            }
+            if (k === "upravaFaktury") setUpravovana(null);
+          }
+          setKrok(ciel.krok);
         });
         odstran = () => h.remove();
       } catch {

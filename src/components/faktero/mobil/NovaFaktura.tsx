@@ -41,6 +41,13 @@ import { otvorPdfFaktury, zdielajPdfFaktury } from "./pdf-faktury";
 import { useVystupAppky } from "@/lib/mobile/vystup";
 import { PoznamkaVystupu } from "./PoznamkaVystupu";
 import { formatovacMeny } from "@/lib/faktero/mena";
+import {
+  cennikVInejMene,
+  menyNaVyber,
+  zalohaVMeneFaktury,
+  zalohaZOpravy,
+  type ZalohaFaktury,
+} from "@/lib/mobile/faktura-mena";
 
 import { useKrajinaDane } from "@/lib/faktero/krajina-firmy";
 import { pomenovanieDobropisu } from "@/lib/i18n/dobropis-de";
@@ -128,6 +135,36 @@ export function oDni(od: string, dni: number): string {
   return posunDni(od, dni);
 }
 
+/**
+ * Zúčtovaná záloha opravovanej faktúry — čísla záloh z `invoice_advances`,
+ * suma z hlavičky. Číta sa pod RLS; chyba čítania len skryje riadok zálohy.
+ */
+async function zalohaOpravy(
+  invoiceId: string,
+  f: { advance_invoice_id?: string | null; advance_amount?: number | null },
+): Promise<ZalohaFaktury | null> {
+  if (!(Number(f.advance_amount) > 0)) return null;
+  const { data: odpocty } = await supabase
+    .from("invoice_advances")
+    .select("advance_invoice_id")
+    .eq("invoice_id", invoiceId);
+  const idcka = [
+    ...new Set(
+      [...(odpocty ?? []).map((o) => o.advance_invoice_id), f.advance_invoice_id].filter(
+        (x): x is string => !!x,
+      ),
+    ),
+  ];
+  const { data: zalohy } = idcka.length
+    ? await supabase.from("invoices").select("id, invoice_number").in("id", idcka)
+    : { data: [] as { id: string; invoice_number: string }[] };
+  const cislo = new Map((zalohy ?? []).map((z) => [z.id, z.invoice_number]));
+  const zoznam = (odpocty?.length ? odpocty.map((o) => o.advance_invoice_id) : idcka).map(
+    (id) => ({ advance_invoice_id: id, invoice_number: cislo.get(id) ?? null }),
+  );
+  return zalohaZOpravy(f, zoznam);
+}
+
 export function prazdnyRiadok(sadzba: number): Riadok {
   return {
     key: Math.random().toString(36).slice(2),
@@ -185,11 +222,7 @@ export function NovaFaktura({
   */
   const [druh, setDruh] = useState<"regular" | "proforma">("regular");
   /** Zúčtovaná záloha — ktorá zálohová faktúra sa od tejto odpočíta. */
-  const [zaloha, setZaloha] = useState<{
-    id: string;
-    invoice_number: string;
-    total: number;
-  } | null>(null);
+  const [zaloha, setZaloha] = useState<ZalohaFaktury | null>(null);
   /* Posledná faktúra toho istého odberateľa — ponúkne sa na zopakovanie. */
   const [posledna, setPosledna] = useState<{
     invoice_number: string;
@@ -225,12 +258,25 @@ export function NovaFaktura({
     efaktura: boolean;
     /** Kedy sa faktúra naposledy zmenila — oprava sa zapíše, len ak sa odvtedy nezmenila. */
     updated_at: string | null;
+    /** Mena faktúry — oprava ju nemení (faktúra v € ostáva v €, aj keď firma fakturuje v Kč). */
+    currency: string | null;
+    /** Spôsob zaokrúhlenia faktúry — súčty opravy sa počítajú rovnako ako pri vystavení. */
+    rounding_mode: string | null;
   } | null>(null);
+  /**
+   * Mena novej faktúry. Predvolená je mena firmy; `null` = ešte nezvolená,
+   * takže sa berie mena firmy aj po neskoršom načítaní podkladov.
+   */
+  const [zvolenaMena, setZvolenaMena] = useState<string | null>(null);
   /** Odberateľ sa mení z obrazovky Kontrola — po výbere sa vráti späť na ňu. */
   const [meniOdberatela, setMeniOdberatela] = useState(false);
 
   const platca = podklady?.firma.platcaDph ?? true;
-  const mena = podklady?.firma.mena ?? "EUR";
+  const menaFirmy = podklady?.firma.mena ?? "EUR";
+  /* Oprava: mena opravovanej faktúry; nová faktúra: zvolená, inak mena firmy. */
+  const mena = upravuje
+    ? (povodnaFaktura?.currency ?? menaFirmy)
+    : (zvolenaMena ?? menaFirmy);
   const zakladnaSadzba = platca ? sadzbyKrajiny(krajina)[0] : 0;
 
   /*
@@ -296,7 +342,7 @@ export function NovaFaktura({
         supabase
           .from("invoices")
           .select(
-            "customer_id, customer_name, customer_ico, customer_dic, customer_ic_dph, customer_street, customer_city, customer_zip, customer_country, customer_email, issue_date, due_date, payment_method, notes, intro_note, status, reverse_charge, job_id, updated_at",
+            "customer_id, customer_name, customer_ico, customer_dic, customer_ic_dph, customer_street, customer_city, customer_zip, customer_country, customer_email, issue_date, due_date, payment_method, notes, intro_note, status, reverse_charge, job_id, updated_at, currency, rounding_mode, advance_invoice_id, advance_amount",
           )
           .eq("id", upravuje.id)
           .single(),
@@ -324,7 +370,18 @@ export function NovaFaktura({
         job_id: (f as any).job_id ?? null,
         efaktura: (ef ?? []).length > 0,
         updated_at: (f as any).updated_at ?? null,
+        currency: (f as any).currency ?? null,
+        rounding_mode: (f as any).rounding_mode ?? null,
       });
+      /*
+        Zúčtovaná záloha: oprava ju nemení (advance_amount ostáva v hlavičke),
+        ale Kontrola ju musí ukázať, inak by „na úhradu“ vyzeralo ako celá suma.
+      */
+      void zalohaOpravy(upravuje.id, f as any)
+        .then((z) => {
+          if (!zrusene) setZaloha(z);
+        })
+        .catch(() => {});
       setVystavenie(f.issue_date ?? dnes());
       setSplatnost(f.due_date ?? oDni(dnes(), 14));
       setUhrada((f.payment_method as typeof uhrada) ?? "bank_transfer");
@@ -417,7 +474,39 @@ export function NovaFaktura({
     setRiadky((r) => r.map((x) => (x.key === key ? { ...x, ...patch, dovod: null } : x)));
   }
 
+  /* Opravovaná faktúra: spôsob zaokrúhlenia, prenesenie na celej faktúre a mena. */
+  const nastaveniaOpravy = {
+    rounding_mode: povodnaFaktura?.rounding_mode ?? null,
+    reverse_charge: !!povodnaFaktura?.reverse_charge,
+    mena,
+  };
+
+  /**
+   * Riadky opravy na zápis. Pri prenesení na celej faktúre ide na riadky
+   * sadzba 0 — DPH na faktúre s prenesením odmietne spúšťač v databáze.
+   */
+  function vstupyOpravy(zoznam: Riadok[]) {
+    return zoznam.map((x) => ({
+      name: x.name,
+      description: x.popis?.trim() || null,
+      quantity: cislo(x.quantity),
+      unit: x.unit || "ks",
+      unit_price: cislo(x.unit_price),
+      vat_rate: platca && !povodnaFaktura?.reverse_charge ? x.vat_rate : 0,
+      product_id: x.product_id,
+    }));
+  }
+
   const sucty = useMemo(() => {
+    /*
+      Oprava: súčty tou istou funkciou ako web (`sumyFormulara`) — so
+      spôsobom zaokrúhlenia a prenesením opravovanej faktúry. Uloží sa presne
+      to, čo človek vidí.
+    */
+    if (upravuje && povodnaFaktura) {
+      const s = suctyFaktury(vstupyOpravy(riadky), nastaveniaOpravy);
+      return { zaklad: s.subtotal, dph: s.vat_total, spolu: s.total };
+    }
     let zaklad = 0;
     let dph = 0;
     for (const r of riadky) {
@@ -426,7 +515,8 @@ export function NovaFaktura({
       dph += bezDph ? 0 : +((s * r.vat_rate) / 100).toFixed(2);
     }
     return { zaklad: +zaklad.toFixed(2), dph: +dph.toFixed(2), spolu: +(zaklad + dph).toFixed(2) };
-  }, [riadky, bezDph]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [riadky, bezDph, upravuje, povodnaFaktura, mena]);
 
   // Záporné množstvo (vrátenie, odpočet) je platný riadok — vypadne len nulové.
   const pouzitelne = riadky.filter((r) => r.name.trim() && cislo(r.quantity) !== 0);
@@ -440,16 +530,8 @@ export function NovaFaktura({
    */
   async function ulozUpravu() {
     if (!upravuje) return;
-    const vstupy = pouzitelne.map((x) => ({
-      name: x.name,
-      description: x.popis?.trim() || null,
-      quantity: cislo(x.quantity),
-      unit: x.unit || "ks",
-      unit_price: cislo(x.unit_price),
-      vat_rate: platca ? x.vat_rate : 0,
-      product_id: x.product_id,
-    }));
-    const s = suctyFaktury(vstupy);
+    const vstupy = vstupyOpravy(pouzitelne);
+    const s = suctyFaktury(vstupy, nastaveniaOpravy);
 
     setUkladam(true);
     try {
@@ -697,6 +779,17 @@ export function NovaFaktura({
       firmaId={firma.id}
       zaloha={zaloha}
       setZaloha={setZaloha}
+      menaFirmy={menaFirmy}
+      setMena={
+        upravuje
+          ? undefined
+          : (m: string) => {
+              setZvolenaMena(m);
+              // Odpočítať sa dá len záloha v mene faktúry — vybraná v inej mene odpadne.
+              if (m.toUpperCase() !== mena.toUpperCase()) setZaloha(null);
+            }
+      }
+      cennikVInejMene={!upravuje && cennikVInejMene(pouzitelne, mena, menaFirmy)}
       poznamkaNad={poznamkaNad}
       setPoznamkaNad={setPoznamkaNad}
       poznamka={poznamka}
@@ -1448,6 +1541,9 @@ function KrokSuhrn({
   zaloha,
   setZaloha,
   maIban,
+  menaFirmy,
+  setMena,
+  cennikVInejMene: cenyCennikaVInejMene = false,
   onSpat,
   onUloz,
   onZmenOdberatela,
@@ -1486,6 +1582,11 @@ function KrokSuhrn({
   zaloha: { id: string; invoice_number: string; total: number } | null;
   setZaloha: (v: { id: string; invoice_number: string; total: number } | null) => void;
   maIban: boolean;
+  menaFirmy: string;
+  /** Výber meny — len pri vystavení; oprava menu faktúry nemení. */
+  setMena?: (v: string) => void;
+  /** Položky z cenníka (v mene firmy) na faktúre v inej mene. */
+  cennikVInejMene?: boolean;
   onSpat: () => void;
   onUloz: () => void;
   uprava?: { invoice_number: string };
@@ -1702,11 +1803,36 @@ function KrokSuhrn({
           )}
         </div>
 
+        {setMena && (
+          <label className="block">
+            <span className="mb-1 block text-[13px] font-medium text-app-text-2">
+              {t("nf.mena")}
+            </span>
+            <select
+              value={mena}
+              onChange={(e) => setMena(e.target.value)}
+              className="w-full rounded-app-sm border border-app-ramik bg-app-pozadie px-3 py-2.5 text-[16px]"
+            >
+              {menyNaVyber(menaFirmy).map((k) => (
+                <option key={k} value={k}>
+                  {k}
+                </option>
+              ))}
+            </select>
+            {cenyCennikaVInejMene && (
+              <p className="mt-1.5 text-xs leading-snug text-amber-800">
+                {t("nf.menaCennik", { menaFirmy, mena })}
+              </p>
+            )}
+          </label>
+        )}
+
         {druh === "regular" && !uprava && (
           <VyberZalohy
             firmaId={firmaId}
             odberatelId={odberatel.id}
             mena={mena}
+            menaFirmy={menaFirmy}
             zaloha={zaloha}
             setZaloha={setZaloha}
           />
@@ -1760,14 +1886,16 @@ function VyberZalohy({
   firmaId,
   odberatelId,
   mena,
+  menaFirmy,
   zaloha,
   setZaloha,
 }: {
   firmaId: string;
   odberatelId: string;
   mena: string;
-  zaloha: { id: string; invoice_number: string; total: number } | null;
-  setZaloha: (v: { id: string; invoice_number: string; total: number } | null) => void;
+  menaFirmy: string;
+  zaloha: ZalohaFaktury | null;
+  setZaloha: (v: ZalohaFaktury | null) => void;
 }) {
   const { t, locale: loc } = usePreklad();
   const [zoznam, setZoznam] = useState<
@@ -1781,7 +1909,7 @@ function VyberZalohy({
       const [{ data: zalohy }, { data: uzPouzite }] = await Promise.all([
         supabase
           .from("invoices")
-          .select("id, invoice_number, total, issue_date")
+          .select("id, invoice_number, total, issue_date, currency")
           .eq("company_id", firmaId)
           .eq("customer_id", odberatelId)
           .eq("type", "proforma")
@@ -1801,7 +1929,8 @@ function VyberZalohy({
       );
       setZoznam(
         ((zalohy as any[]) ?? [])
-          .filter((z) => !pouzite.has(z.id))
+          // Odpočítať sa dá len záloha v mene faktúry (ako na webe).
+          .filter((z) => !pouzite.has(z.id) && zalohaVMeneFaktury(z.currency, mena, menaFirmy))
           .map((z) => ({
             id: z.id,
             invoice_number: z.invoice_number,
@@ -1813,7 +1942,7 @@ function VyberZalohy({
     return () => {
       zrusene = true;
     };
-  }, [firmaId, odberatelId]);
+  }, [firmaId, odberatelId, mena, menaFirmy]);
 
   if (zaloha) {
     return (

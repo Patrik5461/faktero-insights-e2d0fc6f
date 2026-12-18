@@ -111,3 +111,65 @@ describe("kurz po úprave bločku", () => {
     expect(kurzTrebaPrepocitat(blocek, { currency: "USD", exchange_rate: 1.1 })).toBe(false);
   });
 });
+
+import { kurzPoOprave, vycistenieKurzuFaktury, zmenyKurzuFaktury } from "./kurz-dokladu";
+
+describe("kurz vystavenej faktúry po oprave (prepocitajFakturuFn)", () => {
+  const ulozeny = { exchange_rate: 1.05, exchange_rate_date: "2026-11-09", exchange_rate_source: "ecb" };
+
+  it("rovnaký deň kurzu → ostáva kurz z vystavenia", () => {
+    expect(kurzPoOprave(ulozeny, { kurz: 1.07, den: "2026-11-09", zdroj: "ecb" })).toEqual({
+      kurz: 1.05,
+      den: "2026-11-09",
+      zdroj: "ecb",
+    });
+  });
+  it("iný deň dodania → nový kurz; ECB nedostupná → uložený", () => {
+    const cerstvy = { kurz: 1.08, den: "2026-11-20", zdroj: "ecb" as const };
+    expect(kurzPoOprave(ulozeny, cerstvy)).toEqual(cerstvy);
+    expect(kurzPoOprave(ulozeny, null)?.kurz).toBe(1.05);
+  });
+  it("kurz z importu bez dňa sa nemení, predbežný sa nahradí", () => {
+    const cerstvy = { kurz: 1.08, den: "2026-11-20", zdroj: "ecb" as const };
+    expect(kurzPoOprave({ exchange_rate: 1.05 }, cerstvy)?.kurz).toBe(1.05);
+    expect(
+      kurzPoOprave({ ...ulozeny, exchange_rate_source: "ecb_predbezne" }, cerstvy)?.kurz,
+    ).toBe(1.08);
+  });
+  it("faktúra bez kurzu (nová) dostane čerstvý", () => {
+    const cerstvy = { kurz: 1.08, den: "2026-11-20", zdroj: "ecb" as const };
+    expect(kurzPoOprave({}, cerstvy)).toEqual(cerstvy);
+  });
+
+  it("po oprave súm sa zapíšu len zmenené *_eur", () => {
+    const f = {
+      currency: "USD",
+      subtotal: 210,
+      vat_total: 48.3,
+      total: 258.3,
+      ...ulozeny,
+      subtotal_eur: 100,
+      vat_total_eur: 23,
+      total_eur: 123,
+    };
+    const z = zmenyKurzuFaktury(f, { kurz: 1.05, den: "2026-11-09", zdroj: "ecb" }, "SK");
+    expect(z).toEqual({ subtotal_eur: 200, vat_total_eur: 46, total_eur: 246 });
+    // Nič sa nezmenilo → prázdny zápis (zámok obdobia ani história sa nespustia).
+    const rovnake = { ...f, subtotal_eur: 200, vat_total_eur: 46, total_eur: 246 };
+    expect(zmenyKurzuFaktury(rovnake, { kurz: 1.05, den: "2026-11-09", zdroj: "ecb" }, "SK")).toEqual({});
+  });
+  it("CZ firma násobí kurzom ČNB", () => {
+    const f = { currency: "EUR", subtotal: 100, vat_total: 21, total: 121 };
+    expect(zmenyKurzuFaktury(f, { kurz: 24.3, den: "2026-11-09", zdroj: "cnb" }, "CZ")).toMatchObject({
+      subtotal_eur: 2430,
+      vat_total_eur: 510.3,
+      total_eur: 2940.3,
+    });
+  });
+  it("po zmene na domácu menu sa kurz a *_eur zmažú", () => {
+    expect(vycistenieKurzuFaktury({ exchange_rate: 1.05, total_eur: 10, subtotal_eur: null })).toEqual({
+      exchange_rate: null,
+      total_eur: null,
+    });
+  });
+});

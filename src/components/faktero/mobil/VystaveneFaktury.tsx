@@ -1,9 +1,9 @@
 import { udajeMailuFaktury } from "@/lib/mobile/mail-faktury";
 import { useEffect, useMemo, useState } from "react";
-import { sucetDokladov } from "@/lib/faktero/faktury-sumy";
 import { useOperacia } from "@/lib/mobile/server-most";
 import { toast } from "sonner";
 import {
+  Ban,
   BellRing,
   Check,
   CloudOff,
@@ -13,7 +13,9 @@ import {
   Pencil,
   Search,
   Share2,
+  Send,
   Trash2,
+  Undo2,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { MobilObrazovka, Pracujem, VelkeTlacidlo } from "./MobilChrome";
@@ -28,6 +30,17 @@ import { useVystupAppky } from "@/lib/mobile/vystup";
 import { PoznamkaVystupu } from "./PoznamkaVystupu";
 import type { OdlozenaFaktura } from "@/lib/mobile/faktury-fronta";
 import { moznoUpravit } from "@/lib/mobile/faktura-uprava";
+import {
+  akcieFakturyAppky,
+  hlavickaMesiaca,
+  jeNeuhradenaVZozname,
+  jePoSplatnostiVZozname,
+  jeZamknuta,
+  typDokladu,
+} from "@/lib/mobile/akcie-faktury-appky";
+import { zaregistrujSpat } from "@/lib/mobile/spat-android";
+import { potvrd, zadaj } from "@/lib/potvrdenie";
+import { zostavaUhradit } from "@/lib/faktero/zaloha";
 import { formatovacMeny } from "@/lib/faktero/mena";
 
 import { usePreklad } from "@/lib/mobile/preklady/hook";
@@ -72,7 +85,30 @@ type Faktura = {
   sent_at: string | null;
   /** Stav eFaktúry — server ho pribalí k zoznamu (`null` = neodišla eFaktúrou). */
   efaktura?: StavEfaktury | null;
+  /*
+    Polia, ktoré pribaľuje server k zoznamu (agent A, 18. 12. 2026). Staršia
+    pamäť telefónu ich nemá — vtedy platí, čo sa dá zistiť bez nich.
+  */
+  delivery_date?: string | null;
+  datum_dph?: string | null;
+  /** Odovzdaná do účtovného programu — opraviť/zmazať až po vrátení na webe. */
+  exported_at?: string | null;
+  /** Uzavreté obdobie firmy (`companies.locked_until`). */
+  locked_until?: string | null;
+  /** Odpočítaná záloha (vyúčtovacia faktúra). */
+  advance_amount?: number | string | null;
+  /** Zostáva uhradiť po odpočte zálohy a čiastočných úhradách (`zostavaPoUhradach`). */
+  zostava_uhradit?: number | string | null;
 };
+
+/** Zostáva k úhrade — zo servera, inak aspoň po odpočte zálohy (ako web `zostavaUhradit`). */
+export function zostavaKUhrade(
+  f: Pick<Faktura, "total" | "advance_amount" | "zostava_uhradit">,
+): number {
+  if (f.zostava_uhradit != null && Number.isFinite(Number(f.zostava_uhradit)))
+    return Number(f.zostava_uhradit);
+  return zostavaUhradit(f.total, f.advance_amount);
+}
 
 function suma(v: unknown, mena = "EUR", loc = "sk-SK"): string {
   const n = Number(v);
@@ -103,22 +139,10 @@ export function stav(f: Pick<Faktura, "status" | "type" | "due_date">): { kluc: 
   if (f.status === "draft") return { kluc: "faktury.stav.navrh", ton: "neutral" };
   /* Dobropis nikto neuhrádza — červené „Po splatnosti" pri ňom strašilo. */
   if (f.type === "credit_note") return { kluc: "faktury.stav.dobropis", ton: "neutral" };
+  /* Daňový doklad k platbe potvrdzuje prijatú platbu — nie je to pohľadávka, splatnosť nemá zmysel. */
+  if (f.type === "advance_payment") return { kluc: "faktury.stav.vystavena", ton: "neutral" };
   if (f.due_date < dnesBratislava()) return { kluc: "faktury.stav.poSplatnosti", ton: "cervena" };
   return { kluc: "faktury.stav.neuhradena", ton: "neutral" };
-}
-
-/**
- * Súčet mesiaca pri nadpise — tými istými pravidlami ako Prehľad a web:
- * zálohová faktúra a daňový doklad k platbe sa nepripočítajú (to isté plnenie
- * by bolo dvakrát), dobropis odpočíta, koncept a storno sa nerátajú. Faktúry
- * v rôznych menách sa sčítať nedajú — vtedy ostane len počet.
- */
-export function sucetMesiaca(
-  riadky: Pick<Faktura, "status" | "type" | "total" | "currency">[],
-): { spolu: number; mena: string } | null {
-  const meny = new Set(riadky.map((f) => f.currency || "EUR"));
-  if (meny.size !== 1) return null;
-  return { spolu: sucetDokladov(riadky, "total"), mena: [...meny][0] };
 }
 
 /** Filter nad zoznamom. Zodpovedá tomu, na čo sa človek pýta najčastejšie. */
@@ -132,19 +156,20 @@ export type Filter =
   | "efChyba";
 
 export function prejdeFiltrom(
-  f: Pick<Faktura, "status" | "type" | "due_date" | "efaktura">,
+  f: Pick<Faktura, "status" | "type" | "due_date" | "efaktura"> & { paid_at?: string | null },
   filter: Filter,
 ): boolean {
   if (filter === "vsetky") return true;
   if (filter === "efOdoslane") return prejdeFiltromEfaktury(f.efaktura, "odoslane");
   if (filter === "efChyba") return prejdeFiltromEfaktury(f.efaktura, "chyba");
-  const den = dnesBratislava();
   if (filter === "uhradene") return f.status === "paid";
-  if (f.status === "paid" || f.status === "cancelled" || f.status === "draft") return false;
-  // Dobropis nie je pohľadávka — Prehľad ho do neuhradených tiež nepočíta.
-  if (f.type === "credit_note") return false;
-  if (filter === "poSplatnosti") return f.due_date < den;
-  return true;
+  /*
+    Neuhradené ako Prehľad (`jeOtvorena`): koncept, storno, dobropis ani daňový
+    doklad k platbe nie sú pohľadávka. Neuhradená zálohová faktúra navyše áno
+    — v zozname nesie odznak „Zálohová“.
+  */
+  if (filter === "poSplatnosti") return jePoSplatnostiVZozname(f, dnesBratislava());
+  return jeNeuhradenaVZozname(f);
 }
 
 export function VystaveneFaktury({
@@ -245,6 +270,15 @@ export function VystaveneFaktury({
 
   /* Chipy eFaktúry len vtedy, keď je čo filtrovať — inak by len zaberali miesto. */
   const maEfaktury = useMemo(() => (faktury ?? []).some((f) => f.efaktura), [faktury]);
+
+  /* Android Späť z detailu vráti do zoznamu, nie na Domov. */
+  useEffect(() => {
+    if (!otvorena) return;
+    return zaregistrujSpat(() => {
+      setOtvorena(null);
+      return true;
+    });
+  }, [otvorena]);
 
   const mesiace = useMemo(() => {
     const mapa = new Map<string, Faktura[]>();
@@ -379,17 +413,22 @@ export function VystaveneFaktury({
       ) : (
         <div className="space-y-5">
           {mesiace.map(([kluc, riadky]) => {
-            const sucet = sucetMesiaca(riadky);
+            /*
+              „N ×“ počíta len to, čo je v súčte — zálohová, doklad k platbe,
+              koncept a storno idú do „+M mimo súčtu“.
+            */
+            const h = hlavickaMesiaca(riadky);
+            const casti =
+              h.pocet === 0
+                ? [`${riadky.length} ×`]
+                : [
+                    `${h.pocet} ×`,
+                    ...(h.spolu !== null && h.mena ? [suma(h.spolu, h.mena, loc)] : []),
+                    ...(h.mimo > 0 ? [t("faktury.mimoSuctu", { n: h.mimo })] : []),
+                  ];
             return (
               <div key={kluc}>
-                <SectionHeader
-                  title={nazovMesiaca(kluc, loc)}
-                  right={
-                    sucet
-                      ? `${riadky.length} × · ${suma(sucet.spolu, sucet.mena, loc)}`
-                      : `${riadky.length} ×`
-                  }
-                />
+                <SectionHeader title={nazovMesiaca(kluc, loc)} right={casti.join(" · ")} />
                 <ListCard>
                   {riadky.map((f) => {
                     const s = stav(f);
@@ -400,9 +439,18 @@ export function VystaveneFaktury({
                         subtitle={
                           <span className="flex items-center gap-1.5">
                             <span className="truncate">{f.invoice_number}</span>
+                            {(() => {
+                              const typ = typDokladu(f.type);
+                              // Pri dobropise to už hovorí stav.
+                              return typ && s.kluc !== "faktury.stav.dobropis" ? (
+                                <StatusBadge text={t(typ)} ton="neutral" />
+                              ) : null;
+                            })()}
                             <OdznakEfaktury stav={f.efaktura} />
                             {/* Uhradenej sa na splatnosť už nikto nepýta. */}
-                            {f.status === "paid" || f.status === "cancelled" ? (
+                            {f.status === "paid" ||
+                            f.status === "cancelled" ||
+                            f.type === "advance_payment" ? (
                               <StatusBadge text={t(s.kluc)} ton={s.ton} />
                             ) : s.ton === "cervena" ? (
                               <StatusBadge text={t(s.kluc)} ton="cervena" />
@@ -455,6 +503,10 @@ function DetailFaktury({
   const mailFn = useOperacia("faktura-email");
   const overDatum = useDatumPredOdoslanim();
   const paidFn = useOperacia("faktury-uhradene");
+  /* Zmeny stavu idú cez server rovnako ako úhrada (agent A, 18. 12. 2026). */
+  const stornoFn = useOperacia("faktura-storno");
+  const neuhradenaFn = useOperacia("faktura-neuhradena");
+  const odoslanaInakFn = useOperacia("faktura-odoslana-inak");
   const upomienkaFn = useOperacia("faktura-upomienka");
   /* Po skončení predplatného sa nedá zdieľať, posielať ani upomínať (náhľad áno). */
   const vystup = useVystupAppky(firmaId);
@@ -565,8 +617,64 @@ function DetailFaktury({
     );
   }, [faktura.id]);
   const [busy, setBusy] = useState<
-    "pdf" | "mail" | "paid" | "zdielam" | "upomienka" | "mazem" | null
+    "pdf" | "mail" | "paid" | "zdielam" | "upomienka" | "mazem" | "stav" | null
   >(null);
+
+  /*
+    Čo sa s faktúrou v jej stave smie (`akcie-faktury-appky`): odoslaná,
+    uhradená či odovzdaná sa stornuje, zmazať sa dá len koncept a vystavená,
+    ktorá ešte nikam neodišla.
+  */
+  const akcie = akcieFakturyAppky(faktura, dnesBratislava());
+  const zamknuta = jeZamknuta(faktura);
+
+  /** Zmena stavu cez server — rovnaký priebeh pre storno, neuhradenú a odoslanú. */
+  async function zmenStav(volanie: () => Promise<unknown>, hlaska: string) {
+    setBusy("stav");
+    try {
+      await volanie();
+      toast.success(hlaska);
+      onZmena();
+    } catch (e: any) {
+      toast.error(e?.message ?? t("faktury.chybaZmeny"));
+      setBusy(null);
+    }
+  }
+
+  async function stornuj() {
+    const otazka = [
+      t("faktury.naozajStornovat", { cislo: faktura.invoice_number }),
+      faktura.status === "paid" ? t("faktury.stornoUhradenej") : null,
+      // Daňový doklad k platbe ide do Pohody ako interný doklad — storno tam treba ručne.
+      faktura.exported_at && faktura.type === "advance_payment" ? t("faktury.stornoPohoda") : null,
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const ok = await potvrd(otazka, { potvrdit: t("faktury.stornovatKratke"), nebezpecne: true });
+    if (!ok) return;
+    await zmenStav(
+      () => stornoFn({ data: { invoiceId: faktura.id } }),
+      t("faktury.stornovanaHlaska", { cislo: faktura.invoice_number }),
+    );
+  }
+
+  async function oznacNeuhradenu() {
+    const ok = await potvrd(t("faktury.naozajNeuhradena", { cislo: faktura.invoice_number }), {
+      potvrdit: t("faktury.oznacitNeuhradenu"),
+    });
+    if (!ok) return;
+    await zmenStav(
+      () => neuhradenaFn({ data: { invoiceId: faktura.id } }),
+      t("faktury.oznacenaNeuhradena"),
+    );
+  }
+
+  async function oznacOdoslanu() {
+    await zmenStav(
+      () => odoslanaInakFn({ data: { invoiceId: faktura.id } }),
+      t("faktury.oznacenaOdoslana"),
+    );
+  }
 
   /**
    * Mäkké zmazanie — presne ako na webe. Doklad nezmizne z histórie, ale jeho
@@ -594,6 +702,13 @@ function DetailFaktury({
 
   const mena = faktura.currency ?? "EUR";
   const s = stav(faktura);
+  const typ = typDokladu(faktura.type);
+  /* „Zostáva k úhrade“ len pri faktúre, na ktorej platbu sa čaká, a keď sa líši od celku. */
+  const zostava = (() => {
+    if (!jeNeuhradenaVZozname(faktura)) return null;
+    const z = zostavaKUhrade(faktura);
+    return Math.abs(z - Number(faktura.total)) >= 0.005 ? z : null;
+  })();
 
   async function otvorPdf() {
     setBusy("pdf");
@@ -610,14 +725,27 @@ function DetailFaktury({
     if (!vystup.over()) return;
     setBusy("zdielam");
     try {
-      await zdielajPdfFaktury(
+      const { zrusene } = await zdielajPdfFaktury(
         () => pdfFn({ data: { invoiceId: faktura.id } }) as any,
         faktura.invoice_number,
         `${t("nf.fakturaCislo", { cislo: faktura.invoice_number })} — ${suma(faktura.total, mena, loc)}.`,
       );
+      setBusy(null);
+      /*
+        Po zdieľaní (WhatsApp, Messenger…) sa appka nedozvie, či správa
+        odišla — opýta sa. Bez toho faktúra ostane „vystavená“ a vyzerá, že
+        ju odberateľ nemá.
+      */
+      if (!zrusene && akcie.odoslaneInak) {
+        const ano = await potvrd(t("faktury.poZdielaniOtazka", { cislo: faktura.invoice_number }), {
+          potvrdit: t("faktury.oznacitOdoslanu"),
+          zrusit: t("faktury.neskor"),
+          nebezpecne: false,
+        });
+        if (ano) await oznacOdoslanu();
+      }
     } catch (e: any) {
       toast.error(e?.message ?? t("faktury.chybaZdielania"));
-    } finally {
       setBusy(null);
     }
   }
@@ -642,7 +770,7 @@ function DetailFaktury({
       toast.success(t("nf.odoslaneNa", { email: komu }));
       onZmena();
     } catch (e: any) {
-      toast.error(vystup.chyba(e, "Odoslanie zlyhalo."));
+      toast.error(vystup.chyba(e, t("faktury.chybaOdoslania")));
       setBusy(null);
     }
   }
@@ -671,14 +799,29 @@ function DetailFaktury({
     }
   }
 
+  /*
+    Úhrada s dátumom — platba často prišla pred pár dňami, nie dnes. Okno
+    s dátumom (predvolene dnes) je zároveň potvrdenie, aby sa faktúra
+    neoznačila omylom jedným ťuknutím.
+  */
   async function oznacUhradenu() {
+    const dnes = dnesBratislava();
+    const datumUhrady = await zadaj(
+      t("faktury.datumUhradyOtazka", { cislo: faktura.invoice_number }),
+      { typ: "date", predvolene: dnes },
+      { potvrdit: t("faktury.oznacitUhradenu") },
+    );
+    if (datumUhrady === null) return;
+    const den = datumUhrady.trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(den)) return void toast.error(t("faktury.chybaZmeny"));
+    if (den > dnes) return void toast.error(t("faktury.datumVBuducnosti"));
     setBusy("paid");
     try {
-      await paidFn({ data: { invoiceIds: [faktura.id] } });
+      await paidFn({ data: { invoiceIds: [faktura.id], paid_at: den } });
       toast.success(t("faktury.oznacenaUhradena"));
       onZmena();
     } catch (e: any) {
-      toast.error(e?.message ?? "Zmena zlyhala.");
+      toast.error(e?.message ?? t("faktury.chybaZmeny"));
       setBusy(null);
     }
   }
@@ -700,15 +843,27 @@ function DetailFaktury({
     >
       <div className="space-y-4">
         <Card className="p-4">
+          {/*
+            Neuhradená faktúra ukazuje, koľko ešte zostáva zaplatiť — po
+            odpočte zálohy a čiastočných úhradách, ako web. Celková suma
+            ostáva v riadku pod tým.
+          */}
+          {zostava !== null && (
+            <div className="mb-1 text-[13px] text-app-text-2">{t("faktury.zostavaUhradit")}</div>
+          )}
           <div className="text-[30px] font-bold leading-none tabular-nums text-app-text">
-            {suma(faktura.total, mena, loc)}
+            {suma(zostava ?? faktura.total, mena, loc)}
           </div>
-          <div className="mt-2">
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <StatusBadge text={t(s.kluc)} ton={s.ton} />
+            {typ && s.kluc !== "faktury.stav.dobropis" && <StatusBadge text={t(typ)} ton="neutral" />}
           </div>
         </Card>
 
         <div className="space-y-2 rounded-app border border-app-ramik bg-app-karta p-4 text-[14px] shadow-app">
+          {zostava !== null && (
+            <Riadok label={t("faktury.celkom")} value={suma(faktura.total, mena, loc)} />
+          )}
           <Riadok label={t("faktury.vystavena")} value={datum(faktura.issue_date, loc)} />
           <Riadok label={t("faktury.splatna")} value={datum(faktura.due_date, loc)} />
           {faktura.paid_at && (
@@ -772,7 +927,7 @@ function DetailFaktury({
             hint={t("faktury.naPrezretie")}
             onClick={otvorPdf}
           />
-          {faktura.customer_email && (
+          {faktura.customer_email && akcie.email && (
             <>
               <VelkeTlacidlo
                 icon={Mail}
@@ -801,7 +956,7 @@ function DetailFaktury({
             Upomienka má zmysel len po splatnosti a len keď je kam písať —
             inak je to tlačidlo, ktoré vždy skončí chybou.
           */}
-          {s.kluc === "faktury.stav.poSplatnosti" && faktura.customer_email && poslanych < 3 && (
+          {akcie.upomienka && faktura.customer_email && poslanych < 3 && (
             <VelkeTlacidlo
               icon={BellRing}
               label={t("faktury.poslatUpomienku", { n: Math.min(3, poslanych + 1) })}
@@ -812,12 +967,29 @@ function DetailFaktury({
               onClick={posliUpomienku}
             />
           )}
-          {faktura.status !== "paid" && faktura.status !== "cancelled" && (
+          {akcie.odoslaneInak && (
+            <VelkeTlacidlo
+              icon={Send}
+              label={t("faktury.odoslaneInak")}
+              hint={t("faktury.odoslaneInakPopis")}
+              onClick={oznacOdoslanu}
+            />
+          )}
+          {/* Koncept treba najprv vystaviť, storno sa neuhrádza. */}
+          {akcie.uhradena && (
             <VelkeTlacidlo
               icon={Check}
               label={t("faktury.oznacitUhradenu")}
               hint={t("faktury.oznacitPopis")}
               onClick={oznacUhradenu}
+            />
+          )}
+          {akcie.neuhradena && (
+            <VelkeTlacidlo
+              icon={Undo2}
+              label={t("faktury.oznacitNeuhradenu")}
+              hint={t("faktury.oznacitNeuhradenuPopis")}
+              onClick={oznacNeuhradenu}
             />
           )}
 
@@ -830,6 +1002,8 @@ function DetailFaktury({
               status: faktura.status,
               maSkladovePolozky: skladove ?? true,
               maZlavuAleboPrenesenie: naPocitac ?? false,
+              exported_at: faktura.exported_at,
+              zamknuta,
             });
             if (moze.ok)
               return (
@@ -845,7 +1019,7 @@ function DetailFaktury({
             // Keď sa ešte len zisťuje, či faktúra hýbe skladom, netreba o tom
             // písať — dôvod sa objaví až vtedy, keď je naozaj známy.
             return skladove === null ? null : (
-              <p className="px-1 pt-1 text-[13px] text-app-text-2">{moze.dovod}</p>
+              <p className="px-1 pt-1 text-[13px] text-app-text-2">{t(moze.dovod)}</p>
             );
           })()}
         </div>
@@ -861,7 +1035,15 @@ function DetailFaktury({
           />
         )}
 
-        {mazem ? (
+        {akcie.stornovat && (
+          <button
+            onClick={stornuj}
+            className="flex w-full items-center justify-center gap-2 rounded-app-sm px-4 py-3 text-sm text-app-text-2"
+          >
+            <Ban className="h-4 w-4" /> {t("faktury.stornovat")}
+          </button>
+        )}
+        {!akcie.zmazat ? null : mazem ? (
           <div className="rounded-app border border-destructive/40 bg-destructive/5 p-4">
             <p className="text-sm font-medium">
               {t("faktury.naozajZmazat", { cislo: faktura.invoice_number })}

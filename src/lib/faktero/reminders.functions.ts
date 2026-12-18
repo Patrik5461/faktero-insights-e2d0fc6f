@@ -85,10 +85,11 @@ export const previewReminderFn = createServerFn({ method: "POST" })
       adresati = adresatiOdberatela(c?.email ?? "", c?.dalsie_emaily);
     }
     const recipient = adresati.join(", ");
-    const { buildReminderContent, prvaOdoslanaUpomienka, sablonaUpomienky } =
+    const { buildReminderContent, prvaOdoslanaUpomienka, sablonaUpomienky, uhradeneNaFakture } =
       await import("./reminders.server");
     // Faktúru prečítal prihlásený cez RLS — šablóny jej firmy smie vidieť tiež.
-    const sablona = await sablonaUpomienky(inv.company_id, inv, company, data.reminderNumber);
+    const uhradene = await uhradeneNaFakture(context.supabase, inv.id);
+    const sablona = await sablonaUpomienky(inv.company_id, inv, company, data.reminderNumber, uhradene);
     const built = buildReminderContent({
       invoice: inv,
       company,
@@ -96,6 +97,7 @@ export const previewReminderFn = createServerFn({ method: "POST" })
       overrideSubject: sablona.subject,
       overrideMessage: sablona.body,
       prvaUpomienka: await prvaOdoslanaUpomienka(context.supabase, inv.id),
+      uhradene,
     });
     /*
       Do okna ide len text správy. Platobné údaje a podpis pripojí odoslanie

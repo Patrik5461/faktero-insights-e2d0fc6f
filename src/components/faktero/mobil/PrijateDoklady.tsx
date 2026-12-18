@@ -122,6 +122,20 @@ function cislo(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/**
+ * Súčet dokladov mesiaca pri nadpise. Koruny a eurá sa nesčítavajú — pri
+ * viacerých menách vráti `null` a ostane len počet (ako `sucetMesiaca` vo
+ * vystavených faktúrach). Doklad bez meny je v eurách.
+ */
+export function sucetMesiacaDokladov(
+  riadky: { total_amount: unknown; currency: string | null }[],
+): { spolu: number; mena: string } | null {
+  const meny = new Set(riadky.map((d) => d.currency || "EUR"));
+  if (meny.size !== 1) return null;
+  const spolu = riadky.reduce((a, d) => a + (cislo(d.total_amount) ?? 0), 0);
+  return { spolu: Math.round(spolu * 100) / 100, mena: [...meny][0] };
+}
+
 function suma(v: unknown, mena = "EUR", loc = "sk-SK"): string {
   const n = cislo(v);
   if (n == null) return "—";
@@ -621,7 +635,7 @@ export function PrijateDoklady({
             </div>
           )}
           {mesiace.map(([kluc, riadky]) => {
-            const spolu = riadky.reduce((s, d) => s + (cislo(d.total_amount) ?? 0), 0);
+            const sucet = sucetMesiacaDokladov(riadky);
             return (
               <div key={kluc}>
                 <div className="mb-2 flex items-baseline justify-between px-1">
@@ -629,7 +643,10 @@ export function PrijateDoklady({
                     {nazovMesiaca(kluc, loc)}
                   </h2>
                   <span className="text-[13px] font-medium tabular-nums text-app-text-2">
-                    {riadky.length} × · {suma(spolu, riadky[0]?.currency ?? "EUR", loc)}
+                    {/* Rôzne meny sa nesčítavajú — vtedy len počet (ako pri faktúrach). */}
+                    {sucet
+                      ? `${riadky.length} × · ${suma(sucet.spolu, sucet.mena, loc)}`
+                      : `${riadky.length} ×`}
                   </span>
                 </div>
                 <div className="overflow-hidden rounded-app border border-app-ramik bg-app-karta shadow-app">

@@ -17,6 +17,7 @@ import { sumyFormulara } from "@/lib/faktero/faktura-formular-sumy";
 import { skontrolujDatumy } from "@/lib/faktero/faktura-nalezitosti";
 import { useServerFn } from "@tanstack/react-start";
 import { prepocitajClenenieFn } from "@/lib/faktero/clenenie-vystavenej.functions";
+import { prepocitajFakturuFn } from "@/lib/faktero/kurzy.functions";
 import { druhPodlaTypuFaktury, sablonaZCisla, ukazkaCisla } from "@/lib/faktero/ciselne-rady";
 import { pokracujVRaduFn } from "@/lib/faktero/ciselne-rady.functions";
 import { percentoZlavy, zakladRiadku, type TypZlavy } from "@/lib/faktero/zlavy";
@@ -423,6 +424,7 @@ function EditInvoice() {
 
   const pokracujVRade = useServerFn(pokracujVRaduFn);
   const prepocitajClenenie = useServerFn(prepocitajClenenieFn);
+  const prepocitajKurz = useServerFn(prepocitajFakturuFn);
   /*
     Odovzdaná faktúra (P 18. 11., UDpdp): účtovné kódy sa uložia hneď opravou
     zaúčtovania — faktúra ostane v Pohode a uloženie formulára ich už neposiela
@@ -637,6 +639,17 @@ function EditInvoice() {
       // Automatické členenie DPH, KV a predkontácia sa prepočítajú (ručné ostanú).
       if (inv?.company_id)
         await prepocitajClenenie({ data: { company_id: inv.company_id, ids: [id] } }).catch(() => {});
+
+      /*
+        Sumy v domácej mene (`*_eur`) podľa nových súčtov — kurz ostáva ten z
+        vystavenia, kým sa nezmení dátum dodania alebo mena. Bez toho mala
+        opravená faktúra v cudzej mene vo výkazoch DPH staré sumy.
+      */
+      try {
+        await prepocitajKurz({ data: { invoice_id: id } });
+      } catch {
+        toast.warning(t("Kurz sa nepodarilo načítať — prepočet dane doplňte pred podaním DPH."));
+      }
 
       /*
         „Pokračovať v tomto rade" — až po uložení dokladu. Keby sa rad zmenil

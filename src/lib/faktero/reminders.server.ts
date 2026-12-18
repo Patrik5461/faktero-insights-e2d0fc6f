@@ -11,6 +11,7 @@ import { datumNaDoklade } from "./faktura-jazyk";
 import { jazykFaktury } from "./email-jazyk";
 
 import { dnesBratislava } from "@/lib/faktero/datum-vystavenia";
+import { zostavaPoUhradach } from "./zaloha";
 export type ReminderNumber = 1 | 2 | 3;
 
 /** Koľko upomienok naraz. Resend má rate limit, tisíc naraz by ho prekročilo. */
@@ -92,7 +93,19 @@ export type BuildReminderInput = {
   prvaUpomienka?: string | null;
   /** Dnešný deň (ISO) — v testoch pevný. */
   dnes?: string;
+  /**
+   * Súčet čiastočných úhrad (`payments`). Upomienka pýta to, čo ostáva
+   * uhradiť (po odpočte zálohy a úhradách) — ako „Zostáva k úhrade“ na webe,
+   * nie celú sumu faktúry.
+   */
+  uhradene?: number;
 };
+
+/** Súčet úhrad faktúry (`payments`) — pre sumu v upomienke. */
+export async function uhradeneNaFakture(sb: any, invoiceId: string): Promise<number> {
+  const { data } = await sb.from("payments").select("amount").eq("invoice_id", invoiceId);
+  return (data ?? []).reduce((a: number, p: any) => a + (Number(p?.amount) || 0), 0);
+}
 
 export function buildReminderContent({
   invoice,
@@ -102,7 +115,15 @@ export function buildReminderContent({
   overrideMessage,
   prvaUpomienka,
   dnes = dnesBratislava(),
+  uhradene = 0,
 }: BuildReminderInput) {
+  /*
+    Suma v upomienke ({total}, riadok „Suma“, nemecké omeškanie) = zostatok
+    na úhradu. Predtým celá suma faktúry: po zálohe alebo čiastočnej úhrade
+    pýtala upomienka viac, než odberateľ dlhuje.
+  */
+  const faktura = invoice;
+  invoice = { ...faktura, total: zostavaPoUhradach(faktura?.total, faktura?.advance_amount, uhradene) };
   /*
     Nemecká firma: predvolený text je nemecký a podľa § 286/288 BGB (úroky
     z omeškania, paušál 40 € pri podnikateľovi). Vlastnú šablónu firmy
@@ -223,7 +244,13 @@ export async function sablonaUpomienky(
   invoice: any,
   company: any,
   reminderNumber: number,
+  /** Súčet úhrad — {suma} v šablóne je zostatok na úhradu ako v `buildReminderContent`. */
+  uhradene = 0,
 ): Promise<{ subject?: string; body?: string }> {
+  invoice = {
+    ...invoice,
+    total: zostavaPoUhradach(invoice?.total, invoice?.advance_amount, uhradene),
+  };
   let dbSubject: string | undefined;
   let dbBody: string | undefined;
   /*
@@ -308,11 +335,13 @@ export async function sendReminder(input: SendReminderInput) {
 
   // Load editable DB template (falls back to hardcoded defaults + legacy company columns)
   // Upravená šablóna firmy (Nastavenia → E-mailové šablóny), inak predvolený text.
+  const uhradene = await uhradeneNaFakture(supabaseAdmin, invoice.id);
   const { subject: dbSubject, body: dbBody } = await sablonaUpomienky(
     input.company_id,
     invoice,
     company,
     input.reminderNumber,
+    uhradene,
   );
 
   const built = buildReminderContent({
@@ -322,6 +351,7 @@ export async function sendReminder(input: SendReminderInput) {
     overrideSubject: input.overrideSubject ?? dbSubject,
     overrideMessage: input.overrideMessage ?? dbBody,
     prvaUpomienka: await prvaOdoslanaUpomienka(supabaseAdmin, invoice.id),
+    uhradene,
   });
 
   const senderName = menoOdosielatela(company?.email_sender_name || company?.name);

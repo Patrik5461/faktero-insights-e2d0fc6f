@@ -5,51 +5,21 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 /**
  * Prepočet dokladu v cudzej mene na eurá.
  *
- * Volá sa hneď po vystavení faktúry. Keby sa počítal až pri tlači, doklad by
- * v databáze ostal bez eurových súm a výkazy k DPH by ho museli preskočiť.
+ * Volá sa hneď po vystavení faktúry a po každej oprave (web aj appka). Keby
+ * sa počítal až pri tlači, doklad by v databáze ostal bez eurových súm a
+ * výkazy k DPH by ho museli preskočiť.
+ *
+ * Po oprave ostáva kurz, s ktorým sa faktúra vystavila, kým sa nezmení deň
+ * dodania (`kurzPoOprave`); prepočítajú sa len sumy. Zapisuje sa len to, čo
+ * sa naozaj líši — oprava poznámky na faktúre v uzamknutom období tak
+ * nenarazí na zámok kvôli rovnakým číslam.
  */
 export const prepocitajFakturuFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => z.object({ invoice_id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { data: f } = await context.supabase
-      .from("invoices")
-      .select("id, company_id, currency, issue_date, delivery_date, subtotal, vat_total, total")
-      .eq("id", data.invoice_id)
-      .maybeSingle();
-    if (!f) throw new Error("Faktúra sa nenašla.");
-    const { prepocitajDoklad, pravidloKurzuFirmy } = await import("./kurzy.server");
-    const { domacaMena } = await import("./kurzy");
-    // Nemecká firma: mesačný kurz BMF alebo denný ECB podľa nastavenia (§ 16 Abs. 6 UStG).
-    const { krajina, nastavenieDe } = await pravidloKurzuFirmy(f.company_id);
-    // Doklad v domácej mene firmy (SK → EUR, CZ → CZK) sa neprepočítava.
-    if (!f.currency || f.currency === domacaMena(krajina)) return { prepocitane: false as const };
-
-    const p = await prepocitajDoklad(
-      f.currency,
-      String(f.delivery_date || f.issue_date),
-      {
-        zaklad: Number(f.subtotal ?? 0),
-        dan: Number(f.vat_total ?? 0),
-        celkom: Number(f.total ?? 0),
-      },
-      krajina,
-      nastavenieDe,
-    );
-    if (!p) return { prepocitane: false as const };
-
-    await context.supabase
-      .from("invoices")
-      .update({
-        exchange_rate: p.kurz,
-        exchange_rate_date: p.den,
-        exchange_rate_source: p.zdroj,
-        subtotal_eur: p.zaklad,
-        vat_total_eur: p.dan,
-        total_eur: p.celkom,
-      })
-      .eq("id", f.id);
-    return { prepocitane: true as const, kurz: p.kurz, den: p.den, danEur: p.dan };
+    const { prepocitajKurzFaktury } = await import("./kurz-faktury.server");
+    return prepocitajKurzFaktury(context.supabase, data.invoice_id);
   });
 
 /** To isté pre prijatú faktúru — do priznania vstupuje v eurách. */

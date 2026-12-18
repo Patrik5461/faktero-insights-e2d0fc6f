@@ -103,3 +103,78 @@ export function kurzTrebaPrepocitat(povodny: Riadok | null | undefined, patch: R
   const zmenaDna = "issue_date" in patch && den(patch.issue_date) !== den(povodny.issue_date);
   return zmenaMeny || zmenaDna;
 }
+
+/* ─── Kurz vystavenej faktúry po oprave ───────────────────────────────── */
+
+type KurzDokladu = { kurz: number; den: string; zdroj: ZdrojKurzu };
+
+/**
+ * Ktorý kurz má faktúra po oprave. Platí ten, s ktorým bola vystavená, kým sa
+ * nezmenil deň, ku ktorému sa kurz hľadá (dátum dodania / vystavenia). Či sa
+ * zmenil, prezradí deň čerstvo nájdeného kurzu: pri tom istom dni dodania je
+ * rovnaký ako uložený. Kurz z importu bez dňa (Pohoda, SuperFaktúra) sa
+ * nemení — nevieme, ku ktorému dňu patril. Predbežný kurz (DE, `ecb_predbezne`)
+ * sa nahrádza vždy, keď je k dispozícii iný.
+ */
+export function kurzPoOprave(
+  ulozeny: {
+    exchange_rate?: unknown;
+    exchange_rate_date?: unknown;
+    exchange_rate_source?: unknown;
+  },
+  cerstvy: KurzDokladu | null,
+): KurzDokladu | null {
+  const kurz = Number(ulozeny?.exchange_rate);
+  const den = ulozeny?.exchange_rate_date ? String(ulozeny.exchange_rate_date).slice(0, 10) : "";
+  const zdroj = (ulozeny?.exchange_rate_source ?? null) as ZdrojKurzu | null;
+  const maUlozeny = Number.isFinite(kurz) && kurz > 0;
+  if (!maUlozeny) return cerstvy;
+  const ulozenyKurz: KurzDokladu = { kurz, den, zdroj: (zdroj ?? "ecb") as ZdrojKurzu };
+  if (!cerstvy) return ulozenyKurz;
+  if (zdroj === "ecb_predbezne") return cerstvy;
+  if (!den || den === cerstvy.den) return ulozenyKurz;
+  return cerstvy;
+}
+
+/**
+ * Zmeny stĺpcov kurzu vystavenej faktúry — len tie, ktoré sa naozaj líšia.
+ * Prázdny výsledok = nič nezapisovať (zámok obdobia ani história sa
+ * zbytočne nespustia). Zdroj kurzu sa pri uloženom kurze z importu nedopĺňa.
+ */
+export function zmenyKurzuFaktury(
+  r: Riadok,
+  k: KurzDokladu,
+  krajina: KrajinaKurzu,
+): Riadok {
+  const nove = stlpceKurzu("invoices", r, k, krajina);
+  if (!k.den) delete nove.exchange_rate_date;
+  if (Number(r?.exchange_rate) === k.kurz && (r?.exchange_rate_source ?? null) == null)
+    delete nove.exchange_rate_source;
+  const out: Riadok = {};
+  for (const [kluc, hodnota] of Object.entries(nove)) {
+    const stara = r?.[kluc];
+    const rovnake =
+      stara != null &&
+      stara !== "" &&
+      (typeof hodnota === "number"
+        ? Math.abs(Number(stara) - hodnota) < 0.0000005
+        : String(stara).slice(0, 10) === String(hodnota).slice(0, 10));
+    if (!rovnake) out[kluc] = hodnota;
+  }
+  return out;
+}
+
+/** Doklad v domácej mene nemá niesť kurz ani sumy `*_eur` (po zmene meny na domácu). */
+export function vycistenieKurzuFaktury(r: Riadok): Riadok {
+  const out: Riadok = {};
+  for (const k of [
+    "exchange_rate",
+    "exchange_rate_date",
+    "exchange_rate_source",
+    "subtotal_eur",
+    "vat_total_eur",
+    "total_eur",
+  ])
+    if (r?.[k] != null) out[k] = null;
+  return out;
+}

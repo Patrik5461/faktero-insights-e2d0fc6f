@@ -76,3 +76,24 @@ describe("upomienka českej firmy", () => {
     );
   });
 });
+
+describe("suma v upomienke = zostatok na úhradu", () => {
+  const invoice = {
+    invoice_number: "F2026001",
+    total: 1000,
+    advance_amount: 300,
+    currency: "EUR",
+    due_date: "2026-11-30",
+  };
+  const company = { name: "Test", country: "SK" };
+  it("po zálohe a čiastočnej úhrade pýta len zvyšok", () => {
+    const r = buildReminderContent({ invoice, company, reminderNumber: 1, uhradene: 200 });
+    expect(r.plain).toMatch(/v sume 500,00\s€/);
+    expect(r.plain).toMatch(/Suma: 500,00\s€/);
+    expect(r.plain).not.toMatch(/1\s000,00/);
+  });
+  it("bez zálohy a úhrad ostáva celá suma", () => {
+    const r = buildReminderContent({ invoice: { ...invoice, advance_amount: null }, company, reminderNumber: 1 });
+    expect(r.plain).toMatch(/v sume 1\s000,00\s€/);
+  });
+});

@@ -28,7 +28,13 @@ import {
   deleteExpenseFn,
   getExpenseFileUrlFn,
 } from "@/lib/faktero/expenses.functions";
-import { podkladyFakturyFn, poslednaFakturaFn } from "@/lib/faktero/mobil-faktura.functions";
+import {
+  podkladyFakturyFn,
+  poslednaFakturaFn,
+  stornujFakturuAppkyFn,
+  oznacNeuhradenuAppkyFn,
+  oznacOdoslanuInakAppkyFn,
+} from "@/lib/faktero/mobil-faktura.functions";
 import { vystavFakturuFn } from "@/lib/faktero/faktura-vystavenie.functions";
 import { vystavPonukuFn, ponukyZoznamFn } from "@/lib/faktero/ponuka-vystavenie.functions";
 import { generateQuotePdf } from "@/lib/faktero/quote-pdf.functions";
@@ -101,6 +107,9 @@ export const SERVEROVE_FUNKCIE: Record<Operacia, any> = {
   "faktura-datum-kontrola": kontrolaDatumuVystaveniaFn,
   "faktura-datum-na-dnes": zmenDatumVystaveniaNaDnesFn,
   "faktury-uhradene": bulkMarkPaidFn,
+  "faktura-storno": stornujFakturuAppkyFn,
+  "faktura-neuhradena": oznacNeuhradenuAppkyFn,
+  "faktura-odoslana-inak": oznacOdoslanuInakAppkyFn,
   "faktura-upomienka": sendReminderFn,
   "vydavky-zoznam": listExpensesFn,
   "vydavok-uprav": updateExpenseFn,
