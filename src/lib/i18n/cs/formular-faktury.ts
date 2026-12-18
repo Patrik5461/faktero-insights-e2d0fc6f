@@ -17,6 +17,7 @@ export default {
   "Pridať ďalšiu uhradenú zálohu": "Přidat další uhrazenou zálohu",
   "Pridať uhradenú zálohu": "Přidat uhrazenou zálohu",
   "Táto faktúra slúži zároveň ako dodací list": "Tato faktura slouží zároveň jako dodací list",
+  "Táto faktúra slúži zároveň ako dodací list v prípade dodania tovaru a ako preberací protokol v prípade dodania služby": "Tato faktura slouží zároveň jako dodací list v případě dodání zboží a jako předávací protokol v případě poskytnutí služby",
   "Vystaviť a stiahnuť PDF": "Vystavit a stáhnout PDF",
   "Vystaviť a odoslať e-mailom": "Vystavit a odeslat e-mailem",
   uhradená: "uhrazená",

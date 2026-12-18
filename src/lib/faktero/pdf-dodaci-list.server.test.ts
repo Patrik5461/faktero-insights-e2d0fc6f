@@ -83,7 +83,7 @@ describe("faktúra – dodací list", () => {
     );
     // Tony 18. 12. 2026: stále faktúra – daňový doklad, dodací list hovorí veta pod číslom.
     expect(text).toContain("FAKTÚRA – DAŇOVÝ DOKLAD");
-    expect(text).toContain("Potvrdená faktúra slúži zároveň ako dodací list.");
+    expect(text).toContain("Táto faktúra slúži zároveň ako dodací list v prípade dodania tovaru a ako preberací protokol v prípade dodania služby.");
     expect(text).not.toContain("DODACÍ LIST");
     expect(text).toContain("Odovzdal");
     expect(text).toContain("Prevzal");
@@ -107,7 +107,7 @@ describe("faktúra – dodací list", () => {
       }),
     );
     expect(cs).toContain("FAKTURA – DAŇOVÝ DOKLAD");
-    expect(cs).toContain("Potvrzená faktura slouží zároveň jako dodací list.");
+    expect(cs).toContain("Tato faktura slouží zároveň jako dodací list v případě dodání zboží");
     expect(cs).toContain("Převzal");
   });
 
@@ -120,7 +120,7 @@ describe("faktúra – dodací list", () => {
       }),
     );
     expect(text).not.toContain("DAŇOVÝ DOKLAD");
-    expect(text).toContain("Potvrdená faktúra slúži zároveň ako dodací list.");
+    expect(text).toContain("Táto faktúra slúži zároveň ako dodací list v prípade dodania tovaru a ako preberací protokol v prípade dodania služby.");
   });
 
   it("zálohová faktúra dodacím listom nie je", async () => {

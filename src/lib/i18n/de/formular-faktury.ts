@@ -17,6 +17,7 @@ export default {
   "Pridať ďalšiu uhradenú zálohu": "Weitere bezahlte Anzahlung hinzufügen",
   "Pridať uhradenú zálohu": "Bezahlte Anzahlung hinzufügen",
   "Táto faktúra slúži zároveň ako dodací list": "Diese Rechnung dient zugleich als Lieferschein",
+  "Táto faktúra slúži zároveň ako dodací list v prípade dodania tovaru a ako preberací protokol v prípade dodania služby": "Diese Rechnung dient zugleich als Lieferschein bei Warenlieferungen und als Abnahmeprotokoll bei Dienstleistungen",
   "Vystaviť a stiahnuť PDF": "Ausstellen und PDF herunterladen",
   "Vystaviť a odoslať e-mailom": "Ausstellen und per E-Mail senden",
   uhradená: "bezahlt",

@@ -1407,7 +1407,7 @@ function EditInvoice() {
                   className="h-4 w-4 rounded border-input"
                 />
                 <Truck className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <span>{t("Táto faktúra slúži zároveň ako dodací list")}</span>
+                <span>{t("Táto faktúra slúži zároveň ako dodací list v prípade dodania tovaru a ako preberací protokol v prípade dodania služby")}</span>
               </label>
             )}
           </section>
