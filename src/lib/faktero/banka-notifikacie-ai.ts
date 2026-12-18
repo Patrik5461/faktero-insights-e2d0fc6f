@@ -36,7 +36,7 @@ Pravidlá:
 - "smer": "kredit" keď peniaze na účet PRIŠLI (príjem, kredit, připsání, incoming), "debet" keď ODIŠLI (výdaj, debet, odepsání, platba kartou, outgoing).
 - "suma": suma pohybu PRESNE tak, ako je napísaná v maile (napr. "1 234,56"), bez meny a bez znamienka.
 - "mena": ISO kód (EUR, CZK, USD…).
-- "variabilny_symbol" atď.: len číslice, presne z mailu (VS, Variabilní symbol, Variable symbol). Nehádaj ho z textu správy.
+- "variabilny_symbol" atď.: len číslice, presne z mailu (VS, Variabilní symbol, Variable symbol). Nehádaj ho z textu správy. Referencia v tvare "/VS1234/SS56/KS0308" sú symboly (tu VS 1234, ŠS 56, KS 0308; prázdny symbol = null) — rozober ju sem a do "referencia" ju nedávaj.
 - "protistrana_*": druhá strana platby (platiteľ pri kredite, príjemca pri debete), nie majiteľ účtu.
 - "iban_uctu": účet, ku ktorému notifikácia je, tak ako je v maile (môže byť skrátený hviezdičkami).
 - "zostatok": zostatok po pohybe, ak je v maile.

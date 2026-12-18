@@ -352,6 +352,32 @@ describe("príjem notifikácie", () => {
     expect(maily()[0]!.sposob).toBe("ai");
   });
 
+  it("SLSP: VS z „Referencia: /VS…/SS/KS“ sa doplní, aj keď ho AI nerozobrala (P-1038)", async () => {
+    db.tabulky.banka_notifikacie_adresy![0]!.banka = "slsp";
+    // VYROBENÉ okrem riadku Referencia, ten je z nahlásenia.
+    const mail = (suma: string) => ({
+      text: `Prijatá platba ${suma} EUR dňa 6.9.2019\nReferencia: /VS1362026/SS/KS`,
+      headers: podpis("slsp.sk"),
+    });
+    const odpoved = (suma: string) =>
+      JSON.stringify({
+        je_pohyb: true,
+        smer: "kredit",
+        suma,
+        mena: "EUR",
+        datum: "2019-09-06",
+        variabilny_symbol: null,
+        referencia: "/VS1362026/SS/KS",
+      });
+    ai.odpoved = odpoved("250,00");
+    expect(await prijmi("s1", "info@slsp.sk", mail("250,00"), "Obrat")).toBe("spracovane");
+    expect(pohyby()[0]).toMatchObject({ amount: 250, variable_symbol: "1362026" });
+    // Druhá platba s rovnakou referenciou a inou sumou nie je duplicita.
+    ai.odpoved = odpoved("100,00");
+    expect(await prijmi("s2", "info@slsp.sk", mail("100,00"), "Obrat")).toBe("spracovane");
+    expect(pohyby()).toHaveLength(2);
+  });
+
   it("AI si sumu vymyslela (v texte nie je) — na kontrolu", async () => {
     db.tabulky.banka_notifikacie_adresy![0]!.banka = "vub";
     ai.odpoved = JSON.stringify({

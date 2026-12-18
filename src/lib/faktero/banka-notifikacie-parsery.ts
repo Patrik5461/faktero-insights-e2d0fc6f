@@ -83,7 +83,34 @@ function symbolyZReferencie(s: string | null): {
   };
 }
 
-/** VS v texte správy: „VS123", „VS: 123", „(Ref)123(/Ref)" (SEPA štruktúrovaná referencia). */
+/**
+ * Doplní symboly z referencie platiteľa „/VS1362026/SS/KS" do toho, čo prečítala
+ * AI (SLSP a ďalšie banky bez pravidla, P-1038). AI ju raz rozoberie na symboly,
+ * inokedy ju celú vráti ako referenciu pohybu a VS nechá prázdny — tvar je pritom
+ * pevný, takže má pred AI prednosť.
+ *
+ * Referenciu zadáva platiteľ, pohyb neidentifikuje: ako `referencia` by dve platby
+ * s rovnakým (alebo prázdnym) VS vyzerali ako duplicita, preto sa odtiaľ maže.
+ * Text mailu býva dvakrát (text aj HTML); pri rôznych referenciách sa symboly nemenia.
+ */
+export function doplnSymbolyZReferencie(n: Notifikacia, text: string): Notifikacia {
+  const tvar = /\/VS\d{0,10}\s*\/SS\d{0,10}\s*\/KS\d{0,10}(?!\d)/gi;
+  const referencia = n.referencia && n.referencia.search(tvar) >= 0 ? null : n.referencia;
+  const najdene = new Set(
+    (upravText(text).match(tvar) ?? []).map((r) => r.replace(/\s+/g, "").toUpperCase()),
+  );
+  if (najdene.size !== 1) return { ...n, referencia };
+  const sym = symbolyZReferencie([...najdene][0]!);
+  return {
+    ...n,
+    referencia,
+    vs: sym.vs ?? n.vs,
+    ss: sym.ss ?? n.ss,
+    ks: sym.ks ?? n.ks,
+  };
+}
+
+/** VS v texte správy: „VS123",„VS: 123", „(Ref)123(/Ref)" (SEPA štruktúrovaná referencia). */
 function vsZoSpravy(s: string | null): string | null {
   const t = String(s ?? "");
   return (

@@ -27,7 +27,7 @@ import {
   type Notifikacia,
   type Sposob,
 } from "./banka-notifikacie";
-import { citajPravidlom } from "./banka-notifikacie-parsery";
+import { citajPravidlom, doplnSymbolyZReferencie } from "./banka-notifikacie-parsery";
 import { notifikaciaZAi, PROMPT_NOTIFIKACIA } from "./banka-notifikacie-ai";
 
 import { dnesBratislava } from "@/lib/faktero/datum-vystavenia";
@@ -416,7 +416,7 @@ export async function prijmiBankovuNotifikaciu(args: {
     else if (naCitanie.trim()) {
       const zAi = await citajCezAi(naCitanie, predmet, adresa.company_id);
       if (zAi) {
-        zoznam = [zAi];
+        zoznam = [doplnSymbolyZReferencie(zAi, naCitanie)];
         sposob = "ai";
       }
     }
