@@ -14,7 +14,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { jeChybaVystupu } from "@/lib/faktero/vystup";
-import { useOperacia } from "./server-most";
+// Cez alias, nie "./server-most": vite.config.mobile.ts nahrádza len `@/lib/mobile/server-most`,
+// relatívny import by do appky stiahol všetky serverové funkcie a build:mobile spadne.
+import { useOperacia } from "@/lib/mobile/server-most";
 import { usePreklad } from "./preklady/hook";
 
 const PLATNOST_MS = 60_000;
