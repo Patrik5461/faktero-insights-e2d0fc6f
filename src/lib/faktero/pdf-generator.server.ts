@@ -27,7 +27,7 @@ import {
 } from "./faktura-jazyk";
 import { pataFirmyDe } from "./firma-de";
 import { textZapisuVRegistri } from "./zapis-v-registri";
-import { polozkyPaty, vlastnyTextPaty, menoVystavitela } from "./pata-dokladu";
+import { polozkyPaty, vlastnyTextPaty, menoVystavitela, kontaktNaDoklade } from "./pata-dokladu";
 import { jeVzhladFaktury, jeVzorSRozlozenim, parametreVzhladu, vzhladFaktury } from "./vzhlad-faktury";
 import { vykresliVzor } from "./pdf-vzory.server";
 import { krajinaDane, sadzbyKrajiny, porovnajSadzby } from "./vat-rates";
@@ -450,11 +450,13 @@ export function pripravDoklad(input: InvoicePdfInput) {
   */
   const pataDe = krajinaDane(company.country) === "DE" ? pataFirmyDe(company as any) : null;
   const strana = ({ sk: "Strana", cs: "Strana", en: "Page", de: "Seite", hu: "Oldal" } as Record<string, string>)[jazyk] ?? "Strana";
+  /* Meno a kontakt zmenený na faktúre administrátorom má prednosť (`vystavil_*`). */
+  const kontaktPaty = kontaktNaDoklade(invoice, company, input.vystavil?.trim() || menoVystavitela(null, company));
   const polozkyPata = polozkyPaty(
     {
-      vystavil: input.vystavil?.trim() || menoVystavitela(null, company),
-      phone: company.phone,
-      email: company.email,
+      vystavil: kontaktPaty.vystavil,
+      phone: kontaktPaty.phone,
+      email: kontaktPaty.email,
       website: company.website,
     },
     jazyk,
@@ -499,7 +501,7 @@ export function pripravDoklad(input: InvoicePdfInput) {
     kartaOdberatela, typDokladu, isPaid, paidDate, meta, cudziVystavovatel, textPrenesenia, discount,
     zdaneneZalohy, sumaZdanenych, rozpisDph, zalohaSpolu, zalohaNezdanena, lenOprava, naUhradu,
     kresliPlatbu, kresliQr, heroText, peciatkaZapnuta, kresliPeciatku, vetyPodSuctami, textDph,
-    textPrepoctuDph, footerText, pataDe, strana, polozkyPata, zapisFirmy, dphNaDoklade, dphPopis,
+    textPrepoctuDph, footerText, pataDe, strana, polozkyPata, kontaktPaty, zapisFirmy, dphNaDoklade, dphPopis,
     logoZapnute, vzhlad,
   };
 }
@@ -558,7 +560,7 @@ async function vykresliFakturu(
     kartaOdberatela, typDokladu, isPaid, paidDate, meta, cudziVystavovatel, textPrenesenia, discount,
     zdaneneZalohy, sumaZdanenych, zalohaSpolu, zalohaNezdanena, lenOprava, naUhradu,
     kresliPlatbu, kresliQr, heroText, peciatkaZapnuta, kresliPeciatku, vetyPodSuctami, textDph,
-    textPrepoctuDph, footerText, pataDe, strana, polozkyPata, zapisFirmy, dphNaDoklade, dphPopis,
+    textPrepoctuDph, footerText, pataDe, strana, polozkyPata, kontaktPaty, zapisFirmy, dphNaDoklade, dphPopis,
     logoZapnute, vzhlad,
   } = m;
   let { rozpisDph } = m;

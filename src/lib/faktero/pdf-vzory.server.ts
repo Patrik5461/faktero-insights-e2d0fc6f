@@ -1105,10 +1105,11 @@ function identifikatory(m: DokladPdf, d: { ico?: any; dic?: any; ic_dph?: any })
 
 /** Kontakty dodávateľa (telefón, e-mail, web) — len vyplnené. */
 function kontakty(k: Kontext): [string, string][] {
-  const { company } = k.m;
+  const { company, kontaktPaty } = k.m;
   const out: [string, string][] = [];
-  if (company.phone) out.push([k.P.telefon, String(company.phone)]);
-  if (company.email) out.push([k.P.email, String(company.email)]);
+  // Telefón a e-mail zmenený na faktúre (`vystavil_*`) má prednosť pred firmou.
+  if (kontaktPaty.phone) out.push([k.P.telefon, kontaktPaty.phone]);
+  if (kontaktPaty.email) out.push([k.P.email, kontaktPaty.email]);
   if (company.website) out.push([k.P.web, webBezProtokolu(company.website)]);
   return out;
 }
@@ -1198,7 +1199,7 @@ export async function vykresliVzor(
     ss: String(invoice.specific_symbol ?? "").trim(),
     objednavka: String(invoice.order_number ?? "").trim(),
     forma: input.hidePayment ? "" : m.sposobUhrady(invoice.payment_method),
-    vystavil: input.vystavil?.trim() || String(m.company.name ?? ""),
+    vystavil: m.kontaktPaty.vystavil,
     suhrn: pripravSuhrn(m, P),
     prenesenieHotove: false,
     prenesenieMimo: false,

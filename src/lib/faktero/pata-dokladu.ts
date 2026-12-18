@@ -54,6 +54,53 @@ export function menoVystavitela(
   return cisty(profil?.full_name) || cisty(firma?.name);
 }
 
+/**
+ * Kontakt na faktúre zadaný administrátorom pri vystavení či oprave
+ * (`invoices.vystavil_meno/_telefon/_email`, Tony 18. 12. 2026). Prázdne
+ * pole = predvolené ako doteraz: meno z profilu autora (bez neho meno firmy),
+ * telefón a e-mail z firmy. Web ostáva vždy z firmy.
+ */
+export type KontaktNaFakture = {
+  vystavil_meno?: string | null;
+  vystavil_telefon?: string | null;
+  vystavil_email?: string | null;
+};
+
+export function kontaktNaDoklade(
+  doklad: KontaktNaFakture | null | undefined,
+  firma: { name?: string | null; phone?: string | null; email?: string | null } | null | undefined,
+  menoAutora?: string | null,
+): { vystavil: string; phone: string; email: string } {
+  return {
+    vystavil: cisty(doklad?.vystavil_meno) || cisty(menoAutora) || cisty(firma?.name),
+    phone: cisty(doklad?.vystavil_telefon) || cisty(firma?.phone),
+    email: cisty(doklad?.vystavil_email) || cisty(firma?.email),
+  };
+}
+
+/** Najdlhšia hodnota (zhodné s CHECK v migrácii 20261219090000). */
+export const MAX_DLZKA_KONTAKTU = 200;
+
+/**
+ * Čo uložiť do `invoices.vystavil_*`: prázdne alebo zhodné s predvoleným
+ * (`kontaktNaDoklade` bez zadaného) → null. Uložená ostáva len skutočná
+ * zmena — bežnej faktúre sa tak ďalej premietne zmena profilu či firmy.
+ */
+export function kontaktNaUlozenie(
+  zadane: { vystavil?: string | null; phone?: string | null; email?: string | null },
+  predvolene: { vystavil?: string | null; phone?: string | null; email?: string | null },
+): Required<KontaktNaFakture> {
+  const hodnota = (z: unknown, p: unknown) => {
+    const v = cisty(z).slice(0, MAX_DLZKA_KONTAKTU);
+    return !v || v === cisty(p) ? null : v;
+  };
+  return {
+    vystavil_meno: hodnota(zadane.vystavil, predvolene.vystavil),
+    vystavil_telefon: hodnota(zadane.phone, predvolene.phone),
+    vystavil_email: hodnota(zadane.email, predvolene.email),
+  };
+}
+
 export function polozkyPaty(
   udaje: {
     vystavil?: string | null;

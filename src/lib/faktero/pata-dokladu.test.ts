@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { PDFDocument, PDFName, PDFDict, PDFArray, PDFString } from "pdf-lib";
 import {
+  kontaktNaDoklade,
+  kontaktNaUlozenie,
   menoVystavitela,
   odkazNaWeb,
   polozkyPaty,
   vlastnyTextPaty,
   webBezProtokolu,
 } from "./pata-dokladu";
-import { generateInvoicePdfBytes } from "./pdf-generator.server";
+import { generateInvoicePdfBytes, pripravDoklad } from "./pdf-generator.server";
 
 describe("pätička dokladu — údaje", () => {
   it("web bez protokolu, odkaz s https", () => {
@@ -33,6 +35,34 @@ describe("pätička dokladu — údaje", () => {
     expect(menoVystavitela({ full_name: " Jana Nová " }, { name: "Firma" })).toBe("Jana Nová");
     expect(menoVystavitela({ full_name: "" }, { name: "Firma" })).toBe("Firma");
     expect(menoVystavitela(null, { name: "Firma" })).toBe("Firma");
+  });
+
+  it("kontakt zmenený na faktúre má prednosť, prázdny = profil a firma", () => {
+    const f = { name: "Firma", phone: "+421 900 000 000", email: "firma@x.sk" };
+    expect(kontaktNaDoklade(null, f, "Jana")).toEqual({ vystavil: "Jana", phone: f.phone, email: f.email });
+    expect(kontaktNaDoklade({ vystavil_meno: " ", vystavil_telefon: null }, f, null)).toEqual({
+      vystavil: "Firma",
+      phone: f.phone,
+      email: f.email,
+    });
+    expect(
+      kontaktNaDoklade({ vystavil_meno: "Peter", vystavil_telefon: "0911", vystavil_email: "p@x.sk" }, f, "Jana"),
+    ).toEqual({ vystavil: "Peter", phone: "0911", email: "p@x.sk" });
+  });
+
+  it("na uloženie ide len to, čo sa líši od predvoleného", () => {
+    const pred = { vystavil: "Jana", phone: "0900", email: "firma@x.sk" };
+    expect(kontaktNaUlozenie({ vystavil: " Jana ", phone: "", email: "firma@x.sk" }, pred)).toEqual({
+      vystavil_meno: null,
+      vystavil_telefon: null,
+      vystavil_email: null,
+    });
+    expect(kontaktNaUlozenie({ vystavil: "Peter", phone: "0911 ", email: "firma@x.sk" }, pred)).toEqual({
+      vystavil_meno: "Peter",
+      vystavil_telefon: "0911",
+      vystavil_email: null,
+    });
+    expect(kontaktNaUlozenie({ vystavil: "x".repeat(300) }, pred).vystavil_meno).toHaveLength(200);
   });
 
   it("pätička z nastavení neopakuje zápis v OR", () => {
@@ -112,6 +142,38 @@ describe("pätička dokladu — PDF", () => {
       const o = odkazy(s);
       expect(o).toContain(`mailto:${firma.email}`);
       expect(o).toContain("https://www.velmi-dlha-domena-firmy-na-skusku.sk/");
+    }
+  });
+
+  it("meno, telefón a e-mail zmenené na faktúre idú do pätičky (aj vo vzore s rozložením)", async () => {
+    const zmenena = {
+      ...faktura,
+      vystavil_meno: "Peter Iný",
+      vystavil_telefon: "+421 911 111 111",
+      vystavil_email: "peter@inafirma.sk",
+    };
+    const m = pripravDoklad({ company: firma, invoice: zmenena, items: [polozka(1)], vystavil: "Jana Nová" });
+    expect(m.polozkyPata.map((p) => p.hodnota)).toEqual([
+      "Peter Iný",
+      "+421 911 111 111",
+      "peter@inafirma.sk",
+      "www.velmi-dlha-domena-firmy-na-skusku.sk",
+    ]);
+    // Bez zmeny ako doteraz: autor a firma.
+    const bezZmeny = pripravDoklad({ company: firma, invoice: faktura, items: [polozka(1)], vystavil: "Jana Nová" });
+    expect(bezZmeny.kontaktPaty).toEqual({ vystavil: "Jana Nová", phone: firma.phone, email: firma.email });
+
+    for (const vzhlad of [undefined, "ramikovy", "minimalisticky"]) {
+      const bajty = await generateInvoicePdfBytes({
+        company: firma,
+        invoice: zmenena,
+        items: [polozka(1)],
+        vystavil: "Jana Nová",
+        vzhlad,
+      });
+      const o = odkazy((await PDFDocument.load(bajty)).getPages()[0]);
+      expect(o).not.toContain(`mailto:${firma.email}`);
+      if (!vzhlad) expect(o).toContain("mailto:peter@inafirma.sk");
     }
   });
 

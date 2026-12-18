@@ -1,4 +1,5 @@
 import { PoznamkaPolozky } from "@/components/faktero/PoznamkaPolozky";
+import { KontaktNaFaktureSekcia, useKontaktNaFakture } from "@/components/faktero/KontaktNaFakture";
 import { normalizuj } from "@/lib/faktero/hladanie-text";
 import { VyberZoZoznamu } from "@/components/faktero/VyberZoZoznamu";
 import { vsetkyRiadky } from "@/lib/faktero/strankovanie";
@@ -273,6 +274,8 @@ function NewInvoice() {
   const aiParse = useServerFn(aiParseInvoiceFn);
   const prepocitaj = useServerFn(prepocitajFakturuFn);
   const prepocitajClenenie = useServerFn(prepocitajClenenieFn);
+  /* „Vystavil“, telefón a e-mail v pätičke — mení len správca firmy. */
+  const kontaktNaFakture = useKontaktNaFakture(getActiveCompanyId());
   /* Sadzby DPH vyplývajú z krajiny registrácie firmy, nenastavujú sa ručne. */
   const rezimFirmyDph = useRezimDph();
   const krajina = rezimFirmyDph.krajina;
@@ -1544,6 +1547,8 @@ function NewInvoice() {
           discount_type: totals.zlava > 0 ? form.discount_type || "percent" : null,
           discount_value: totals.zlava > 0 ? Number(form.discount_value) : 0,
           discount_total: totals.zlava,
+          // Len zmenené správcom — prázdne/predvolené sa neposiela (ostane null).
+          ...kontaktNaFakture.naUlozenie(true),
         };
 
       let inv: typeof uzZapisana;
@@ -3140,6 +3145,9 @@ function NewInvoice() {
               </div>
             )}
           </section>
+
+          {/* Meno a kontakt v pätičke faktúry — len správca firmy. */}
+          <KontaktNaFaktureSekcia kontakt={kontaktNaFakture} />
 
           {/* Účtovné nastavenia — zaúčtovanie hneď pri vystavení, nie až v detaile. */}
           <UctovneNastaveniaFaktury

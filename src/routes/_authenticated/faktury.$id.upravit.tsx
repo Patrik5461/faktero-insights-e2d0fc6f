@@ -1,4 +1,5 @@
 import { PoznamkaPolozky } from "@/components/faktero/PoznamkaPolozky";
+import { KontaktNaFaktureSekcia, useKontaktNaFakture } from "@/components/faktero/KontaktNaFakture";
 import { normalizuj } from "@/lib/faktero/hladanie-text";
 import { ConstantSymbolCombobox } from "@/components/faktero/ConstantSymbolCombobox";
 import { VyberUctu } from "@/components/faktero/banka/VyberUctu";
@@ -134,6 +135,8 @@ function EditInvoice() {
   /* Zaškrtnuté = ďalšie doklady majú pokračovať v tvare ručne zadaného čísla. */
   const [pokracovatVRade, setPokracovatVRade] = useState(false);
   const [inv, setInv] = useState<any>(null);
+  /* „Vystavil“, telefón a e-mail v pätičke — mení len správca firmy. */
+  const kontaktNaFakture = useKontaktNaFakture(inv?.company_id ?? null, id);
   const [items, setItems] = useState<Item[]>([]);
   /* Písmeno § 69 ods. 12 (CZ § 92b–92f) — doklad podľa neho vytlačí celé ustanovenie. */
   const [pdpDruh, setPdpDruh] = useState("");
@@ -239,6 +242,7 @@ function EditInvoice() {
         return;
       }
       setInv(i);
+      kontaktNaFakture.nastavUlozene(i as any);
       {
         // Uložený dátum, ktorý sa líši od predvoleného, ostáva pevný; inak pole nasleduje DUZP.
         const ulozeny = normalizujDatumDph((i as any).datum_dph);
@@ -521,6 +525,8 @@ function EditInvoice() {
     setSaving(true);
     try {
       const hlavicka = {
+        // Meno a kontakt v pätičke — len od správcu; inak sa kľúče neposielajú.
+        ...kontaktNaFakture.naUlozenie(),
         invoice_number: form.invoice_number.trim(),
         issue_date: form.issue_date,
         // Prázdne pole je v HTML formulári "", nie null. Postgres na to
@@ -1524,6 +1530,9 @@ function EditInvoice() {
                 <VyberDruhuPdp krajina={rezim.krajina} value={pdpDruh} onChange={setPdpDruh} />
               </section>
             )}
+
+          {/* Meno a kontakt v pätičke faktúry — len správca firmy. */}
+          <KontaktNaFaktureSekcia kontakt={kontaktNaFakture} />
 
           <UctovneNastaveniaFaktury
             companyId={inv.company_id}

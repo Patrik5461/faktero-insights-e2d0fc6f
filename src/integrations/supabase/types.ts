@@ -5893,6 +5893,9 @@ export type Database = {
           exchange_rate_date: string | null
           subtotal_eur: number | null
           vat_total_eur: number | null
+          vystavil_email: string | null
+          vystavil_meno: string | null
+          vystavil_telefon: string | null
           total_eur: number | null
           oss: boolean
           oss_country: string | null
@@ -6023,6 +6026,9 @@ export type Database = {
           exchange_rate_date?: string | null
           subtotal_eur?: number | null
           vat_total_eur?: number | null
+          vystavil_email?: string | null
+          vystavil_meno?: string | null
+          vystavil_telefon?: string | null
           total_eur?: number | null
           oss?: boolean
           oss_country?: string | null
@@ -6153,6 +6159,9 @@ export type Database = {
           exchange_rate_date?: string | null
           subtotal_eur?: number | null
           vat_total_eur?: number | null
+          vystavil_email?: string | null
+          vystavil_meno?: string | null
+          vystavil_telefon?: string | null
           total_eur?: number | null
           oss?: boolean
           oss_country?: string | null

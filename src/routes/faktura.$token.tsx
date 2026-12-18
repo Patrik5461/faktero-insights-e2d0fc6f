@@ -11,7 +11,7 @@ import { krajinaDane } from "@/lib/faktero/vat-rates";
 import { useT } from "@/lib/i18n/useT";
 import { preloz } from "@/lib/i18n/jazyk";
 import { pomenovanieDobropisu } from "@/lib/i18n/dobropis-de";
-import { polozkyPaty } from "@/lib/faktero/pata-dokladu";
+import { kontaktNaDoklade, polozkyPaty } from "@/lib/faktero/pata-dokladu";
 import { parametreVzhladu } from "@/lib/faktero/vzhlad-faktury";
 import { PataDokladu } from "@/components/faktero/PataDokladu";
 import { DokladNedostupny } from "@/components/faktero/DokladNedostupny";
@@ -67,14 +67,22 @@ const nacitajFakturu = createServerFn({ method: "POST" })
       kým nový stĺpec `registracia_text` nie je v databáze; von ide len
       hotový text, nie celý riadok firmy.
     */
-    const [{ data: firmaVsetko }, { menoAutora }] = await Promise.all([
+    const [{ data: firmaVsetko }, { menoAutora }, { data: kontaktFaktury }] = await Promise.all([
       supabaseAdmin
         .from("companies")
         .select("*")
         .eq("id", (f as any).company_id)
         .maybeSingle(),
       import("@/lib/faktero/invoice-pdf.server"),
+      /* Meno a kontakt zmenený na faktúre (`vystavil_*`) — cez `*`, aby
+         stránka nespadla, kým stĺpce nie sú v databáze. */
+      supabaseAdmin.from("invoices").select("*").eq("id", (f as any).id).maybeSingle(),
     ]);
+    const kontakt = kontaktNaDoklade(
+      kontaktFaktury as any,
+      firma as any,
+      (await menoAutora((f as any).created_by)) || ((firma as any)?.name ?? null),
+    );
     const { textZapisuVRegistri } = await import("@/lib/faktero/zapis-v-registri");
     const pata = {
       zapis: textZapisuVRegistri(firmaVsetko as any),
@@ -83,7 +91,9 @@ const nacitajFakturu = createServerFn({ method: "POST" })
       farba: parametreVzhladu((firmaVsetko as any)?.invoice_vzhlad).farebny
         ? (((firmaVsetko as any)?.invoice_accent_color as string | null) ?? null)
         : "#d1d5db",
-      vystavil: (await menoAutora((f as any).created_by)) || ((firma as any)?.name ?? null),
+      vystavil: kontakt.vystavil || null,
+      phone: kontakt.phone || null,
+      email: kontakt.email || null,
       // Platiaca firma nemá pod dokladom „Vystavené cez Faktero“ (ako v PDF).
       bezZnacky: await (await import("@/lib/faktero/platiaci.server")).jeFirmaPlatiaca((f as any).company_id),
     };
@@ -540,8 +550,8 @@ function VerejnaFaktura() {
         polozky={polozkyPaty(
           {
             vystavil: pata.vystavil,
-            phone: (firma as any)?.phone,
-            email: (firma as any)?.email,
+            phone: pata.phone,
+            email: pata.email,
             website: pata.website,
           },
           jazyk,
