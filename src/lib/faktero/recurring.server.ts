@@ -58,11 +58,14 @@ export async function runRecurring(id: string, runType: "manual" | "automatic" =
   */
   const { data: firma } = await supabaseAdmin
     .from("companies")
-    .select("country, vat_payer, invoice_language")
+    .select("country, vat_payer, vat_payer_od, vat_payer_do, invoice_language")
     .eq("id", rec.company_id)
     .maybeSingle();
   const { krajinaDane, zakladnaSadzba } = await import("./vat-rates");
-  const predvolenaSadzba = firma?.vat_payer
+  // Platiteľ k dňu vystavenia (= dodania) — „platiteľ od/do“; bez nich ako doteraz `vat_payer`.
+  const { maHranicePlatitelstva, platitelKuDnu } = await import("./dph-rezim");
+  const platitelDnes = maHranicePlatitelstva(firma) ? platitelKuDnu(firma, today) : Boolean(firma?.vat_payer);
+  const predvolenaSadzba = platitelDnes
     ? zakladnaSadzba(krajinaDane(firma?.country), today)
     : 0;
   const riadky = items.map((it: any) => {

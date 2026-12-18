@@ -2281,6 +2281,8 @@ function InvoiceDetail() {
           ikona: Pencil,
           label: inv.status === "draft" ? t("Upraviť") : t("Opraviť faktúru"),
           onClick: () => navigate({ to: "/faktury/$id/upravit", params: { id } }),
+          // Vedľa eFaktúry, e-mailu, náhľadu a PDF by sa s textom nezmestilo (Patrik 18. 12. 2026).
+          lenIkona: true,
         }
       : null;
   const akciaZauctovat: AkciaNavyse | null =
@@ -2289,6 +2291,7 @@ function InvoiceDetail() {
           ikona: BookCheck,
           label: inv.zauctovane_at ? t("Zaúčtovanie") : t("Zaúčtovať"),
           onClick: skocNaZauctovanie,
+          lenIkona: true,
         }
       : null;
 

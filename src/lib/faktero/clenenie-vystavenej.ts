@@ -17,7 +17,7 @@ import { kodClenenia, odvodClenenia, type KodCiselnika } from "./auto-uctovanie"
 import { SYSTEMOVE_CLENENIA_DPH } from "./predkontacie-systemove";
 import { kvOpravnehoZPovodnej, kvSekcia, kvVystavenehoDokladu } from "./kv-urcenie";
 import { ZAKLADNE_CLENENIA_DPH } from "./predkontacie";
-import { rezimFirmy } from "./dph-rezim";
+import { denPlatitelstva, platitelKuDnu, rezimFirmy } from "./dph-rezim";
 import { kvKodFirmy, kvOpravnehoPodkodu, pismenoPreneseniaKv } from "./ciselnik-obrazok";
 
 export type ZdrojClenenia = "pravidlo" | "firma" | "rezim";
@@ -321,6 +321,8 @@ export type FirmaClenenia = {
   vat_payer?: boolean | null;
   vat_scheme?: string | null;
   ic_dph?: string | null;
+  vat_payer_od?: string | null;
+  vat_payer_do?: string | null;
   pohoda_clenenie_dph?: string | null;
   pohoda_clenenie_dph_pdp?: string | null;
   kv_clenenie_faktura?: string | null;
@@ -331,6 +333,9 @@ export type FirmaClenenia = {
 
 export type FakturaClenenia = {
   type?: string | null;
+  /** DUZP / vystavenie — rozhodujú o platiteľstve pri spätnej registrácii (`vat_payer_od`). */
+  delivery_date?: string | null;
+  issue_date?: string | null;
   reverse_charge?: boolean | null;
   reverse_charge_type?: string | null;
   eu_plnenie?: string | null;
@@ -482,8 +487,9 @@ export function resolveVatClassification(
   ctx: KontextClenenia = {},
 ): VysledokClenenia {
   const krajina = (txt(company.country) ?? "SK").toUpperCase();
-  // Platiteľ podľa schémy (§ 7/§ 7a má IČ DPH, ale platiteľ nie je) — faktero-platitel-dph.
-  const platitel = rezimFirmy(company).platitel;
+  // Platiteľ podľa schémy (§ 7/§ 7a má IČ DPH, ale platiteľ nie je) — faktero-platitel-dph —
+  // a k dňu dodania (spätná registrácia `vat_payer_od`, zrušenie `vat_payer_do`).
+  const platitel = platitelKuDnu(company, denPlatitelstva(invoice));
   const typ = txt(invoice.type) ?? "regular";
   const proforma = typ === "proforma";
   const opravny = jeOpravnyDoklad(invoice);

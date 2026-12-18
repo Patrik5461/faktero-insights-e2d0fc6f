@@ -13,7 +13,7 @@
   Čisté funkcie bez databázy.
 */
 
-import { rezimFirmy, type FirmaDph } from "./dph-rezim";
+import { platitelKuDnu, type FirmaDph } from "./dph-rezim";
 import type { DokladUctovania, KodUctovania } from "./zauctovanie-export";
 import { DOVOD_CUDZIA } from "./cudzia-faktura";
 
@@ -172,10 +172,14 @@ export const jeNezahrnovat = (kod: unknown) => /^[PU]N/.test(text(kod));
  * Blokuje sa len pri výslovne zvolenom režime (`vat_scheme`): firmy
  * z prenosu majú `vat_payer=false` bez režimu, hoci platiteľmi sú —
  * vtedy nevieme a nič sa neblokuje.
+ *
+ * `den` (DUZP dokladu, inak vystavenie — `denPlatitelstva`): pri spätnej
+ * registrácii (`vat_payer_od`) či zrušení (`vat_payer_do`) rozhoduje
+ * postavenie k tomu dňu. Bez dňa a bez hraníc platí dnešné postavenie.
  */
-export function jeNeplatitel(firma: FirmaDph | null | undefined): boolean {
+export function jeNeplatitel(firma: FirmaDph | null | undefined, den?: string | null): boolean {
   if (!firma || !text(firma.vat_scheme)) return false;
-  return !rezimFirmy(firma).platitel;
+  return !platitelKuDnu(firma, den ?? null);
 }
 
 /** Dôvod pre vystavený doklad neplatiteľa s DPH (bez čísla dokladu). */
@@ -205,7 +209,7 @@ export function prekazkaUctovania(
     [d.kv, ...d.riadky.map((r) => r.kv)],
   );
   if (clenenie) return `${cislo} — ${clenenie}`;
-  if (jeNeplatitel(firma)) {
+  if (jeNeplatitel(firma, d.datumDodania || d.datumVystavenia)) {
     if (smer === "vydane") {
       if (d.riadky.some((r) => Math.abs(r.dph) > 0.005))
         return `${cislo} — ${DOVOD_NEPLATITEL_VYSTAVENA}`;

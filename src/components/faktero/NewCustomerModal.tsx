@@ -221,6 +221,7 @@ export function NewCustomerModal({ defaultName, onClose, onCreated }: Props) {
                   />
                   <IcoLookupButton
                     ico={f.ico}
+                    aktualne={{ name: f.name, dic: f.dic, ic_dph: f.ic_dph, street: f.street, city: f.city, zip: f.zip }}
                     // Prvé dohľadanie robí okno samo (aj účet z FS) — tlačidlo
                     // sa automaticky ozve až po zmene IČO.
                     autoLookup={!startDohladania || f.ico !== (startDohladania.ico ?? "")}

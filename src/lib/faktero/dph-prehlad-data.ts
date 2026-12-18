@@ -14,6 +14,7 @@ import {
   vystupPrehladu,
 } from "./dph-prehlad";
 import { zapocitatelna } from "./samofakturacia";
+import { denPlatitelstva, mimoObdobiaPlatitelstva } from "./dph-rezim";
 import type { KrajinaDane } from "./vat-rates";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -35,7 +36,7 @@ export async function nacitajDokladyDph(
   od: string,
   doDna: string,
 ): Promise<DokladyDphObdobia> {
-  const [{ data: invs }, { data: purch }] = await Promise.all([
+  const [{ data: invs }, { data: purch }, { data: firma }] = await Promise.all([
     vsetkoAkoData((zac, kon) =>
       sb
         .from("invoices")
@@ -77,9 +78,20 @@ export async function nacitajDokladyDph(
         .order("id")
         .range(zac, kon),
     ),
+    // Spätná registrácia / zrušenie — doklady mimo obdobia platiteľstva do prehľadu nejdú (ako vo výkaze).
+    sb
+      .from("companies")
+      .select("country, ic_dph, vat_payer, vat_scheme, vat_payer_od, vat_payer_do")
+      .eq("id", cid)
+      .maybeSingle(),
   ]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const vystaveneVObdobi = (invs ?? []).filter((i: any) => vObdobi(denDaneVystavenej(i), od, doDna));
+  const vPlatitelstve = (d: any) => !mimoObdobiaPlatitelstva(firma, denPlatitelstva(d));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const vystaveneVObdobi = (invs ?? []).filter(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (i: any) => vObdobi(denDaneVystavenej(i), od, doDna) && vPlatitelstve(i),
+  );
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const idVObdobi = new Set(vystaveneVObdobi.map((i: any) => i.id as string));
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -101,7 +113,8 @@ export async function nacitajDokladyDph(
         zapocitatelna(p) &&
         // eFaktúra odmietnutá dodávateľovi (FAK-689) — ako výkaz, do odpočtu nejde.
         p.efaktura_schvalenie !== "odmietnuta" &&
-        vObdobi(denOdpoctuPrijatej(p), od, doDna),
+        vObdobi(denOdpoctuPrijatej(p), od, doDna) &&
+        vPlatitelstve(p),
     ),
   };
 }

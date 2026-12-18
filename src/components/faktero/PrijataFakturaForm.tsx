@@ -1059,10 +1059,13 @@ export function PrijataFakturaForm({
           <IcoLookupButton
             ico={form.supplier_ico}
             krajina={krajinaDodavatela}
-            onResult={(r) => {
-              if (r.name) set("supplier_name", r.name);
-              if (r.dic) set("supplier_dic", r.dic);
-              if (r.ic_dph) set("supplier_ic_dph", r.ic_dph);
+            aktualne={{ name: form.supplier_name, dic: form.supplier_dic, ic_dph: form.supplier_ic_dph }}
+            onResult={(r, { auto }) => {
+              // Register len dopĺňa prázdne; prepíše až „Prevziať z registra“ (Tony 18. 12. 2026).
+              const prazdne = (v: unknown) => !String(v ?? "").trim();
+              if (r.name && (!auto || prazdne(form.supplier_name))) set("supplier_name", r.name);
+              if (r.dic && (!auto || prazdne(form.supplier_dic))) set("supplier_dic", r.dic);
+              if (r.ic_dph && (!auto || prazdne(form.supplier_ic_dph))) set("supplier_ic_dph", r.ic_dph);
             }}
           />
         </div>

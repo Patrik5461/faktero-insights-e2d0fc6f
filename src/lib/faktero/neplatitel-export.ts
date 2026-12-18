@@ -20,7 +20,7 @@
      (Omega, Money S3, Flexi, MRP, DATEV, súpiska CSV).
 */
 
-import type { FirmaDph } from "./dph-rezim";
+import { denPlatitelstva, type FirmaDph } from "./dph-rezim";
 import { jeNeplatitel, jeNezahrnovat } from "./uctovanie-agenda";
 import type { DokladUctovania, PolozkaUctovania, RiadokUctovania } from "./zauctovanie-export";
 
@@ -94,7 +94,7 @@ export function dokladBezDphNeplatitela<T extends Record<string, any>>(
   firma: FirmaDph | null | undefined,
   kody: unknown[] = [],
 ): T {
-  if (!d || !jeNeplatitel(firma)) return d;
+  if (!d || !jeNeplatitel(firma, denPlatitelstva(d))) return d;
   if (d._zalohova || d._typPohody === "receivedAdvanceInvoice" || d._typPohody === "danovyDokladKPlatbe") return d;
   if (dokladVPreneseni(d)) return d;
 
@@ -191,7 +191,13 @@ export function uctovanieBezDphNeplatitela(
   d: DokladUctovania,
   firma: FirmaDph | null | undefined,
 ): DokladUctovania {
-  if (!d || d.agenda === "vystavena" || d.druh === "zaloha" || !jeNeplatitel(firma)) return d;
+  if (
+    !d ||
+    d.agenda === "vystavena" ||
+    d.druh === "zaloha" ||
+    !jeNeplatitel(firma, d.datumDodania || d.datumVystavenia)
+  )
+    return d;
   const rezim = txt(d.dphRezim);
   if (d.prenesenieDph || rezim === "samozdanenie" || rezim === "nadobudnutie") return d;
 

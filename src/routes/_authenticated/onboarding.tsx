@@ -271,6 +271,7 @@ function Onboarding() {
               {!jeDe && (
                 <IcoLookupButton
                   ico={form.ico}
+                    aktualne={{ name: form.name, dic: form.dic, ic_dph: form.ic_dph, street: form.street, city: form.city, zip: form.zip }}
                   krajina={form.country}
                   onResult={(d, { auto }) =>
                     setForm((f) =>

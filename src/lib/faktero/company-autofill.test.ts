@@ -89,3 +89,11 @@ describe("režim DPH z registra (FS SR / Registr plátců DPH)", () => {
     expect((r as any).vat_scheme).not.toBe("cz_platce");
   });
 });
+
+describe("ručne zvolený režim DPH ostáva (Tony 18. 12. 2026)", () => {
+  it("CZ plátce zvolený ručne, ARES hlási neplátcu — pri dopĺňaní ostane plátce", () => {
+    const prev: any = { name: "CINZIA s.r.o.", country: "CZ", vat_payer: true, vat_scheme: "cz_platce", ic_dph: "CZ23952415" };
+    const d: any = { ico: "23952415", name: "CINZIA s.r.o.", country: "CZ", vatStatus: "Nie", vatScheme: "cz_neplatce" };
+    expect(mergeCompanyAutofill(prev, d, { mode: "fill-empty" })).toMatchObject({ vat_payer: true, vat_scheme: "cz_platce", ic_dph: "CZ23952415" });
+  });
+});

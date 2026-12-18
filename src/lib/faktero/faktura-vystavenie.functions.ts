@@ -169,14 +169,16 @@ export const vystavFakturuFn = createServerFn({ method: "POST" })
     const { rezimNovejFaktury } = await import("./rezim-odberatela");
     const { data: firma } = await supabase
       .from("companies")
-      .select("vat_payer, country")
+      .select("vat_payer, country, vat_payer_od, vat_payer_do")
       .eq("id", data.company_id)
       .maybeSingle();
     const { krajinaDane } = await import("./vat-rates");
+    // Appka dáva dodanie = vystavenie; platiteľ k tomu dňu (spätná registrácia `vat_payer_od`).
+    const { vatPayerKuDnu } = await import("./dph-rezim");
     const rezim = rezimNovejFaktury({
       vstup: data,
       krajinaFirmy: krajinaDane(firma?.country),
-      platitel: firma?.vat_payer !== false,
+      platitel: vatPayerKuDnu(firma, data.issue_date),
       odberatel,
       // Z telefónu sa fakturujú hlavne práce a služby; appka to aj tak posiela výslovne.
       predvolenePlnenie: "sluzba",

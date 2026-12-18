@@ -441,6 +441,7 @@ export function SekundarnaAkcia({
   disabled,
   title,
   volba,
+  lenIkona,
 }: {
   ikona: LucideIcon;
   label: string;
@@ -448,6 +449,8 @@ export function SekundarnaAkcia({
   disabled?: boolean;
   /** Dlhšie vysvetlenie; inak bublinka zopakuje `label`. */
   title?: string;
+  /** Vždy len ikona s popisom v bublinke, aj v širokej hlavičke. */
+  lenIkona?: boolean;
   /**
    * Malá šípka ▾ vedľa tlačidla (napr. „Stiahnuť PDF“ → výber vzoru). Klik na
    * hlavnú časť robí to isté ako doteraz, šípka otvorí voľbu.
@@ -464,12 +467,13 @@ export function SekundarnaAkcia({
           disabled={disabled}
           aria-label={label}
           className={cn(
-            "h-9 w-9 shrink-0 px-0 @4xl:w-auto @4xl:px-3",
+            "h-9 w-9 shrink-0 px-0",
+            !lenIkona && "@4xl:w-auto @4xl:px-3",
             volba && "rounded-r-none",
           )}
         >
           <Ikona />
-          <span className="hidden @4xl:inline">{label}</span>
+          {lenIkona ? null : <span className="hidden @4xl:inline">{label}</span>}
         </Button>
       </TooltipTrigger>
       <TooltipContent>{title ?? label}</TooltipContent>
@@ -511,6 +515,11 @@ export type AkciaNavyse = {
   onClick: () => void;
   disabled?: boolean;
   title?: string;
+  /**
+   * Tlačidlo len ako ikona (popis v bublinke a pre čítačku) — keď by sa s textom
+   * nezmestilo (vydaná faktúra, Patrik 18. 12. 2026). V „…“ je vždy s textom.
+   */
+  lenIkona?: boolean;
 };
 
 /**

@@ -65,6 +65,7 @@ import { kvPodkodPrenesenia, pismenoPreneseniaKv } from "./ciselnik-obrazok";
 import { predkontacieNaSkratky, type MapaPredkontaciiPohody } from "./pohoda-predkontacia";
 import { isAccountingDocument } from "./uctovny-doklad";
 import { jeNeplatitel, jeNezahrnovat } from "./uctovanie-agenda";
+import { denPlatitelstva } from "./dph-rezim";
 import { clenenieRezimuPrijatej } from "./clenenie-prijatych";
 import { kodPokladneDokladu, menaPokladneDokladu } from "./pokladne";
 import { nakladovaCenaPohybu } from "./stock-pohyb";
@@ -2437,7 +2438,7 @@ export function polozkyDokladov(opts: {
           ? null
           : clenenieRezimuPrijatej(
               d as any,
-              { krajina: company?.country, platitel: !jeNeplatitel(company as any) },
+              { krajina: company?.country, platitel: !jeNeplatitel(company as any, denPlatitelstva(d as any)) },
               nastavenia?.cleneniaDph,
             );
       // Nadobudnutie tovaru z EÚ — samozdanenie cez PDnadEU, nie cez členenie prenesenia.

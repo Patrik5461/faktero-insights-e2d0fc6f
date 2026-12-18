@@ -204,6 +204,9 @@ export default {
   "podľa IČO": "podle IČO",
   "FinStat nevrátil DIČ ani IČ DPH pre túto firmu.":
     "FinStat nevrátil DIČ ani IČ DPH pro tuto firmu.",
+  "V registri je iné (vaše údaje ostali):": "V registru je jiné (vaše údaje zůstaly):",
+  "Prevziať z registra": "Převzít z registru",
+  "Údaje z registra prevzaté.": "Údaje z registru převzaty.",
   "FinStat nevrátil DIČ pre túto firmu.": "FinStat nevrátil DIČ pro tuto firmu.",
   "FinStat nevrátil IČ DPH pre túto firmu.": "FinStat nevrátil IČ DPH pro tuto firmu.",
   "Vyhľadávam vo FinState...": "Vyhledávám ve FinStatu...",

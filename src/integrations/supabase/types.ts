@@ -1690,6 +1690,8 @@ export type Database = {
           website: string | null
           zip: string | null
           vat_payer: boolean
+          vat_payer_do: string | null
+          vat_payer_od: string | null
           vat_scheme: string | null
           registergericht: string | null
           handelsregister_nr: string | null
@@ -1830,6 +1832,8 @@ export type Database = {
           website?: string | null
           zip?: string | null
           vat_payer?: boolean
+          vat_payer_do?: string | null
+          vat_payer_od?: string | null
           vat_scheme?: string | null
           registergericht?: string | null
           handelsregister_nr?: string | null
@@ -1970,6 +1974,8 @@ export type Database = {
           website?: string | null
           zip?: string | null
           vat_payer?: boolean
+          vat_payer_do?: string | null
+          vat_payer_od?: string | null
           vat_scheme?: string | null
           registergericht?: string | null
           handelsregister_nr?: string | null

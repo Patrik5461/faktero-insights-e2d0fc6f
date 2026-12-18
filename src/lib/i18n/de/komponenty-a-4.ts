@@ -222,6 +222,9 @@ export default {
   "podľa IČO": "nach IČO",
   "FinStat nevrátil DIČ ani IČ DPH pre túto firmu.":
     "FinStat hat für dieses Unternehmen weder Steuernummer (DIČ) noch USt-IdNr. geliefert.",
+  "V registri je iné (vaše údaje ostali):": "Im Register steht etwas anderes (Ihre Angaben bleiben):",
+  "Prevziať z registra": "Aus dem Register übernehmen",
+  "Údaje z registra prevzaté.": "Daten aus dem Register übernommen.",
   "FinStat nevrátil DIČ pre túto firmu.":
     "FinStat hat für dieses Unternehmen keine Steuernummer (DIČ) geliefert.",
   "FinStat nevrátil IČ DPH pre túto firmu.":

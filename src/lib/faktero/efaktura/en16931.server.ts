@@ -5,6 +5,7 @@
  * affect XML generation.
  */
 import type { EN16931Invoice, EN16931Line, EN16931Party, EN16931TaxSubtotal } from "./types";
+import { denPlatitelstva, vatPayerKuDnu } from "../dph-rezim";
 import { sUctomFaktury } from "../platobny-ucet";
 import { percentoZlavy, riadkySoZlavou } from "../zlavy";
 import { peppolId } from "./peppol-id";
@@ -28,6 +29,8 @@ type CompanyRow = {
   iban?: string | null;
   swift?: string | null;
   vat_payer?: boolean | null;
+  vat_payer_od?: string | null;
+  vat_payer_do?: string | null;
 };
 
 type ProfileRow = {
@@ -305,7 +308,8 @@ export function mapToEN16931(args: {
   const { profile, invoice } = args;
   /* Zľava na doklad sa rozpočíta do riadkov — UBL sumáre vychádzajú z nich. */
   const vlastne = riadkySoZlavou(args.items, (invoice as any).discount_total);
-  const neplatitel = args.company.vat_payer === false;
+  // K dňu dodania — spätná registrácia (`vat_payer_od`) / zrušenie (`vat_payer_do`).
+  const neplatitel = !vatPayerKuDnu(args.company, denPlatitelstva(invoice as any));
   /*
     Záloha zdanená dokladom k prijatej platbe sa odpočíta záporným riadkom v
     jeho sadzbe — vyúčtovanie tak nesie len rozdiel dane, ako vo výkaze k DPH.

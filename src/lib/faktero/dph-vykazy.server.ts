@@ -45,6 +45,14 @@ import { jeZnamaSadzba, krajinaDane } from "./vat-rates";
 /** Schémy registrácie bez nároku na odpočet a bez kontrolného výkazu. */
 const REGISTROVANE_SCHEMY = ["sk_7", "sk_7a", "cz_identifikovana"];
 import { denDaneVystavenej, denOdpoctuPrijatej } from "./dph-prehlad";
+import { denPlatitelstva, mimoObdobiaPlatitelstva, type FirmaDph } from "./dph-rezim";
+
+/** Vystavená faktúra s DPH z obdobia pred registráciou (spätná registrácia, `vat_payer_od`). */
+export const VYTKA_VYSTAVENA_MIMO_PLATITELSTVA =
+  "Faktúra má DUZP mimo obdobia, keď bola firma platiteľom DPH (Nastavenia → Firma → Platiteľ DPH od/do), ale nesie DPH — do výkazu nešla. Skontrolujte ju a prípadne opravte.";
+/** Prijatý doklad s odpočtom z obdobia pred registráciou. */
+export const VYTKA_PRIJATA_MIMO_PLATITELSTVA =
+  "Doklad má DUZP pred dňom, od ktorého je firma platiteľom DPH — DPH z neho sa vo výkaze neodpočítava. Ak máte nárok na odpočet pri registrácii, uplatnite ho ručne.";
 
 /**
  * Riadky dokladu bez riadkov rozúčtovania s členením „nezahrnovať do
@@ -198,7 +206,7 @@ export async function nacitajVstup(
     supabase
       .from("companies")
       .select(
-        "pohoda_predkontacia_prijata, pohoda_predkontacia_doklady, pohoda_clenenie_dph_prijata, pohoda_clenenie_dph_doklady, country, kv_clenenie_faktura, kv_clenenie_prijata, kv_clenenie_doklady, vat_scheme, ic_dph, ico",
+        "pohoda_predkontacia_prijata, pohoda_predkontacia_doklady, pohoda_clenenie_dph_prijata, pohoda_clenenie_dph_doklady, country, kv_clenenie_faktura, kv_clenenie_prijata, kv_clenenie_doklady, vat_scheme, vat_payer, vat_payer_od, vat_payer_do, ic_dph, ico",
       )
       .eq("id", companyId)
       .maybeSingle(),
@@ -218,6 +226,15 @@ export async function nacitajVstup(
     k DPH2025, bod 3) a kontrolný výkaz nepodáva.
   */
   const registrovanaOsoba = REGISTROVANE_SCHEMY.includes(String((firmaKody as any)?.vat_scheme ?? ""));
+  /*
+    Spätná registrácia (`vat_payer_od`) a zrušenie registrácie (`vat_payer_do`):
+    doklad s DUZP mimo obdobia platiteľstva je doklad neplatiteľa — vystavená
+    faktúra do priznania ani KV nejde, z prijatej sa DPH neodpočíta. Bez
+    vyplnených dátumov sa nič nemení (`mimoObdobiaPlatitelstva` vráti false).
+  */
+  const mimoPlatitelstva = (doklad: { delivery_date?: string | null; issue_date?: string | null }) =>
+    mimoObdobiaPlatitelstva(firmaKody as FirmaDph, denPlatitelstva(doklad));
+  const vytkaMimoPlatitelstva = (doklad: string, text: string) => vytky.push({ doklad, text });
   const krajinaFirmy = krajinaDane((firmaKody as any)?.country);
   /** Doklad čaká na kontrolu (napr. rozpis DPH) — výkaz ho nevyhodí, ale upozorní. */
   const vytkaNaKontrolu = (doklad: string, dovod: unknown) =>
@@ -351,6 +368,11 @@ export async function nacitajVstup(
     // Rovnaké pravidlo používa DPH prehľad (`dph-prehlad.ts`) — sumy musia sedieť.
     const den = denDaneVystavenej(f) ?? "";
     if (NEPLATNE_STAVY.includes(String(f.status))) continue;
+    if (mimoPlatitelstva(f)) {
+      if (vDobe(den) && Math.abs(Number(f.vat_total ?? 0)) >= 0.005)
+        vytkaMimoPlatitelstva(String(f.invoice_number ?? "faktúra"), VYTKA_VYSTAVENA_MIMO_PLATITELSTVA);
+      continue;
+    }
     /*
       Mindest-Ist-Versteuerung (§ 13 Abs. 1 Nr. 1 Buchst. a S. 4 UStG): daň
       zo zálohy vzniká jej prijatím. Nesie ju doklad k prijatej platbe; keď
@@ -637,6 +659,10 @@ export async function nacitajVstup(
     */
     const denPrenesenej = denOdpoctuPrijatej({ ...p, dph_rezim: "samozdanenie" }) ?? "";
     if (!vDobe(den) && !vDobe(denPrenesenej)) continue;
+    // DUZP pred registráciou (spätná registrácia) — firma bola neplatiteľ, odpočet nemá.
+    const predRegistraciouP = mimoPlatitelstva(p);
+    if (predRegistraciouP && p.odpocet !== false && Math.abs(Number(p.vat_amount ?? 0)) >= 0.005)
+      vytkaMimoPlatitelstva(String(p.invoice_number ?? p.supplier_name ?? "prijatá faktúra"), VYTKA_PRIJATA_MIMO_PLATITELSTVA);
     /*
       Samofaktúra je daňový doklad až po odsúhlasení dodávateľom. Dovtedy sa
       z nej daň odpočítať nedá — pripomenie sa, aby sa na ňu nezabudlo.
@@ -710,7 +736,7 @@ export async function nacitajVstup(
         duzp: String(p.datum_dph || p.delivery_date || p.issue_date || denPrenesenejCasti),
         rezim: "samozdanenie",
         // PBsluz / KV B1-0 = prenesenie bez nároku na odpočet; registrovaná osoba nárok nemá.
-        odpocet: p.odpocet !== false && !prenesenieZUctovania.bezNaroku && !registrovanaOsoba,
+        odpocet: p.odpocet !== false && !prenesenieZUctovania.bezNaroku && !registrovanaOsoba && !predRegistraciouP,
         opravujeCislo: p.opravuje_cislo ?? null,
         dobropis: dobropisP,
         riadky: prenesene.map((x) => {
@@ -808,7 +834,11 @@ export async function nacitajVstup(
         Členenie „nezahrnovať do priznania“ (PN) na tuzemskej faktúre: DPH
         ide do nákladu, odpočet ani KV B.2 z nej nie sú — ako v Pohode.
       */
-      odpocet: p.odpocet !== false && !(rozbor.nezahrnovat && rezimP === "tuzemsko") && !registrovanaOsoba,
+      odpocet:
+        p.odpocet !== false &&
+        !(rozbor.nezahrnovat && rezimP === "tuzemsko") &&
+        !registrovanaOsoba &&
+        !predRegistraciouP,
       opravujeCislo: p.opravuje_cislo,
       dobropis: dobropisP,
       // Riadky rozúčtovania s PN do výkazu nejdú (sumy rozúčtovania sú v mene faktúry).
@@ -883,12 +913,14 @@ export async function nacitajVstup(
     const predvolenyBlocek = String((firmaKody as any)?.kv_clenenie_doklady ?? "").trim();
     const cisloD = d.document_number || d.supplier_name || "doklad";
     if (d.na_kontrolu_at) vytkaNaKontrolu(cisloD, d.na_kontrolu_dovod);
+    const predRegistraciouD = mimoPlatitelstva(d);
+    if (predRegistraciouD && d.odpocet !== false) vytkaMimoPlatitelstva(cisloD, VYTKA_PRIJATA_MIMO_PLATITELSTVA);
     vytkaSadzby(cisloD, riadky);
     doklady.push({
       dodavatelNazov: d.supplier_name,
       dodavatelIcDph: d.supplier_ic_dph,
       // Bloček s členením „nezahrnovať do priznania“ (PN) sa neodpočíta — ako v Pohode.
-      odpocet: d.odpocet !== false && !rozbor.nezahrnovat && !registrovanaOsoba,
+      odpocet: d.odpocet !== false && !rozbor.nezahrnovat && !registrovanaOsoba && !predRegistraciouD,
       riadky: bezNezahrnovanych(riadky, rozbor.pn),
       kv: String(d.kv_clenenie ?? "").trim() || null,
       kvPredvolene: KV_PREDVOLENE.doklady.kody.includes(predvolenyBlocek) ? predvolenyBlocek : null,

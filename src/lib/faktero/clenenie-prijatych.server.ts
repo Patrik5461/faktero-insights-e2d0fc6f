@@ -33,7 +33,7 @@ export const TABULKA_PRIJATYCH: Record<DruhPrijateho, string> = {
 };
 
 const STLPCE_FIRMY =
-  "id, country, vat_payer, vat_scheme, ic_dph, locked_until, pohoda_clenenie_dph_prijata, pohoda_clenenie_dph_doklady, pohoda_clenenie_dph_prijata_pdp, kv_clenenie_prijata, kv_clenenie_doklady";
+  "id, country, vat_payer, vat_scheme, vat_payer_od, vat_payer_do, ic_dph, locked_until, pohoda_clenenie_dph_prijata, pohoda_clenenie_dph_doklady, pohoda_clenenie_dph_prijata_pdp, kv_clenenie_prijata, kv_clenenie_doklady";
 
 export type KontextFirmyPrijatych = {
   firma: FirmaClenPrijatych & { id: string; locked_until?: string | null };

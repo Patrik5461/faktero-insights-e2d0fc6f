@@ -216,6 +216,10 @@ export type FirmaDph = {
   ic_dph?: string | null;
   vat_payer?: boolean | null;
   vat_scheme?: string | null;
+  /** Prvý deň platiteľstva (registrácia, aj spätná). Prázdne = odjakživa. */
+  vat_payer_od?: string | null;
+  /** Posledný deň platiteľstva (zrušenie registrácie). Prázdne = doteraz. */
+  vat_payer_do?: string | null;
 };
 
 export type RezimDph = {
@@ -224,6 +228,10 @@ export type RezimDph = {
   platitel: boolean;
   /** Veta, ktorá musí ísť na doklad; platiteľ ju nemá. */
   textNaDoklad: string | null;
+  /** `companies.vat_payer_od` — od tohto dňa (DUZP) je firma platiteľ. */
+  platitelOd?: string | null;
+  /** `companies.vat_payer_do` — do tohto dňa (DUZP) vrátane bola firma platiteľ. */
+  platitelDo?: string | null;
 };
 
 /**
@@ -239,7 +247,99 @@ export function rezimFirmy(firma: FirmaDph | null | undefined): RezimDph {
     ? (firma!.vat_scheme as SchemaDph)
     : predvolenaSchema(krajina, platitelPodlaPola);
   const z = schema(kod);
-  return { krajina, schema: kod, platitel: z.platitel, textNaDoklad: z.textNaDoklad };
+  return {
+    krajina,
+    schema: kod,
+    platitel: z.platitel,
+    textNaDoklad: z.textNaDoklad,
+    platitelOd: den10(firma?.vat_payer_od),
+    platitelDo: den10(firma?.vat_payer_do),
+  };
+}
+
+function den10(d: string | null | undefined): string | null {
+  const s = String(d ?? "").slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
+}
+
+/**
+ * Deň, podľa ktorého sa rozhoduje platiteľstvo pri konkrétnom doklade:
+ * dátum dodania (DUZP), a keď chýba, dátum vystavenia.
+ */
+export function denPlatitelstva(doklad: {
+  delivery_date?: string | null;
+  issue_date?: string | null;
+}): string | null {
+  return den10(doklad.delivery_date) ?? den10(doklad.issue_date);
+}
+
+/**
+ * Bola firma k danému dňu platiteľ DPH?
+ *
+ * Dnešné postavenie (`vat_payer` / `vat_scheme`) platí pre celé obdobie,
+ * pokiaľ nie sú vyplnené hranice:
+ *  - platiteľ s `vat_payer_od` (aj spätná registrácia) — pred týmto dňom bol
+ *    neplatiteľ;
+ *  - neplatiteľ s `vat_payer_do` (zrušená registrácia) — do tohto dňa vrátane
+ *    bol platiteľ (a ak má aj `vat_payer_od`, tak len v rozpätí od–do).
+ * Bez dňa (doklad ešte nemá dátum) rozhoduje dnešné postavenie.
+ * Prázdne hranice = presne doterajšie správanie.
+ */
+export function platitelKuDnu(
+  firma: FirmaDph | RezimDph | null | undefined,
+  den: string | null | undefined,
+): boolean {
+  return rezimKuDnu(jeRezim(firma) ? firma : rezimFirmy(firma), den).platitel;
+}
+
+/** Má firma vyplnené „platiteľ od“ alebo „platiteľ do“? Bez nich sa nič nemení. */
+export function maHranicePlatitelstva(firma: FirmaDph | RezimDph | null | undefined): boolean {
+  if (!firma) return false;
+  if (jeRezim(firma)) return Boolean(firma.platitelOd || firma.platitelDo);
+  return Boolean(den10(firma.vat_payer_od) || den10(firma.vat_payer_do));
+}
+
+/**
+ * Náhrada za staré `firma.vat_payer !== false` pri konkrétnom doklade: bez
+ * vyplnených hraníc presne to isté (prázdne `vat_payer` = platiteľ), s nimi
+ * postavenie k dňu dokladu (`platitelKuDnu`).
+ */
+export function vatPayerKuDnu(firma: FirmaDph | null | undefined, den: string | null | undefined): boolean {
+  return maHranicePlatitelstva(firma) ? platitelKuDnu(firma, den) : firma?.vat_payer !== false;
+}
+
+/**
+ * Doklad z obdobia, keď firma (s vyplnenými hranicami) platiteľom nebola —
+ * do priznania, KV ani odpočtu nepatrí. Bez hraníc vždy `false`, aby sa
+ * správanie firiem bez dátumu nezmenilo (ani neplatiteľov, ktorí výkazy
+ * používajú pre § 7 / § 7a).
+ */
+export function mimoObdobiaPlatitelstva(
+  firma: FirmaDph | null | undefined,
+  den: string | null | undefined,
+): boolean {
+  return maHranicePlatitelstva(firma) && Boolean(den10(den)) && !platitelKuDnu(firma, den);
+}
+
+function jeRezim(x: unknown): x is RezimDph {
+  return Boolean(x && typeof x === "object" && "schema" in (x as object) && "krajina" in (x as object));
+}
+
+/**
+ * Režim, ktorý platil k dňu dokladu. Mimo obdobia platiteľstva dostane doklad
+ * vetu neplatiteľa krajiny (bez registrácie); v období, keď bol dnešný
+ * neplatiteľ ešte platiteľom, sa správa ako bežný platiteľ krajiny.
+ */
+export function rezimKuDnu(rezim: RezimDph, den: string | null | undefined): RezimDph {
+  const d = den10(den);
+  const od = rezim.platitelOd ?? null;
+  const doDna = rezim.platitelDo ?? null;
+  if (!d || (!od && !doDna)) return rezim;
+  const poOd = !od || d >= od;
+  const platitel = rezim.platitel ? poOd : Boolean(doDna && d <= doDna && poOd);
+  if (platitel === rezim.platitel) return rezim;
+  const z = schema(predvolenaSchema(rezim.krajina, platitel));
+  return { ...rezim, schema: z.kod, platitel, textNaDoklad: z.textNaDoklad };
 }
 
 /** Vysvetlenie pod výberom — aby sa nemuselo hľadať v zákone. */

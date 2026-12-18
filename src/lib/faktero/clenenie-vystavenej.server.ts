@@ -35,7 +35,7 @@ type Klient = any;
 type Riadok = Record<string, any>;
 
 const STLPCE_FIRMY =
-  "id, country, vat_payer, vat_scheme, ic_dph, locked_until, pohoda_clenenie_dph, pohoda_clenenie_dph_pdp, kv_clenenie_faktura, pohoda_predkontacia, pohoda_predkontacia_dobropis, pohoda_predkontacia_zaloha";
+  "id, country, vat_payer, vat_scheme, vat_payer_od, vat_payer_do, ic_dph, locked_until, pohoda_clenenie_dph, pohoda_clenenie_dph_pdp, kv_clenenie_faktura, pohoda_predkontacia, pohoda_predkontacia_dobropis, pohoda_predkontacia_zaloha";
 
 export type KontextFirmyClenenia = {
   firma: FirmaClenenia & { id: string; locked_until?: string | null };

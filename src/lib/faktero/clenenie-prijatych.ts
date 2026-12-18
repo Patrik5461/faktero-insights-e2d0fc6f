@@ -28,7 +28,7 @@ import {
 } from "./auto-uctovanie";
 import { kvKodFirmy } from "./ciselnik-obrazok";
 import { jeRucna, type ZdrojHodnoty } from "./clenenie-vystavenej";
-import { rezimFirmy } from "./dph-rezim";
+import { denPlatitelstva, platitelKuDnu } from "./dph-rezim";
 import { kvAutoBlocku, kvAutoPrijatej } from "./kv-auto";
 import { typPrijatej } from "./pravidla-uctovania";
 import { SYSTEMOVE_CLENENIA_DPH } from "./predkontacie-systemove";
@@ -43,6 +43,8 @@ export type FirmaClenPrijatych = {
   vat_payer?: boolean | null;
   vat_scheme?: string | null;
   ic_dph?: string | null;
+  vat_payer_od?: string | null;
+  vat_payer_do?: string | null;
   pohoda_clenenie_dph_prijata?: string | null;
   pohoda_clenenie_dph_doklady?: string | null;
   pohoda_clenenie_dph_prijata_pdp?: string | null;
@@ -117,7 +119,8 @@ export function resolveVatClassificationPrijatej(
   ctx: KontextPrijatych = {},
 ): VysledokPrijatych {
   const krajina = (txt(firma.country) ?? "SK").toUpperCase();
-  const platitel = rezimFirmy(firma).platitel;
+  // K dňu dodania dokladu — pred spätnou registráciou (`vat_payer_od`) bola firma neplatiteľ.
+  const platitel = platitelKuDnu(firma, denPlatitelstva(row));
   const proforma = druh === "prijata" && row.type === "proforma";
   const pr = ctx.pravidlo ?? null;
 

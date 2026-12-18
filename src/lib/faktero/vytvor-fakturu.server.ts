@@ -134,11 +134,13 @@ export async function vytvorFakturu(
   const { krajinaDane, zakladnaSadzba } = await import("./vat-rates");
   const { data: firma } = await supabase
     .from("companies")
-    .select("vat_payer, country")
+    .select("vat_payer, country, vat_payer_od, vat_payer_do")
     .eq("id", companyId)
     .maybeSingle();
-  const predvolenaSadzba =
-    firma?.vat_payer === false ? 0 : zakladnaSadzba(krajinaDane(firma?.country), issue_date);
+  // Platiteľ k dňu dodania (spätná registrácia `vat_payer_od` / zrušenie `vat_payer_do`).
+  const { denPlatitelstva, vatPayerKuDnu } = await import("./dph-rezim");
+  const platitelKDnu = vatPayerKuDnu(firma, denPlatitelstva({ delivery_date: d.delivery_date, issue_date }));
+  const predvolenaSadzba = !platitelKDnu ? 0 : zakladnaSadzba(krajinaDane(firma?.country), issue_date);
   const polozky = d.items.map((i) => ({ ...i, vat_rate: i.vat_rate ?? predvolenaSadzba }));
   /*
     Výslovný režim platí. Bez neho rozhodne odberateľ (IČ DPH iného štátu EÚ →
@@ -149,7 +151,7 @@ export async function vytvorFakturu(
   const rezim = rezimNovejFaktury({
     vstup: d,
     krajinaFirmy: krajinaDane(firma?.country),
-    platitel: firma?.vat_payer !== false,
+    platitel: platitelKDnu,
     odberatel: cust,
   });
   if ("chyba" in rezim)
@@ -173,7 +175,7 @@ export async function vytvorFakturu(
     Neplatiteľ DPH nevyčísľuje — výslovná sadzba ≠ 0 by inak padla až na
     poistke v databáze s menej jasnou chybou.
   */
-  if (firma?.vat_payer === false && !pdp) {
+  if (!platitelKDnu && !pdp) {
     const sDph = polozky.find((i) => !i.prenesenie && Number(i.vat_rate ?? 0) !== 0);
     if (sDph)
       return {

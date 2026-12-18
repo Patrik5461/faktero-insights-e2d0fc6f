@@ -145,3 +145,15 @@ describe("SekundarnaAkcia s voľbou (Stiahnuť PDF ▾)", () => {
     expect(h.match(/<button/g)?.length).toBe(1);
   });
 });
+
+describe("Akcia navyše len ako ikona (vydaná faktúra)", () => {
+  it("v hlavičke bez textu, s aria-label; v ponuke s textom", () => {
+    const ikona: AkciaNavyse = { ...opravit, lenIkona: true };
+    const vonku = html(true, <SekundarnaAkciaNavyse akcia={ikona} />);
+    expect(vonku).toContain('aria-label="Opraviť faktúru"');
+    expect(vonku).not.toContain(">Opraviť faktúru<");
+    expect(vonku).not.toContain("@4xl:w-auto");
+    const ponuka = html(false, <MenuAkciaNavyse akcia={ikona} />);
+    expect(ponuka).toContain("Opraviť faktúru");
+  });
+});

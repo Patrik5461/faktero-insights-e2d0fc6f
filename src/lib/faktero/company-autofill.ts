@@ -76,7 +76,12 @@ export function mergeCompanyAutofill<T extends AutofillTarget>(
       vat_scheme: rezimRegistra,
     } as T;
   }
-  const zRegistraPlatitel = krajina === "CZ" && d.vatStatus === "Áno";
+  /*
+    Register je len predpoklad (Tony 18. 12. 2026): režim DPH, ktorý človek
+    vybral, sa pri dopĺňaní nikdy nemení — ani keď ARES hlási plátcu.
+  */
+  const smieMenitRezim = opts.mode === "overwrite" || predvoleny;
+  const zRegistraPlatitel = smieMenitRezim && krajina === "CZ" && d.vatStatus === "Áno";
   const platitel = zRegistraPlatitel
     ? true
     : uzVybrate

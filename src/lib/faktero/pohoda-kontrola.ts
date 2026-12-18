@@ -39,6 +39,7 @@ import {
   jeNezahrnovat,
   prekazkaClenenia,
 } from "./uctovanie-agenda";
+import { denPlatitelstva } from "./dph-rezim";
 
 /**
  * Členenie DPH vydanej faktúry v tuzemskom prenesení (§ 69 ods. 12), keď
@@ -322,7 +323,7 @@ export function prekazkaVydanej(
   }
 
   // Neplatiteľ daň nevyčísľuje — faktúra s DPH by v Pohode išla do priznania.
-  if (jeNeplatitel(company) && Math.abs(Number(invoice?.vat_total ?? 0)) > 0.005)
+  if (jeNeplatitel(company, denPlatitelstva(invoice ?? {})) && Math.abs(Number(invoice?.vat_total ?? 0)) > 0.005)
     return `${cislo} — ${DOVOD_NEPLATITEL_VYSTAVENA}`;
 
   // OSS, dodanie do EÚ a vývoz s tuzemským členením DPH alebo KV (nálezy K1, V2).
@@ -713,7 +714,7 @@ export function prekazkaDokladu(
 
   // Neplatiteľ si DPH neodpočíta — doklad s odpočtom by išiel do priznania.
   if (
-    jeNeplatitel(company) &&
+    jeNeplatitel(company, denPlatitelstva(d ?? {})) &&
     !pdpHlavicka &&
     d?.odpocet !== false &&
     kod(d?.kv_clenenie) !== "X" &&

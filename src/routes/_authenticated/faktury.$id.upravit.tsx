@@ -53,6 +53,7 @@ import {
 import { useRezimDph } from "@/lib/faktero/krajina-firmy";
 import { VyberDruhuPdp } from "@/components/faktero/VyberDruhuPdp";
 import {
+  rezimKuDnu,
   riadkySDphNeplatitela,
   sadzbaNovehoRiadku,
   sadzbyDoVyberu,
@@ -126,7 +127,7 @@ function EditInvoice() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
   /* Sadzby DPH vyplývajú z krajiny registrácie firmy, nenastavujú sa ručne. */
-  const rezim = useRezimDph();
+  const rezimFirmyDph = useRezimDph();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   /* Zaškrtnuté = ďalšie doklady majú pokračovať v tvare ručne zadaného čísla. */
@@ -187,6 +188,15 @@ function EditInvoice() {
     clenenie: "",
     kv: "",
   });
+  /*
+    Postavenie k DPH k dňu dodania (DUZP, inak vystavenia) — pri spätnej
+    registrácii (`vat_payer_od`) je faktúra s DUZP pred týmto dňom faktúrou
+    neplatiteľa: ponúkne sa len 0 % a odoslanie zastaví riadky s DPH.
+  */
+  const rezim = useMemo(
+    () => rezimKuDnu(rezimFirmyDph, form.delivery_date || form.issue_date),
+    [rezimFirmyDph, form.delivery_date, form.issue_date],
+  );
   /*
     Dátum daňovej povinnosti: `null` = nasleduje predvolený deň (DUZP, pri
     opravnej faktúre dátum vystavenia), kým ho používateľ nezmení.

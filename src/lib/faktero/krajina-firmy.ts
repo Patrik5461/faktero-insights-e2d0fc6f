@@ -59,11 +59,23 @@ export async function nacitajRezimDph(companyId: string): Promise<RezimDph> {
   if (prebiehajuci) return prebiehajuci;
 
   const p = (async () => {
-    const { data } = await supabase
+    let { data, error } = await supabase
       .from("companies")
-      .select("country, ic_dph, vat_payer, vat_scheme")
+      .select("country, ic_dph, vat_payer, vat_scheme, vat_payer_od, vat_payer_do")
       .eq("id", companyId)
       .maybeSingle();
+    /*
+      Poistka pre poradie nasadenia: bez stĺpcov „platiteľ od/do“ (migrácia
+      20261218120000) by dotaz padol a formuláre by spadli na predvoleného
+      slovenského platiteľa. Vtedy sa režim načíta bez nich — ako doteraz.
+    */
+    if (error) {
+      ({ data, error } = await supabase
+        .from("companies")
+        .select("country, ic_dph, vat_payer, vat_scheme")
+        .eq("id", companyId)
+        .maybeSingle() as any);
+    }
     const r = rezimFirmy(data ?? { country: null });
     pamat.set(companyId, r);
     uloz(companyId, r);

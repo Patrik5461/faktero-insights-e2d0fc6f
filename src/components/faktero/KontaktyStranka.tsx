@@ -1031,6 +1031,7 @@ function CustomerDialog({
                 />
                 <IcoLookupButton
                   ico={c.ico ?? ""}
+                    aktualne={{ name: c.name, dic: c.dic, ic_dph: c.ic_dph, street: c.street, city: c.city, zip: c.zip }}
                   krajina={c.country}
                   // Prvé dohľadanie robí formulár sám (aj účet z FS).
                   autoLookup={!startDohladania || (c.ico ?? "") !== (startDohladania.ico ?? "")}

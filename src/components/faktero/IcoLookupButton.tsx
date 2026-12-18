@@ -21,9 +21,41 @@ type Props = {
    */
   krajina?: string | null;
   /** Optional callback after a duplicate-customer check fires (caller wires findCustomerByIcoFn). */
+  /**
+   * Čo je teraz vo formulári — kvôli upozorneniu, keď register hovorí niečo
+   * iné. Register vyplnené polia nikdy neprepíše (Tony 18. 12. 2026), len
+   * ponúkne „Prevziať z registra“.
+   */
+  aktualne?: Partial<Record<"name" | "dic" | "ic_dph" | "street" | "city" | "zip", string | null | undefined>>;
 };
 
-export function IcoLookupButton({ ico, onResult, className, autoLookup = true, krajina }: Props) {
+const POLIA_ROZDIELU: { kluc: "name" | "dic" | "ic_dph" | "street" | "city" | "zip"; popis: string }[] = [
+  { kluc: "name", popis: "Názov" },
+  { kluc: "dic", popis: "DIČ" },
+  { kluc: "ic_dph", popis: "IČ DPH" },
+  { kluc: "street", popis: "Ulica" },
+  { kluc: "city", popis: "Mesto" },
+  { kluc: "zip", popis: "PSČ" },
+];
+const norm = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+
+/** Polia, ktoré sú vyplnené vo formulári aj v registri, ale líšia sa. */
+export function rozdielyOdRegistra(
+  aktualne: Props["aktualne"],
+  d: NormalizedCompany,
+): { popis: string; register: string }[] {
+  if (!aktualne) return [];
+  return POLIA_ROZDIELU.flatMap(({ kluc, popis }) => {
+    const ja = norm(aktualne[kluc]);
+    const reg = String((d as any)[kluc] ?? "").trim();
+    if (!ja || !reg) return [];
+    const a = kluc === "zip" || kluc === "dic" || kluc === "ic_dph" ? ja.replace(/\s/g, "") : ja;
+    const b = kluc === "zip" || kluc === "dic" || kluc === "ic_dph" ? norm(reg).replace(/\s/g, "") : norm(reg);
+    return a === b ? [] : [{ popis, register: reg }];
+  });
+}
+
+export function IcoLookupButton({ ico, onResult, className, autoLookup = true, krajina, aktualne }: Props) {
   // Optimistic default: show the button immediately. Server config check
   // only downgrades to `false` if FinStat is confirmed missing.
   const { t } = useT();
@@ -34,6 +66,8 @@ export function IcoLookupButton({ ico, onResult, className, autoLookup = true, k
   const [error, setError] = useState<string | null>(null);
   // Tá istá IČO aj v druhej krajine (SK ↔ CZ) — ponuka jedným klikom.
   const [alternativa, setAlternativa] = useState<NormalizedCompany | null>(null);
+  // Register hovorí niečo iné, než je vyplnené — ponuka prevziať (nič sa neprepíše samo).
+  const [rozdiel, setRozdiel] = useState<{ data: NormalizedCompany; polia: { popis: string; register: string }[] } | null>(null);
   const lookup = useServerFn(lookupCompanyByIcoFn);
   const cfg = useServerFn(companyLookupConfiguredFn);
   const lastAutoIcoRef = useRef<string>("");
@@ -70,10 +104,14 @@ export function IcoLookupButton({ ico, onResult, className, autoLookup = true, k
     setError(null);
     setSuccess(null);
     setAlternativa(null);
+    setRozdiel(null);
     try {
       const res = await lookup({ data: { ico: v, krajina: krajina ?? null } });
       if (res.status === "ok") {
-        onResult(res.data, { auto });
+        // Vždy len dopĺňa prázdne polia — aj po kliknutí (Tony 18. 12. 2026).
+        onResult(res.data, { auto: true });
+        const polia = rozdielyOdRegistra(aktualne, res.data);
+        setRozdiel(polia.length ? { data: res.data, polia } : null);
         setAlternativa(res.alternativa ?? null);
         const dicMissing = !res.data.dic;
         const icDphMissing = !res.data.ic_dph;
@@ -202,7 +240,30 @@ export function IcoLookupButton({ ico, onResult, className, autoLookup = true, k
           </button>
         </div>
       )}
-      {missing && !error && (
+      {rozdiel && (
+        <div className="max-w-xs rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-[11px] text-foreground">
+          <p className="font-semibold">{t("V registri je iné (vaše údaje ostali):")}</p>
+          <ul className="mt-1 space-y-0.5">
+            {rozdiel.polia.map((x) => (
+              <li key={x.popis}>
+                {t(x.popis)}: <strong>{x.register}</strong>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            className="mt-1 font-semibold text-primary underline"
+            onClick={() => {
+              onResult(rozdiel.data, { auto: false });
+              setRozdiel(null);
+              showSuccess(t("Údaje z registra prevzaté."));
+            }}
+          >
+            {t("Prevziať z registra")}
+          </button>
+        </div>
+      )}
+            {missing && !error && (
         <p className="flex items-start gap-1 text-[11px] text-amber-700 dark:text-amber-400">
           <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
           {t(

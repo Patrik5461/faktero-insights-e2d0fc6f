@@ -113,6 +113,7 @@ import { OverenieVies } from "@/components/faktero/OverenieVies";
 import { SADZBY_EU, sadzbyStatu, zakladnaSadzbaStatu } from "@/lib/faktero/sadzby-eu";
 import {
   chybaIcDphPreDodanieDoEu,
+  rezimKuDnu,
   riadkySDphNeplatitela,
   sadzbaNovehoRiadku,
   sadzbyRezimu,
@@ -273,8 +274,8 @@ function NewInvoice() {
   const prepocitaj = useServerFn(prepocitajFakturuFn);
   const prepocitajClenenie = useServerFn(prepocitajClenenieFn);
   /* Sadzby DPH vyplývajú z krajiny registrácie firmy, nenastavujú sa ručne. */
-  const rezim = useRezimDph();
-  const krajina = rezim.krajina;
+  const rezimFirmyDph = useRezimDph();
+  const krajina = rezimFirmyDph.krajina;
   /* Česká firma: upozornenie na režim cituje zákon 235/2004 Sb., nie slovenský. */
   const czFirma = krajina === "CZ";
   const [customers, setCustomers] = useState<any[]>([]);
@@ -346,6 +347,16 @@ function NewInvoice() {
     clenenie: "",
     kv: "",
   });
+  /*
+    Postavenie k DPH k dňu dodania (DUZP, inak vystavenia): pri spätnej
+    registrácii (`vat_payer_od`) je faktúra s DUZP pred týmto dňom faktúrou
+    neplatiteľa (len 0 %). Zmena DUZP cez hranicu prepočíta sadzby riadkov,
+    ktorých sa človek nedotkol (efekt nižšie sleduje `rezim.platitel`).
+  */
+  const rezim = useMemo(
+    () => rezimKuDnu(rezimFirmyDph, form.delivery_date || form.issue_date),
+    [rezimFirmyDph, form.delivery_date, form.issue_date],
+  );
   /* Zálohová faktúra nie je daňový doklad — dátum daňovej povinnosti nemá. */
   const predvolenyDph =
     form.type === "proforma"

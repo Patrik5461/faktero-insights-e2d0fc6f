@@ -13,6 +13,7 @@ import { mergeCompanyAutofill } from "@/lib/faktero/company-autofill";
 
 import { VyberKrajiny } from "@/components/faktero/VyberKrajiny";
 import { VyberRezimuDph } from "@/components/faktero/VyberRezimuDph";
+import { PlatitelDphObdobie } from "@/components/faktero/PlatitelDphObdobie";
 import { PlatitelDphRegister } from "@/components/faktero/PlatitelDphRegister";
 import { UpozornenieKleinunternehmer } from "@/components/faktero/UpozornenieKleinunternehmer";
 import { zosuladSchemu } from "@/lib/faktero/dph-rezim";
@@ -84,6 +85,8 @@ function CompanyPage() {
     if (!spravca) return toast.error(t("Údaje firmy môže meniť len majiteľ alebo administrátor."));
     // `companies.name` je NOT NULL, ale prázdny text by prešiel (S-15).
     if (!String(c.name ?? "").trim()) return toast.error(t("Vyplňte názov firmy."));
+    if (c.vat_payer_od && c.vat_payer_do && String(c.vat_payer_od) > String(c.vat_payer_do))
+      return toast.error(t("Dátum „Platiteľ DPH od“ musí byť pred dátumom „Platiteľ DPH do“."));
     // IBAN a SWIFT spravujú Bankové účty nižšie — uloženie firmy ich nesmie
     // prepísať hodnotou z času, keď sa stránka otvorila.
     // Stav overenia v registri DPH zapisuje len server — staré hodnoty z načítania sa neposielajú.
@@ -194,6 +197,7 @@ function CompanyPage() {
                 <IcoLookupButton
                   ico={c.ico ?? ""}
                   krajina={c.country}
+                  aktualne={{ name: c.name, dic: c.dic, ic_dph: c.ic_dph, street: c.street, city: c.city, zip: c.zip }}
                   onResult={(d, { auto }) =>
                     setC((prev: any) =>
                       mergeCompanyAutofill(prev ?? {}, d, {
@@ -283,6 +287,11 @@ function CompanyPage() {
             onZmena={({ platitel, schema }) =>
               setC((prev: any) => ({ ...prev, vat_payer: platitel, vat_scheme: schema }))
             }
+          />
+          {/* Platiteľ od/do — spätná registrácia a zrušenie; rozhoduje DUZP dokladu. */}
+          <PlatitelDphObdobie
+            firma={c}
+            onZmena={(zmena) => setC((prev: any) => ({ ...prev, ...zmena }))}
           />
           <PlatitelDphRegister
             companyId={c.id}

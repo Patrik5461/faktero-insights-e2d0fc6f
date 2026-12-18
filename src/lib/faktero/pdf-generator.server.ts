@@ -10,7 +10,7 @@ import { paymeOdkaz, textQrPlatby } from "./qr-platba";
 import { paymentMethodLabel, platbaNaUcetQrom } from "./payment-method";
 import { maZuctovanuZalohu, zostavaUhradit } from "./zaloha";
 import type { OdpocetZalohy } from "./zalohy-odpocty";
-import { rezimFirmy, type FirmaDph } from "./dph-rezim";
+import { denPlatitelstva, rezimFirmy, rezimKuDnu, vatPayerKuDnu, type FirmaDph } from "./dph-rezim";
 import { domacaMena, krajinaKurzu, textPrepoctu, trebaPrepocet } from "./kurzy";
 import { vetyNaDoklad } from "./faktura-nalezitosti";
 import { VETA_25A } from "./dph-nezaplatene";
@@ -264,7 +264,8 @@ export function pripravDoklad(input: InvoicePdfInput) {
     platiteľ dostane „FAKTÚRA – DAŇOVÝ DOKLAD“, neplatiteľ „FAKTÚRA“; že slúži
     aj ako dodací list, hovorí veta pod číslom.
   */
-  const platitelDph = (company as any)?.vat_payer !== false;
+  // K dňu dodania (DUZP) — spätná registrácia `vat_payer_od` / zrušenie `vat_payer_do`.
+  const platitelDph = vatPayerKuDnu(company as FirmaDph, denPlatitelstva(invoice as any));
   // Faktúra so zaškrtnutým dodacím listom (nie samostatný dodací list s podpismi).
   const fakturaAjDodaciList =
     !input.documentLabel && Boolean((invoice as any).dodaci_list) && String((invoice as any).type ?? "regular") === "regular";
@@ -363,7 +364,7 @@ export function pripravDoklad(input: InvoicePdfInput) {
       zálohová faktúra dostanú len sadzby, ktoré na doklade naozaj sú, rovnako
       faktúra s prenesením daňovej povinnosti na celom doklade.
     */
-    const platitel = (company as any).vat_payer !== false;
+    const platitel = vatPayerKuDnu(company as FirmaDph, denPlatitelstva(invoice as any));
     // Pri prenesení na celom doklade DPH nie je žiadna — nulové sadzby by len mýlili.
     if (platitel && !rcNaDoklade && (invoice as any).type !== "proforma") {
       const den = String((invoice as any).delivery_date || invoice.issue_date || "").slice(0, 10) || null;
@@ -423,7 +424,8 @@ export function pripravDoklad(input: InvoicePdfInput) {
     // Zálohová faktúra nie je daňový doklad — veta pod súčtami (účtovníčka 3. 12. 2026).
     ...(proformaNieDanovy ? [t.zalohovaNieJeDanovyDoklad] : []),
   ];
-  const rezimVystavovatela = rezimFirmy(company as FirmaDph);
+  // Režim k dňu dodania — doklad spred spätnej registrácie nesie vetu neplatiteľa.
+  const rezimVystavovatela = rezimKuDnu(rezimFirmy(company as FirmaDph), denPlatitelstva(invoice as any));
   const textDph = input.bezCien || input.nieDanovyDoklad
     ? null
     : Number(invoice.vat_total ?? 0) > 0

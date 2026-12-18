@@ -56,7 +56,7 @@ const nacitajFakturu = createServerFn({ method: "POST" })
       supabaseAdmin
         .from("companies")
         .select(
-          "name, street, city, zip, country, ico, dic, ic_dph, vat_payer, vat_scheme, iban, email, phone, invoice_language",
+          "name, street, city, zip, country, ico, dic, ic_dph, vat_payer, vat_scheme, vat_payer_od, vat_payer_do, iban, email, phone, invoice_language",
         )
         .eq("id", (f as any).company_id)
         .maybeSingle(),
@@ -102,8 +102,12 @@ const nacitajFakturu = createServerFn({ method: "POST" })
     const { sUctomFaktury } = await import("@/lib/faktero/platobny-ucet");
     // Prečo na doklade nie je daň — rovnaká veta ako v PDF. Doklad s vyčíslenou
     // daňou ju nedostane ani vtedy, keď je firma dnes vedená ako neplatiteľ.
-    const { rezimFirmy } = await import("@/lib/faktero/dph-rezim");
-    const textDph = Number((f as any).vat_total ?? 0) > 0 ? null : rezimFirmy(firma).textNaDoklad;
+    const { denPlatitelstva, rezimFirmy, rezimKuDnu } = await import("@/lib/faktero/dph-rezim");
+    // Postavenie k dňu dodania — faktúra spred spätnej registrácie (`vat_payer_od`) nesie vetu neplatiteľa.
+    const textDph =
+      Number((f as any).vat_total ?? 0) > 0
+        ? null
+        : rezimKuDnu(rezimFirmy(firma), denPlatitelstva(f as any)).textNaDoklad;
     const { vetyNaDoklad } = await import("@/lib/faktero/faktura-nalezitosti");
     // Stránka hovorí jazykom dokladu — nemeckú faktúru odberateľ otvorí po nemecky.
     const { jazykFaktury } = await import("@/lib/faktero/email-jazyk");
