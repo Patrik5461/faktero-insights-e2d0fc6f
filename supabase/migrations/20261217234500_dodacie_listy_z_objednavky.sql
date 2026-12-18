@@ -9,11 +9,30 @@
 --    Zapisuje sa LEN cez RPC (security definer) — klient má len SELECT.
 --    Stav: issued / cancelled. Mazanie nie je: storno ponechá doklad
 --    i číslo a sklad vráti opačným pohybom.
--- 2. sales_order_items.delivered_quantity = koľko z položky fyzicky odišlo
---    zo skladu: aktívne dodacie listy + výdaj faktúr (pohyby typu faktura
---    na riadkoch faktúr s väzbou sales_order_item_id, bez storna).
---    Počíta ho databáza (obnov_vydane_objednavky), nikdy aplikácia.
--- 3. Rezervácia = objednané − max(vyfakturované, vydané)
+-- 2. sales_order_items.delivered_quantity = koľko z položky odišlo (alebo
+--    určite odíde faktúrou) zo skladu. Počíta ho databáza
+--    (obnov_vydane_objednavky), nikdy aplikácia. PRAVIDLO (code-review 18. 12.):
+--      vydané = D + F_viazané + V_voľné
+--      D           = aktívne dodacie listy položky,
+--      F_viazané   = nevrátený výdaj (pohyby typu faktura) riadkov faktúr
+--                    s väzbou sales_order_item_id na položku,
+--      V_voľné     = riadky BEZ väzby (staršie faktúry, ručne pridané riadky)
+--                    na ostrých faktúrach objednávky (type regular, stav
+--                    issued/sent/paid/overdue, nie kôš, nie storno, nie
+--                    deferred_stock_issue), spárované záložne podľa
+--                    product_id|name ako vo vybavení (prepocitaj_vybavenie_
+--                    objednavky): po položkách v poradí, najviac do
+--                    objednané − D − F_viazané. Rátajú sa CELÉ, aj keď faktúra
+--                    ešte nie je odoslaná — trg_invoice_stock_sync riadok bez
+--                    väzby vydá celý (nič neodpočíta), takže dodací list ho
+--                    vydať nesmie.
+--    Viazané riadky faktúry vo stave issued (ešte nevydané) dodací list
+--    vydať smie: faktúra potom pri odoslaní vydá len rozdiel
+--    (faktero_vydat_za_riadok_faktury), nič sa nezdvojí.
+--    Dodací list vydá najviac objednané − vydané.
+-- 3. Rezervácia = objednané − max(vyfakturované, vydané), zaokrúhlené na
+--    3 miesta (numeric(12,3) > 0): ≤ 0 → fulfilled; firma bez skladu →
+--    rezervácia sa nemení, nikdy fulfilled
 --    (synchronizuj_rezervacie_objednavky nahradená).
 -- 4. Faktúra z objednávky NEVYDÁ tovar druhýkrát. trg_invoice_stock_sync pri
 --    riadku s sales_order_item_id vydá len
@@ -23,8 +42,8 @@
 --    faktúr na položku. Storno faktúry vracia presne to, čo pohyb vydal
 --    (množstvo z pohybu, nie z riadku). Riadok bez väzby na objednávku
 --    sa správa ako doteraz (vydá celé množstvo).
---    Naopak dodací list vydá najviac objednané − vydané (D + F), takže
---    tovar vydaný faktúrou sa dodacím listom nevydá.
+--    Naopak dodací list vydá najviac objednané − vydané (D + F + V, bod 2),
+--    takže tovar vydaný faktúrou sa dodacím listom nevydá.
 -- 4c. Kôš a úplné zmazanie faktúry (Patrik 17. 12. 2026 cez hlavného agenta):
 --    dnes trg_invoice_stock_sync vracal tovar len pri storne/koncepte
 --    (status), pri koši (deleted_at) ani pri úplnom zmazaní NIČ — tovar ostal
@@ -332,28 +351,75 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  _firma uuid;
 begin
-  with v as (
-    select s.id,
-           round(
-             coalesce((select sum(dni.quantity)
-                         from public.delivery_note_items dni
-                         join public.delivery_notes dn on dn.id = dni.delivery_note_id
-                        where dni.sales_order_item_id = s.id and dn.status = 'issued'), 0)
-           + coalesce((select sum(abs(m.quantity))
-                         from public.invoice_items ii
-                         join public.stock_movements m
-                           on m.reference_item_id = ii.id
-                          and m.reference_type = 'invoice'
-                          and m.reference_id = ii.invoice_id
-                          and m.type = 'faktura'
-                          and m.reversed_movement_id is null
-                        where ii.sales_order_item_id = s.id
-                          and not exists (select 1 from public.stock_movements r
-                                           where r.reversed_movement_id = m.id)), 0),
-             4) as q
+  select company_id into _firma from public.sales_orders where id = _so;
+  if not found then return; end if;
+
+  with pol as (
+    select s.id, s.position, s.quantity,
+           coalesce(s.product_id::text, '') || '|' || s.name as kluc
       from public.sales_order_items s
      where s.sales_order_id = _so
+  ),
+  dl as (
+    select dni.sales_order_item_id as id, sum(dni.quantity) as q
+      from public.delivery_note_items dni
+      join public.delivery_notes dn on dn.id = dni.delivery_note_id
+     where dn.status = 'issued' and dni.sales_order_item_id in (select id from pol)
+     group by 1
+  ),
+  viazane as (
+    -- Nevrátený výdaj riadkov faktúr s väzbou na položku.
+    select ii.sales_order_item_id as id, sum(abs(m.quantity)) as q
+      from public.invoice_items ii
+      join public.stock_movements m
+        on m.reference_item_id = ii.id
+       and m.reference_type = 'invoice'
+       and m.reference_id = ii.invoice_id
+       and m.type = 'faktura'
+       and m.reversed_movement_id is null
+     where ii.sales_order_item_id in (select id from pol)
+       and not exists (select 1 from public.stock_movements r where r.reversed_movement_id = m.id)
+     group by 1
+  ),
+  volne as (
+    -- Riadky bez väzby na položku tejto objednávky na ostrých faktúrach
+    -- objednávky: faktúra ich vydá (vydala) celé.
+    select coalesce(ii.product_id::text, '') || '|' || ii.name as kluc,
+           sum(abs(ii.quantity)) as q
+      from public.invoice_items ii
+      join public.invoices i on i.id = ii.invoice_id
+     where i.sales_order_id = _so
+       and i.company_id = _firma
+       and i.type = 'regular'
+       and i.deleted_at is null
+       and i.cancelled_at is null
+       and i.status in ('issued', 'sent', 'paid', 'overdue')
+       and not coalesce(i.deferred_stock_issue, false)
+       and (ii.sales_order_item_id is null
+            or ii.sales_order_item_id not in (select id from pol))
+     group by 1
+  ),
+  kapacita as (
+    select p.id, p.kluc, p.position,
+           coalesce(d.q, 0) + coalesce(f.q, 0) as pevne,
+           greatest(p.quantity - coalesce(d.q, 0) - coalesce(f.q, 0), 0) as miesto
+      from pol p
+      left join dl d on d.id = p.id
+      left join viazane f on f.id = p.id
+  ),
+  v as (
+    select k.id,
+           round(k.pevne + least(
+             k.miesto,
+             greatest(
+               coalesce(vo.q, 0) - coalesce(sum(k.miesto) over (
+                 partition by k.kluc order by k.position, k.id
+                 rows between unbounded preceding and 1 preceding), 0),
+               0)), 4) as q
+      from kapacita k left join volne vo on vo.kluc = k.kluc
   )
   update public.sales_order_items s
      set delivered_quantity = v.q
@@ -405,13 +471,25 @@ begin
         from public.sales_order_items s
        where s.sales_order_id = _so
     )
-    select p.karta, sum(p.zostava) as zostava
+    -- Na 3 miesta ako stock_reservations.quantity (numeric(12,3), check > 0):
+    -- zostatok 0.0004 je splnená objednávka, nie rezervácia 0.000.
+    select p.karta, round(sum(p.zostava), 3) as zostava
       from pol p
       join public.stock_items si on si.id = p.karta and si.company_id = _o.company_id and si.track_stock
      group by p.karta
   loop
     _karty := _karty || _r.karta;
-    if _r.zostava > 0 and _wh is not null then
+    if _r.zostava <= 0 then
+      -- Všetko vyfakturované alebo vydané — rezervácia je splnená.
+      update public.stock_reservations
+         set status = 'fulfilled'
+       where source_document_type = 'sales_order' and source_document_id = _so
+         and stock_item_id = _r.karta and status = 'active';
+    elsif _wh is null then
+      -- Firma nemá predvolený sklad: niet kde rezervovať. Rezerváciu nemeníme
+      -- (nevznikne; existujúca ostane, kým sa sklad nenastaví) — nie je splnená.
+      null;
+    else
       if exists (select 1 from public.stock_reservations
                   where source_document_type = 'sales_order' and source_document_id = _so
                     and stock_item_id = _r.karta and status = 'active') then
@@ -428,12 +506,6 @@ begin
           (_o.company_id, _r.karta, _wh, _r.zostava, 'sales_order',
            _so, 'active', null, 'Objednávka ' || coalesce(_o.order_number, ''), auth.uid());
       end if;
-    else
-      -- Všetko vyfakturované alebo vydané — rezervácia je splnená.
-      update public.stock_reservations
-         set status = 'fulfilled'
-       where source_document_type = 'sales_order' and source_document_id = _so
-         and stock_item_id = _r.karta and status = 'active';
     end if;
   end loop;
 
@@ -714,7 +786,8 @@ begin
 
   _wh := public.default_warehouse_id(_o.company_id);
 
-  -- Aktuálne vydané (aj výdaj faktúr) — limit „objednané − vydané“.
+  -- Aktuálne vydané (dodacie listy + výdaj faktúr s väzbou + riadky faktúr
+  -- bez väzby, ktoré faktúra vydá celé) — limit „objednané − vydané“ (bod 2).
   perform public.obnov_vydane_objednavky(_so);
 
   _cislo := public.faktero_next_series_number(_o.company_id, 'delivery_note', _series_id, _den);
@@ -826,7 +899,20 @@ begin
     from (select dni.sales_order_item_id as soi, sum(dni.quantity) as q
             from public.delivery_note_items dni where dni.delivery_note_id = _dl group by 1) x
     join public.sales_order_items s on s.id = x.soi
-   where s.delivered_quantity - x.q + 0.00005 <
+   where (select coalesce(sum(dni2.quantity), 0)
+            from public.delivery_note_items dni2
+            join public.delivery_notes dn2 on dn2.id = dni2.delivery_note_id
+           where dni2.sales_order_item_id = s.id and dn2.status = 'issued')
+         - x.q
+         + (select coalesce(sum(abs(m.quantity)), 0)
+              from public.invoice_items ii
+              join public.stock_movements m
+                on m.reference_item_id = ii.id and m.reference_type = 'invoice'
+               and m.reference_id = ii.invoice_id and m.type = 'faktura'
+               and m.reversed_movement_id is null
+             where ii.sales_order_item_id = s.id
+               and not exists (select 1 from public.stock_movements r where r.reversed_movement_id = m.id))
+         + 0.00005 <
          (select coalesce(sum(abs(ii.quantity)), 0)
             from public.invoice_items ii
             join public.invoices i on i.id = ii.invoice_id

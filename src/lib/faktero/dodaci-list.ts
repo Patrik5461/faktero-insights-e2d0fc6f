@@ -4,7 +4,9 @@
  * `vystav_dodaci_list`, `stornuj_dodaci_list`).
  *
  * - „Vydané“ na položke objednávky (`delivered_quantity`) počíta databáza:
- *   aktívne dodacie listy + výdaj faktúr. Vydať sa dá najviac
+ *   aktívne dodacie listy + výdaj faktúr s väzbou na položku + riadky
+ *   ostrých faktúr bez väzby (párované podľa produktu a názvu, faktúra ich
+ *   vydá celé). Vydať sa dá najviac
  *   objednané − vydané; tovar vydaný faktúrou dodací list nevydá znova a
  *   faktúra nevydá znova to, čo vydal dodací list.
  * - Stav objednávky (Potvrdená / Čiastočne vybavená / Vybavená) sa riadi
@@ -27,6 +29,30 @@ export type PolozkaNaVydanie = {
   invoiced_quantity?: unknown;
   delivered_quantity?: unknown;
 };
+
+/**
+ * Položky na odstránenie, na ktoré ukazuje dodací list (aj stornovaný —
+ * cudzí kľúč delivery_note_items je ON DELETE RESTRICT). Vráti ich názvy.
+ */
+export function polozkySDodacimListom(
+  zmazat: string[],
+  odkazy: { sales_order_item_id?: string | null }[],
+  polozky: { id: string; name?: string | null }[],
+): string[] {
+  const s = new Set((odkazy ?? []).map((o) => o.sales_order_item_id).filter(Boolean));
+  return (zmazat ?? [])
+    .filter((id) => s.has(id))
+    .map((id) => polozky.find((p) => p.id === id)?.name || id);
+}
+
+/** Chyba „tabuľka neexistuje“ (pred migráciou) z PostgREST alebo Postgresu. */
+export function tabulkaChyba(e: { code?: string; message?: string } | null | undefined): boolean {
+  return (
+    e?.code === "42P01" ||
+    e?.code === "PGRST205" ||
+    /could not find the table|relation .* does not exist/i.test(String(e?.message ?? ""))
+  );
+}
 
 /** Koľko z položky ešte nie je vydané zo skladu. */
 export function zostavaVydat(p: { quantity?: unknown; delivered_quantity?: unknown }): number {

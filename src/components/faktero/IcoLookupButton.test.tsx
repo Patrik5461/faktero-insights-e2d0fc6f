@@ -34,3 +34,19 @@ describe("register neprepíše zadané údaje (Tony 18. 12. 2026)", () => {
     expect(rozdielyOdRegistra(undefined, reg)).toEqual([]);
   });
 });
+
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+describe("každé použitie IcoLookupButton posiela `aktualne`", () => {
+  // Bez `aktualne` sa ponuka „Prevziať z registra“ neukáže a vyplnené polia sa
+  // z registra už aktualizovať nedajú (veriteľ zmluvy, code-review 18. 12. 2026).
+  const koren = join(__dirname, "..", "..");
+  const subory = (readdirSync(koren, { recursive: true }) as string[])
+    .filter((f) => f.endsWith(".tsx") && !f.endsWith(".test.tsx"))
+    .map((f) => join(koren, f));
+  it.each(subory.filter((f) => readFileSync(f, "utf8").includes("<IcoLookupButton")))("%s", (f) => {
+    const zdroj = readFileSync(f, "utf8");
+    const pouzitia = zdroj.split("<IcoLookupButton").slice(1).map((c) => c.slice(0, c.indexOf("/>")));
+    for (const p of pouzitia) expect(p).toMatch(/\baktualne=\{/);
+  });
+});

@@ -914,7 +914,10 @@ export async function nacitajVstup(
     const cisloD = d.document_number || d.supplier_name || "doklad";
     if (d.na_kontrolu_at) vytkaNaKontrolu(cisloD, d.na_kontrolu_dovod);
     const predRegistraciouD = mimoPlatitelstva(d);
-    if (predRegistraciouD && d.odpocet !== false) vytkaMimoPlatitelstva(cisloD, VYTKA_PRIJATA_MIMO_PLATITELSTVA);
+    // Ako pri prijatých faktúrach: výtka len pri bločku, ktorý DPH naozaj nesie.
+    const blocekNesieDph = Math.abs(dan) >= 0.005 || riadky.some((r) => Math.abs(r.dan) >= 0.005);
+    if (predRegistraciouD && d.odpocet !== false && blocekNesieDph)
+      vytkaMimoPlatitelstva(cisloD, VYTKA_PRIJATA_MIMO_PLATITELSTVA);
     vytkaSadzby(cisloD, riadky);
     doklady.push({
       dodavatelNazov: d.supplier_name,

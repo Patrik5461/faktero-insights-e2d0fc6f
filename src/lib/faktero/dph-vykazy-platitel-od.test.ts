@@ -133,4 +133,30 @@ describe("výkazy k DPH a „platiteľ od“", () => {
     expect(priznaniCz(s.vstup).riadky.obrat23).toBe(2000);
     expect(priznaniCz(s.vstup).riadky.dan23).toBe(420);
   });
+
+  it("bloček spred registrácie: výtka len keď nesie DPH (|DPH| ≥ 0,005)", async () => {
+    const blocek = (cislo: string, dph: number) => ({
+      id: cislo,
+      document_number: cislo,
+      supplier_name: "Obchod",
+      issue_date: "2026-12-05",
+      delivery_date: "2026-12-05",
+      currency: "EUR",
+      status: "processed",
+      odpocet: true,
+      net_amount: 10,
+      vat_amount: dph,
+      total_amount: 10 + dph,
+    });
+    const { vytky } = await nacitajVstup(
+      klient({
+        expense_documents: [blocek("B-DPH", 2.3), blocek("B-DROBNE", 0.004)],
+        companies: [{ country: "SK", vat_payer: true, vat_scheme: "sk_4", vat_payer_od: "2026-12-15" }],
+      }) as any,
+      "f",
+      december,
+    );
+    expect(vytky).toContainEqual({ doklad: "B-DPH", text: VYTKA_PRIJATA_MIMO_PLATITELSTVA });
+    expect(vytky).not.toContainEqual({ doklad: "B-DROBNE", text: VYTKA_PRIJATA_MIMO_PLATITELSTVA });
+  });
 });

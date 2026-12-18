@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { cisloZRadu } from "./cislo-z-radu.server";
 import { domacaMena } from "./kurzy";
 import { vsetkyRiadkySubezne } from "./strankovanie";
+import { polozkySDodacimListom, tabulkaChyba } from "./dodaci-list";
 import {
   cislo,
   kartyPodlaProduktu,
@@ -286,6 +287,23 @@ export const saveSalesOrder = createServerFn({ method: "POST" })
         throw new Error(
           `Položku „${plan.vyfakturovaneOdstranene.join("“, „")}“ už obsahuje faktúra alebo dodací list, odstrániť sa nedá. Znížte jej množstvo alebo objednávku zrušte.`,
         );
+      }
+      // Na položku môže ukazovať aj STORNOVANÝ dodací list (delivered_quantity
+      // je potom 0, ale cudzí kľúč delivery_note_items je ON DELETE RESTRICT).
+      // Overiť ešte pred zápisom hlavičky, aby sa neuložilo polovičato.
+      if (plan.zmazat.length) {
+        const { data: odkazy, error: ed } = await (sb as any)
+          .from("delivery_note_items")
+          .select("sales_order_item_id")
+          .in("sales_order_item_id", plan.zmazat);
+        // Pred migráciou dodacích listov tabuľka neexistuje — vtedy niet čo strážiť.
+        if (ed && !tabulkaChyba(ed)) throw new Error(ed.message);
+        const sDodacim = polozkySDodacimListom(plan.zmazat, odkazy ?? [], povodne ?? []);
+        if (sDodacim.length) {
+          throw new Error(
+            `Položka „${sDodacim.join("“, „")}“ má dodací list — nedá sa odstrániť. Znížte jej množstvo alebo objednávku zrušte.`,
+          );
+        }
       }
       const { error } = await sb
         .from("sales_orders")

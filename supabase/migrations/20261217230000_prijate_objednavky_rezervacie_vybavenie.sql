@@ -9,8 +9,11 @@
 -- 2. invoice_items.sales_order_item_id — riadok faktúry vie, ktorú položku
 --    objednávky vybavuje (párovanie podľa id, nie podľa názvu).
 -- 3. Vybavenie (invoiced_quantity) a stav objednávky počíta databáza zo
---    skutočných faktúr: len ostrá faktúra (type = 'regular'), nie zmazaná
---    (deleted_at), nie stornovaná (status cancelled / cancelled_at). Zálohová,
+--    skutočných faktúr: len ostrá faktúra (type = 'regular') vo vystavenom
+--    stave (status issued / sent / paid / overdue — enum invoice_status), nie
+--    zmazaná (deleted_at), nie stornovaná (cancelled_at). Koncept (draft) ani
+--    storno (cancelled) sa NErátajú — koncept nesmie uvoľniť rezerváciu ani
+--    zamknúť objednávku (code-review 18. 12. 2026). Zálohová,
 --    dobropis, ťarchopis ani daňový doklad k platbe vybavenie neposúvajú.
 --    Riadky bez sales_order_item_id (staršie faktúry, ručne pridané) sa
 --    párujú záložne podľa product_id|name ako doteraz.
@@ -18,8 +21,11 @@
 --    alebo obnovenie faktúry z ľubovoľnej obrazovky či z API vráti vybavenie.
 -- 4. Rezervácie tovaru drží databáza v súlade s objednávkou: potvrdená
 --    (aj čiastočne vybavená) s reserve_stock má na každú skladovú kartu
---    jednu aktívnu rezerváciu = objednané − vyfakturované. Vyfakturované
---    celé → fulfilled, zrušená / koncept / zmazaná / bez reserve_stock → cancelled.
+--    jednu aktívnu rezerváciu = objednané − vyfakturované, zaokrúhlené na
+--    3 desatinné miesta (stock_reservations.quantity je numeric(12,3) > 0).
+--    Zostatok po zaokrúhlení ≤ 0 → fulfilled, zrušená / koncept / zmazaná /
+--    bez reserve_stock → cancelled. Firma bez predvoleného skladu: rezerváciu
+--    karty nemení (nevznikne, existujúca ostane) — nikdy nie fulfilled.
 --    Sklad rezervácie = default_warehouse_id(firma) — ten istý sklad, z ktorého
 --    vydáva trg_invoice_stock_sync (objednávka ani skladová karta sklad nemajú).
 --    Karta: sales_order_items.stock_item_id, inak karta produktu (nearchivovaná,
@@ -91,13 +97,25 @@ begin
         from public.sales_order_items s
        where s.sales_order_id = _so
     )
-    select p.karta, sum(p.zostava) as zostava
+    -- Na 3 miesta ako stock_reservations.quantity (numeric(12,3), check > 0):
+    -- zostatok 0.0004 je splnená objednávka, nie rezervácia 0.000.
+    select p.karta, round(sum(p.zostava), 3) as zostava
       from pol p
       join public.stock_items si on si.id = p.karta and si.company_id = _o.company_id and si.track_stock
      group by p.karta
   loop
     _karty := _karty || _r.karta;
-    if _r.zostava > 0 and _wh is not null then
+    if _r.zostava <= 0 then
+      -- Všetko vyfakturované — tovar odíde faktúrou, rezervácia je splnená.
+      update public.stock_reservations
+         set status = 'fulfilled'
+       where source_document_type = 'sales_order' and source_document_id = _so
+         and stock_item_id = _r.karta and status = 'active';
+    elsif _wh is null then
+      -- Firma nemá predvolený sklad: niet kde rezervovať. Rezerváciu nemeníme
+      -- (nevznikne; existujúca ostane, kým sa sklad nenastaví) — nie je splnená.
+      null;
+    else
       if exists (select 1 from public.stock_reservations
                   where source_document_type = 'sales_order' and source_document_id = _so
                     and stock_item_id = _r.karta and status = 'active') then
@@ -114,12 +132,6 @@ begin
           (_o.company_id, _r.karta, _wh, _r.zostava, 'sales_order',
            _so, 'active', null, 'Objednávka ' || coalesce(_o.order_number, ''), auth.uid());
       end if;
-    else
-      -- Všetko vyfakturované — tovar odíde faktúrou, rezervácia je splnená.
-      update public.stock_reservations
-         set status = 'fulfilled'
-       where source_document_type = 'sales_order' and source_document_id = _so
-         and stock_item_id = _r.karta and status = 'active';
     end if;
   end loop;
 
@@ -167,7 +179,7 @@ begin
        and i.type = 'regular'
        and i.deleted_at is null
        and i.cancelled_at is null
-       and i.status <> 'cancelled'
+       and i.status in ('issued', 'sent', 'paid', 'overdue')  -- nie koncept, nie storno
   ),
   pol as (
     select s.id, s.position, s.quantity,

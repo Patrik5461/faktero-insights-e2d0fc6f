@@ -70,6 +70,16 @@ export function PoliaVeritela({
             <IcoLookupButton
               ico={v("provider_ico")}
               krajina={v("provider_country")}
+              // Bez `aktualne` by sa ponuka „Prevziať z registra“ neukázala a vyplnené
+              // polia by sa už z registra aktualizovať nedali. Názov veriteľa
+              // (provider_name) je mimo týchto polí — register ho tu nemení.
+              aktualne={{
+                dic: hodnota.provider_dic,
+                ic_dph: hodnota.provider_ic_dph,
+                street: hodnota.provider_street,
+                city: hodnota.provider_city,
+                zip: hodnota.provider_zip,
+              }}
               onResult={(d, { auto }) => {
                 // Automaticky len do prázdnych polí; po kliknutí register prebije, čo pozná.
                 if (auto) return onChange(doplnZRegistra(hodnota, d));

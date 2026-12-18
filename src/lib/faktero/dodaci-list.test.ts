@@ -91,3 +91,25 @@ describe("hlavičkaPdfDodaciehoListu", () => {
     expect(cestaPdfDodaciehoListu("f", "d")).toBe("f/delivery-notes/d.pdf");
   });
 });
+
+import { polozkySDodacimListom, tabulkaChyba } from "./dodaci-list";
+describe("odstránenie položky s dodacím listom (aj stornovaným)", () => {
+  const polozky = [
+    { id: "a", name: "Skrutka" },
+    { id: "b", name: "Montáž" },
+  ];
+  it("vráti názvy odstraňovaných položiek, na ktoré ukazuje dodací list", () => {
+    expect(polozkySDodacimListom(["a", "b"], [{ sales_order_item_id: "b" }, { sales_order_item_id: "b" }], polozky)).toEqual([
+      "Montáž",
+    ]);
+  });
+  it("bez odkazov nič", () => {
+    expect(polozkySDodacimListom(["a"], [], polozky)).toEqual([]);
+    expect(polozkySDodacimListom([], [{ sales_order_item_id: "a" }], polozky)).toEqual([]);
+  });
+  it("chýbajúca tabuľka pred migráciou sa rozpozná", () => {
+    expect(tabulkaChyba({ code: "PGRST205" })).toBe(true);
+    expect(tabulkaChyba({ code: "42P01" })).toBe(true);
+    expect(tabulkaChyba({ code: "23503", message: "violates foreign key" })).toBe(false);
+  });
+});
