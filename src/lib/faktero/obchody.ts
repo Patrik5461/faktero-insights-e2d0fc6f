@@ -72,10 +72,10 @@ export const ANDROID_STRANKA = "/android";
 
 export const ANDROID_FAKTERO = apk(
   "Faktero",
-  "1.7.7",
-  "faktero-1.7.7.apk",
+  "1.7.8",
+  "faktero-1.7.8.apk",
   18,
-  "9447122c9538f5c126a29a828bf28500fb3f47f5700856091d570ee21051439c",
+  "c17aa956b62eb24a34c88a332ec2d46c0444b9da640606f5efeb78a60af13436",
 );
 
 export const ANDROID_KNIHA_JAZD = apk(
