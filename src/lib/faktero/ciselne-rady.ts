@@ -20,6 +20,7 @@ export const DRUHY_RADOV = [
   "cash",
   "self_billing",
   "financing",
+  "delivery_note",
 ] as const;
 
 export type DruhRadu = (typeof DRUHY_RADOV)[number];
@@ -36,6 +37,7 @@ export const NAZVY_DRUHOV: Record<DruhRadu, string> = {
   cash: "Pokladničné doklady",
   self_billing: "Samofaktúry",
   financing: "Splátky leasingov a úverov",
+  delivery_note: "Dodacie listy",
 };
 
 export type CiselnyRad = {
@@ -282,6 +284,7 @@ const PREDPONA: Record<DruhRadu, string> = {
   cash: "PD",
   self_billing: "SF",
   financing: "SPL",
+  delivery_note: "DL",
 };
 
 /**

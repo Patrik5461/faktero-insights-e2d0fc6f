@@ -36,6 +36,8 @@ const KDE: Record<DruhRadu, { tabulka: string; stlpec: string }> = {
   self_billing: { tabulka: "purchase_invoices", stlpec: "number_series_id" },
   /* Splátky, ktoré už z radu dostali číslo dokladu. */
   financing: { tabulka: "financing_installments", stlpec: "number_series_id" },
+  /* Dodacie listy z prijatých objednávok (DL…). */
+  delivery_note: { tabulka: "delivery_notes", stlpec: "number_series_id" },
 };
 
 export const ciselneRadyFn = createServerFn({ method: "POST" })

@@ -28,6 +28,7 @@ const KDE: Record<DruhRadu, { tabulka: string; stlpec: string; samofakturacia?: 
   cash: { tabulka: "cash_entries", stlpec: "entry_number" },
   self_billing: { tabulka: "purchase_invoices", stlpec: "invoice_number", samofakturacia: true },
   financing: { tabulka: "financing_installments", stlpec: "cislo_dokladu" },
+  delivery_note: { tabulka: "delivery_notes", stlpec: "delivery_note_number" },
 };
 
 /** Dnešný deň v Bratislave — číslovanie v databáze ráta s rovnakým. */

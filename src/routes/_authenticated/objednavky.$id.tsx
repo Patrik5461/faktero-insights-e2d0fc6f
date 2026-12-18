@@ -40,6 +40,9 @@ import { useFormatMenyFirmy } from "@/components/faktero/SuctyPoMenach";
 import { potvrd, zadaj } from "@/lib/potvrdenie";
 import { TlacObjednavky } from "@/components/faktero/TlacObjednavky";
 import { DoobjednatZObjednavky } from "@/components/faktero/DoobjednatZObjednavky";
+import { VydatTovarZObjednavky } from "@/components/faktero/VydatTovarZObjednavky";
+import { VYDANIE_POPIS, stavVydania } from "@/lib/faktero/dodaci-list";
+import { pdfDodaciehoListuFn, stornujDodaciListFn } from "@/lib/faktero/dodacie-listy.functions";
 
 export const Route = createFileRoute("/_authenticated/objednavky/$id")({
   head: ({ match }) => ({ meta: [{ title: preloz(match.context.jazyk, "Objednávka — Faktero") }] }),
@@ -74,6 +77,9 @@ function OrderDetail() {
   const nacitaj = useServerFn(getSalesOrder);
   const zmenStav = useServerFn(setSalesOrderStatus);
   const zmaz = useServerFn(deleteSalesOrder);
+  const pdfDl = useServerFn(pdfDodaciehoListuFn);
+  const stornoDl = useServerFn(stornujDodaciListFn);
+  const [dlBusy, setDlBusy] = useState<string | null>(null);
 
   const [o, setO] = useState<any>(null);
   // Sumy v mene objednávky, faktúry v ich vlastnej (D-02) — nie natvrdo EUR.
@@ -127,6 +133,40 @@ function OrderDetail() {
   const meska = jePoTermine(o.requested_date, stav, dnes);
   const zostavaNieco = polozky.some((p: any) => zostavaVybavit(p) > 0);
   const daSaFakturovat = zostavaNieco && stav !== "cancelled" && stav !== "draft";
+  /* Vydanie zo skladu je samostatná informácia — stav objednávky sa riadi fakturáciou. */
+  const vydanie = stavVydania(polozky);
+  const daSaVydat = stav !== "cancelled" && stav !== "draft";
+
+  async function stiahniDodaciList(dlId: string) {
+    setDlBusy(dlId);
+    try {
+      const r = await pdfDl({ data: { company_id: cid!, id: dlId } });
+      window.open(r.signedUrl, "_blank");
+    } catch (e: any) {
+      toast.error(e?.message ? t(e.message) : t("PDF sa nepodarilo vytvoriť"));
+    } finally {
+      setDlBusy(null);
+    }
+  }
+
+  async function stornujDodaciList(dlId: string, cislo: string) {
+    if (
+      !(await potvrd(
+        t("Stornovať dodací list {cislo}? Tovar sa vráti na sklad a vydané množstvo sa zníži.", { cislo }),
+      ))
+    )
+      return;
+    setDlBusy(dlId);
+    try {
+      await stornoDl({ data: { company_id: cid!, id: dlId } });
+      toast.success(t("Dodací list stornovaný, tovar je späť na sklade."));
+      nacitajDetail();
+    } catch (e: any) {
+      toast.error(e?.message ? t(e.message) : t("Dodací list sa nepodarilo stornovať."));
+    } finally {
+      setDlBusy(null);
+    }
+  }
 
   /**
    * Zálohová faktúra z objednávky — percento alebo suma s DPH zo zostatku.
@@ -211,6 +251,15 @@ function OrderDetail() {
         secondaryActions={
           <>
             <TlacObjednavky companyId={cid!} druh="prijata" id={id} zrusena={stav === "cancelled"} onOdoslane={nacitajDetail} />
+            {daSaVydat && cid ? (
+              <VydatTovarZObjednavky
+                key={polozky.map((p: any) => `${p.id}:${p.delivered_quantity ?? 0}`).join("|")}
+                companyId={cid}
+                salesOrderId={id}
+                polozky={polozky}
+                onVystavene={nacitajDetail}
+              />
+            ) : null}
             {stav !== "draft" && stav !== "completed" && stav !== "cancelled" && cid ? (
               <DoobjednatZObjednavky companyId={cid} salesOrderId={id} />
             ) : null}
@@ -275,6 +324,9 @@ function OrderDetail() {
           <div className="grid gap-3 sm:grid-cols-4">
             <Karta popis={t("Stav")}>
               <StavOdznak ton={tonStavu(TON_OBJEDNAVKY, stav)}>{t(STAV_POPIS[stav])}</StavOdznak>
+              {vydanie !== "nevydane" && (
+                <div className="mt-1 text-xs font-normal text-muted-foreground">{t(VYDANIE_POPIS[vydanie])}</div>
+              )}
             </Karta>
             <Karta popis={t("Hodnota objednávky")}>
               <Kopirovatelne hodnota={formatujCislo(Number(o.total) || 0, 2)} popis={t("Hodnota objednávky")}>
@@ -372,12 +424,16 @@ function OrderDetail() {
                     {p.description && (
                       <div className="break-words text-xs text-muted-foreground">{p.description}</div>
                     )}
-                    <dl className="mt-1.5 grid grid-cols-3 gap-2 text-xs">
+                    <dl className="mt-1.5 grid grid-cols-4 gap-2 text-xs">
                       <div className="min-w-0">
                         <dt className="text-muted-foreground">{t("Objednané")}</dt>
                         <dd className="tabular-nums">
                           {formatujMnozstvo(p.quantity, lokalJazyka(jazyk))} {p.unit}
                         </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-muted-foreground">{t("Vydané")}</dt>
+                        <dd className="tabular-nums">{formatujMnozstvo(p.delivered_quantity ?? 0, lokalJazyka(jazyk))}</dd>
                       </div>
                       <div className="min-w-0">
                         <dt className="text-muted-foreground">{t("Vyfakturované")}</dt>
@@ -402,6 +458,7 @@ function OrderDetail() {
                 <tr className="border-b border-border">
                   <th className="px-4 py-2 text-left font-semibold">{t("Položka")}</th>
                   <th className="px-4 py-2 text-right font-semibold">{t("Objednané")}</th>
+                  <th className="px-4 py-2 text-right font-semibold">{t("Vydané")}</th>
                   <th className="px-4 py-2 text-right font-semibold">{t("Vyfakturované")}</th>
                   <th className="px-4 py-2 text-right font-semibold">{t("Zostáva")}</th>
                   <th className="px-4 py-2 text-right font-semibold">{t("Cena")}</th>
@@ -421,6 +478,9 @@ function OrderDetail() {
                       </td>
                       <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
                         {formatujMnozstvo(p.quantity, lokalJazyka(jazyk))} {p.unit}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
+                        {formatujMnozstvo(p.delivered_quantity ?? 0, lokalJazyka(jazyk))}
                       </td>
                       <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
                         {formatujMnozstvo(p.invoiced_quantity, lokalJazyka(jazyk))}
@@ -475,6 +535,57 @@ function OrderDetail() {
                       <span className="suma text-foreground">{suma(f.total, f.currency ?? o.currency)}</span>
                     </span>
                   </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          {/* Dodacie listy (výdajky) z objednávky */}
+          <div className="rounded-xl border border-border bg-card p-4">
+            <div className="mb-2 text-sm font-semibold">{t("Dodacie listy z tejto objednávky")}</div>
+            {(o.dodacie_listy ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {t("Zatiaľ žiadny. „Vydať tovar (dodací list)\" vydá tovar zo skladu a vystaví dodací list.")}
+              </p>
+            ) : (
+              <ul className="space-y-1 text-sm">
+                {o.dodacie_listy.map((d: any) => {
+                  const stornovany = d.status === "cancelled";
+                  return (
+                    <li key={d.id} className="group/kop flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                      <span className="inline-flex min-w-0 items-center">
+                        <span className={cn("cislo-dokladu", stornovany && "text-muted-foreground line-through")}>
+                          {d.delivery_note_number}
+                        </span>
+                        <TlacidloKopirovat hodnota={d.delivery_note_number} popis={t("Číslo dodacieho listu")} />
+                        {stornovany && <span className="ml-2 text-xs text-muted-foreground">{t("stornovaný")}</span>}
+                      </span>
+                      <span className="flex flex-wrap items-center gap-3 text-muted-foreground">
+                        <span className="whitespace-nowrap">
+                          {datum(d.issue_date)} · {t("Položiek: {n}", { n: (d.delivery_note_items ?? []).length })}
+                          {d.s_cenami ? ` · ${t("s cenami")}` : ""}
+                        </span>
+                        <button
+                          type="button"
+                          className="text-primary hover:underline disabled:opacity-60"
+                          disabled={dlBusy !== null}
+                          onClick={() => stiahniDodaciList(d.id)}
+                        >
+                          {dlBusy === d.id ? t("Generujem…") : t("PDF")}
+                        </button>
+                        {!stornovany && (
+                          <button
+                            type="button"
+                            className="fk-text-chyba hover:underline disabled:opacity-60"
+                            disabled={dlBusy !== null}
+                            onClick={() => stornujDodaciList(d.id, d.delivery_note_number)}
+                          >
+                            {t("Stornovať")}
+                          </button>
+                        )}
+                      </span>
+                    </li>
                   );
                 })}
               </ul>

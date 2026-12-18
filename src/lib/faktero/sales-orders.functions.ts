@@ -157,12 +157,22 @@ export const getSalesOrder = createServerFn({ method: "POST" })
       .eq("company_id", data.company_id)
       .eq("sales_order_id", data.id)
       .order("issue_date", { ascending: false });
+    // Dodacie listy (výdajky) z objednávky. Kým migrácia nie je v databáze,
+    // tabuľka chýba — detail sa ukáže bez nich.
+    const { data: dodacie } = await (context.supabase as any)
+      .from("delivery_notes")
+      .select("id, delivery_note_number, issue_date, status, s_cenami, cancelled_at, delivery_note_items(quantity)")
+      .eq("company_id", data.company_id)
+      .eq("sales_order_id", data.id)
+      .order("issue_date", { ascending: false })
+      .order("created_at", { ascending: false });
     return {
       ...doplnVypocty(o),
       sales_order_items: [...(o.sales_order_items ?? [])].sort(
         (a: any, b: any) => (a.position ?? 0) - (b.position ?? 0),
       ),
       faktury: (faktury ?? []).filter((f: any) => !f.deleted_at),
+      dodacie_listy: dodacie ?? [],
     };
   });
 
@@ -258,13 +268,23 @@ export const saveSalesOrder = createServerFn({ method: "POST" })
       }
       const { data: povodne, error: ep } = await sb
         .from("sales_order_items")
-        .select("id, name, product_id, invoiced_quantity")
+        // `*` — delivered_quantity pribudne až migráciou dodacích listov.
+        .select("*")
         .eq("sales_order_id", id);
       if (ep) throw new Error(ep.message);
-      plan = planPoloziek(povodne ?? [], polozky);
+      // Položku, z ktorej už odišiel tovar (dodací list), tiež nemožno odstrániť.
+      plan = planPoloziek(
+        (povodne ?? []).map((p: any) => ({
+          id: p.id,
+          name: p.name,
+          product_id: p.product_id,
+          invoiced_quantity: Math.max(Number(p.invoiced_quantity) || 0, Number(p.delivered_quantity) || 0),
+        })),
+        polozky,
+      );
       if (plan.vyfakturovaneOdstranene.length) {
         throw new Error(
-          `Položku „${plan.vyfakturovaneOdstranene.join("“, „")}“ už obsahuje faktúra, odstrániť sa nedá. Znížte jej množstvo alebo objednávku zrušte.`,
+          `Položku „${plan.vyfakturovaneOdstranene.join("“, „")}“ už obsahuje faktúra alebo dodací list, odstrániť sa nedá. Znížte jej množstvo alebo objednávku zrušte.`,
         );
       }
       const { error } = await sb
@@ -401,6 +421,14 @@ export const deleteSalesOrder = createServerFn({ method: "POST" })
       .eq("sales_order_id", data.id);
     if (faktury) {
       throw new Error(`Z objednávky už bola vystavená faktúra (${faktury}), zmazať sa preto nedá.`);
+    }
+    // Ani objednávka s dodacím listom (aj stornovaným) — doklad s číslom na ňu odkazuje.
+    const { count: dodacie } = await (context.supabase as any)
+      .from("delivery_notes")
+      .select("id", { count: "exact", head: true })
+      .eq("sales_order_id", data.id);
+    if (dodacie) {
+      throw new Error(`K objednávke existuje dodací list (${dodacie}), zmazať sa preto nedá.`);
     }
     const { error } = await context.supabase
       .from("sales_orders")

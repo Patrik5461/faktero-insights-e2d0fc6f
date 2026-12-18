@@ -265,9 +265,12 @@ export function pripravDoklad(input: InvoicePdfInput) {
     aj ako dodací list, hovorí veta pod číslom.
   */
   const platitelDph = (company as any)?.vat_payer !== false;
+  // Faktúra so zaškrtnutým dodacím listom (nie samostatný dodací list s podpismi).
+  const fakturaAjDodaciList =
+    !input.documentLabel && Boolean((invoice as any).dodaci_list) && String((invoice as any).type ?? "regular") === "regular";
   const docLabel =
     input.documentLabel ??
-    (dodaciList ? (platitelDph ? t.fakturaDanovyDoklad : t.faktura) : undefined) ??
+    (fakturaAjDodaciList ? (platitelDph ? t.fakturaDanovyDoklad : t.faktura) : undefined) ??
     ((invoice as any).oprava_25a ? t.opravnyDoklad : undefined) ??
     podlaTypu[String((invoice as any).type ?? "")] ??
     t.faktura;
@@ -277,7 +280,7 @@ export function pripravDoklad(input: InvoicePdfInput) {
   if (invoice.samofakturacia && docLabel !== t.vyhotovenieOdberatelom.toUpperCase())
     podCislom.push(t.vyhotovenieOdberatelom);
   if (invoice.opravuje_cislo) podCislom.push(`${t.opravujeFakturu} ${invoice.opravuje_cislo}`);
-  if (dodaciList) podCislom.push(t.sluziAkoDodaciList);
+  if (fakturaAjDodaciList) podCislom.push(t.sluziAkoDodaciList);
   // § 25a ods. 9 — presné znenie, po slovensky bez ohľadu na jazyk dokladu.
   if (invoice.oprava_25a) podCislom.push(VETA_25A);
   const kartaDodavatela = {
