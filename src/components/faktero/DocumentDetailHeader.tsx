@@ -1,4 +1,17 @@
-import { Children, forwardRef, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import {
+  Children,
+  createContext,
+  forwardRef,
+  isValidElement,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentPropsWithoutRef,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { ArrowLeft, BookOpen, ChevronDown, MoreHorizontal, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -33,10 +46,82 @@ import { TlacidloKopirovat } from "./Kopirovat";
  * - `secondaryActions` — `SekundarnaAkcia` (v úzkej hlavičke len ikona s popisom),
  * - `menuActions` — `MenuSkupina` s `MenuAkcia`; manuál sa pridá na koniec sám.
  *
+ * - `SekundarnaAkciaNavyse` + `MenuAkciaNavyse` — akcia (Opraviť, Zaúčtovať), ktorá je
+ *   v širokej hlavičke tlačidlom a v užšej len položkou „…“; nikdy nie oboje naraz.
+ *
  * Okná, ktoré otvára položka ponuky, sa vykresľujú mimo ponuky (stav v
  * stránke). Ponuka je `modal={false}` a po zatvorení nevracia fokus na „…“,
  * keď je otvorené okno — inak by mu ho Radix hneď vzal.
  */
+/**
+ * Je v hlavičke miesto na akcie navyše (Opraviť, Zaúčtovať)? Jedna hodnota
+ * riadi tlačidlo aj položku ponuky — ponuka je v portáli mimo hlavičky,
+ * takže container query by na ňu nedosiahla a podmienky by sa mohli rozísť.
+ */
+const SirokaHlavicka = createContext(false);
+
+const useIzomorfnyLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+/** Medzera medzi tlačidlami (`gap-2`). */
+const MEDZERA_PX = 8;
+
+/**
+ * Miesto sa meria, nie háda podľa šírky okna: tlačidlá navyše sa ukážu len
+ * vtedy, keď vedľa nich ostane celé číslo dokladu a typ aspoň na 4rem.
+ * Rozhoduje tak dĺžka textov (aj DE/CS), počet ostatných tlačidiel aj bočné
+ * menu. Skryté tlačidlá ostávajú v DOM neviditeľné (`data-akcia-navyse="meranie"`),
+ * aby sa dala zmerať ich šírka; podmienka je v oboch stavoch rovnaká
+ * (voľné miesto bez tlačidiel ≥ ich šírka), takže sa neprepína tam a späť.
+ */
+function useMiestoNaAkcieNavyse(ref: RefObject<HTMLElement | null>) {
+  const [siroka, setSiroka] = useState(false);
+  const zmerajRef = useRef<() => void>(() => {});
+  zmerajRef.current = () => {
+    const koren = ref.current;
+    if (!koren) return;
+    const dlazdice = [...koren.querySelectorAll<HTMLElement>("[data-akcia-navyse]")];
+    const lava = koren.querySelector<HTMLElement>("[data-hlavicka-lava]");
+    const h1 = koren.querySelector<HTMLElement>("h1");
+    const kop = h1?.parentElement;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    // Pod 42rem (@2xl) idú akcie pod nadpis a tlačidlá navyše by ho len zalomili.
+    if (!dlazdice.length || !lava || !h1 || !kop || koren.getBoundingClientRect().width < 42 * rem) {
+      setSiroka(false);
+      return;
+    }
+    const vonku = dlazdice.some((d) => d.dataset.akciaNavyse === "vonku");
+    const sirkaDlazdic = dlazdice.reduce((s, d) => s + d.getBoundingClientRect().width + MEDZERA_PX, 0);
+    /*
+      Nadpis: číslo celé, typ dokladu sa smie skrátiť najviac na 4rem („Faktú…“)
+      — čo je z neho dnes skryté za „…“ nad túto hranicu, sa pripočíta.
+    */
+    const typ = h1.firstElementChild as HTMLElement | null;
+    const skryteZTypu = typ ? typ.scrollWidth - typ.clientWidth : 0;
+    const smieSkratit = typ ? Math.max(0, typ.scrollWidth - 4 * rem) : 0;
+    const kopirovanie = kop.getBoundingClientRect().width - h1.getBoundingClientRect().width;
+    const predNadpisom = kop.getBoundingClientRect().left - lava.getBoundingClientRect().left;
+    const volne =
+      lava.getBoundingClientRect().width -
+      predNadpisom -
+      (h1.scrollWidth + skryteZTypu - smieSkratit + Math.max(0, kopirovanie));
+    const volneBezDlazdic = volne + (vonku ? sirkaDlazdic : 0);
+    setSiroka(volneBezDlazdic >= sirkaDlazdic);
+  };
+  // Po každom vykreslení (načítané číslo, iný stav, iné tlačidlá) — setState s rovnakou hodnotou nič nespraví.
+  useIzomorfnyLayoutEffect(() => zmerajRef.current());
+  useIzomorfnyLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => zmerajRef.current());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return siroka;
+}
+
+/** Na testy a pre kúsky mimo `DocumentDetailHeader`: vynúti šírku hlavičky. */
+export const SirokaHlavickaProvider = SirokaHlavicka.Provider;
+
 export function DocumentDetailHeader({
   title,
   number,
@@ -66,6 +151,8 @@ export function DocumentDetailHeader({
   const manual = help === false ? null : (help ?? manualPre(pathname));
   const { podstranka, spat } = useSpat();
   const sipka = back && podstranka;
+  const obsahRef = useRef<HTMLDivElement>(null);
+  const siroka = useMiestoNaAkcieNavyse(obsahRef);
   const celyNadpis = number ? `${title} ${number}` : title;
   const maMenu = Boolean(manual) || Children.toArray(menuActions).length > 0;
   /*
@@ -120,11 +207,15 @@ export function DocumentDetailHeader({
   );
 
   return (
+    <SirokaHlavicka.Provider value={siroka}>
     <TooltipProvider delayDuration={300}>
       <div data-w-hlavicka-stranky className="@container mx-auto w-full border-b border-border px-4 py-4 sm:px-6 sm:py-5">
-        <div className="flex flex-col gap-3 @2xl:flex-row @2xl:items-center @2xl:justify-between @2xl:gap-6">
+        <div
+          ref={obsahRef}
+          data-siroka-hlavicka={siroka ? "" : undefined}
+          className="flex flex-col gap-3 @2xl:flex-row @2xl:items-center @2xl:justify-between @2xl:gap-6">
           {/* Ľavá časť: späť, nadpis so stavom, dátumy */}
-          <div className="min-w-0 @2xl:flex-1">
+          <div data-hlavicka-lava="" className="min-w-0 @2xl:flex-1">
             <div className="flex min-w-0 items-center gap-2">
               {sipka && (
                 <Tooltip>
@@ -194,7 +285,8 @@ export function DocumentDetailHeader({
               <div
                 data-akcie-hlavicky=""
                 className={cn(
-                  "flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 @2xl:flex-nowrap",
+                  // `relative`: neviditeľné tlačidlá navyše na meranie sú ukotvené tu.
+                  "relative flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 @2xl:flex-nowrap",
                   primaryAction ? "ml-auto" : "w-full @2xl:w-auto",
                 )}
               >
@@ -206,6 +298,7 @@ export function DocumentDetailHeader({
         </div>
       </div>
     </TooltipProvider>
+    </SirokaHlavicka.Provider>
   );
 }
 
@@ -347,6 +440,7 @@ export function SekundarnaAkcia({
   onClick,
   disabled,
   title,
+  volba,
 }: {
   ikona: LucideIcon;
   label: string;
@@ -354,8 +448,13 @@ export function SekundarnaAkcia({
   disabled?: boolean;
   /** Dlhšie vysvetlenie; inak bublinka zopakuje `label`. */
   title?: string;
+  /**
+   * Malá šípka ▾ vedľa tlačidla (napr. „Stiahnuť PDF“ → výber vzoru). Klik na
+   * hlavnú časť robí to isté ako doteraz, šípka otvorí voľbu.
+   */
+  volba?: { label: string; onClick: () => void; disabled?: boolean };
 }) {
-  return (
+  const tlacidlo = (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
@@ -364,7 +463,10 @@ export function SekundarnaAkcia({
           onClick={onClick}
           disabled={disabled}
           aria-label={label}
-          className="h-9 w-9 shrink-0 px-0 @4xl:w-auto @4xl:px-3"
+          className={cn(
+            "h-9 w-9 shrink-0 px-0 @4xl:w-auto @4xl:px-3",
+            volba && "rounded-r-none",
+          )}
         >
           <Ikona />
           <span className="hidden @4xl:inline">{label}</span>
@@ -373,11 +475,92 @@ export function SekundarnaAkcia({
       <TooltipContent>{title ?? label}</TooltipContent>
     </Tooltip>
   );
+  if (!volba) return tlacidlo;
+  return (
+    <div className="flex shrink-0" data-akcia-s-volbou="">
+      {tlacidlo}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={volba.onClick}
+            disabled={volba.disabled}
+            aria-label={volba.label}
+            className="-ml-px h-9 w-7 shrink-0 rounded-l-none px-0"
+          >
+            <ChevronDown />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{volba.label}</TooltipContent>
+      </Tooltip>
+    </div>
+  );
+}
+
+/**
+ * Akcia, ktorá má byť tlačidlom, keď je v hlavičke miesto, inak položkou „…“
+ * (Tony a Patrik 18. 12. 2026: Opraviť a Zaúčtovať). Stránka ju opíše raz
+ * a ten istý objekt dá do `SekundarnaAkciaNavyse` aj `MenuAkciaNavyse` —
+ * podmienka zobrazenia (a `disabled`, `title`) je tak pre obe tá istá.
+ * `null`/`false` = akcia sa nezobrazí nikde.
+ */
+export type AkciaNavyse = {
+  ikona: LucideIcon;
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  title?: string;
+};
+
+/**
+ * Tlačidlo akcie navyše — viditeľné len keď je v hlavičke miesto. Inak ostáva
+ * neviditeľné a mimo toku (bez fokusu, skryté pre čítačku), len aby sa dala
+ * zmerať jeho šírka.
+ */
+export function SekundarnaAkciaNavyse({ akcia }: { akcia: AkciaNavyse | null | false | undefined }) {
+  const siroka = useContext(SirokaHlavicka);
+  if (!akcia) return null;
+  return siroka ? (
+    <span data-akcia-navyse="vonku" className="flex shrink-0">
+      <SekundarnaAkcia {...akcia} />
+    </span>
+  ) : (
+    <span
+      data-akcia-navyse="meranie"
+      aria-hidden="true"
+      inert
+      className="pointer-events-none invisible absolute left-0 top-0 flex"
+    >
+      <SekundarnaAkcia {...akcia} />
+    </span>
+  );
+}
+
+/** Položka „…“ pre akciu navyše — len keď hlavička na tlačidlo nemá miesto. */
+export function MenuAkciaNavyse({ akcia }: { akcia: AkciaNavyse | null | false | undefined }) {
+  const siroka = useContext(SirokaHlavicka);
+  if (!akcia || siroka) return null;
+  return (
+    <MenuAkcia ikona={akcia.ikona} onClick={akcia.onClick} disabled={akcia.disabled} title={akcia.title}>
+      {akcia.label}
+    </MenuAkcia>
+  );
 }
 
 /** Skupina v ponuke „…“; prázdna (všetky podmienky nepravdivé) sa nevykreslí. */
 export function MenuSkupina({ label, children }: { label?: string; children: ReactNode }) {
-  if (Children.toArray(children).length === 0) return null;
+  const siroka = useContext(SirokaHlavicka);
+  // Akcia navyše je v širokej hlavičke tlačidlom (a bez akcie nič) — v skupine sa nepočíta.
+  const polozky = Children.toArray(children).filter(
+    (c) =>
+      !(
+        isValidElement<{ akcia?: unknown }>(c) &&
+        c.type === MenuAkciaNavyse &&
+        (siroka || !c.props.akcia)
+      ),
+  );
+  if (polozky.length === 0) return null;
   return (
     <>
       <DropdownMenuSeparator />

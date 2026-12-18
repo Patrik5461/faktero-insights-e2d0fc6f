@@ -17,11 +17,14 @@ import { PageBody } from "@/components/faktero/AppShell";
 import {
   DocumentDetailHeader,
   MenuAkcia,
+  MenuAkciaNavyse,
   MenuSkupina,
   MetaRiadok,
   PoTermine,
   PrimarnaAkcia,
   SekundarnaAkcia,
+  SekundarnaAkciaNavyse,
+  type AkciaNavyse,
   StavOdznak,
 } from "@/components/faktero/DocumentDetailHeader";
 import { CudziaFakturaUpozornenie, CudziaFakturaZnak } from "@/components/faktero/CudziaFaktura";
@@ -529,27 +532,36 @@ function PurchaseInvoiceDetail() {
     !!row.due_date &&
     new Date(row.due_date) < new Date(new Date().toDateString());
 
+  /*
+    Upraviť a Zaúčtovať: tlačidlá v širokej hlavičke, inak v „…“ → Úpravy a
+    zaúčtovanie (Tony a Patrik 18. 12. 2026). Jeden opis pre obe miesta.
+  */
+  const akciaUpravit: AkciaNavyse | null =
+    row.status !== "cancelled" && !samo
+      ? {
+          ikona: Pencil,
+          label: t("Upraviť"),
+          onClick: () => navigate({ to: "/prijate-faktury/$id/upravit", params: { id } }),
+        }
+      : null;
+  const blokEfaktury = !row.zauctovane_at ? hintBlokuEfaktury(row) : null;
+  const akciaZauctovat: AkciaNavyse | null =
+    ((row as any).type === "regular" || danovy) && !navrh
+      ? {
+          ikona: BookCheck,
+          label: row.zauctovane_at ? t("Zaúčtovanie") : t("Zaúčtovať"),
+          onClick: skocNaZauctovanie,
+          // eFaktúra čaká na schválenie / je odmietnutá — zaúčtovať sa nedá (vysvetlenie je v časti Zaúčtovanie).
+          disabled: !!blokEfaktury,
+          title: blokEfaktury ? t(blokEfaktury) : undefined,
+        }
+      : null;
+
   const menu = (
     <>
       <MenuSkupina label={t("Úpravy a zaúčtovanie")}>
-        {row.status !== "cancelled" && !samo && (
-          <MenuAkcia asChild>
-            <Link to="/prijate-faktury/$id/upravit" params={{ id }}>
-              <Pencil className="h-4 w-4" /> {t("Upraviť")}
-            </Link>
-          </MenuAkcia>
-        )}
-        {((row as any).type === "regular" || danovy) && !navrh && (
-          <MenuAkcia
-            ikona={BookCheck}
-            onClick={skocNaZauctovanie}
-            // eFaktúra čaká na schválenie / je odmietnutá — zaúčtovať sa nedá (vysvetlenie je v časti Zaúčtovanie).
-            disabled={!row.zauctovane_at && !!hintBlokuEfaktury(row)}
-            title={!row.zauctovane_at && hintBlokuEfaktury(row) ? t(hintBlokuEfaktury(row)!) : undefined}
-          >
-            {row.zauctovane_at ? t("Zaúčtovanie") : t("Zaúčtovať")}
-          </MenuAkcia>
-        )}
+        <MenuAkciaNavyse akcia={akciaUpravit} />
+        <MenuAkciaNavyse akcia={akciaZauctovat} />
         {!navrh &&
           !row.zauctovane_at &&
           row.status !== "received" &&
@@ -763,6 +775,7 @@ function PurchaseInvoiceDetail() {
                   onClick={() => navigate({ to: "/prijate-faktury/$id/upravit", params: { id } })}
                 />
               ) : null}
+              {akciaZauctovat ? <SekundarnaAkciaNavyse akcia={akciaZauctovat} /> : null}
               {!navrh ? (
                 <SekundarnaAkcia
                   ikona={MessageSquare}
@@ -1461,6 +1474,9 @@ function PurchaseInvoiceDetail() {
             {row.file_path ? (
               <SekundarnaAkcia ikona={Download} label={t("Stiahnuť PDF")} onClick={downloadPdf} />
             ) : null}
+            {/* Stiahnuť je súbor od dodávateľa — vzory PDF Faktera sa naň nevzťahujú. */}
+            {akciaUpravit ? <SekundarnaAkciaNavyse akcia={akciaUpravit} /> : null}
+            {akciaZauctovat ? <SekundarnaAkciaNavyse akcia={akciaZauctovat} /> : null}
           </>
         }
         menuActions={menu}

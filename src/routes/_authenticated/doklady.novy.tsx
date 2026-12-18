@@ -76,7 +76,7 @@ import {
   deleteExpenseFn,
 } from "@/lib/faktero/expenses.functions";
 import { Camera, CheckCircle2, Loader2, Lock, LockOpen, QrCode, Save, Upload as UploadIcon } from "lucide-react";
-import { TlacidloZauctovat } from "@/components/faktero/TlacidloZauctovat";
+import { TlacidloZauctovat, skocNaZauctovanie } from "@/components/faktero/TlacidloZauctovat";
 import { UpozornenieDuplicity, useDuplicitaDokladu } from "@/components/faktero/DuplicitaDokladu";
 import { usePokladne, VyberPokladne } from "@/components/faktero/Pokladne";
 import { pokladnaDoFormulara } from "@/lib/faktero/pokladne";
@@ -122,12 +122,15 @@ import { sadzbyKrajiny, zoradPodlaSadzby } from "@/lib/faktero/vat-rates";
 import {
   DocumentDetailHeader,
   MenuAkcia,
+  MenuAkciaNavyse,
   MenuSkupina,
   MetaRiadok,
   PrimarnaAkcia,
   SekundarnaAkcia,
+  SekundarnaAkciaNavyse,
+  type AkciaNavyse,
 } from "@/components/faktero/DocumentDetailHeader";
-import { ArrowRightLeft, ExternalLink, Eye, MessageSquare, Pencil, Printer, SendHorizontal, Trash2, Paperclip } from "lucide-react";
+import { ArrowRightLeft, BookCheck, ExternalLink, Eye, MessageSquare, Pencil, Printer, SendHorizontal, Trash2, Paperclip } from "lucide-react";
 
 import { dnesBratislava } from "@/lib/faktero/datum-vystavenia";
 import {
@@ -1172,6 +1175,19 @@ function NovyDokladPage() {
     if (preview) window.open(preview, "_blank", "noopener,noreferrer");
   }
 
+  /*
+    Zaúčtovať v hlavičke detailu bločku: tlačidlo, keď je miesto, inak v „…“
+    (Tony a Patrik 18. 12. 2026). Skočí na časť Základné údaje so zaúčtovaním,
+    tak ako tlačidlo v klasickom formulári. Upraviť je tlačidlom vždy.
+  */
+  const akciaZauctovat: AkciaNavyse | null = ulozeny
+    ? {
+        ikona: BookCheck,
+        label: ulozeny.zauctovane_at ? t("Zaúčtovanie") : t("Zaúčtovať"),
+        onClick: skocNaZauctovanie,
+      }
+    : null;
+
   if (kompaktne && search.id && ulozeny && !uprava)
     return (
       <>
@@ -1198,6 +1214,7 @@ function NovyDokladPage() {
                 />
               ) : null}
               <SekundarnaAkcia ikona={Pencil} label={t("Upraviť")} onClick={() => setUprava(true)} />
+              {akciaZauctovat ? <SekundarnaAkciaNavyse akcia={akciaZauctovat} /> : null}
               <SekundarnaAkcia
                 ikona={MessageSquare}
                 label={t("Komentáre")}
@@ -1213,6 +1230,7 @@ function NovyDokladPage() {
           menuActions={
             <>
               <MenuSkupina label={t("Úpravy a zaúčtovanie")}>
+                <MenuAkciaNavyse akcia={akciaZauctovat} />
                 {ulozeny.exported_at ? (
                   <MenuAkcia ikona={SendHorizontal} onClick={() => void vratZPohody()}>
                     {t(textPoslatOpravu(programOdovzdania), { program: programOdovzdania ?? "" })}

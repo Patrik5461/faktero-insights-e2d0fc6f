@@ -28,11 +28,14 @@ import { FsRizikaPanel } from "@/components/faktero/FsZoznamy";
 import {
   DocumentDetailHeader,
   MenuAkcia,
+  MenuAkciaNavyse,
   MenuSkupina,
   MetaRiadok,
   PoTermine,
   SekundarnaAkcia,
+  SekundarnaAkciaNavyse,
   PrimarnaAkcia,
+  type AkciaNavyse,
 } from "@/components/faktero/DocumentDetailHeader";
 import { PrilohyFaktury } from "@/components/faktero/PrilohyFaktury";
 import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
@@ -2266,6 +2269,29 @@ function InvoiceDetail() {
     />
   ) : null;
 
+  /*
+    Opraviť a Zaúčtovať: tlačidlá v širokej hlavičke, inak v „…“ → Úpravy a
+    zaúčtovanie (Tony a Patrik 18. 12. 2026). Jeden opis pre obe miesta.
+    Upraviť sa dá aj vystavená a odoslaná faktúra — formulár to vždy vedel.
+    Stornovaná faktúra sa už len archivuje.
+  */
+  const akciaOpravit: AkciaNavyse | null =
+    inv.status !== "cancelled"
+      ? {
+          ikona: Pencil,
+          label: inv.status === "draft" ? t("Upraviť") : t("Opraviť faktúru"),
+          onClick: () => navigate({ to: "/faktury/$id/upravit", params: { id } }),
+        }
+      : null;
+  const akciaZauctovat: AkciaNavyse | null =
+    inv.status !== "cancelled"
+      ? {
+          ikona: BookCheck,
+          label: inv.zauctovane_at ? t("Zaúčtovanie") : t("Zaúčtovať"),
+          onClick: skocNaZauctovanie,
+        }
+      : null;
+
   return (
     <>
       {volbyExportu ? (
@@ -2425,7 +2451,11 @@ function InvoiceDetail() {
               label={pdfBusy ? "…" : inv.pdf_url ? t("Stiahnuť PDF") : t("Vygenerovať PDF")}
               onClick={inv.pdf_url ? handleDownload : handleGenerate}
               disabled={pdfBusy}
+              /* Šípka = to isté okno ako „PDF v inom vzore…“ v ponuke Export. */
+              volba={{ label: t("PDF v inom vzore…"), onClick: () => setVzorOkno(true), disabled: pdfBusy }}
             />
+            {akciaOpravit ? <SekundarnaAkciaNavyse akcia={akciaOpravit} /> : null}
+            {akciaZauctovat ? <SekundarnaAkciaNavyse akcia={akciaZauctovat} /> : null}
           </>
           )
         }
@@ -2433,23 +2463,8 @@ function InvoiceDetail() {
           akcie.vymazana ? null : (
           <>
             <MenuSkupina label={t("Úpravy a zaúčtovanie")}>
-              {/*
-                Upraviť sa dá aj vystavená a odoslaná faktúra — formulár to vždy
-                vedel. Stornovaná faktúra sa už len archivuje.
-              */}
-              {inv.status !== "cancelled" && (
-                <MenuAkcia asChild>
-                  <Link to="/faktury/$id/upravit" params={{ id }}>
-                    <Pencil className="h-4 w-4" />
-                    {inv.status === "draft" ? t("Upraviť") : t("Opraviť faktúru")}
-                  </Link>
-                </MenuAkcia>
-              )}
-              {inv.status !== "cancelled" && (
-                <MenuAkcia ikona={BookCheck} onClick={skocNaZauctovanie}>
-                  {inv.zauctovane_at ? t("Zaúčtovanie") : t("Zaúčtovať")}
-                </MenuAkcia>
-              )}
+              <MenuAkciaNavyse akcia={akciaOpravit} />
+              <MenuAkciaNavyse akcia={akciaZauctovat} />
               {/* Odovzdaná faktúra je zamknutá — opraviť sa dá až po vrátení z Pohody. */}
               {inv.exported_at && (
                 <MenuAkcia
