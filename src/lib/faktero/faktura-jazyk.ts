@@ -107,6 +107,10 @@ type Popisky = {
   peciatkaPodpis: string;
   /** Nadpis faktúry, ktorá slúži zároveň ako dodací list. */
   fakturaDodaciList: string;
+  /** Nadpis faktúry platiteľa, ktorá slúži aj ako dodací list (Tony 18. 12. 2026). */
+  fakturaDanovyDoklad: string;
+  /** Veta pod číslom faktúry s dodacím listom. */
+  sluziAkoDodaciList: string;
   /** Podpisové polia dodacieho listu — kto tovar odovzdal a kto ho prevzal. */
   odovzdal: string;
   prevzal: string;
@@ -215,6 +219,8 @@ const SK: Popisky = {
   sumaNaUhradu: "SUMA NA ÚHRADU",
   peciatkaPodpis: "Pečiatka a podpis",
   fakturaDodaciList: "FAKTÚRA – DODACÍ LIST",
+  fakturaDanovyDoklad: "FAKTÚRA – DAŇOVÝ DOKLAD",
+  sluziAkoDodaciList: "Potvrdená faktúra slúži zároveň ako dodací list.",
   odovzdal: "Odovzdal",
   prevzal: "Prevzal",
   platobneUdaje: "PLATOBNÉ ÚDAJE",
@@ -294,6 +300,8 @@ const CS: Popisky = {
   sumaNaUhradu: "ČÁSTKA K ÚHRADĚ",
   peciatkaPodpis: "Razítko a podpis",
   fakturaDodaciList: "FAKTURA – DODACÍ LIST",
+  fakturaDanovyDoklad: "FAKTURA – DAŇOVÝ DOKLAD",
+  sluziAkoDodaciList: "Potvrzená faktura slouží zároveň jako dodací list.",
   odovzdal: "Předal",
   prevzal: "Převzal",
   platobneUdaje: "PLATEBNÍ ÚDAJE",
@@ -375,6 +383,8 @@ const EN: Popisky = {
   sumaNaUhradu: "AMOUNT DUE",
   peciatkaPodpis: "Stamp and signature",
   fakturaDodaciList: "INVOICE – DELIVERY NOTE",
+  fakturaDanovyDoklad: "INVOICE – TAX DOCUMENT",
+  sluziAkoDodaciList: "When confirmed, this invoice also serves as a delivery note.",
   odovzdal: "Delivered by",
   prevzal: "Received by",
   platobneUdaje: "PAYMENT DETAILS",
@@ -460,6 +470,8 @@ const DE: Popisky = {
   sumaNaUhradu: "ZU ZAHLEN",
   peciatkaPodpis: "Stempel und Unterschrift",
   fakturaDodaciList: "RECHNUNG – LIEFERSCHEIN",
+  fakturaDanovyDoklad: "RECHNUNG",
+  sluziAkoDodaciList: "Bestätigt dient diese Rechnung zugleich als Lieferschein.",
   odovzdal: "Übergeben",
   prevzal: "Empfangen",
   platobneUdaje: "ZAHLUNGSDATEN",
@@ -547,6 +559,8 @@ const HU: Popisky = {
   sumaNaUhradu: "FIZETENDŐ ÖSSZEG",
   peciatkaPodpis: "Bélyegző és aláírás",
   fakturaDodaciList: "SZÁMLA – SZÁLLÍTÓLEVÉL",
+  fakturaDanovyDoklad: "SZÁMLA – ADÓÜGYI BIZONYLAT",
+  sluziAkoDodaciList: "Aláírva ez a számla szállítólevélként is szolgál.",
   odovzdal: "Átadta",
   prevzal: "Átvette",
   platobneUdaje: "FIZETÉSI ADATOK",

@@ -110,6 +110,19 @@ export type InvoicePdfInput = {
   popiskyStran?: { dodavatel?: string; odberatel?: string } | null;
   /** Popis veľkej sumy (predvolene „Spolu k úhrade“) — objednávka nie je výzva na platbu. */
   sumaPopis?: string | null;
+  /**
+   * Doklad bez cien (dodací list): v položkách len názov, množstvo a jednotka,
+   * bez súčtov, rozpisu DPH a viet o dani. Kreslí sa vždy klasickým
+   * rozložením (vzory s vlastným rozložením stĺpce cien nevedia skryť).
+   */
+  bezCien?: boolean;
+  /** Podpisy „Odovzdal / Prevzal“ na konci dokladu (dodací list). */
+  podpisyPrevzatia?: boolean;
+  /**
+   * Doklad nie je daňový (dodací list): bez viet o DPH pod súčtami
+   * (§ 68d, daň z prijatej platby, režim DPH firmy).
+   */
+  nieDanovyDoklad?: boolean;
 };
 
 export async function generateInvoicePdfBytes(input: InvoicePdfInput): Promise<Uint8Array> {
@@ -244,10 +257,17 @@ export function pripravDoklad(input: InvoicePdfInput) {
     to povie hneď a dole pribudnú podpisy odovzdania a prevzatia.
   */
   const dodaciList =
-    !input.documentLabel && Boolean((invoice as any).dodaci_list) && String((invoice as any).type ?? "regular") === "regular";
+    Boolean(input.podpisyPrevzatia) ||
+    (!input.documentLabel && Boolean((invoice as any).dodaci_list) && String((invoice as any).type ?? "regular") === "regular");
+  /*
+    Faktúra s dodacím listom je stále faktúra — daňový doklad (Tony 18. 12. 2026):
+    platiteľ dostane „FAKTÚRA – DAŇOVÝ DOKLAD“, neplatiteľ „FAKTÚRA“; že slúži
+    aj ako dodací list, hovorí veta pod číslom.
+  */
+  const platitelDph = (company as any)?.vat_payer !== false;
   const docLabel =
     input.documentLabel ??
-    (dodaciList ? t.fakturaDodaciList : undefined) ??
+    (dodaciList ? (platitelDph ? t.fakturaDanovyDoklad : t.faktura) : undefined) ??
     ((invoice as any).oprava_25a ? t.opravnyDoklad : undefined) ??
     podlaTypu[String((invoice as any).type ?? "")] ??
     t.faktura;
@@ -257,6 +277,7 @@ export function pripravDoklad(input: InvoicePdfInput) {
   if (invoice.samofakturacia && docLabel !== t.vyhotovenieOdberatelom.toUpperCase())
     podCislom.push(t.vyhotovenieOdberatelom);
   if (invoice.opravuje_cislo) podCislom.push(`${t.opravujeFakturu} ${invoice.opravuje_cislo}`);
+  if (dodaciList) podCislom.push(t.sluziAkoDodaciList);
   // § 25a ods. 9 — presné znenie, po slovensky bez ohľadu na jazyk dokladu.
   if (invoice.oprava_25a) podCislom.push(VETA_25A);
   const kartaDodavatela = {
@@ -388,7 +409,7 @@ export function pripravDoklad(input: InvoicePdfInput) {
       ? (invoice as any).zobrazit_peciatku
       : (company as any).invoice_show_stamp !== false;
   const kresliPeciatku = Boolean(input.stampBytes && input.stampMime && peciatkaZapnuta);
-  const vetyPodSuctami = [
+  const vetyPodSuctami = input.nieDanovyDoklad ? [] : [
     ...vetyNaDoklad({
       danZPrijatejPlatby: (company as any).dan_z_prijatej_platby,
       osobitnaUprava: invoice.osobitna_uprava,
@@ -400,8 +421,9 @@ export function pripravDoklad(input: InvoicePdfInput) {
     ...(proformaNieDanovy ? [t.zalohovaNieJeDanovyDoklad] : []),
   ];
   const rezimVystavovatela = rezimFirmy(company as FirmaDph);
-  const textDph =
-    Number(invoice.vat_total ?? 0) > 0
+  const textDph = input.bezCien || input.nieDanovyDoklad
+    ? null
+    : Number(invoice.vat_total ?? 0) > 0
       ? null
       : rezimVystavovatela.schema === "de_kleinunternehmer"
         ? vetyDe(jazyk).kleinunternehmer
@@ -523,7 +545,8 @@ async function vykresliFakturu(
 ): Promise<{ bajty: Uint8Array; prenesenieMimoPrvejStrany: boolean; pocetStran: number }> {
   const m = pripravDoklad(input);
   // Vzory s vlastným rozložením (Tony 11. 12. 2026) kreslí pdf-vzory.server.ts.
-  if (jeVzorSRozlozenim(m.vzhlad)) return vykresliVzor(m, input, prenesenieHore, husto);
+  if (jeVzorSRozlozenim(m.vzhlad) && !input.bezCien) return vykresliVzor(m, input, prenesenieHore, husto);
+  const bezCien = Boolean(input.bezCien);
   const {
     invoice, items, dobropis, company, jazyk, t, rcNaDoklade, oslobodenieDe, stitokPdp, fmt, fmtCenaJ,
     proformaNieDanovy, sposobUhrady, dodaciList, docLabel, numberLabel, podCislom, kartaDodavatela,
@@ -759,7 +782,7 @@ async function vykresliFakturu(
 
   // ── Items table ──
   // Fixed column widths (sum = innerW = 507.28pt). Right-aligned numeric.
-  const cols = computeCols(innerW);
+  const cols = bezCien ? computeColsBezCien(innerW) : computeCols(innerW);
   const PAD = 8;
   const FOOTER_RESERVE = 60; // pätička (čiara na 55) + medzera nad ňou
   const BOTTOM_LIMIT = FOOTER_RESERVE;
@@ -793,9 +816,11 @@ async function vykresliFakturu(
     p.drawText(t.polozka, { x: cols.name.x + PAD, y: baseY, size: vel, font: bold, color: farba });
     drawAligned(p, bold, t.mnozstvo, cols.qty.x + cols.qty.w - PAD, baseY, vel, farba, "right");
     p.drawText(t.mj, { x: cols.unit.x + PAD, y: baseY, size: vel, font: bold, color: farba });
-    drawAligned(p, bold, t.cena, cols.price.x + cols.price.w - PAD, baseY, vel, farba, "right");
-    drawAligned(p, bold, t.dph, cols.vat.x + cols.vat.w - PAD, baseY, vel, farba, "right");
-    drawAligned(p, bold, t.celkom, cols.tot.x + cols.tot.w - PAD, baseY, vel, farba, "right");
+    if (!bezCien) {
+      drawAligned(p, bold, t.cena, cols.price.x + cols.price.w - PAD, baseY, vel, farba, "right");
+      drawAligned(p, bold, t.dph, cols.vat.x + cols.vat.w - PAD, baseY, vel, farba, "right");
+      drawAligned(p, bold, t.celkom, cols.tot.x + cols.tot.w - PAD, baseY, vel, farba, "right");
+    }
     return top - headerH;
   };
 
@@ -926,7 +951,7 @@ async function vykresliFakturu(
       font,
       color: ink,
     });
-    drawAligned(
+    if (!bezCien) drawAligned(
       cur,
       font,
       fmtCenaJ(Number(it.unit_price), invoice.currency, Number(it.quantity)),
@@ -936,7 +961,7 @@ async function vykresliFakturu(
       ink,
       "right",
     );
-    drawAligned(
+    if (!bezCien) drawAligned(
       cur,
       font,
       rcNaDoklade || (it as any).prenesenie ? stitokPdp : `${Number(it.vat_rate)}%`,
@@ -946,7 +971,7 @@ async function vykresliFakturu(
       ink,
       "right",
     );
-    drawAligned(
+    if (!bezCien) drawAligned(
       cur,
       bold,
       fmt(Number(it.total), invoice.currency),
@@ -1034,7 +1059,7 @@ async function vykresliFakturu(
     y - vyskaBloku(bezNulovych.length) >= BOTTOM_LIMIT
   )
     rozpisDph = bezNulovych;
-  ensureSpace(vyskaBloku(rozpisDph.length));
+  if (!bezCien) ensureSpace(vyskaBloku(rozpisDph.length));
 
   const totalsTop = y;
   let ty = y;
@@ -1045,6 +1070,9 @@ async function vykresliFakturu(
   */
   // Bez zľavy je súčet bez DPH priamo základom dane — a ten už ukazuje rozpis
   // po sadzbách, takže riadok navyše je len pri zľave alebo bez rozpisu.
+  const heroH = bezCien ? 0 : HERO_H;
+  // Dodací list bez cien: žiadne súčty, rozpis DPH ani suma na úhradu.
+  if (!bezCien) {
   if (discount > 0 || !rozpisDph.length) {
     drawTotalRow(
       cur,
@@ -1224,7 +1252,7 @@ async function vykresliFakturu(
   });
   ty -= 4;
 
-  const heroH = HERO_H;
+  /* (heroH je vyššie — dodací list bez cien ho má nulový.) */
   /*
     Rámik sumy na úhradu: moderný a kompaktný plný vo farbe firmy, klasický
     len orámovaný čiernou — čierno-biely doklad bez plochy tlačiarenskej farby.
@@ -1285,6 +1313,7 @@ async function vykresliFakturu(
       font: bold,
       color: primaryDark,
     });
+  }
   }
 
   /* Faktúra si môže pečiatku zapnúť či vypnúť sama; bez voľby rozhoduje nastavenie firmy. */
@@ -1426,7 +1455,7 @@ async function vykresliFakturu(
   let peciatkaNaKonci = false;
   if (kresliPeciatku) {
     const maxH = lavyHore - spodokSuctov - 16;
-    if (!kresliPlatbu || maxH >= 40) {
+    if (!bezCien && (!kresliPlatbu || maxH >= 40)) {
       await kresliObrazokPeciatky(spodokSuctov, maxH);
       lavyObsadeny = true;
     } else peciatkaNaKonci = true;
@@ -1834,6 +1863,23 @@ export function nakresliVodotlacTest(strany: PDFPage[], pismo: PDFFont): void {
 }
 
 // Column layout — fixed widths inside innerW (sum = innerW).
+/** Stĺpce dodacieho listu bez cien: široký názov, množstvo a jednotka vpravo. */
+function computeColsBezCien(innerW: number) {
+  const qty = 70;
+  const unit = 50;
+  const name = innerW - qty - unit;
+  const x0 = 44;
+  const koniec = x0 + innerW;
+  return {
+    name: { x: x0, w: name },
+    qty: { x: x0 + name, w: qty },
+    unit: { x: x0 + name + qty, w: unit },
+    price: { x: koniec, w: 0 },
+    vat: { x: koniec, w: 0 },
+    tot: { x: koniec, w: 0 },
+  };
+}
+
 function computeCols(innerW: number) {
   // Tuned so numeric columns fit "16 666,67 EUR" / "20 000,00 EUR" at 10pt
   // (Roboto) without colliding. innerW ≈ 507pt on A4 with 44pt margins.

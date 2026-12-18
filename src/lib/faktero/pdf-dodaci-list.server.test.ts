@@ -81,7 +81,10 @@ describe("faktúra – dodací list", () => {
         items: polozky,
       }),
     );
-    expect(text).toContain("FAKTÚRA – DODACÍ LIST");
+    // Tony 18. 12. 2026: stále faktúra – daňový doklad, dodací list hovorí veta pod číslom.
+    expect(text).toContain("FAKTÚRA – DAŇOVÝ DOKLAD");
+    expect(text).toContain("Potvrdená faktúra slúži zároveň ako dodací list.");
+    expect(text).not.toContain("DODACÍ LIST");
     expect(text).toContain("Odovzdal");
     expect(text).toContain("Prevzal");
   });
@@ -94,7 +97,7 @@ describe("faktúra – dodací list", () => {
         items: polozky,
       }),
     );
-    expect(de).toContain("RECHNUNG – LIEFERSCHEIN");
+    expect(de).toContain("zugleich als Lieferschein");
     expect(de).toContain("Empfangen");
     const cs = await textPdf(
       await generateInvoicePdfBytes({
@@ -103,8 +106,21 @@ describe("faktúra – dodací list", () => {
         items: polozky,
       }),
     );
-    expect(cs).toContain("FAKTURA – DODACÍ LIST");
+    expect(cs).toContain("FAKTURA – DAŇOVÝ DOKLAD");
+    expect(cs).toContain("Potvrzená faktura slouží zároveň jako dodací list.");
     expect(cs).toContain("Převzal");
+  });
+
+  it("neplatiteľ: nadpis len FAKTÚRA, veta o dodacom liste ostáva", async () => {
+    const text = await textPdf(
+      await generateInvoicePdfBytes({
+        company: { ...firma, vat_payer: false, vat_scheme: "sk_neplatitel" } as any,
+        invoice: { ...faktura, dodaci_list: true },
+        items: polozky,
+      }),
+    );
+    expect(text).not.toContain("DAŇOVÝ DOKLAD");
+    expect(text).toContain("Potvrdená faktúra slúži zároveň ako dodací list.");
   });
 
   it("zálohová faktúra dodacím listom nie je", async () => {
