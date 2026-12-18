@@ -93,6 +93,12 @@ export const cloneInvoiceFn = createServerFn({ method: "POST" })
       reverse_charge_type: src.reverse_charge_type,
       // Druh prenesenia (§ 69 ods. 12 písm.) len keď je — stĺpec z migrácie 20261106123919.
       ...(src.pdp_druh ? { pdp_druh: src.pdp_druh } : {}),
+      // Vystavil a kontakt zmenený správcom ide aj do kópie (zmenu od
+      // nie-správcu zahodí spúšťač v DB); stĺpce posielame len keď sú vyplnené,
+      // aby kópia fungovala aj pred migráciou.
+      ...((src as any).vystavil_meno ? { vystavil_meno: (src as any).vystavil_meno } : {}),
+      ...((src as any).vystavil_telefon ? { vystavil_telefon: (src as any).vystavil_telefon } : {}),
+      ...((src as any).vystavil_email ? { vystavil_email: (src as any).vystavil_email } : {}),
       rounding_mode: src.rounding_mode,
       type: src.type,
       subtotal: src.subtotal,

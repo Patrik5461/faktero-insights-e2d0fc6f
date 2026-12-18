@@ -401,12 +401,14 @@ export function pripravDoklad(input: InvoicePdfInput) {
   const lenOprava = Boolean((invoice as any).oprava_25a);
   const naUhradu = zostavaUhradit(invoice.total, zalohaSpolu);
   // Platobné údaje (karta vľavo vedľa súčtov) a ich QR.
-  // Zaplatená zálohová sa tlačí ako výzva (bez boxu UHRADENÉ), ale bez QR a platobných údajov — inak by ju odberateľ mohol zaplatiť znova.
-  const kresliPlatbu = !input.hidePayment && !isPaid && !lenOprava && invoice.status !== "paid";
+  // Číslo účtu je na každej vystavenej faktúre, aj po úhrade (Tony 18. 12. 2026).
+  // Uhradená faktúra (aj zálohová) však nemá QR ani platobnú bránu — odberateľ by ju mohol zaplatiť znova.
+  const uhradenaPlatba = isPaid || invoice.status === "paid";
+  const kresliPlatbu = !input.hidePayment && !lenOprava;
   // Dobropis QR nemá nikdy (ani starší, kladne uložený) — pozri nižšie.
   // Ani pri dobierke, zápočte, úhrade zálohou, bráne či PayPale — QR by navádzal platiť druhýkrát.
   const kresliQr =
-    Boolean(company.iban) && naUhradu > 0 && !dobropis && platbaNaUcetQrom(invoice.payment_method);
+    Boolean(company.iban) && naUhradu > 0 && !dobropis && !uhradenaPlatba && platbaNaUcetQrom(invoice.payment_method);
   const heroText = input.sumaPopis ? input.sumaPopis : isPaid ? t.uhradene : typDokladu === "advance_payment" ? t.sumaNaUhradu : lenOprava || dobropis ? t.celkom : t.spoluKUhrade;
   const peciatkaZapnuta =
     typeof (invoice as any).zobrazit_peciatku === "boolean"
@@ -1556,7 +1558,7 @@ async function vykresliFakturu(
     y -= 8;
   }
 
-  if (kresliPlatbu) {
+  if (kresliPlatbu && !isPaid && invoice.status !== "paid") {
     // ── GoPay online payment card (only when a payment link is available) ──
     if (input.paymentLinkUrl) {
       const gpH = 130;
