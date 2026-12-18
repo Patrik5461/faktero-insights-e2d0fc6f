@@ -646,7 +646,14 @@ function EditInvoice() {
         opravená faktúra v cudzej mene vo výkazoch DPH staré sumy.
       */
       try {
-        await prepocitajKurz({ data: { invoice_id: id } });
+        // Deň kurzu a mena pred opravou — bez zmeny ostáva kurz z vystavenia.
+        await prepocitajKurz({
+          data: {
+            invoice_id: id,
+            povodny_den: String(inv?.delivery_date || inv?.issue_date || "").slice(0, 10) || null,
+            povodna_mena: inv?.currency ?? null,
+          },
+        });
       } catch {
         toast.warning(t("Kurz sa nepodarilo načítať — prepočet dane doplňte pred podaním DPH."));
       }

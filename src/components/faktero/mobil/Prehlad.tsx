@@ -16,7 +16,7 @@ import { useOperacia } from "@/lib/mobile/server-most";
 import { usePreklad } from "@/lib/mobile/preklady/hook";
 import { beziacaJazda } from "@/lib/mobile/auto-jazdy-sync";
 import { jeOtvorena, jePoSplatnosti } from "@/lib/faktero/faktury-sumy";
-import { sucetPoMenach, type SucetPoMenach } from "@/lib/mobile/neuhradene";
+import { nacitavaPrehlad, sucetPoMenach, type SucetPoMenach } from "@/lib/mobile/neuhradene";
 import { domacaMena } from "@/lib/faktero/kurzy";
 import { vsetkyRiadky } from "@/lib/faktero/strankovanie";
 import {
@@ -294,8 +294,8 @@ export function Prehlad({
       other: t("spolocne.faktura5"),
     })}`;
 
-  const nacitava =
-    faktury === null || doklady === null || domaca === undefined || !!bezSiete?.nezname;
+  // Na domácu menu sa nečaká — kým nie je známa, ide súčet po menách.
+  const nacitava = nacitavaPrehlad({ faktury, doklady, bezSiete });
   const maCoVybavit =
     poSplatnosti.pocet > 0 || naKontrolu > 0 || efaktury > 0 || (jazdaBezi && !!onJazda);
 

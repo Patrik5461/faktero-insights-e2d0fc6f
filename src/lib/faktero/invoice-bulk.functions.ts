@@ -20,42 +20,6 @@ export const bulkMarkPaidFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => MarkPaidInput.parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase } = context;
-    const { casUhrady, prekazkaUhrady } = await import("./faktura-stav-appky");
-    const { dnesBratislava } = await import("./datum-vystavenia");
-    // Dátum skontrolovať skôr než čokoľvek zapísať.
-    const paidAt = casUhrady(data.paid_at, dnesBratislava());
-
-    const { data: rows, error: selErr } = await supabase
-      .from("invoices")
-      .select("id, status, company_id")
-      .in("id", data.invoiceIds)
-      // Zmazanú faktúru nemá zmysel označovať za uhradenú.
-      .is("deleted_at", null);
-    if (selErr) throw new Error(selErr.message);
-
-    const vsetky = rows ?? [];
-    const odmietnute = vsetky.filter((r) => prekazkaUhrady(r));
-    const eligible = vsetky.filter((r) => r.status !== "paid" && !prekazkaUhrady(r));
-    if (eligible.length === 0) {
-      // Jediná (alebo len takéto) faktúra v koncepte či storne — povedať prečo.
-      if (odmietnute.length) throw new Error(prekazkaUhrady(odmietnute[0])!);
-      return { updated: 0, skipped: vsetky.length };
-    }
-
-    const { error: upErr } = await supabase
-      .from("invoices")
-      .update({ status: "paid", paid_at: paidAt })
-      .in(
-        "id",
-        eligible.map((r) => r.id),
-      )
-      // Súbežné storno medzi čítaním a zápisom sa neprepíše na „uhradená“.
-      .in("status", ["issued", "sent", "overdue"]);
-    if (upErr) throw new Error(upErr.message);
-
-    return {
-      updated: eligible.length,
-      skipped: vsetky.length - eligible.length,
-    };
+    const { oznacUhradene } = await import("./oznacenie-uhradenych");
+    return oznacUhradene(context.supabase, data);
   });

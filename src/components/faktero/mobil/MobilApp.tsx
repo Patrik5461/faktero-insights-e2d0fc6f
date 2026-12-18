@@ -39,7 +39,7 @@ import {
   Plus,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { potvrd } from "@/lib/potvrdenie";
+import { potvrd, zrusOtvoreneOkno } from "@/lib/potvrdenie";
 import { useKrajinaDane, useNeplatitelDph } from "@/lib/faktero/krajina-firmy";
 import { agendaPreKrajinu } from "@/lib/faktero/agendy-krajiny";
 import { nacitajUlozenuRelaciu } from "@/lib/mobile/relacia";
@@ -752,6 +752,11 @@ function ObsahApky() {
           }
         };
         const h = await App.addListener("backButton", async () => {
+          /*
+            Otvorené okno potvrd()/zadaj() zavrie Späť ako „Zrušiť“ — obrazovka
+            pod ním ostane. Platí aj pre vlastnú otázku „Odísť?“ nižšie.
+          */
+          if (zrusOtvoreneOkno()) return;
           if (pytamSa) return;
           if (vybavSpatVObrazovke()) return;
           const { t: tt, firma: f, pocetFiriem } = spatRef.current;

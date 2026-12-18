@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { _vycistiFrontu, jeNebezpecna, potvrd, prihlasOkno, vybavZiadost, zadaj, type Ziadost } from "./potvrdenie";
+import {
+  _vycistiFrontu,
+  jeNebezpecna,
+  potvrd,
+  prihlasOkno,
+  vybavZiadost,
+  zadaj,
+  zrusOtvoreneOkno,
+  type Ziadost,
+} from "./potvrdenie";
 
 describe("potvrdenie akcie", () => {
   afterEach(() => _vycistiFrontu());
@@ -37,6 +46,21 @@ describe("potvrdenie akcie", () => {
     vybavZiadost(false);
     await expect(a).resolves.toBe("Objednávky");
     await expect(b).resolves.toBeNull();
+    odhlas();
+  });
+
+  it("Späť na Androide zavrie otvorené okno ako Zrušiť (potvrd aj zadaj)", async () => {
+    const zobrazene: (string | null)[] = [];
+    const odhlas = prihlasOkno((z) => zobrazene.push(z?.sprava ?? null));
+    expect(zrusOtvoreneOkno()).toBe(false); // nič otvorené — Späť ide obrazovke
+    const a = potvrd("Odísť?");
+    const b = zadaj("Názov");
+    expect(zrusOtvoreneOkno()).toBe(true);
+    await expect(a).resolves.toBe(false);
+    expect(zobrazene).toEqual(["Odísť?", "Názov"]);
+    expect(zrusOtvoreneOkno()).toBe(true);
+    await expect(b).resolves.toBeNull();
+    expect(zrusOtvoreneOkno()).toBe(false);
     odhlas();
   });
 });

@@ -6,6 +6,7 @@ import {
   moznoUpravit,
   moznoZmazat,
   jeKonfliktOpravy,
+  pouzitelneRiadky,
 } from "./faktura-uprava";
 
 const R = (o: Partial<Parameters<typeof suctyFaktury>[0][number]>) => ({
@@ -146,5 +147,30 @@ describe("súčty opravy ako na webe (sumyFormulara)", () => {
       vat_total: 2.3,
       total: 12.29,
     });
+  });
+});
+
+describe("súčty opravy z ukladaných riadkov (pouzitelneRiadky)", () => {
+  it("prázdny názov a nulové množstvo vypadnú, záporné a desatinná čiarka ostanú", () => {
+    const riadky = [
+      { name: "Práca", quantity: "2", unit_price: "100" },
+      { name: "  ", quantity: "1", unit_price: "500" },
+      { name: "Doprava", quantity: "0", unit_price: "50" },
+      { name: "Vrátenie obalu", quantity: "-1", unit_price: "10" },
+      { name: "Materiál", quantity: "1,5", unit_price: "20" },
+    ];
+    expect(pouzitelneRiadky(riadky).map((r) => r.name)).toEqual([
+      "Práca",
+      "Vrátenie obalu",
+      "Materiál",
+    ]);
+  });
+  it("zobrazený súčet = uložený súčet (riadok bez názvu s cenou sa nezapočíta)", () => {
+    const riadky = [
+      { name: "Práca", quantity: "1", unit_price: 100 },
+      { name: "", quantity: "1", unit_price: 500 },
+    ];
+    const vstupy = pouzitelneRiadky(riadky).map((r) => R({ quantity: Number(r.quantity), unit_price: r.unit_price }));
+    expect(suctyFaktury(vstupy).total).toBe(123);
   });
 });

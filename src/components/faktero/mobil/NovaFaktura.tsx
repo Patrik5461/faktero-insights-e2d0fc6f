@@ -36,7 +36,12 @@ import {
 import { friendlyError } from "@/lib/faktero/plan-error";
 import { HlavneTlacidlo, MobilObrazovka, Pracujem, VelkeTlacidlo } from "./MobilChrome";
 import type { OdlozenaFaktura } from "@/lib/mobile/faktury-fronta";
-import { jeKonfliktOpravy, riadkyNaZapis, suctyFaktury } from "@/lib/mobile/faktura-uprava";
+import {
+  jeKonfliktOpravy,
+  pouzitelneRiadky,
+  riadkyNaZapis,
+  suctyFaktury,
+} from "@/lib/mobile/faktura-uprava";
 import { otvorPdfFaktury, zdielajPdfFaktury } from "./pdf-faktury";
 import { useVystupAppky } from "@/lib/mobile/vystup";
 import { PoznamkaVystupu } from "./PoznamkaVystupu";
@@ -497,14 +502,18 @@ export function NovaFaktura({
     }));
   }
 
+  // Záporné množstvo (vrátenie, odpočet) je platný riadok — vypadne len nulové.
+  const pouzitelne = pouzitelneRiadky(riadky);
+
   const sucty = useMemo(() => {
     /*
       Oprava: súčty tou istou funkciou ako web (`sumyFormulara`) — so
-      spôsobom zaokrúhlenia a prenesením opravovanej faktúry. Uloží sa presne
-      to, čo človek vidí.
+      spôsobom zaokrúhlenia a prenesením opravovanej faktúry. Z tých istých
+      riadkov, ktoré sa uložia (`pouzitelne`, bez prázdnych a nulových) —
+      uloží sa presne to, čo človek vidí.
     */
     if (upravuje && povodnaFaktura) {
-      const s = suctyFaktury(vstupyOpravy(riadky), nastaveniaOpravy);
+      const s = suctyFaktury(vstupyOpravy(pouzitelne), nastaveniaOpravy);
       return { zaklad: s.subtotal, dph: s.vat_total, spolu: s.total };
     }
     let zaklad = 0;
@@ -518,8 +527,6 @@ export function NovaFaktura({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [riadky, bezDph, upravuje, povodnaFaktura, mena]);
 
-  // Záporné množstvo (vrátenie, odpočet) je platný riadok — vypadne len nulové.
-  const pouzitelne = riadky.filter((r) => r.name.trim() && cislo(r.quantity) !== 0);
 
   /**
    * Uloženie opravy.

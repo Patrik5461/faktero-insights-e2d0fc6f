@@ -112,7 +112,12 @@ describe("kurz po úprave bločku", () => {
   });
 });
 
-import { kurzPoOprave, vycistenieKurzuFaktury, zmenyKurzuFaktury } from "./kurz-dokladu";
+import {
+  denKurzuFaktury,
+  kurzPoOprave,
+  vycistenieKurzuFaktury,
+  zmenyKurzuFaktury,
+} from "./kurz-dokladu";
 
 describe("kurz vystavenej faktúry po oprave (prepocitajFakturuFn)", () => {
   const ulozeny = { exchange_rate: 1.05, exchange_rate_date: "2026-11-09", exchange_rate_source: "ecb" };
@@ -135,6 +140,29 @@ describe("kurz vystavenej faktúry po oprave (prepocitajFakturuFn)", () => {
     expect(
       kurzPoOprave({ ...ulozeny, exchange_rate_source: "ecb_predbezne" }, cerstvy)?.kurz,
     ).toBe(1.08);
+  });
+  it("dátumy faktúry bez zmeny → uložený kurz, aj keď čerstvý vyšiel k inému dňu", () => {
+    // ECB kurz k dňu dodania pri vystavení ešte nemala, teraz áno — deň dodania je ten istý.
+    const cerstvy = { kurz: 1.07, den: "2026-11-10", zdroj: "ecb" as const };
+    expect(kurzPoOprave(ulozeny, cerstvy, false)).toEqual({
+      kurz: 1.05,
+      den: "2026-11-09",
+      zdroj: "ecb",
+    });
+    // Zmenený deň dodania → nový kurz, aj keby vyšiel k rovnakému dňu.
+    const tenIstyDen = { kurz: 1.07, den: "2026-11-09", zdroj: "ecb" as const };
+    expect(kurzPoOprave(ulozeny, tenIstyDen, true)).toEqual(tenIstyDen);
+    // Kurz z importu bez dňa sa pri zmene dňa nahradí, bez zmeny ostane.
+    expect(kurzPoOprave({ exchange_rate: 1.05 }, cerstvy, true)?.kurz).toBe(1.07);
+    expect(kurzPoOprave({ exchange_rate: 1.05 }, cerstvy, false)?.kurz).toBe(1.05);
+    // Predbežný sa nahradí vždy.
+    expect(
+      kurzPoOprave({ ...ulozeny, exchange_rate_source: "ecb_predbezne" }, cerstvy, false)?.kurz,
+    ).toBe(1.07);
+  });
+  it("deň kurzu faktúry: dodanie, inak vystavenie", () => {
+    expect(denKurzuFaktury({ delivery_date: "2026-11-09", issue_date: "2026-11-12" })).toBe("2026-11-09");
+    expect(denKurzuFaktury({ delivery_date: null, issue_date: "2026-11-12" })).toBe("2026-11-12");
   });
   it("faktúra bez kurzu (nová) dostane čerstvý", () => {
     const cerstvy = { kurz: 1.08, den: "2026-11-20", zdroj: "ecb" as const };

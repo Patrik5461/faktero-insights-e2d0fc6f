@@ -1,5 +1,5 @@
 import { runInBatches, selectByIds } from "./batch.server";
-import { upomienkaNaRade } from "./upomienky-poradie";
+import { HLASKA_UHRADENA, prekazkaUpomienky, upomienkaNaRade } from "./upomienky-poradie";
 import { menoOdosielatela } from "@/lib/bezpecny-text";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { podpisHtml, podpisText } from "./email-podpis";
@@ -305,6 +305,19 @@ export async function sendReminder(input: SendReminderInput) {
     .maybeSingle();
   if (!invoice) throw new Error("Faktúra nenájdená");
 
+  /*
+    Faktúru pokrytú úhradami a zálohou neupomínať — ani ručne, ani cronom.
+    Stav `paid` sa pri čiastočných úhradách nemusí prepnúť, upomienka by
+    potom pýtala „0,00 €“. Nič sa nezapisuje (ani zlyhaná upomienka).
+  */
+  const uhradene = await uhradeneNaFakture(supabaseAdmin, invoice.id);
+  const prekazka = prekazkaUpomienky(invoice, uhradene);
+  if (prekazka) {
+    const e = new Error(prekazka);
+    e.name = "UpomienkaUhradena";
+    throw e;
+  }
+
   const { data: company } = await supabaseAdmin
     .from("companies")
     .select("*")
@@ -335,7 +348,6 @@ export async function sendReminder(input: SendReminderInput) {
 
   // Load editable DB template (falls back to hardcoded defaults + legacy company columns)
   // Upravená šablóna firmy (Nastavenia → E-mailové šablóny), inak predvolený text.
-  const uhradene = await uhradeneNaFakture(supabaseAdmin, invoice.id);
   const { subject: dbSubject, body: dbBody } = await sablonaUpomienky(
     input.company_id,
     invoice,
@@ -567,6 +579,14 @@ export async function runOverdueReminders() {
       });
       return { invoice_id: c.invoice.id, reminder_number: c.reminderNumber, ok: true };
     } catch (e: any) {
+      // Faktúru medzitým pokryli úhrady/záloha — preskočená, nie zlyhaná.
+      if (e?.name === "UpomienkaUhradena" || e?.message === HLASKA_UHRADENA)
+        return {
+          invoice_id: c.invoice.id,
+          reminder_number: c.reminderNumber,
+          ok: false,
+          skipped: "paid_by_payments",
+        };
       return {
         invoice_id: c.invoice.id,
         reminder_number: c.reminderNumber,

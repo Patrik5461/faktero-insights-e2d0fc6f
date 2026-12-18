@@ -78,16 +78,54 @@ export function casUhrady(
   return new Date(`${d}T12:00:00Z`).toISOString();
 }
 
+/**
+ * Dátum úhrady pred dňom vystavenia faktúry je preklep — odmietne sa.
+ * Kontroluje sa len deň zadaný človekom (`RRRR-MM-DD`); bez neho = dnes,
+ * a to sa nekontroluje (faktúra s dátumom vystavenia vopred sa uhradiť dá).
+ * `null` = v poriadku.
+ */
+export function prekazkaDatumuUhrady(
+  den: string | null | undefined,
+  vystavena: string | null | undefined,
+): string | null {
+  const d = String(den ?? "").trim().slice(0, 10);
+  const v = String(vystavena ?? "").trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  if (d >= v) return null;
+  const sk = (x: string) => {
+    const [r, m, dd] = x.split("-");
+    return `${Number(dd)}. ${Number(m)}. ${r}`;
+  };
+  return `Dátum úhrady (${sk(d)}) nemôže byť pred dátumom vystavenia faktúry (${sk(v)}).`;
+}
+
 /** Kódy mien, ktoré Faktero pozná (`MENY`). */
 export const KODY_MIEN = MENY.map((m) => m.code);
 
-/** Mena faktúry — tri písmená zo zoznamu `MENY`, veľkými. Inak chyba. */
+/** Kódy ISO 4217, ktoré pozná prostredie (`Intl`); bez podpory `null` = stačí tvar. */
+function kodyIso(): Set<string> | null {
+  try {
+    const f = (Intl as any)?.supportedValuesOf;
+    return typeof f === "function" ? new Set<string>(f("currency")) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Mena faktúry — platný trojpísmenový kód ISO 4217, veľkými. Nielen meny zo
+ * zoznamu `MENY` (tie sú len ponuka na výber): faktúra v NOK či AUD je
+ * platná. Neexistujúci kód (XYZ) alebo iný tvar je chyba.
+ */
 export function platnaMena(m: unknown): string {
   const kod = String(m ?? "")
     .trim()
     .toUpperCase();
-  if (!/^[A-Z]{3}$/.test(kod) || !KODY_MIEN.includes(kod))
-    throw new Error(`Neznáma mena „${String(m ?? "")}“. Povolené: ${KODY_MIEN.join(", ")}.`);
+  const iso = kodyIso();
+  if (!/^[A-Z]{3}$/.test(kod) || (!KODY_MIEN.includes(kod) && iso && !iso.has(kod)))
+    throw new Error(
+      `Neznáma mena „${String(m ?? "")}“. Zadajte trojpísmenový kód ISO 4217 (napr. ${KODY_MIEN.slice(0, 4).join(", ")}).`,
+    );
   return kod;
 }
 

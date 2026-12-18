@@ -103,6 +103,17 @@ export function vybavZiadost(ano: boolean): void {
   posluchac?.(fronta[0] ?? null);
 }
 
+/**
+ * Zatvorí práve zobrazené okno `potvrd()`/`zadaj()` ako „Zrušiť“ (hardvérové
+ * Späť na Androide). `true` = okno bolo otvorené a zavrelo sa — Späť je
+ * vybavené a obrazovka pod oknom sa nemení.
+ */
+export function zrusOtvoreneOkno(): boolean {
+  if (!posluchac || fronta.length === 0) return false;
+  vybavZiadost(false);
+  return true;
+}
+
 /** Len pre testy — vyprázdni frontu. */
 export function _vycistiFrontu(): void {
   fronta = [];

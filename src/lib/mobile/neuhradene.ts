@@ -59,3 +59,17 @@ export function sucetPoMenach(faktury: FakturaNaSucet[], domaca: string | null):
     cudzie: poMenach.filter((m) => m.mena !== domaca),
   };
 }
+
+/**
+ * Načítava sa ešte Prehľad (namiesto súčtu „—“)? Len kým chýbajú faktúry
+ * alebo doklady, prípadne pamäť bez signálu nevie, či je aktuálna. Na domácu
+ * menu firmy sa nečaká — kým nie je známa (alebo sa nedá zistiť), ukáže sa
+ * súčet po menách (`sucetPoMenach(…, null)`).
+ */
+export function nacitavaPrehlad(v: {
+  faktury: unknown[] | null;
+  doklady: unknown[] | null;
+  bezSiete?: { nezname?: boolean } | null;
+}): boolean {
+  return v.faktury === null || v.doklady === null || !!v.bezSiete?.nezname;
+}

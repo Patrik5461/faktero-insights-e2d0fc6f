@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sucetPoMenach, type FakturaNaSucet } from "./neuhradene";
+import { nacitavaPrehlad, sucetPoMenach, type FakturaNaSucet } from "./neuhradene";
 import { spocitajMesiac } from "./cisla-mesiaca";
 
 const fa = (z: Partial<FakturaNaSucet>): FakturaNaSucet => ({
@@ -76,5 +76,25 @@ describe("neuhradené na Prehľade appky", () => {
     );
     expect(s.vDomacej).toBe(0);
     expect(s.poMenach).toEqual([]);
+  });
+});
+
+describe("Prehľad nečaká na domácu menu", () => {
+  it("s faktúrami a dokladmi sa už nenačítava, aj keď domáca mena ešte nie je známa", () => {
+    expect(nacitavaPrehlad({ faktury: [], doklady: [] })).toBe(false);
+    expect(nacitavaPrehlad({ faktury: null, doklady: [] })).toBe(true);
+    expect(nacitavaPrehlad({ faktury: [], doklady: null })).toBe(true);
+    expect(nacitavaPrehlad({ faktury: [], doklady: [], bezSiete: { nezname: true } })).toBe(true);
+  });
+  it("bez domácej meny je súčet po menách, nie prepočet", () => {
+    const s = sucetPoMenach(
+      [fa({ currency: "EUR", total: 100 }), fa({ currency: "CZK", total: 2000 })],
+      null,
+    );
+    expect(s.vDomacej).toBeNull();
+    expect(s.poMenach).toEqual([
+      { mena: "CZK", suma: 2000 },
+      { mena: "EUR", suma: 100 },
+    ]);
   });
 });

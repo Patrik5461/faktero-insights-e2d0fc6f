@@ -66,7 +66,11 @@ const NovaFaktura = z.object({
   issue_date: z.string().regex(DATUM),
   due_date: z.string().regex(DATUM),
   payment_method: z.enum(KODY_UHRADY).default("bank_transfer"),
-  /** Kód meny zo zoznamu `MENY` (EUR, CZK, USD…); malé písmená sa prijmú. */
+  /**
+   * Kód meny ISO 4217 (EUR, CZK, USD, NOK…); malé písmená sa prijmú. Nielen
+   * meny zo zoznamu `MENY` — kurz neznámej meny bez kurzu ECB vystavenie
+   * nezhodí (`dopocitajKurz`), doplní sa ručne na webe.
+   */
   currency: z
     .string()
     .trim()
@@ -290,7 +294,12 @@ export const vystavFakturuFn = createServerFn({ method: "POST" })
     const zalohy: { id: string; suma: number }[] = [];
     const { menaZalohySedi } = await import("./faktura-stav-appky");
     const { domacaMena } = await import("./kurzy");
-    const menaFirmy = String((firma as any)?.default_currency || domacaMena(firma?.country));
+    /*
+      Záloha bez meny je v domácej mene firmy podľa krajiny (SK → EUR,
+      CZ → CZK) — tak ju čítajú aj výkazy a kurzy. `default_currency` je len
+      predvolená mena nových faktúr, nie mena starých záloh.
+    */
+    const menaFirmy = domacaMena(firma?.country);
     if (ziadaneZalohy.length) {
       if (data.type !== "regular") {
         throw new Error("Zálohu možno zúčtovať len na bežnej faktúre.");

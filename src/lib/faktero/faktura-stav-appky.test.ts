@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   casUhrady,
+  prekazkaDatumuUhrady,
   menaZalohySedi,
   platnaMena,
   prekazkaNeuhradenej,
@@ -64,6 +65,10 @@ describe("mena faktúry a zálohy", () => {
   it("mena len zo zoznamu, malé písmená prejdú", () => {
     expect(platnaMena("usd")).toBe("USD");
     expect(platnaMena("EUR")).toBe("EUR");
+    // Platný ISO kód mimo ponuky MENY sa prijme.
+    expect(platnaMena(" nok ")).toBe("NOK");
+    expect(platnaMena("AUD")).toBe("AUD");
+    expect(() => platnaMena("E1R")).toThrow(/Neznáma mena/);
     expect(() => platnaMena("XYZ")).toThrow(/Neznáma mena/);
     expect(() => platnaMena("EURO")).toThrow(/Neznáma mena/);
   });
@@ -91,5 +96,32 @@ describe("zoznam faktúr pre appku", () => {
     expect(zostavaNaUhradu({ total: 1000, advance_amount: 300 }, 0)).toBe(700);
     expect(zostavaNaUhradu({ total: 1000, advance_amount: 300 }, 200)).toBe(500);
     expect(zostavaNaUhradu({ total: 100, advance_amount: null }, 150)).toBe(0);
+  });
+});
+
+describe("prekazkaDatumuUhrady", () => {
+  it("odmietne deň úhrady pred dňom vystavenia", () => {
+    expect(prekazkaDatumuUhrady("2026-12-05", "2026-12-10")).toBe(
+      "Dátum úhrady (5. 12. 2026) nemôže byť pred dátumom vystavenia faktúry (10. 12. 2026).",
+    );
+  });
+  it("ten istý alebo neskorší deň, prípadne bez dátumu, prejde", () => {
+    expect(prekazkaDatumuUhrady("2026-12-10", "2026-12-10")).toBeNull();
+    expect(prekazkaDatumuUhrady("2026-12-11", "2026-12-10")).toBeNull();
+    expect(prekazkaDatumuUhrady(null, "2026-12-10")).toBeNull();
+    expect(prekazkaDatumuUhrady("2026-12-05", null)).toBeNull();
+  });
+});
+
+describe("záloha bez meny pri vystavení (vystavFakturuFn)", () => {
+  it("je v domácej mene podľa krajiny firmy, nie v default_currency", async () => {
+    const { readFileSync } = await import("node:fs");
+    const s = readFileSync(new URL("./faktura-vystavenie.functions.ts", import.meta.url), "utf8");
+    expect(s).toContain("const menaFirmy = domacaMena(firma?.country);");
+    expect(s).not.toMatch(/menaFirmy = [^;]*default_currency/);
+    // CZ firma s predvolenou menou EUR: záloha bez meny je v CZK → na faktúru v EUR nesedí.
+    const { domacaMena } = await import("./kurzy");
+    expect(menaZalohySedi(null, "EUR", domacaMena("CZ"))).toBe(false);
+    expect(menaZalohySedi(null, "CZK", domacaMena("CZ"))).toBe(true);
   });
 });

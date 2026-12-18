@@ -73,6 +73,19 @@ export function suctyFaktury(riadky: RiadokFaktury[], n: NastaveniaSuctov = {}):
   return sumyNaZapis(s);
 }
 
+/**
+ * Riadky, ktoré sa naozaj uložia: s názvom a nenulovým množstvom (záporné je
+ * platné — vrátenie, odpočet). Súčty na obrazovke opravy sa počítajú z tých
+ * istých riadkov, inak by prázdny riadok s cenou zvýšil zobrazenú sumu, ktorá
+ * sa potom neuloží. Množstvo z telefónu môže mať desatinnú čiarku.
+ */
+export function pouzitelneRiadky<T extends { name: string; quantity: string }>(riadky: T[]): T[] {
+  return riadky.filter((r) => {
+    const q = Number(String(r.quantity).replace(",", ".").trim());
+    return r.name.trim() !== "" && Number.isFinite(q) && q !== 0;
+  });
+}
+
 /** Riadky pripravené na zápis — poradie aj sumy si počíta appka, nie databáza. */
 export function riadkyNaZapis(invoiceId: string, riadky: RiadokFaktury[]) {
   return riadky.map((r, i) => {

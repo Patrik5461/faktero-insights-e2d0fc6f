@@ -14,6 +14,8 @@
  * - stupne idú po poradí (1 → 2 → 3) a medzi dvoma je aspoň ROZOSTUP_DNI dní.
  */
 
+import { zostavaPoUhradach } from "./zaloha";
+
 export type StupenUpomienky = 1 | 2 | 3;
 
 /** Najkratší čas medzi dvoma automatickými upomienkami tej istej faktúry. */
@@ -59,4 +61,22 @@ export function upomienkaNaRade(v: VstupUpomienky): VysledokUpomienky {
     return { stupen: null, dovod: "rozostup" };
   }
   return { stupen: dalsi };
+}
+
+/** Hláška, keď faktúru už pokryli úhrady a záloha — ručná aj automatická upomienka sa neposiela. */
+export const HLASKA_UHRADENA = "Faktúra je uhradená — upomienka sa neposiela.";
+
+/**
+ * Pýta ešte faktúra niečo? Zostatok po odpočte zálohy a čiastočných úhradách
+ * (`payments`) ≤ 0 znamená, že odberateľ nedlhuje nič — upomienka by pýtala
+ * „0,00 €“. Stav `paid` sa pri čiastočných úhradách nemusí prepnúť, preto sa
+ * pozerá na sumy, nie na stav. Vráti hlášku, alebo `null` = upomenúť sa dá.
+ */
+export function prekazkaUpomienky(
+  faktura: { total?: unknown; advance_amount?: unknown },
+  uhradene: number,
+): string | null {
+  return zostavaPoUhradach(faktura?.total, faktura?.advance_amount, uhradene) <= 0
+    ? HLASKA_UHRADENA
+    : null;
 }

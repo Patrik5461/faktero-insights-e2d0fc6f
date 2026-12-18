@@ -16,10 +16,28 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
  */
 export const prepocitajFakturuFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((input: unknown) => z.object({ invoice_id: z.string().uuid() }).parse(input))
+  .validator((input: unknown) =>
+    z
+      .object({
+        invoice_id: z.string().uuid(),
+        /**
+         * Po oprave: deň kurzu pred ňou (`delivery_date || issue_date`) a mena.
+         * Rovnaké ako po oprave = kurz ostáva ten z vystavenia.
+         */
+        povodny_den: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}/)
+          .nullish(),
+        povodna_mena: z.string().max(3).nullish(),
+      })
+      .parse(input),
+  )
   .handler(async ({ data, context }) => {
     const { prepocitajKurzFaktury } = await import("./kurz-faktury.server");
-    return prepocitajKurzFaktury(context.supabase, data.invoice_id);
+    return prepocitajKurzFaktury(context.supabase, data.invoice_id, {
+      den: data.povodny_den,
+      mena: data.povodna_mena,
+    });
   });
 
 /** To isté pre prijatú faktúru — do priznania vstupuje v eurách. */

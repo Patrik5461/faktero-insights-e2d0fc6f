@@ -110,11 +110,17 @@ type KurzDokladu = { kurz: number; den: string; zdroj: ZdrojKurzu };
 
 /**
  * Ktorý kurz má faktúra po oprave. Platí ten, s ktorým bola vystavená, kým sa
- * nezmenil deň, ku ktorému sa kurz hľadá (dátum dodania / vystavenia). Či sa
- * zmenil, prezradí deň čerstvo nájdeného kurzu: pri tom istom dni dodania je
- * rovnaký ako uložený. Kurz z importu bez dňa (Pohoda, SuperFaktúra) sa
- * nemení — nevieme, ku ktorému dňu patril. Predbežný kurz (DE, `ecb_predbezne`)
- * sa nahrádza vždy, keď je k dispozícii iný.
+ * nezmenil deň, ku ktorému sa kurz hľadá (dátum dodania / vystavenia).
+ *
+ * `denSaZmenil` povie volajúci porovnaním uložených dátumov faktúry pred
+ * opravou a po nej. Deň čerstvo nájdeného kurzu na to nestačí: pri tom istom
+ * dni dodania môže vyjsť iný (ECB kurz k hranici ešte nezverejnila, neskôr
+ * áno) a faktúra by po oprave poznámky dostala iný kurz. Keď volajúci
+ * nevie (`undefined`), rozhodne sa podľa dňa kurzu ako doteraz.
+ *
+ * Kurz z importu bez dňa (Pohoda, SuperFaktúra) sa bez zmeny dňa nemení —
+ * nevieme, ku ktorému dňu patril. Predbežný kurz (DE, `ecb_predbezne`) sa
+ * nahrádza vždy, keď je k dispozícii iný.
  */
 export function kurzPoOprave(
   ulozeny: {
@@ -123,6 +129,7 @@ export function kurzPoOprave(
     exchange_rate_source?: unknown;
   },
   cerstvy: KurzDokladu | null,
+  denSaZmenil?: boolean,
 ): KurzDokladu | null {
   const kurz = Number(ulozeny?.exchange_rate);
   const den = ulozeny?.exchange_rate_date ? String(ulozeny.exchange_rate_date).slice(0, 10) : "";
@@ -132,8 +139,17 @@ export function kurzPoOprave(
   const ulozenyKurz: KurzDokladu = { kurz, den, zdroj: (zdroj ?? "ecb") as ZdrojKurzu };
   if (!cerstvy) return ulozenyKurz;
   if (zdroj === "ecb_predbezne") return cerstvy;
+  if (denSaZmenil !== undefined) return denSaZmenil ? cerstvy : ulozenyKurz;
   if (!den || den === cerstvy.den) return ulozenyKurz;
   return cerstvy;
+}
+
+/** Deň, ku ktorému sa hľadá kurz faktúry: dodanie, inak vystavenie (`RRRR-MM-DD`). */
+export function denKurzuFaktury(f: {
+  delivery_date?: unknown;
+  issue_date?: unknown;
+}): string {
+  return String(f?.delivery_date || f?.issue_date || "").slice(0, 10);
 }
 
 /**

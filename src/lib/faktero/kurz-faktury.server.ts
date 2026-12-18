@@ -12,6 +12,12 @@
 export async function prepocitajKurzFaktury(
   supabase: any,
   invoiceId: string,
+  /**
+   * Faktúra pred opravou: deň kurzu (`delivery_date || issue_date`) a mena.
+   * Rovnaký deň aj mena ako teraz = kurz ostáva ten uložený. Bez dňa (staré
+   * volanie, vystavenie) rozhodne deň čerstvého kurzu (`kurzPoOprave`).
+   */
+  povodne?: { den?: string | null; mena?: string | null },
 ): Promise<
   | { prepocitane: false }
   | { prepocitane: true; kurz: number; den: string; danEur: number }
@@ -26,9 +32,8 @@ export async function prepocitajKurzFaktury(
   if (!f) throw new Error("Faktúra sa nenašla.");
   const { kurzPreDoklad, pravidloKurzuFirmy } = await import("./kurzy.server");
   const { domacaMena } = await import("./kurzy");
-  const { kurzPoOprave, zmenyKurzuFaktury, vycistenieKurzuFaktury } = await import(
-    "./kurz-dokladu"
-  );
+  const { denKurzuFaktury, kurzPoOprave, zmenyKurzuFaktury, vycistenieKurzuFaktury } =
+    await import("./kurz-dokladu");
   // Nemecká firma: mesačný kurz BMF alebo denný ECB podľa nastavenia (§ 16 Abs. 6 UStG).
   const { krajina, nastavenieDe } = await pravidloKurzuFirmy(f.company_id);
   const zapis = async (patch: Record<string, unknown>) => {
@@ -43,13 +48,18 @@ export async function prepocitajKurzFaktury(
     return { prepocitane: false };
   }
 
-  const cerstvy = await kurzPreDoklad(
-    f.currency,
-    String(f.delivery_date || f.issue_date),
-    krajina,
-    nastavenieDe,
-  );
-  const k = kurzPoOprave(f, cerstvy);
+  const denTeraz = denKurzuFaktury(f);
+  const povodnyDen = String(povodne?.den ?? "").slice(0, 10);
+  const povodnaMena = String(povodne?.mena ?? "").trim().toUpperCase();
+  const zmenaMeny = !!povodnaMena && povodnaMena !== String(f.currency).toUpperCase();
+  const denSaZmenil = zmenaMeny ? true : povodnyDen ? povodnyDen !== denTeraz : undefined;
+  // Deň sa nezmenil a kurz je uložený — netreba ho ani hľadať (stačí prepočet súm).
+  const maUlozeny = Number(f.exchange_rate) > 0 && f.exchange_rate_source !== "ecb_predbezne";
+  const cerstvy =
+    denSaZmenil === false && maUlozeny
+      ? null
+      : await kurzPreDoklad(f.currency, denTeraz, krajina, nastavenieDe);
+  const k = kurzPoOprave(f, cerstvy, denSaZmenil);
   if (!k) return { prepocitane: false };
   const patch = zmenyKurzuFaktury(f, k, krajina);
   await zapis(patch);
