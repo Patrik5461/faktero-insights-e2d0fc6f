@@ -15,7 +15,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useOperacia } from "@/lib/mobile/server-most";
 import { usePreklad } from "@/lib/mobile/preklady/hook";
 import { beziacaJazda } from "@/lib/mobile/auto-jazdy-sync";
-import { jeOtvorena, jePoSplatnosti, sucetDokladov } from "@/lib/faktero/faktury-sumy";
+import { jeOtvorena, jePoSplatnosti } from "@/lib/faktero/faktury-sumy";
+import { sucetPoMenach, type SucetPoMenach } from "@/lib/mobile/neuhradene";
 import { domacaMena } from "@/lib/faktero/kurzy";
 import { vsetkyRiadky } from "@/lib/faktero/strankovanie";
 import {
@@ -60,6 +61,8 @@ type Faktura = {
   invoice_number: string;
   customer_name: string | null;
   total: number | string;
+  /** Suma v domácej mene firmy; v pamäti zo staršieho servera chýba. */
+  total_eur?: number | string | null;
   currency: string | null;
   issue_date: string;
   due_date: string;
@@ -124,6 +127,8 @@ export function Prehlad({
   const [faktury, setFaktury] = useState<Faktura[] | null>(null);
   const [doklady, setDoklady] = useState<Doklad[] | null>(null);
   const [mesiac, setMesiac] = useState<CislaMesiaca | null>(null);
+  /* Domáca mena firmy: `undefined` = ešte sa zisťuje, `null` = nevieme (bez signálu). */
+  const [domaca, setDomaca] = useState<string | null | undefined>(undefined);
   const [jazdaBezi, setJazdaBezi] = useState(false);
   /* Prijaté eFaktúry, ktoré ešte nikto nezaevidoval — to isté, čo počíta menu na webe. */
   const [efaktury, setEfaktury] = useState(0);
@@ -180,7 +185,19 @@ export function Prehlad({
       setDoklady,
     );
     setMesiac(null);
-    void nacitajCislaMesiaca(firma.id)
+    setDomaca(undefined);
+    /* `Promise.resolve` — dotaz sa vykoná raz, aj keď naň čakajú dvaja. */
+    const firmaQ = Promise.resolve(
+      supabase.from("companies").select("vat_payer, country").eq("id", firma.id).maybeSingle(),
+    );
+    void firmaQ
+      .then((r) => {
+        if (zrusene) return;
+        const d = r.data as { country?: string | null } | null;
+        setDomaca(r.error || !d ? null : domacaMena(d.country));
+      })
+      .catch(() => !zrusene && setDomaca(null));
+    void nacitajCislaMesiaca(firma.id, firmaQ)
       .then((c) => !zrusene && setMesiac(c))
       .catch(() => {
         /* bez signálu riadok čísel jednoducho chýba */
@@ -202,23 +219,40 @@ export function Prehlad({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firma.id]);
 
-  const mena = mesiac?.mena ?? faktury?.[0]?.currency ?? "EUR";
-
   /*
     Neuhradené a po splatnosti tými istými pravidlami ako web: koncept,
     zrušená, zálohová a dobropis nie sú pohľadávka; po splatnosti sa počíta
     z dátumu, lebo stav `overdue` nikto nezapisuje.
+
+    Suma je vždy v mene, v ktorej je spočítaná: v domácej mene tým istým
+    prepočtom ako karta mesiaca, inak po menách. Predtým sa sčítali holé
+    `total` (eurá) a označili menou karty mesiaca (CZK) — česká firma
+    s faktúrou v eurách videla „95 916,80 CZK".
   */
   const neuhradene = useMemo(() => {
     const zoznam = (faktury ?? []).filter((f) => jeOtvorena(f));
-    return { pocet: zoznam.length, spolu: sucetDokladov(zoznam, "total") };
-  }, [faktury]);
+    return { pocet: zoznam.length, ...sucetPoMenach(zoznam, domaca ?? null) };
+  }, [faktury, domaca]);
 
   const poSplatnosti = useMemo(() => {
     const den = DNES();
     const zoznam = (faktury ?? []).filter((f) => jePoSplatnosti(f, den));
-    return { pocet: zoznam.length, spolu: sucetDokladov(zoznam, "total") };
-  }, [faktury]);
+    return { pocet: zoznam.length, ...sucetPoMenach(zoznam, domaca ?? null) };
+  }, [faktury, domaca]);
+
+  /* Hlavné číslo — v domácej mene, alebo po menách „100,00 € + 2 000,00 Kč". */
+  const sumaText = (s: SucetPoMenach): string =>
+    s.vDomacej !== null && domaca
+      ? suma(s.vDomacej, domaca, loc)
+      : s.poMenach.length > 0
+        ? s.poMenach.map((m) => suma(m.suma, m.mena, loc)).join(" + ")
+        : suma(0, domaca ?? faktury?.[0]?.currency ?? "EUR", loc);
+  /* „z toho 95 916,80 €" — len keď je hlavné číslo prepočet z cudzej meny. */
+  const zTohoText = (s: SucetPoMenach): string | null =>
+    s.vDomacej !== null && s.cudzie.length > 0
+      ? t("ph.zToho", { suma: s.cudzie.map((m) => suma(m.suma, m.mena, loc)).join(" + ") })
+      : null;
+  const zTohoNeuhradene = zTohoText(neuhradene);
 
   /* Doklad bez dodávateľa alebo bez sumy sa neprečítal celý — patrí na oči. */
   const naKontrolu = useMemo(
@@ -260,7 +294,8 @@ export function Prehlad({
       other: t("spolocne.faktura5"),
     })}`;
 
-  const nacitava = faktury === null || doklady === null || !!bezSiete?.nezname;
+  const nacitava =
+    faktury === null || doklady === null || domaca === undefined || !!bezSiete?.nezname;
   const maCoVybavit =
     poSplatnosti.pocet > 0 || naKontrolu > 0 || efaktury > 0 || (jazdaBezi && !!onJazda);
 
@@ -336,9 +371,18 @@ export function Prehlad({
           className="flex w-full flex-col gap-3.5 rounded-app-lg bg-app-zelena-plocha p-[22px] text-left text-white transition active:scale-[0.99]"
         >
           <span className="text-[13px] text-white/85">{t("ph.neuhradeneFaktury")}</span>
-          <span className="text-[38px] font-extrabold leading-none tracking-tight tabular-nums">
-            {nacitava ? "—" : suma(neuhradene.spolu, mena, loc)}
+          <span
+            className={`${
+              neuhradene.vDomacej === null && neuhradene.poMenach.length > 1 ? "text-[26px]" : "text-[38px]"
+            } font-extrabold leading-none tracking-tight tabular-nums`}
+          >
+            {nacitava ? "—" : sumaText(neuhradene)}
           </span>
+          {!nacitava && zTohoNeuhradene && (
+            <span data-z-toho className="-mt-2 text-[13px] tabular-nums text-white/85">
+              {zTohoNeuhradene}
+            </span>
+          )}
           {!nacitava && (
             <span className="flex flex-wrap gap-2">
               <span className="rounded-full bg-white/20 px-3 py-1.5 text-[13px] font-semibold">
@@ -404,7 +448,7 @@ export function Prehlad({
                   ikonaTon="cervena"
                   title={t("ph.fakturyPoSplatnosti", { pocet: poSplatnosti.pocet })}
                   subtitle={pocetFaktur(poSplatnosti.pocet)}
-                  right={suma(poSplatnosti.spolu, mena, loc)}
+                  right={sumaText(poSplatnosti)}
                   chevron
                   onClick={onFaktury}
                 />
@@ -436,7 +480,10 @@ export function Prehlad({
           ) : bezSiete?.nezname ? null : (
             <Card className="px-4 py-5">
               <p className="text-[15px] font-semibold text-app-text">{t("ph.vsetkoVybavene")}</p>
-              <p className="mt-1 text-[13px] text-app-text-2">{t("ph.vsetkoVybavenePopis")}</p>
+              {/* Neuhradená faktúra pred splatnosťou nie je úloha — ale „všetko je uhradené" by bola nepravda. */}
+              <p className="mt-1 text-[13px] text-app-text-2">
+                {t(neuhradene.pocet > 0 ? "ph.vsetkoVybavenePopisNeuhradene" : "ph.vsetkoVybavenePopis")}
+              </p>
             </Card>
           )}
         </section>
@@ -484,10 +531,13 @@ export function Prehlad({
  * serverová operácia. Po stránkach, lebo PostgREST vráti najviac 1 000
  * riadkov a firma s väčším obratom by inak mala polovičné tržby.
  */
-async function nacitajCislaMesiaca(companyId: string): Promise<CislaMesiaca> {
+async function nacitajCislaMesiaca(
+  companyId: string,
+  firmaQ: Promise<{ data: unknown; error: { message: string } | null }>,
+): Promise<CislaMesiaca> {
   const { od, do: doDna } = hraniceMesiaca();
   const [firma, faktury, prijate, blocky] = await Promise.all([
-    supabase.from("companies").select("vat_payer, country").eq("id", companyId).maybeSingle(),
+    firmaQ,
     vsetkyRiadky<FakturaMesiaca>((z, k) =>
       supabase
         .from("invoices")

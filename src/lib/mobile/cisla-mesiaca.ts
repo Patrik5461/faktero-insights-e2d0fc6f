@@ -74,7 +74,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
  * Hodnota poľa v domácej mene. `undefined` znamená „nedá sa" — doklad je
  * v cudzej mene a prepočet chýba.
  */
-function vDomacej(
+export function vDomacej(
   mena: string | null,
   domaca: string,
   hodnota: unknown,

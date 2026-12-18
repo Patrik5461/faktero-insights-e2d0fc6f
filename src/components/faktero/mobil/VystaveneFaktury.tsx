@@ -256,18 +256,6 @@ export function VystaveneFaktury({
     return [...mapa.entries()].sort((a, b) => b[0].localeCompare(a[0]));
   }, [najdene]);
 
-  /* Neuhradené sú jediné číslo, ktoré človek v telefóne naozaj hľadá. */
-  const dlznici = useMemo(() => {
-    const otvorene = (faktury ?? []).filter(
-      (f) => f.status !== "paid" && f.status !== "cancelled" && f.status !== "draft",
-    );
-    return {
-      pocet: otvorene.length,
-      spolu: otvorene.reduce((s, f) => s + Number(f.total || 0), 0),
-      mena: otvorene[0]?.currency ?? "EUR",
-    };
-  }, [faktury]);
-
   if (otvorena) {
     return (
       <DetailFaktury
@@ -346,7 +334,7 @@ export function VystaveneFaktury({
                   {f.cislo ? `${f.cislo} · ` : ""}
                   {f.odberatel}
                 </span>
-                <span className="shrink-0 tabular-nums">{suma(f.spolu, dlznici.mena, loc)}</span>
+                <span className="shrink-0 tabular-nums">{suma(f.spolu, f.vstup.currency || "EUR", loc)}</span>
               </div>
             ))}
           </div>

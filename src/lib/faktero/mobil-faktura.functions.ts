@@ -78,7 +78,7 @@ export const vystaveneFakturyFn = createServerFn({ method: "POST" })
     const { data: rows, error } = await context.supabase
       .from("invoices")
       .select(
-        `id, invoice_number, customer_name, customer_email, total, currency, issue_date, due_date, status, type, paid_at, sent_at, ${VYBER_EFAKTURY_K_FAKTURE}`,
+        `id, invoice_number, customer_name, customer_email, total, total_eur, currency, issue_date, due_date, status, type, paid_at, sent_at, ${VYBER_EFAKTURY_K_FAKTURE}`,
       )
       .eq("company_id", data.company_id)
       .is("deleted_at", null)

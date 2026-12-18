@@ -900,6 +900,8 @@ export const en: Partial<Record<Kluc, string>> = {
   "ph.bezPripojeniaNezname": "No connection — invoices and documents can't be loaded right now.",
   "ph.bezPripojeniaZPamate": "No connection — data from {kedy}.",
   "ph.vsetkoVybavenePopis": "Invoices are paid and receipts are checked.",
+  "ph.vsetkoVybavenePopisNeuhradene": "No invoice is overdue and receipts are checked.",
+  "ph.zToho": "of which {suma}",
   "ph.ziadnaAktivita": "Nothing has happened yet",
   "ph.ziadnaAktivitaPopis": "Your first invoice or receipt will appear here.",
   "ph.fakturaCislo": "Invoice {cislo}",

@@ -909,6 +909,8 @@ export const de: Partial<Record<Kluc, string>> = {
   "ph.bezPripojeniaNezname": "Keine Verbindung — Rechnungen und Belege können gerade nicht geladen werden.",
   "ph.bezPripojeniaZPamate": "Keine Verbindung — Daten vom {kedy}.",
   "ph.vsetkoVybavenePopis": "Die Rechnungen sind bezahlt und die Belege geprüft.",
+  "ph.vsetkoVybavenePopisNeuhradene": "Keine Rechnung ist überfällig und die Belege sind geprüft.",
+  "ph.zToho": "davon {suma}",
   "ph.ziadnaAktivita": "Bisher ist nichts passiert",
   "ph.ziadnaAktivitaPopis": "Ihre erste Rechnung oder Ihr erster Beleg erscheint hier.",
   "ph.fakturaCislo": "Rechnung {cislo}",

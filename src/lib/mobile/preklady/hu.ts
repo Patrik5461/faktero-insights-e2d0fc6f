@@ -895,6 +895,8 @@ export const hu: Partial<Record<Kluc, string>> = {
   "ph.bezPripojeniaNezname": "Nincs kapcsolat — a számlák és bizonylatok most nem tölthetők be.",
   "ph.bezPripojeniaZPamate": "Nincs kapcsolat — adatok ekkorról: {kedy}.",
   "ph.vsetkoVybavenePopis": "A számlák kifizetve, a bizonylatok ellenőrizve.",
+  "ph.vsetkoVybavenePopisNeuhradene": "Nincs lejárt számla, a bizonylatok ellenőrizve.",
+  "ph.zToho": "ebből {suma}",
   "ph.ziadnaAktivita": "Eddig nem történt semmi",
   "ph.ziadnaAktivitaPopis": "Az első számla vagy bizonylat itt jelenik meg.",
   "ph.fakturaCislo": "{cislo} számla",

@@ -904,6 +904,8 @@ export const sk = {
   "ph.bezPripojeniaNezname": "Bez pripojenia — faktúry a doklady sa teraz nedajú načítať.",
   "ph.bezPripojeniaZPamate": "Bez pripojenia — údaje z {kedy}.",
   "ph.vsetkoVybavenePopis": "Faktúry sú uhradené a doklady skontrolované.",
+  "ph.vsetkoVybavenePopisNeuhradene": "Žiadna faktúra nie je po splatnosti a doklady sú skontrolované.",
+  "ph.zToho": "z toho {suma}",
   "ph.ziadnaAktivita": "Zatiaľ sa nič nedialo",
   "ph.ziadnaAktivitaPopis": "Prvá faktúra alebo doklad sa objavia tu.",
   "ph.fakturaCislo": "Faktúra {cislo}",

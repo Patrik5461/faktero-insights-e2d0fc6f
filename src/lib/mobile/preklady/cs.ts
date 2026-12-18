@@ -890,6 +890,8 @@ export const cs: Partial<Record<Kluc, string>> = {
   "ph.bezPripojeniaNezname": "Bez připojení — faktury a doklady teď nelze načíst.",
   "ph.bezPripojeniaZPamate": "Bez připojení — údaje z {kedy}.",
   "ph.vsetkoVybavenePopis": "Faktury jsou uhrazené a doklady zkontrolované.",
+  "ph.vsetkoVybavenePopisNeuhradene": "Žádná faktura není po splatnosti a doklady jsou zkontrolované.",
+  "ph.zToho": "z toho {suma}",
   "ph.ziadnaAktivita": "Zatím se nic nedělo",
   "ph.ziadnaAktivitaPopis": "První faktura nebo doklad se objeví tady.",
   "ph.fakturaCislo": "Faktura {cislo}",
