@@ -94,7 +94,7 @@ begin
           'exchange_rate', null, 'exchange_rate_date', null, 'exchange_rate_source', null,
           'subtotal_eur', null, 'vat_total_eur', null, 'total_eur', null);
       end if;
-    elsif _mena <> '' and _mena <> case when _cz then 'CZK' else 'EUR' end
+    elsif _mena <> '' and _mena <> (case when _cz then 'CZK' else 'EUR' end)
           and coalesce(_f.exchange_rate, 0) > 0 then
       _kurz := _f.exchange_rate;
       _novy_kurz := false;
