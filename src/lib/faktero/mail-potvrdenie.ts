@@ -48,6 +48,38 @@ export function poskytovatelPotvrdenia(from?: string | null): OdosielatelPotvrde
 export type VysledokPravosti = { ok: true } | { ok: false; dovod: string };
 
 /**
+ * Resend dáva viac rovnomenných hlavičiek ako JEDEN reťazec so zoznamom v JSON
+ * („["amazonses.com; …","mx.google.com; …"]") — typicky pri maile preposlanom
+ * cez Gmail (P-1038). Prijme sa len skutočný zoznam (aspoň dve hlavičky), ktorého
+ * PRVÁ položka je od nášho servera (náš server pridáva svoju hlavičku navrch);
+ * z neho sa vráti len táto prvá. Inak (jedna hlavička „[…]“ od odosielateľa,
+ * prvá položka cudzia, nie reťazce) sa reťazec berie ako jedna hlavička,
+ * ktorá authserv-id nezačína — podvrh tak neprejde.
+ */
+/** Hlavička začína presne authserv-id nášho servera (za ním „;“, medzera alebo koniec). */
+export function jeOdServera(h: string, id: string): boolean {
+  const t = h.trim().toLowerCase();
+  if (!t.startsWith(id)) return false;
+  const dalsi = t.charAt(id.length);
+  return dalsi === "" || dalsi === ";" || /\s/.test(dalsi);
+}
+
+export function rozbalZoznamHlaviciek(s: string, authservId?: string | null): string[] {
+  const id = String(authservId ?? "").trim().toLowerCase();
+  if (!s.trim().startsWith("[")) return [s];
+  let zoznam: unknown;
+  try {
+    zoznam = JSON.parse(s);
+  } catch {
+    return [s];
+  }
+  if (!Array.isArray(zoznam) || zoznam.length < 2 || !zoznam.every((x) => typeof x === "string")) return [s];
+  const prva = zoznam[0] as string;
+  if (id && !jeOdServera(prva, id)) return [s];
+  return [prva];
+}
+
+/**
  * `Authentication-Results`, ktorú pridal náš prijímajúci server.
  *
  * Odosielateľ si do mailu môže vložiť vlastnú hlavičku `Authentication-Results:
@@ -60,16 +92,16 @@ export function prvaAuthResults(
   headers: Record<string, unknown> | null | undefined,
   authservId?: string | null,
 ): string {
+  const id = String(authservId ?? "")
+    .trim()
+    .toLowerCase();
   const hodnoty: string[] = [];
   for (const [k, v] of Object.entries(headers ?? {})) {
     if (k.toLowerCase() !== "authentication-results") continue;
     if (Array.isArray(v)) hodnoty.push(...v.map((x) => String(x ?? "")));
-    else if (v != null) hodnoty.push(String(v));
+    else if (v != null) hodnoty.push(...rozbalZoznamHlaviciek(String(v), id));
   }
-  const id = String(authservId ?? "")
-    .trim()
-    .toLowerCase();
-  if (id) return hodnoty.find((h) => h.trim().toLowerCase().startsWith(id)) ?? "";
+  if (id) return hodnoty.find((h) => jeOdServera(h, id)) ?? "";
   return hodnoty[0] ?? "";
 }
 

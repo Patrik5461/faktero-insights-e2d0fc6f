@@ -14,6 +14,7 @@
  * spáruje automaticky len pri zhode VS **a** sumy (`parovanie.ts`).
  */
 import { normMeno, normVs } from "./parovanie";
+import { prvaAuthResults } from "./mail-potvrdenie";
 
 /* ---------------- Adresa ---------------- */
 
@@ -319,17 +320,8 @@ export function nasaAuthResults(
   headers: Record<string, unknown> | null | undefined,
   authservId?: string | null,
 ): string {
-  const hodnoty: string[] = [];
-  for (const [k, v] of Object.entries(headers ?? {})) {
-    if (k.toLowerCase() !== "authentication-results") continue;
-    if (Array.isArray(v)) hodnoty.push(...v.map((x) => String(x ?? "")));
-    else hodnoty.push(String(v ?? ""));
-  }
-  const id = String(authservId ?? "")
-    .trim()
-    .toLowerCase();
-  if (id) return hodnoty.find((h) => h.trim().toLowerCase().startsWith(id)) ?? "";
-  return hodnoty[0] ?? "";
+  // Jedno miesto pre čítanie hlavičky (aj JSON zoznam od Resendu) — mail-potvrdenie.
+  return prvaAuthResults(headers, authservId);
 }
 
 /**

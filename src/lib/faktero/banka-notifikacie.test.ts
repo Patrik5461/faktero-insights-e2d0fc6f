@@ -1040,3 +1040,41 @@ describe("odpoveď AI", () => {
     expect(notifikaciaZAi(null)).toBeNull();
   });
 });
+
+describe("overOdosielatela — hlavičky ako JSON zoznam od Resendu (P-1038, Gmail preposielanie)", () => {
+  const ar = JSON.stringify([
+    "amazonses.com; spf=pass (spfCheck: domain of _spf.google.com designates 209.85.218.48 as permitted sender); dkim=pass header.i=@slsp.sk; dmarc=pass header.from=slsp.sk;",
+    "mx.google.com; dkim=pass header.i=@slsp.sk header.s=default; spf=pass",
+  ]);
+  it("prvá hlavička zo zoznamu je naša a podpis SLSP prejde", () => {
+    const o = overOdosielatela({ from: "notifikacie@slsp.sk", headers: { "authentication-results": ar }, authservId: "amazonses.com" });
+    expect(o.stav).toBe("overene");
+  });
+  it("podvrhnutá hlavička na druhom mieste nepomôže, keď naša podpis nemá", () => {
+    const podvrh = JSON.stringify(["amazonses.com; spf=pass; dkim=fail", "amazonses.com; dkim=pass header.i=@slsp.sk"]);
+    const o = overOdosielatela({ from: "notifikacie@slsp.sk", headers: { "authentication-results": podvrh }, authservId: "amazonses.com" });
+    expect(o.stav).not.toBe("overene");
+  });
+  it("text, ktorý nie je JSON, sa berie ako jedna hlavička", () => {
+    const o = overOdosielatela({ from: "nonstopbanking@vub.sk", headers: { "authentication-results": "amazonses.com; dkim=pass header.i=@vub.sk;" }, authservId: "amazonses.com" });
+    expect(o.stav).toBe("overene");
+  });
+});
+
+describe("JSON zoznam hlavičiek — ochrana proti podvrhu", () => {
+  it("jedna hlavička „[…]“ od odosielateľa neprejde", () => {
+    const o = overOdosielatela({ from: "notifikacie@slsp.sk", headers: { "authentication-results": JSON.stringify(["amazonses.com; dkim=pass header.i=@slsp.sk"]) }, authservId: "amazonses.com" });
+    expect(o.stav).not.toBe("overene");
+  });
+  it("zoznam, ktorého prvá položka nie je od nášho servera, neprejde", () => {
+    const o = overOdosielatela({ from: "notifikacie@slsp.sk", headers: { "authentication-results": JSON.stringify(["mx.google.com; dkim=pass header.i=@slsp.sk", "amazonses.com; dkim=pass header.i=@slsp.sk"]) }, authservId: "amazonses.com" });
+    expect(o.stav).not.toBe("overene");
+  });
+});
+
+describe("authserv-id musí byť celé slovo", () => {
+  it("amazonses.com.utocnik.sk neprejde ako náš server", () => {
+    const o = overOdosielatela({ from: "notifikacie@slsp.sk", headers: { "authentication-results": "amazonses.com.utocnik.sk; dkim=pass header.i=@slsp.sk" }, authservId: "amazonses.com" });
+    expect(o.stav).not.toBe("overene");
+  });
+});
