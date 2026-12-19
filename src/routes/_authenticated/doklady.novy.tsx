@@ -54,7 +54,6 @@ import { oznacOtvorenyPoExporte } from "@/hooks/usePoExporte";
 import { useServerFn } from "@tanstack/react-start";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import { NahladPdf } from "@/components/faktero/NahladPdf";
-import { useNahladVDetaile } from "@/components/faktero/BocnyNahlad";
 import { supabase } from "@/integrations/supabase/client";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { captureReceipt } from "@/lib/mobile/receipt-scanner";
@@ -304,8 +303,16 @@ function NovyDokladPage() {
     priamo na stránke; ceruzka prepne na tento formulár.
   */
   const kompaktne = useDizajn() === "kompaktny";
-  // Sken bločku vľavo vedľa kariet — v kompaktnom detaile bola len malá dlaždica v prílohách.
-  const nahladDetail = useNahladVDetaile();
+  /*
+    Sken bločku vľavo vedľa kariet — v kompaktnom detaile bola len malá dlaždica v prílohách.
+    Bloček sa otvorí vždy so skenom (ako v klasickom rozložení, kde sa skryť nedá):
+    zdieľaná voľba „Skryť náhľad“ z detailu faktúr (`useNahladVDetaile`) tu neplatí,
+    lebo kto ju raz zaklikol, videl potom doklad len ako dlaždicu dole v Prílohách
+    (Jarmila 19. 12. 2026). Skryť sa dá ďalej, ale len pre práve otvorený bloček.
+  */
+  const [skenSkryty, setSkenSkryty] = useState(false);
+  useEffect(() => setSkenSkryty(false), [search.id]);
+  const nahladDetail = { zapnuty: !skenSkryty, prepni: (on: boolean) => setSkenSkryty(!on) };
   const [uprava, setUprava] = useState(false);
   const zmazFn = useServerFn(deleteExpenseFn);
   const [presunPrilohy, setPresunPrilohy] = useState(false);
