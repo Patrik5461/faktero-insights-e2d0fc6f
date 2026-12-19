@@ -28,3 +28,4 @@ Pravidlá:
 | `doklado-duplicitny-subor.schvalene.test.ts` | Prenos z Doklada neprenesie súbor, ktorý už vo firme je (odtlačok SHA-256 v Nespracovaných, prijatých, Bločkoch, Ostatných aj v koši); prenesený doklad si odtlačok uloží | Patrik, 19. 12. 2026 |
 | `doklado-mena-z-dokladu.schvalene.test.ts` | Prenos z Doklada: pri inej mene platí mena a suma z dokladu, keď je suma prepočítaná (≥ 10×) alebo tá istá s menou EUR; iné rozdiely a iné zdroje sa nemenia | Patrik, 19. 12. 2026 |
 | `pohoda-bez-systemovych-viet.schvalene.test.ts` | Do Pohody nejde „Prenesené z Doklada.“ (ani Poznámka, Text, intNote) ani „Prišlo e-mailom…“ do Poznámky a Textu — tá ide len do internej poznámky | Patrik, 19. 12. 2026 |
+| `blocky-xml-a-nahlad.schvalene.test.ts` | Bločky: „XML pre Pohodu“ predvolene označí odovzdanie (pri období/výbere; bez nich nie); detail bločku v kompaktnom rozložení otvorí sken vždy viditeľný | Patrik, 19. 12. 2026 (Jarmila) |
