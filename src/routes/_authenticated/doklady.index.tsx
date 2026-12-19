@@ -1478,8 +1478,11 @@ function DokladyPage() {
               }
               ponukaPolozky={{ predvolene: polozkyBlockovFirmy }}
               ponukaFormat={volbyExportu !== "xml"}
-              // XML pre Pohodu bolo doteraz len stiahnutie — bez označenia, kým ho človek nezaškrtne.
-              predvoleneOznacit={volbyExportu !== "xml"}
+              // „Označiť ako odovzdané“ je predvolene zapnuté aj pri XML pre Pohodu (Patrik 19. 12. 2026) —
+              // inak si Faktero export nezapamätá a bloček ostane ako neodovzdaný (bager expres, nuu).
+              // Bez výberu a bez obdobia by sa označili všetky bločky zo všetkých mesiacov — tam
+              // predvolene nie (rovnaká poistka ako „Odovzdať účtovníkovi“).
+              predvoleneOznacit={Boolean(vObdobi || bezMesiaca || selected.size)}
               onClose={() => setVolbyExportu(false)}
               onExport={(v) => handleExport(v.oznacit, volbyExportu === "xml" ? { ...v, format: "xml" } : v)}
             />
