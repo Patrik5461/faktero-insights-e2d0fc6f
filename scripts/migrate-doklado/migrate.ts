@@ -57,11 +57,20 @@ import {
   suDuplicitne,
   type DokladNaPorovnanie,
 } from "../../src/lib/faktero/duplicita-zauctovania";
+import {
+  najdiBlocek as najdiBlocekVoFakteri,
+  najdiPrijatu as najdiPrijatuVoFakteri,
+  type BlocekNaParovanie,
+  type PrijataNaParovanie,
+  type Zhoda,
+} from "./parovanie";
 
 const datumDokladu = (d: DokladAleboFaktura) => datumZTextu(d.issuedAt);
 
 const TU = dirname(fileURLToPath(import.meta.url));
 const LOG = join(TU, "migrate.log");
+/** Doklady, ktoré prenos nezaložil, lebo vo Fakteri už sú s inou sumou — na ručnú kontrolu. */
+const NA_KONTROLU = join(TU, "na-kontrolu.log");
 
 /* ---------------- voľby a prostredie ---------------- */
 
@@ -115,6 +124,21 @@ function log(riadok: string, aj = true) {
   if (aj) console.log(riadok);
 }
 
+/**
+ * Doklad z Doklada sa nezaložil, lebo vo Fakteri už je (iná suma, iné číslo
+ * bločku). Existujúci doklad sa nemení — človek porovná a rozhodne.
+ * „NÁLEZ“ zachytí súhrn denného behu (zhrnutie.log).
+ */
+function naKontrolu(firma: string, popis: string, zhoda: Zhoda<{ id: string }>) {
+  const riadok = `NÁLEZ na kontrolu: ${firma} — ${popis} z Doklada sa nezaložil, vo Fakteri už je (${zhoda.dovod ?? "iná suma"}) — doklad ${zhoda.doklad.id}`;
+  log(`  ${riadok}`);
+  try {
+    appendFileSync(NA_KONTROLU, `${new Date().toISOString()} ${riadok}\n`);
+  } catch {
+    /* protokol stačí */
+  }
+}
+
 /* ---------------- databáza ---------------- */
 
 type Db = ReturnType<typeof createClient<any>>;
@@ -159,6 +183,10 @@ type Existujuce = {
   >;
   blocky: Map<string, { id: string; doklado_id: string | null }>;
   blockyPodlaDoklado: Set<string>;
+  /** Prijaté aj zmazané (kôš) — párovanie z parovanie.ts, zmazaná sa nevracia. */
+  prijateVsetky: PrijataNaParovanie[];
+  /** Bločky aj z koša (kos_dokladov) — zmazaný bloček sa nevracia. */
+  blockyVsetky: BlocekNaParovanie[];
   partneri: Map<string, { id: string; odberatel: boolean; dodavatel: boolean }>;
 };
 
@@ -224,7 +252,7 @@ const klucBlocku = (ico: unknown, cislo: unknown, datum: unknown, suma: unknown)
 
 async function nacitajExistujuce(db: Db, companyId: string, sId: boolean): Promise<Existujuce> {
   const d = sId ? ", doklado_id" : "";
-  const [faktury, prijate, blocky, partneri] = await Promise.all([
+  const [faktury, prijateAjZmazane, blocky, partneri, kos] = await Promise.all([
     vsetko<any>((od, po) =>
       db
         .from("invoices")
@@ -238,17 +266,16 @@ async function nacitajExistujuce(db: Db, companyId: string, sId: boolean): Promi
       db
         .from("purchase_invoices")
         .select(
-          `id, supplier_ico, supplier_name, invoice_number, type, status, amount_total, currency, issue_date, opravuje_cislo, opravuje_id, zauctovane_at, exported_at${d}`,
+          `id, supplier_ico, supplier_name, invoice_number, type, status, amount_total, currency, issue_date, opravuje_cislo, opravuje_id, zauctovane_at, exported_at, deleted_at${d}`,
         )
         .eq("company_id", companyId)
-        .is("deleted_at", null)
         .order("id")
         .range(od, po),
     ),
     vsetko<any>((od, po) =>
       db
         .from("expense_documents")
-        .select(`id, supplier_ico, document_number, qr_raw, issue_date, total_amount${d}`)
+        .select(`id, supplier_ico, supplier_name, document_number, qr_raw, issue_date, total_amount, exported_at, zauctovane_at${d}`)
         .eq("company_id", companyId)
         .order("id")
         .range(od, po),
@@ -262,7 +289,20 @@ async function nacitajExistujuce(db: Db, companyId: string, sId: boolean): Promi
         .order("id")
         .range(od, po),
     ),
+    // Zmazaný bloček z tabuľky zmizne, kópia ostáva v koši (doklad-kos.server.ts).
+    vsetko<any>((od, po) =>
+      db
+        .from("kos_dokladov")
+        .select(
+          "id, zaznam_id, doklado_id:zaznam->>doklado_id, supplier_ico:zaznam->>supplier_ico, supplier_name:zaznam->>supplier_name, document_number:zaznam->>document_number, qr_raw:zaznam->>qr_raw, issue_date:zaznam->>issue_date, total_amount:zaznam->>total_amount",
+        )
+        .eq("company_id", companyId)
+        .eq("druh", "doklad")
+        .order("id")
+        .range(od, po),
+    ),
   ]);
+  const prijate = prijateAjZmazane.filter((f) => !f.deleted_at);
   const e: Existujuce = {
     faktury: new Map(
       faktury.map((f) => [
@@ -300,6 +340,11 @@ async function nacitajExistujuce(db: Db, companyId: string, sId: boolean): Promi
     ),
     blockyPodlaDoklado: new Set(blocky.map((b) => b.doklado_id).filter(Boolean)),
     prijatePravidlom: new Map(),
+    prijateVsetky: prijateAjZmazane.map((f) => ({ ...f, doklado_id: f.doklado_id ?? null })),
+    blockyVsetky: [
+      ...blocky.map((b) => ({ ...b, doklado_id: b.doklado_id ?? null })),
+      ...kos.map((k) => ({ ...k, id: String(k.zaznam_id), zmazany: true })),
+    ],
     partneri: new Map(),
   };
   for (const f of prijate) zapamatajPravidlom(e, f, f.doklado_id ?? null);
@@ -660,6 +705,18 @@ async function dryRunFirmy(a: {
         uz = Boolean(
           ex &&
           (ex.prijatePodlaDoklado.has(id) ||
+            najdiPrijatuVoFakteri(
+              {
+                id,
+                doklado_id: id,
+                supplier_ico: lenCislice(d.organizationId) || null,
+                supplier_name: d.organizationName,
+                invoice_number: d.invoiceNumber,
+                amount_total: d.totalPrice,
+                issue_date: datumDokladu(d),
+              },
+              ex.prijateVsetky,
+            ) ||
             Boolean(
               najdiPrijatu(ex, d.organizationId, d.invoiceNumber, d.totalPrice, datumDokladu(d)),
             )),
@@ -674,6 +731,7 @@ async function dryRunFirmy(a: {
         uz = Boolean(
           ex &&
           (ex.blockyPodlaDoklado.has(id) ||
+            najdiBlocekVoFakteri({ ...b, id, doklado_id: id }, ex.blockyVsetky) ||
             ex.blocky.has(
               klucBlocku(b.supplier_ico, b.document_number ?? b.qr_raw, b.issue_date, b.total_amount),
             )),
@@ -1073,8 +1131,26 @@ async function zapisFirmy(a: {
         m.hlavicka.invoice_number,
         m.hlavicka.amount_total,
       );
+      /*
+        Najprv doklado_id, číslo + dodávateľ bez ohľadu na sumu a kôš
+        (parovanie.ts) — iná suma vo Fakteri (odpočet zálohy, cent, ručná
+        oprava) už nezaloží druhú kópiu a zmazaná sa nevráti.
+      */
+      const zhoda = najdiPrijatuVoFakteri({ ...m.hlavicka, id, doklado_id: id }, ex.prijateVsetky);
+      const popisZ = `prijatá ${z.invoiceNumber ?? id} (${z.organizationName ?? "?"}, ${z.totalPrice} €)`;
+      if (zhoda?.zmazany) {
+        s.preskocene++;
+        log(`  ${popisZ} je vo Fakteri zmazaná (${zhoda.doklad.id}) — nevraciam`);
+        continue;
+      }
+      if (zhoda?.ako === "na_kontrolu") {
+        s.preskocene++;
+        naKontrolu(String(firma.name ?? a.ico), popisZ, zhoda);
+        continue;
+      }
       const pravidlom = najdiPravidlom(ex, m.hlavicka);
       const uz =
+        (zhoda ? { id: zhoda.doklad.id, doklado_id: zhoda.doklad.doklado_id ?? null } : undefined) ??
         najdiPrijatu(
           ex,
           m.hlavicka.supplier_ico,
@@ -1133,6 +1209,7 @@ async function zapisFirmy(a: {
         },
       );
       ex.prijatePodlaDoklado.add(id);
+      ex.prijateVsetky.push({ ...m.hlavicka, id: nova.id, doklado_id: id });
       s.nove++;
     } catch (e) {
       // Spúšťač v databáze našiel tú istú faktúru — preskočená, nie chyba.
@@ -1165,7 +1242,22 @@ async function zapisFirmy(a: {
       const m = blocek(z, { ...o, exportovany: a.exportovane.has(id) });
       // Bez poradového čísla rozlišuje bločky UID eKasa — inak by dva rovnaké tankovania v jeden deň splynuli.
       const k = klucBlocku(m.supplier_ico, m.document_number ?? m.qr_raw, m.issue_date, m.total_amount);
-      const uz = ex.blocky.get(k);
+      // UID eKasy, predajca + deň + suma/číslo, kôš (parovanie.ts) — iná suma už nezaloží druhý bloček.
+      const zhoda = najdiBlocekVoFakteri({ ...m, id, doklado_id: id }, ex.blockyVsetky);
+      const popisZ = `bloček ${m.supplier_name ?? "?"} ${m.issue_date ?? ""} ${m.total_amount} € (${id})`;
+      if (zhoda?.zmazany) {
+        s.preskocene++;
+        log(`  ${popisZ} je vo Fakteri v koši — nevraciam`);
+        continue;
+      }
+      if (zhoda?.ako === "na_kontrolu") {
+        s.preskocene++;
+        naKontrolu(String(firma.name ?? a.ico), popisZ, zhoda);
+        continue;
+      }
+      const uz = zhoda
+        ? { id: zhoda.doklad.id, doklado_id: zhoda.doklad.doklado_id ?? null }
+        : ex.blocky.get(k);
       if (uz) {
         if (!uz.doklado_id)
           await db
@@ -1215,6 +1307,7 @@ async function zapisFirmy(a: {
       if (error || !novy) throw new Error(error?.message ?? "bloček sa nezapísal");
       ex.blocky.set(k, { id: novy.id, doklado_id: id });
       ex.blockyPodlaDoklado.add(id);
+      ex.blockyVsetky.push({ ...m, id: novy.id, doklado_id: id });
       s.nove++;
     } catch (e) {
       s.chyby++;
