@@ -84,6 +84,13 @@ export function pohybZTransakcie(
     protiucet: (t.counterparty_iban ?? ibanZTextu)?.replace(/\s+/g, "") ?? null,
     vs: t.variable_symbol ?? null,
   };
+  /*
+    Výber z bankomatu, poplatok či transakčná daň: banka (napr. UniCredit cez
+    agregáciu TB) dá ako protiúčet vlastný účet. Do POHODY taký protiúčet
+    nepatrí — ostane prázdny (Timotea 21. 12. 2026).
+  */
+  const vlastny = String(o.iban ?? "").replace(/\s+/g, "").toUpperCase();
+  if (vlastny && String(p.protiucet ?? "").toUpperCase() === vlastny) p.protiucet = null;
   if (o.poradie != null) p.poradie = o.poradie;
   if (o.doklad) {
     const d = o.doklad;

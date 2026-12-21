@@ -560,6 +560,27 @@ describe("nový formát výpisu (010/0001) od novembra 2026", () => {
   });
 });
 
+describe("protiúčet = vlastný účet (výber z bankomatu, poplatok)", () => {
+  it("vlastný IBAN ako protiúčet do POHODY nejde, cudzí ostáva", async () => {
+    const vlastny = String(UCET_TB.iban);
+    const p = pohybZTransakcie(
+      tx(61, UCET_TB.id, "2026-10-27", -2000, {
+        counterparty: "Firma s.r.o.",
+        counterparty_iban: vlastny.replace(/(.{4})/g, "$1 ").toLowerCase(),
+        description: "Card:5428-0XXX-XX32-6806 2026.10.26 ATM",
+      }),
+      { pravidla: [], iban: vlastny, kurz: null },
+    );
+    expect(p.protiucet).toBeNull();
+    const q = pohybZTransakcie(tx(62, UCET_TB.id, "2026-10-26", 50, { counterparty_iban: "SK2102000000000010876858" }), {
+      pravidla: [],
+      iban: vlastny,
+      kurz: null,
+    });
+    expect(q.protiucet).toBe("SK2102000000000010876858");
+  });
+});
+
 describe("pohyb spárovaný s faktúrou", () => {
   it("doplní partnera, VS a text z faktúry, keď ich pohyb nemá", () => {
     const p = pohybZTransakcie(tx(41, UCET_TB.id, "2026-11-04", 123), {
