@@ -15,6 +15,7 @@ import { zadaj } from "@/lib/potvrdenie";
 import { toast } from "sonner";
 import { useT } from "@/lib/i18n/useT";
 import { Kopirovatelne } from "@/components/faktero/Kopirovat";
+import { kratkyNazovBanky } from "@/lib/faktero/banka-z-iban";
 import { preloz } from "@/lib/i18n/jazyk";
 import { triedaStavu } from "@/components/faktero/web/Stav";
 import { NacitavanieStav } from "@/components/faktero/web/StavyObsahu";
@@ -95,6 +96,7 @@ function BankStatementsPage() {
   const mesiace = poslednychMesiacov();
 
   const [accounts, setAccounts] = useState<any[]>([]);
+  const [connections, setConnections] = useState<any[]>([]);
   const [statements, setStatements] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -113,6 +115,7 @@ function BankStatementsPage() {
           loadStatements({ data: { company_id: cid } }),
         ]);
         setAccounts(d.accounts ?? []);
+        setConnections(d.connections ?? []);
         setVyberUcet((v) => v || d.accounts?.[0]?.id || "");
         setStatements(s.statements ?? []);
       } catch (e: any) {
@@ -267,6 +270,7 @@ function BankStatementsPage() {
   }
 
   const uctyPodlaId = new Map(accounts.map((a) => [a.id, a]));
+  const poskytovatelPodlaId = new Map(connections.map((c) => [c.id, c.provider as string]));
 
   // Zoskupenie: obdobie → účet → { PDF, XML }
   const obdobia = new Map<string, Map<string, Record<string, any>>>();
@@ -419,6 +423,10 @@ function BankStatementsPage() {
               <div className="mt-3 space-y-2">
                 {riadky.map(([ucetId, formaty]) => {
                   const ucet = uctyPodlaId.get(ucetId);
+                  const banka = kratkyNazovBanky(
+                    ucet?.iban,
+                    poskytovatelPodlaId.get(ucet?.bank_connection_id),
+                  );
                   const vlastny = Object.values(formaty).some((s: any) => s.source === "faktero");
                   return (
                     <div
@@ -443,10 +451,18 @@ function BankStatementsPage() {
                             </span>
                           )}
                         </div>
-                        <div className="break-all font-mono text-xs text-muted-foreground">
-                          <Kopirovatelne hodnota={ucet?.iban} popis="IBAN">
-                            {ucet?.iban ?? "—"}
-                          </Kopirovatelne>
+                        <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-xs text-muted-foreground">
+                          {banka && (
+                            <>
+                              <span className="shrink-0">{banka}</span>
+                              <span aria-hidden="true">·</span>
+                            </>
+                          )}
+                          <span className="min-w-0 break-all font-mono">
+                            <Kopirovatelne hodnota={ucet?.iban} popis="IBAN">
+                              {ucet?.iban ?? "—"}
+                            </Kopirovatelne>
+                          </span>
                         </div>
                       </div>
                       {(["PDF", "XML"] as const).map((typ) => {

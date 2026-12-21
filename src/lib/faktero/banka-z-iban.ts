@@ -62,3 +62,86 @@ export function nazovBanky(
   if (i.startsWith("CZ") && CZ[kod]) return CZ[kod];
   return (provider && POSKYTOVATELIA[provider]) || null;
 }
+
+/*
+  Krátky názov banky na zobrazenie pri účte (zoznam výpisov) — podľa
+  číselníka identifikačných kódov NBS (verzia 227, 2. 11. 2026) a ČNB.
+  Zámerne samostatne od `nazovBanky`: tá plní bank_name, PDF aj API a má
+  ešte staré názvy (3100/6500 „365.bank“, 8120 „Privatbanka“).
+  Kódy po zlúčení bánk (5200 OTP, 6500 365.bank, 8170 ČSOB SS) ostávajú,
+  lebo staré IBAN-y na účtoch ešte žijú.
+*/
+const SK_KRATKO: Record<string, string> = {
+  "0200": "VÚB banka",
+  "0720": "Národná banka Slovenska",
+  "0900": "Slovenská sporiteľňa",
+  "1100": "Tatra banka",
+  "1111": "UniCredit Bank",
+  "3000": "SZRB",
+  "3100": "Prima banka",
+  "5200": "ČSOB",
+  "5600": "Prima banka",
+  "5900": "Prvá stavebná sporiteľňa",
+  "6500": "ČSOB",
+  "7300": "ING Bank",
+  "7500": "ČSOB",
+  "7930": "Wüstenrot",
+  "8050": "Commerzbank",
+  "8100": "Komerční banka",
+  "8120": "Penta Bank",
+  "8130": "Citibank",
+  "8160": "Eximbanka SR",
+  "8170": "ČSOB stavebná sporiteľňa",
+  "8180": "Štátna pokladnica",
+  "8320": "J&T Banka",
+  "8330": "Fio banka",
+  "8360": "mBank",
+  "8370": "Oberbank",
+  "8420": "BKS Bank",
+  "8450": "PKO BP",
+  "9952": "Trust Pay",
+};
+
+const CZ_KRATKO: Record<string, string> = {
+  "0100": "Komerční banka",
+  "0300": "ČSOB",
+  "0600": "MONETA Money Bank",
+  "0710": "Česká národní banka",
+  "0800": "Česká spořitelna",
+  "2010": "Fio banka",
+  "2250": "Banka CREDITAS",
+  "2700": "UniCredit Bank",
+  "3030": "Air Bank",
+  "3500": "ING Bank",
+  "5500": "Raiffeisenbank",
+  "6210": "mBank",
+};
+
+const POSKYTOVATELIA_KRATKO: Record<string, string> = {
+  tatrabanka: "Tatra banka",
+  wise: "Wise",
+  revolut: "Revolut",
+  fio: "Fio banka",
+  wallester: "Wallester",
+};
+
+/**
+ * Krátky názov banky („Tatra banka“, „UniCredit Bank“) z kódu v SK/CZ IBAN-e.
+ * Poskytovateľ pripojenia (Wise, Revolut…) rozhoduje len vtedy, keď IBAN nie
+ * je slovenský ani český — pri multibankingu (ČSOB cez Tatra banku) by inak
+ * klamal. Neznámy kód banky → null (nič sa nezobrazí).
+ */
+export function kratkyNazovBanky(
+  iban: string | null | undefined,
+  provider?: string | null,
+): string | null {
+  const i = String(iban ?? "")
+    .replace(/\s/g, "")
+    .toUpperCase();
+  const krajina = i.slice(0, 2);
+  if (krajina === "SK" || krajina === "CZ") {
+    if (!/^\d{4}$/.test(i.slice(4, 8))) return null;
+    return (krajina === "SK" ? SK_KRATKO : CZ_KRATKO)[i.slice(4, 8)] ?? null;
+  }
+  return (provider && POSKYTOVATELIA_KRATKO[provider]) || null;
+}
