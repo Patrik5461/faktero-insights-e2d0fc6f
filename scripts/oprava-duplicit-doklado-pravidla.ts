@@ -29,6 +29,8 @@ export function vyberOriginal(a: DokladPara, b: DokladPara): { original: DokladP
   if (maPlatbu(a) !== maPlatbu(b)) return maPlatbu(a) ? vrat(a, b, "má úhradu / párovanie") : vrat(b, a, "má úhradu / párovanie");
   if (Boolean(a.rucne_upravene_at) !== Boolean(b.rucne_upravene_at))
     return a.rucne_upravene_at ? vrat(a, b, "ručne upravený") : vrat(b, a, "ručne upravený");
+  if (Boolean(a.doklado_id) !== Boolean(b.doklado_id))
+    return a.doklado_id ? vrat(b, a, "vznikol vo Fakteri (bez doklado_id)") : vrat(a, b, "vznikol vo Fakteri (bez doklado_id)");
   const sa = String(a.created_at ?? "");
   const sb = String(b.created_at ?? "");
   return sa <= sb ? vrat(a, b, "starší") : vrat(b, a, "starší");
@@ -39,11 +41,11 @@ export function mozeDoKosa(original: DokladPara, duplikat: DokladPara): { ok: bo
   if (maPlatbu(duplikat)) return { ok: false, dovod: "duplikát má úhradu / párovanie v banke / príkaz" };
   // Originál podľa úhrady/úpravy je novší kópia — ktorá ostane, nech rozhodne človek (napr. úhrada sa presunie).
   if (String(duplikat.created_at ?? "") < String(original.created_at ?? ""))
-    return { ok: false, dovod: "duplikát je starší (úhrada/úprava je na novšej kópii) — rozhodnúť ručne, prípadne presunúť úhradu" };
+    return { ok: false, dovod: "duplikát by bol starší doklad (originál určila úhrada, úprava alebo vznik vo Fakteri) — rozhodnúť ručne, ktorý ostane, prípadne presunúť úhradu" };
   if (duplikat.rucne_upravene_at) return { ok: false, dovod: "duplikát je ručne upravený" };
   if (duplikat.duplicita_potvrdena || original.duplicita_potvrdena)
     return { ok: false, dovod: "niekto potvrdil „nie je duplicita“ (uložené aj tak)" };
-  if (duplikat.locked_at) return { ok: false, dovod: "duplikát je zamknutý" };
+  if (duplikat.locked_at || original.locked_at) return { ok: false, dovod: "doklad je zamknutý" };
   if (!original.exported_at || !duplikat.exported_at)
     return { ok: false, dovod: "nie sú odovzdané oba — rozhodnúť, ktorý ostane (Pohoda má len jeden z nich)" };
   return { ok: true, dovod: "jasná duplicita, bez úhrady — do koša" };

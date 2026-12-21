@@ -107,9 +107,18 @@ describe("bloček z Doklada — je už vo Fakteri?", () => {
     total_amount: 2169.75,
   };
 
-  it("rovnaký predajca, deň a suma, iné číslo — nezaložiť, na kontrolu", () => {
-    const z = najdiBlocek({ ...shellFakteri, id: "n", doklado_id: "Iww", document_number: "1347857" }, [shellFakteri]);
-    expect(z?.ako).toBe("na_kontrolu");
+  it("rovnaký predajca, deň a suma, iné číslo — iný nákup, založí sa (dva parkovacie lístky)", () => {
+    expect(najdiBlocek({ ...shellFakteri, id: "n", doklado_id: "Iww", document_number: "1347857" }, [shellFakteri])).toBeNull();
+  });
+
+  it("rovnaké číslo, predajca, deň a suma — ten istý", () => {
+    expect(najdiBlocek({ ...shellFakteri, id: "n", doklado_id: "x" }, [shellFakteri])?.ako).toBe("rovnaky");
+  });
+
+  it("iné číslo, ale kód eKasy len na jednej strane — nezlučovať naslepo, na kontrolu", () => {
+    expect(
+      najdiBlocek({ ...shellFakteri, id: "n", doklado_id: "x", document_number: "1", qr_raw: "O-1" }, [shellFakteri])?.ako,
+    ).toBe("na_kontrolu");
   });
 
   it("rovnaké číslo a deň, iná suma — na kontrolu", () => {
@@ -117,9 +126,10 @@ describe("bloček z Doklada — je už vo Fakteri?", () => {
     expect(najdiBlocek({ ...omv, id: "n", doklado_id: "Bs", total_amount: 115.42 }, [omv])?.ako).toBe("na_kontrolu");
   });
 
-  it("rovnaký predajca, deň a suma bez čísla — ten istý", () => {
+  it("rovnaký predajca, deň a suma bez čísla — naslepo nezlučovať, na kontrolu", () => {
     const b = { ...shellFakteri, document_number: null };
-    expect(najdiBlocek({ ...b, id: "n", doklado_id: "x" }, [b])?.ako).toBe("rovnaky");
+    expect(najdiBlocek({ ...b, id: "n", doklado_id: "x" }, [b])?.ako).toBe("na_kontrolu");
+    expect(najdiBlocek({ ...shellFakteri, id: "n", doklado_id: "x", document_number: null }, [shellFakteri])?.ako).toBe("na_kontrolu");
   });
 
   it("rovnaký kód eKasy — ten istý aj pri inej sume; iný kód — iný nákup", () => {

@@ -28,6 +28,12 @@ describe("oprava duplicít z Doklada", () => {
     expect(mozeDoKosa(nahraty, { ...zPrenosu, duplicita_potvrdena: true }).ok).toBe(false);
   });
 
+  it("bez úhrad a úprav je originál ten bez doklado_id, aj keď je novší (Hetzner: mail po prenose)", () => {
+    const v = vyberOriginal({ ...zPrenosu, created_at: "2026-12-09" }, { ...nahraty, created_at: "2026-12-16" });
+    expect(v.original.id).toBe("n");
+    expect(mozeDoKosa(v.original, v.duplikat).ok).toBe(false); // duplikát je starší — ručne
+  });
+
   it("keď nie sú odovzdané oba, rozhoduje človek (Pohoda má len jeden)", () => {
     expect(mozeDoKosa({ ...nahraty, exported_at: null }, zPrenosu).ok).toBe(false);
   });

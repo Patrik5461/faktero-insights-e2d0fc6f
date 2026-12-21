@@ -30,8 +30,11 @@
   2. Rovnaký kód eKasy (UID/OKP) = ten istý bez ohľadu na sumu; dva rôzne
      kódy = dva nákupy.
   3. Ten istý predajca a deň a k tomu rovnaká suma alebo rovnaké číslo:
-     - bloček BEZ doklado_id = ten istý; iná suma alebo iné číslo (z fotky
-       býva prečítané inak) = nezakladať, na kontrolu;
+     - bloček BEZ doklado_id: rovnaké číslo a suma = ten istý; rovnaké číslo,
+       iná suma = na kontrolu; iné číslo (bez kódu eKasy na oboch) = iný nákup,
+       založí sa (migrácia 20261109081005 — dva parkovacie lístky); bez čísla
+       na porovnanie = naslepo nezlučovať, len na kontrolu (spúšťač v DB by
+       taký bloček aj tak neuložil);
      - bloček s iným doklado_id = ten istý len pri rovnakej sume a rovnakom
        čísle/UID (ako doteraz — Doklado ich má dva).
 */
@@ -194,10 +197,21 @@ export function najdiBlocek<T extends BlocekNaParovanie>(
         zhody.push({ doklad: e, ako: "rovnaky", zmazany });
       continue;
     }
-    if (rovnakaSuma && cislo && ce && !rovnakeCislo)
-      zhody.push({ doklad: e, ako: "na_kontrolu", zmazany, dovod: "iné číslo (prečítané z fotky?)" });
-    else if (rovnakaSuma) zhody.push({ doklad: e, ako: "rovnaky", zmazany });
-    else if (rovnakeCislo) zhody.push({ doklad: e, ako: "na_kontrolu", zmazany, dovod: "iná suma" });
+    if (!rovnakaSuma) {
+      if (rovnakeCislo) zhody.push({ doklad: e, ako: "na_kontrolu", zmazany, dovod: "iná suma pri tom istom čísle" });
+      continue;
+    }
+    // Bez kódu eKasy na oboch: iné číslo = iný nákup (dva parkovacie lístky) — založí sa ako nový.
+    if (!qr && !qe && cislo && ce && !rovnakeCislo) continue;
+    if (rovnakeCislo) zhody.push({ doklad: e, ako: "rovnaky", zmazany });
+    else
+      /*
+        Bez čísla (alebo s kódom eKasy len na jednej strane) sa ten istý
+        predajca, deň a suma naslepo nezlučuje — nezaloží sa ani nespojí, len
+        nález na kontrolu. Založiť by ho nedovolil ani spúšťač v databáze
+        (faktero_najdi_duplicitny_blocek, 20261109081005).
+      */
+      zhody.push({ doklad: e, ako: "na_kontrolu", zmazany, dovod: "rovnaký predajca, deň a suma bez čísla na porovnanie" });
   }
   return vyber(zhody);
 }

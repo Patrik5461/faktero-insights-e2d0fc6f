@@ -21,7 +21,7 @@
   Kľúč berie z DOKLADO_API_KEY (prostredie alebo ecosystem.config.cjs) a nikam
   ho nevypisuje. Popis polí je v MAPPING.md.
 */
-import { appendFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -129,8 +129,29 @@ function log(riadok: string, aj = true) {
  * bločku). Existujúci doklad sa nemení — človek porovná a rozhodne.
  * „NÁLEZ“ zachytí súhrn denného behu (zhrnutie.log).
  */
-function naKontrolu(firma: string, popis: string, zhoda: Zhoda<{ id: string }>) {
-  const riadok = `NÁLEZ na kontrolu: ${firma} — ${popis} z Doklada sa nezaložil, vo Fakteri už je (${zhoda.dovod ?? "iná suma"}) — doklad ${zhoda.doklad.id}`;
+let uzZapisane: Set<string> | null = null;
+function naKontrolu(firma: string, popis: string, zhoda: Zhoda<{ id: string }>, dokladoId: string) {
+  /*
+    Každý nález len raz — denný beh číta s hodinovým prekryvom a po
+    neúspešnom behu celé okno znova; kľúč „doklado <id> / faktero <id>“
+    sa hľadá v doterajšom na-kontrolu.log.
+  */
+  const kluc = `[doklado ${dokladoId} / faktero ${zhoda.doklad.id}]`;
+  if (!uzZapisane) {
+    uzZapisane = new Set();
+    try {
+      if (existsSync(NA_KONTROLU))
+        for (const m of readFileSync(NA_KONTROLU, "utf8").matchAll(/\[doklado [^\]]+\]/g)) uzZapisane.add(m[0]);
+    } catch {
+      /* bez súboru sa zapíše */
+    }
+  }
+  if (uzZapisane.has(kluc)) {
+    log(`  ${popis}: na kontrole už je ${kluc}`, false);
+    return;
+  }
+  uzZapisane.add(kluc);
+  const riadok = `NÁLEZ na kontrolu: ${firma} — ${popis} z Doklada sa nezaložil, vo Fakteri už je (${zhoda.dovod ?? "iná suma"}) ${kluc}`;
   log(`  ${riadok}`);
   try {
     appendFileSync(NA_KONTROLU, `${new Date().toISOString()} ${riadok}\n`);
@@ -705,18 +726,15 @@ async function dryRunFirmy(a: {
         uz = Boolean(
           ex &&
           (ex.prijatePodlaDoklado.has(id) ||
-            najdiPrijatuVoFakteri(
-              {
-                id,
-                doklado_id: id,
-                supplier_ico: lenCislice(d.organizationId) || null,
-                supplier_name: d.organizationName,
-                invoice_number: d.invoiceNumber,
-                amount_total: d.totalPrice,
-                issue_date: datumDokladu(d),
-              },
-              ex.prijateVsetky,
-            ) ||
+            // Hlavička rovnako ako pri zápise (druh, dobropis, sumy) — inak by dry-run párovanie klamalo.
+            (() => {
+              try {
+                const h = prijata(d as FakturaV2, { ...a, exportovany: a.exportovane.has(id) }).hlavicka;
+                return najdiPrijatuVoFakteri({ ...h, id, doklado_id: id }, ex.prijateVsetky);
+              } catch {
+                return null; // chybu mapovania ukáže zápis; tu len počty
+              }
+            })() ||
             Boolean(
               najdiPrijatu(ex, d.organizationId, d.invoiceNumber, d.totalPrice, datumDokladu(d)),
             )),
@@ -1145,7 +1163,7 @@ async function zapisFirmy(a: {
       }
       if (zhoda?.ako === "na_kontrolu") {
         s.preskocene++;
-        naKontrolu(String(firma.name ?? a.ico), popisZ, zhoda);
+        naKontrolu(String(firma.name ?? a.ico), popisZ, zhoda, id);
         continue;
       }
       const pravidlom = najdiPravidlom(ex, m.hlavicka);
@@ -1252,7 +1270,7 @@ async function zapisFirmy(a: {
       }
       if (zhoda?.ako === "na_kontrolu") {
         s.preskocene++;
-        naKontrolu(String(firma.name ?? a.ico), popisZ, zhoda);
+        naKontrolu(String(firma.name ?? a.ico), popisZ, zhoda, id);
         continue;
       }
       const uz = zhoda

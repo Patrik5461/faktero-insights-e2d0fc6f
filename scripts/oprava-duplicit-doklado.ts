@@ -23,8 +23,11 @@
     - je to jasná zhoda (nie „možné“, nie „aj v Doklade“).
   Ostatné len vypíše na ručné rozhodnutie.
 
-  Do koša ako v UI: prijatá faktúra `deleted_at = now()` (mäkké mazanie),
-  bloček záznam do `kos_dokladov` + zmazanie riadku (doklad-kos.server.ts).
+  Do koša ako v UI: odovzdaný doklad sa najprv vráti z Pohody (tie isté
+  zápisy ako vratDokladyZPohody, história spúšťačom), potom prijatá faktúra
+  `deleted_at = now()` (mäkké mazanie, v tom istom UPDATE), bloček záznam do
+  `kos_dokladov` + zmazanie riadku (doklad-kos.server.ts). Pár, ktorý párovanie
+  spojilo len „na kontrolu“ (iná suma, iné číslo), nikdy nejde do koša sám.
   Nič sa nemaže fyzicky okrem bločku, ktorého celá kópia je v koši.
 
   Pred --naostro MUSÍ existovať záloha (SQL v duplicity-doklado.md):
@@ -33,7 +36,7 @@
   POUŽITIE (z koreňa repa):
     npx tsx --tsconfig tsconfig.json scripts/oprava-duplicit-doklado.ts              # len výpis
     npx tsx --tsconfig tsconfig.json scripts/oprava-duplicit-doklado.ts --naostro    # duplikáty do koša
-      --vystup <adresár>   kam zapísať duplicity-doklado.json a .md
+      --vystup <adresár>   (povinné) kam zapísať duplicity-doklado.json
       --firma <uuid>       len jedna firma
       --id <uuid>          s --naostro len tento duplikát (dá sa opakovať čiarkou)
 
@@ -60,7 +63,11 @@ const arg = (n: string) => {
 const NAOSTRO = process.argv.includes("--naostro");
 const FIRMA = arg("--firma");
 const LEN_ID = new Set((arg("--id") ?? "").split(",").filter(Boolean));
-const VYSTUP = arg("--vystup") ?? "/home/patrik/.claude/jobs/d7c5304b/tmp";
+const VYSTUP = arg("--vystup") ?? "";
+if (!VYSTUP) {
+  console.error("Chýba --vystup <adresár> (kam zapísať duplicity-doklado.json).");
+  process.exit(1);
+}
 const ZALOHA = "zaloha_duplicity_doklado_20261221";
 
 function prostredie() {
@@ -122,6 +129,8 @@ type Par = {
   cislo: string;
   dodavatel: string;
   dovod_zhody: string;
+  /** Ako ich spojilo párovanie prenosu — `na_kontrolu` (iná suma/číslo) nikdy nejde do koša samo. */
+  zhoda_ako: string | null;
   original: DokladPara;
   duplikat: DokladPara;
   prečo_original: string;
@@ -129,6 +138,12 @@ type Par = {
   dovod_akcie: string;
   pohoda: string;
 };
+
+/** Ako zvysVerziuPohody v aplikácii — oprava pôjde do Pohody pod novým id. Pri zmazanom len pre poriadok. */
+async function zvysVerziu(tabulka: "purchase_invoices" | "expense_documents", id: string) {
+  const { error } = await db.rpc("zvys_pohoda_verziu", { _tabulka: tabulka, _ids: [id] });
+  if (error) console.log(`  (verzia pre Pohodu sa nezvýšila: ${error.message})`);
+}
 
 async function main() {
   console.log(`=== duplicity z prenosu Doklado ${NAOSTRO ? "(NAOSTRO — duplikáty do koša)" : "(len výpis)"} ===`);
@@ -141,7 +156,7 @@ async function main() {
 
   const pary: Par[] = [];
   const videne = new Set<string>();
-  const pridaj = (druh: Par["druh"], kat: Par["kategoria"], a: any, b: any, dovod: string) => {
+  const pridaj = (druh: Par["druh"], kat: Par["kategoria"], a: any, b: any, dovod: string, ako: string | null = null) => {
     const k = [druh, ...[a.id, b.id].sort()].join("|");
     if (videne.has(k)) return;
     videne.add(k);
@@ -153,6 +168,7 @@ async function main() {
       cislo: String((druh === "prijata" ? a.invoice_number : a.document_number) ?? b.document_number ?? ""),
       dodavatel: String(a.supplier_name ?? b.supplier_name ?? ""),
       dovod_zhody: dovod,
+      zhoda_ako: ako,
       original: a,
       duplikat: b,
       prečo_original: "",
@@ -174,7 +190,7 @@ async function main() {
       const ostatne = zoz.filter((r) => r.id !== p.id) as (PrijataNaParovanie & any)[];
       // Proti dokladom bez doklado_id (nahraté, mailom) — pravidlo prenosu.
       const z = najdiPrijatu(p, ostatne.filter((r) => !r.doklado_id));
-      if (z) pridaj("prijata", "duplicita", p, z.doklad, z.ako === "rovnaky" ? "číslo + dodávateľ, rovnaká suma" : `číslo + dodávateľ, ${z.dovod}`);
+      if (z) pridaj("prijata", "duplicita", p, z.doklad, z.ako === "rovnaky" ? "číslo + dodávateľ, rovnaká suma" : `číslo + dodávateľ, ${z.dovod}`, z.ako);
       // Proti iným dokladom Doklada.
       const zd = najdiPrijatu({ ...p, doklado_id: null }, ostatne.filter((r) => r.doklado_id));
       if (zd && zd.ako !== "doklado_id") pridaj("prijata", "aj_v_doklade", p, zd.doklad, "číslo + dodávateľ, rovnaká suma a rok — oba z Doklada");
@@ -200,7 +216,7 @@ async function main() {
     for (const p of zoz.filter((r) => r.doklado_id)) {
       const ostatne = zoz.filter((r) => r.id !== p.id) as (BlocekNaParovanie & any)[];
       const z = najdiBlocek(p, ostatne.filter((r) => !r.doklado_id));
-      if (z) pridaj("blocek", "duplicita", p, z.doklad, z.ako === "rovnaky" ? "predajca + deň + suma / kód eKasy" : (z.dovod ?? "iná suma"));
+      if (z) pridaj("blocek", "duplicita", p, z.doklad, z.ako === "rovnaky" ? "predajca + deň + číslo + suma / kód eKasy" : (z.dovod ?? "iná suma"), z.ako);
       const zd = najdiBlocek({ ...p, doklado_id: null }, ostatne.filter((r) => r.doklado_id));
       if (zd && zd.ako !== "doklado_id") pridaj("blocek", "aj_v_doklade", p, zd.doklad, "predajca + deň + suma — oba z Doklada");
     }
@@ -247,6 +263,10 @@ async function main() {
     } else if (p.kategoria === "mozne") {
       p.akcia = "rucne";
       p.dovod_akcie = "iné číslo dokladu — možno iný doklad";
+    } else if (p.zhoda_ako !== "rovnaky") {
+      // Iná suma / iné číslo / bez čísla — či ide naozaj o ten istý doklad, rozhodne človek.
+      p.akcia = "rucne";
+      p.dovod_akcie = `zhoda nie je istá (${p.dovod_zhody}) — rozhodnúť ručne`;
     } else {
       const m = mozeDoKosa(p.original, p.duplikat);
       p.akcia = m.ok ? "do_kosa" : "rucne";
@@ -302,44 +322,83 @@ async function main() {
   for (const p of dup.filter((x) => x.akcia === "do_kosa" && (!LEN_ID.size || LEN_ID.has(x.duplikat.id)))) {
     const d = p.duplikat;
     try {
-      // Stav pred zmenou znova z databázy — medzi výpisom a zápisom mohol niekto doklad zmeniť.
+      /*
+        Stav pred zmenou znova z databázy — medzi výpisom a zápisom mohol
+        niekto doklad zmeniť, uhradiť, spárovať, zamknúť či potvrdiť.
+
+        Odovzdaný doklad sa najprv vráti z Pohody rovnakými zápismi ako
+        „Vrátiť z Pohody“ v aplikácii (vratenie-z-pohody.server.ts,
+        vratDokladyZPohody — tú funkciu priamo volať nejde, overuje práva
+        prihláseného človeka). História (`vratene_z_pohody_at`) sa zapíše
+        spúšťačom pri zmene exported_at → null, ako v aplikácii. Pri prijatej
+        je vrátenie aj kôš jeden UPDATE — vrátený a nezmazaný doklad by inak
+        mohla ďalšia dávka poslať do Pohody znova.
+      */
+      const zablokuj = (dovod: string) => {
+        throw new Error(`${dovod} — preskočené, rozhodnúť ručne`);
+      };
       if (p.druh === "prijata") {
         const { data: teraz } = await db.from("purchase_invoices").select(STLPCE_PRIJATE).eq("id", d.id).single();
-        const u = await podlaId<any>("purchase_invoice_payments", "id", "purchase_invoice_id", [d.id]);
-        const b = await podlaId<any>("bank_transactions", "id", "matched_purchase_invoice_id", [d.id]);
-        if (!teraz || (teraz as any).deleted_at || u.length || b.length || (teraz as any).rucne_upravene_at)
-          throw new Error("medzitým zmenený, zmazaný alebo uhradený — preskočené");
+        const t = teraz as any;
+        if (!t || t.deleted_at) zablokuj("medzitým zmazaný");
+        if ((await podlaId<any>("purchase_invoice_payments", "id", "purchase_invoice_id", [d.id])).length) zablokuj("má úhradu");
+        if ((await podlaId<any>("bank_transactions", "id", "matched_purchase_invoice_id", [d.id])).length) zablokuj("spárovaný s bankou");
+        if ((await podlaId<any>("bank_payments", "id", "purchase_invoice_id", [d.id])).length) zablokuj("má príkaz na úhradu");
+        if (t.rucne_upravene_at) zablokuj("ručne upravený");
+        if (t.locked_at) zablokuj("zamknutý");
+        const { data: orig } = await db.from("purchase_invoices").select("id, deleted_at, locked_at").eq("id", p.original.id).single();
+        if (!orig || (orig as any).deleted_at) zablokuj("originál medzitým zmazaný");
         const { data, error } = await db
           .from("purchase_invoices")
-          .update({ deleted_at: new Date().toISOString() })
+          .update({
+            ...(t.exported_at
+              ? { exported_at: null, export_job_id: null, pohoda_cislo: null, zauctovane_at: null, zauctoval: null }
+              : {}),
+            ...(t.status === "booked" ? { status: "received" } : {}),
+            deleted_at: new Date().toISOString(),
+          })
           .eq("id", d.id)
           .eq("company_id", p.company_id)
           .is("deleted_at", null)
           .select("id");
         if (error || !data?.length) throw new Error(error?.message ?? "nezmazané (0 riadkov)");
+        if (t.exported_at) await zvysVerziu("purchase_invoices", d.id);
       } else {
         const { data: cely } = await db.from("expense_documents").select("*").eq("id", d.id).single();
-        const b = await podlaId<any>("bank_transactions", "id", "matched_expense_id", [d.id]);
-        if (!cely || b.length || (cely as any).rucne_upravene_at)
-          throw new Error("medzitým zmenený, zmazaný alebo spárovaný — preskočené");
+        const c = cely as any;
+        if (!c) zablokuj("medzitým zmazaný");
+        if ((await podlaId<any>("bank_transactions", "id", "matched_expense_id", [d.id])).length) zablokuj("spárovaný s bankou");
+        if (c.rucne_upravene_at) zablokuj("ručne upravený");
+        if (c.locked_at) zablokuj("zamknutý");
+        if (c.duplicita_potvrdena) zablokuj("potvrdené „nie je duplicita“");
+        if (c.exported_at) {
+          const { error: ev } = await db
+            .from("expense_documents")
+            .update({ exported_at: null, export_job_id: null, pohoda_cislo: null, status: "new" })
+            .eq("id", d.id)
+            .eq("company_id", p.company_id);
+          if (ev) throw new Error(`vrátenie z Pohody: ${ev.message}`);
+          await zvysVerziu("expense_documents", d.id);
+        }
+        const { data: poVrateni } = await db.from("expense_documents").select("*").eq("id", d.id).single();
         const { data: vKosi, error: ek } = await db
           .from("kos_dokladov")
           .insert({
             company_id: p.company_id,
             druh: "doklad",
             zaznam_id: d.id,
-            zaznam: cely,
+            zaznam: poVrateni ?? c,
             vazby: { banka: [] },
-            popis: `Duplicita z prenosu Doklado (originál ${p.original.id}) · ${[cely.supplier_name, cely.document_number].filter(Boolean).join(" · ")}`,
+            popis: `Duplicita z prenosu Doklado (originál ${p.original.id}) · ${[c.supplier_name, c.document_number].filter(Boolean).join(" · ")}`,
             zmazal: null,
           })
           .select("id")
           .single();
-        if (ek || !vKosi) throw new Error(ek?.message ?? "kôš sa nezapísal");
+        if (ek || !vKosi) throw new Error(`${ek?.message ?? "kôš sa nezapísal"}${c.exported_at ? " — POZOR: bloček je už vrátený z Pohody" : ""}`);
         const { data, error } = await db.from("expense_documents").delete().eq("id", d.id).select("id");
         if (error || !data?.length) {
           await db.from("kos_dokladov").delete().eq("id", vKosi.id);
-          throw new Error(error?.message ?? "nezmazané (0 riadkov)");
+          throw new Error(`${error?.message ?? "nezmazané (0 riadkov)"}${c.exported_at ? " — POZOR: bloček je už vrátený z Pohody" : ""}`);
         }
       }
       ok++;
