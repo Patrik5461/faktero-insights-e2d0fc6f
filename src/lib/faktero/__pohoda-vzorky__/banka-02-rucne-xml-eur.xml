@@ -30,6 +30,7 @@
         <bnk:symConst>0308</bnk:symConst>
         <bnk:symSpec>77</bnk:symSpec>
         <bnk:note>Úhrada faktúry</bnk:note>
+        <bnk:markRecord>false</bnk:markRecord>
       </bnk:bankHeader>
       <bnk:bankSummary>
         <bnk:homeCurrency>
@@ -53,6 +54,7 @@
         <bnk:classificationVAT><typ:classificationVATType>nonSubsume</typ:classificationVATType></bnk:classificationVAT>
         <bnk:text>Poplatok za vedenie účtu</bnk:text>
         <bnk:note>Bankový poplatok</bnk:note>
+        <bnk:markRecord>false</bnk:markRecord>
       </bnk:bankHeader>
       <bnk:bankSummary>
         <bnk:homeCurrency>
@@ -82,6 +84,7 @@
         </bnk:partnerIdentity>
         <bnk:note>Úhrada faktúry</bnk:note>
         <bnk:intNote>Protiúčet: DE89370400440532013000</bnk:intNote>
+        <bnk:markRecord>false</bnk:markRecord>
       </bnk:bankHeader>
       <bnk:bankSummary>
         <bnk:homeCurrency>
@@ -105,6 +108,7 @@
         <bnk:classificationVAT><typ:classificationVATType>nonSubsume</typ:classificationVATType></bnk:classificationVAT>
         <bnk:text>Vklad</bnk:text>
         <bnk:note>Hotovosť (vklad, výber)</bnk:note>
+        <bnk:markRecord>false</bnk:markRecord>
       </bnk:bankHeader>
       <bnk:bankSummary>
         <bnk:homeCurrency>

@@ -28,6 +28,7 @@
           <typ:bankCode>1200</typ:bankCode>
         </bnk:paymentAccount>
         <bnk:symConst>0308</bnk:symConst>
+        <bnk:markRecord>false</bnk:markRecord>
       </bnk:bankHeader>
       <bnk:bankSummary>
         <bnk:homeCurrency>
@@ -51,6 +52,7 @@
         <bnk:classificationVAT><typ:classificationVATType>nonSubsume</typ:classificationVATType></bnk:classificationVAT>
         <bnk:text>Poplatok</bnk:text>
         <bnk:note>Bankový poplatok</bnk:note>
+        <bnk:markRecord>false</bnk:markRecord>
       </bnk:bankHeader>
       <bnk:bankSummary>
         <bnk:homeCurrency>

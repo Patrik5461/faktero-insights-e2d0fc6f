@@ -17,6 +17,7 @@
         <bnk:accounting><typ:ids>1Bank</typ:ids></bnk:accounting>
         <bnk:classificationVAT><typ:classificationVATType>nonSubsume</typ:classificationVATType></bnk:classificationVAT>
         <bnk:text>Príjem na účet</bnk:text>
+        <bnk:markRecord>false</bnk:markRecord>
       </bnk:bankHeader>
       <bnk:bankSummary>
         <bnk:foreignCurrency>
@@ -42,6 +43,7 @@
         <bnk:accounting><typ:ids>1Bank</typ:ids></bnk:accounting>
         <bnk:classificationVAT><typ:classificationVATType>nonSubsume</typ:classificationVATType></bnk:classificationVAT>
         <bnk:text>Platba z účtu</bnk:text>
+        <bnk:markRecord>false</bnk:markRecord>
       </bnk:bankHeader>
       <bnk:bankSummary>
         <bnk:foreignCurrency>

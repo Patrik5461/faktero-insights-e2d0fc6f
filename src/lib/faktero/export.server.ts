@@ -1954,6 +1954,12 @@ export function polozkyBankovehoVypisu(opts: {
           !ucet && String(p.protiucet ?? "").trim()
             ? el("bnk:intNote", `Protiúčet: ${String(p.protiucet).replace(/\s+/g, "")}`, "        ")
             : ""
+        }${
+          /*
+            Bez tohto POHODA každý načítaný pohyb označí v stĺpci „X“
+            (bank.xsd: predvolene „označený záznam“) — Timotea 21. 12. 2026.
+          */
+          "\n        <bnk:markRecord>false</bnk:markRecord>"
         }
       </bnk:bankHeader>
       <bnk:bankSummary>${
