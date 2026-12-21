@@ -5,6 +5,7 @@
 import type { DokladAleboFaktura, FakturaV2 } from "./doklado-klient";
 import { sablonaZCisla } from "../../src/lib/faktero/ciselne-rady";
 import { cisloBlocku } from "../../src/lib/faktero/cislo-blocku";
+import { domacaMena, domacejZaJednotku } from "../../src/lib/faktero/kurzy";
 
 export type Druh = "vystavena" | "prijata" | "blocek" | "nezname";
 
@@ -131,6 +132,34 @@ const ZAKONNE: Record<KrajinaDane, { od: string; sadzby: number[] }[]> = {
     { od: "0000-01-01", sadzby: [16, 7, 0] },
   ],
 };
+
+/**
+ * Kurz z Doklada v zápise Faktera, alebo null (audit 20. 12. 2026).
+ *
+ * Doklado udáva `exchangeRate` ako „koľko cudzej meny za 1 jednotku domácej“:
+ * SK firma CZK 24,26 (= zápis ECB, ako Faktero), CZ firma USD 0,04698 (USD za
+ * 1 Kč) — Faktero pri CZ firme chce „Kč za 1 USD“ (ČNB), teda prevrátenú
+ * hodnotu. Pri neznámom kurze Doklado posiela 1. Domáca mena firmy je podľa
+ * krajiny (SK/DE EUR, CZ CZK) — predtým sa kurz bral pri každej mene okrem
+ * EUR, takže česká firma s faktúrou v eurách ostala bez kurzu.
+ */
+export function kurzZDoklada(
+  mena: unknown,
+  kurz: unknown,
+  krajina: KrajinaDane = "SK",
+): number | null {
+  const m = String(mena ?? "").trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(m) || m === domacaMena(krajina)) return null;
+  const k = Number(kurz);
+  if (!Number.isFinite(k) || k <= 0 || k === 1) return null;
+  return krajina === "CZ" ? Math.round((1 / k) * 1e6) / 1e6 : k;
+}
+
+/** Suma v domácej mene firmy kurzom v zápise Faktera (null bez kurzu). */
+function domaca(suma: number, kurz: number | null, krajina: KrajinaDane = "SK"): number | null {
+  if (kurz == null) return null;
+  return Math.round(Number(suma) * domacejZaJednotku(kurz, krajina === "CZ" ? "CZ" : "SK") * 100) / 100;
+}
 
 /** Krajina dane z poľa `country` firmy — ako `krajinaDane` vo vat-rates.ts. */
 export function krajinaFirmy(country?: string | null): KrajinaDane {
@@ -621,6 +650,7 @@ export function vystavena(d: FakturaV2, o: Volby) {
   const prenesenie = d.vatCategory === "reverse_charge";
   const z = zauctovanie(d);
   const pay = (d as any).paymentInfo ?? {};
+  const kurzV = kurzZDoklada(text(d.currency) ?? "EUR", d.exchangeRate, o.krajina);
   return {
     hlavicka: {
       doklado_id: d.documentId,
@@ -642,7 +672,11 @@ export function vystavena(d: FakturaV2, o: Volby) {
       delivery_date: datum(d.deliveryDate) ?? datum(d.taxPointDate),
       due_date: splatnost,
       currency: text(d.currency) ?? "EUR",
-      exchange_rate: text(d.currency) && d.currency !== "EUR" ? (d.exchangeRate ?? null) : null,
+      exchange_rate: kurzV,
+      // Prepočet do domácej meny firmy (SK €, CZ Kč) — výkazy DPH a exporty ho berú odtiaľto.
+      subtotal_eur: domaca(otoc(s.zaklad), kurzV, o.krajina),
+      vat_total_eur: domaca(prenesenie ? 0 : otoc(s.dph), kurzV, o.krajina),
+      total_eur: domaca(otoc(s.spolu), kurzV, o.krajina),
       payment_method: uhradaVystavenej(d.paymentType),
       order_number: text(d.orderReference),
       customer_name: p?.name ? bezOslovenia(p.name) : null,
@@ -713,6 +747,7 @@ export function prijata(d: FakturaV2, o: Volby) {
   const cudzi = jeCudziDodavatel(o.krajina ?? "SK", p?.country, p?.ic_dph);
   const r = rozpisDph(d, { krajina: o.krajina, den: dodanie ?? vystavenie, dobropis, cudzi });
   const typ = typPrijatej(pod);
+  const kurzP = kurzZDoklada(text(d.currency) ?? "EUR", d.exchangeRate, o.krajina);
   const v = dphNaUlozenie(
     r,
     { zaklad: otoc(s.zaklad), dph: otoc(s.dph) },
@@ -757,7 +792,10 @@ export function prijata(d: FakturaV2, o: Volby) {
       na_kontrolu_at: v.naKontrolu ? o.teraz : null,
       na_kontrolu_dovod: v.naKontrolu,
       currency: text(d.currency) ?? "EUR",
-      exchange_rate: text(d.currency) && d.currency !== "EUR" ? (d.exchangeRate ?? null) : null,
+      exchange_rate: kurzP,
+      // Prepočet do domácej meny firmy — bez neho výkaz DPH bral sumu v cudzej mene.
+      amount_without_vat_eur: domaca(v.zaklad, kurzP, o.krajina),
+      vat_amount_eur: domaca(v.dph, kurzP, o.krajina),
       payment_method: uhradaPrijatej(d.paymentType),
       reverse_charge: prenesenie,
       reverse_charge_type: prenesenie ? (zahranicna ? "eu_b2b" : "domestic_69") : null,
@@ -845,8 +883,11 @@ export function blocek(d: DokladAleboFaktura, o: Volby) {
     vat_breakdown: rozpis,
     na_kontrolu_at: v.naKontrolu ? o.teraz : null,
     na_kontrolu_dovod: v.naKontrolu,
-    // `totalPrice` je v eurách aj pri bločku v cudzej mene (pôvodná je v `otherCurrency`).
-    currency: "EUR",
+    /*
+      `totalPrice` je v domácej mene firmy aj pri bločku v cudzej mene (pôvodná
+      je v `otherCurrency`) — pri českej firme v korunách, nie v eurách.
+    */
+    currency: domacaMena(o.krajina ?? "SK"),
     payment_method: uhrada,
     // Staré bločky v hotovosti nesmú pohnúť stavom pokladne.
     mimo_pokladne: uhrada === "hotovost",

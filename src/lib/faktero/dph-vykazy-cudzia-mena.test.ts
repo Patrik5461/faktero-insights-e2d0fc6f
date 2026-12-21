@@ -1,0 +1,265 @@
+import { describe, expect, it } from "vitest";
+import { nacitajVstup } from "./dph-vykazy.server";
+import { kontrolnyVykaz, priznanie } from "./dph-vykazy";
+import { vyberKurzVykazu, ulozenyKurzMozny, jeCudziaMena } from "./kurz-vykazu";
+
+/*
+  Audit 20. 12. 2026: prijaté faktúry v cudzej mene prenesené z Doklada nemali
+  `*_eur` a výkaz DPH ich bral v cudzej sume (MaxiTicket F202600011: 23 000 Kč
+  ako 23 000 € DPH). Výkaz ich teraz prepočíta kurzom podľa pravidiel, bez
+  kurzu ich vynechá a ohlási.
+*/
+
+function klient(tabulky: Record<string, any[]>) {
+  return {
+    from(t: string) {
+      const riadky = tabulky[t] ?? [];
+      const q: any = {
+        select: () => q,
+        eq: () => q,
+        is: () => q,
+        in: () => q,
+        not: () => q,
+        gte: () => q,
+        lte: () => q,
+        order: () => q,
+        limit: () => q,
+        range: () => q,
+        maybeSingle: () => Promise.resolve({ data: riadky[0] ?? null, error: null }),
+        single: () => Promise.resolve({ data: riadky[0] ?? null, error: null }),
+        then: (ok: any, zle: any) => Promise.resolve({ data: riadky, error: null }).then(ok, zle),
+      };
+      return q;
+    },
+  };
+}
+
+const kurzy =
+  (tab: Record<string, number>) =>
+  async (mena: string, den: string) =>
+    tab[mena] ? { kurz: tab[mena], den, zdroj: "ecb" as const } : null;
+
+const prijataCzk = {
+  id: "mt11",
+  invoice_number: "F202600011",
+  type: "regular",
+  status: "paid",
+  supplier_ic_dph: "SK1020160185",
+  dph_rezim: "tuzemsko",
+  delivery_date: "2026-10-23",
+  issue_date: "2026-10-28",
+  received_date: "2026-10-28",
+  currency: "CZK",
+  exchange_rate: 24.26,
+  amount_without_vat: 100000,
+  vat_amount: 23000,
+  amount_total: 123000,
+  amount_without_vat_eur: null,
+  vat_amount_eur: null,
+  items: [],
+};
+
+describe("prijatá faktúra v cudzej mene bez prepočtu (prenos z Doklada)", () => {
+  it("SK firma: 23 000 Kč DPH ide do výkazu ako 948,06 €, nie 23 000 €", async () => {
+    const { vstup, vytky } = await nacitajVstup(
+      klient({ companies: [{ country: "SK" }], purchase_invoices: [{ ...prijataCzk }] }) as any,
+      "f",
+      { rok: 2026, mesiac: 10 },
+      { oficialnyKurz: kurzy({ CZK: 24.27 }) },
+    );
+    const dp = priznanie(vstup);
+    // Uložený kurz 24,26 sedí s oficiálnym (± 3 %) — použije sa ten z dokladu.
+    expect(dp.r19).toBe(948.06);
+    expect(kontrolnyVykaz(vstup).b2[0]).toMatchObject({ d: 948.06 });
+    expect(vytky.some((v) => v.doklad === "F202600011" && /prepočítalo/.test(v.text))).toBe(true);
+  });
+
+  it("bez kurzu doklad do výkazu nejde a ukáže sa ako „bez kurzu — skontrolovať“", async () => {
+    const { vstup, vytky } = await nacitajVstup(
+      klient({ companies: [{ country: "SK" }], purchase_invoices: [{ ...prijataCzk, exchange_rate: null }] }) as any,
+      "f",
+      { rok: 2026, mesiac: 10 },
+      { oficialnyKurz: kurzy({}) },
+    );
+    expect(vstup.prijate).toHaveLength(0);
+    expect(priznanie(vstup).r19 ?? 0).toBe(0);
+    expect(vytky.some((v) => /bez kurzu — skontrolovať/.test(v.text))).toBe(true);
+  });
+
+  it("zástupný kurz 1 z Doklada sa nepoužije — platí oficiálny", async () => {
+    const { vstup } = await nacitajVstup(
+      klient({ companies: [{ country: "SK" }], purchase_invoices: [{ ...prijataCzk, exchange_rate: 1 }] }) as any,
+      "f",
+      { rok: 2026, mesiac: 10 },
+      { oficialnyKurz: kurzy({ CZK: 25 }) },
+    );
+    expect(priznanie(vstup).r19).toBe(920);
+  });
+
+  it("CZ firma: faktúra v EUR bez kurzu sa prepočíta na koruny kurzom ČNB", async () => {
+    const { vstup } = await nacitajVstup(
+      klient({
+        companies: [{ country: "CZ" }],
+        purchase_invoices: [
+          {
+            ...prijataCzk,
+            id: "cz1",
+            invoice_number: "2269013478",
+            supplier_ic_dph: "CZ25097563",
+            currency: "EUR",
+            exchange_rate: null,
+            amount_without_vat: 1000,
+            vat_amount: 210,
+            amount_total: 1210,
+          },
+        ],
+      }) as any,
+      "f-cz",
+      { rok: 2026, mesiac: 10 },
+      { oficialnyKurz: kurzy({ EUR: 24.5 }) },
+    );
+    expect(vstup.prijate[0].riadky).toEqual([{ sadzba: 21, zaklad: 24500, dan: 5145 }]);
+  });
+
+  it("CZ firma: kurz z Doklada v opačnom zápise (USD za 1 Kč) sa nahradí kurzom ČNB", async () => {
+    const { vstup } = await nacitajVstup(
+      klient({
+        companies: [{ country: "CZ" }],
+        purchase_invoices: [
+          {
+            ...prijataCzk,
+            id: "cz2",
+            supplier_ic_dph: "CZ25097563",
+            currency: "USD",
+            exchange_rate: 0.04698,
+            amount_without_vat: 100,
+            vat_amount: 21,
+            amount_total: 121,
+          },
+        ],
+      }) as any,
+      "f-cz",
+      { rok: 2026, mesiac: 10 },
+      { oficialnyKurz: kurzy({ USD: 21.3 }) },
+    );
+    expect(vstup.prijate[0].riadky).toEqual([{ sadzba: 21, zaklad: 2130, dan: 447.3 }]);
+  });
+
+  it("faktúra s uloženým prepočtom sa nemení a kurz sa nehľadá", async () => {
+    let hladane = 0;
+    const { vstup, vytky } = await nacitajVstup(
+      klient({
+        companies: [{ country: "SK" }],
+        purchase_invoices: [{ ...prijataCzk, amount_without_vat_eur: 4000, vat_amount_eur: 920 }],
+      }) as any,
+      "f",
+      { rok: 2026, mesiac: 10 },
+      { oficialnyKurz: async () => (hladane++, null) },
+    );
+    expect(hladane).toBe(0);
+    expect(priznanie(vstup).r19).toBe(920);
+    expect(vytky.some((v) => /prepočítalo|bez kurzu/.test(v.text))).toBe(false);
+  });
+});
+
+describe("vystavená faktúra a bloček v cudzej mene", () => {
+  it("vystavená faktúra bez kurzu do výkazu nejde (predtým v cudzej sume s výtkou)", async () => {
+    const { vstup, vytky } = await nacitajVstup(
+      klient({
+        companies: [{ country: "CZ" }],
+        invoices: [
+          {
+            id: "v1",
+            invoice_number: "FV1",
+            type: "regular",
+            status: "sent",
+            delivery_date: "2026-10-10",
+            currency: "EUR",
+            exchange_rate: null,
+            import_source: "doklado",
+            customer_ic_dph: "CZ25097563",
+            invoice_items: [{ vat_rate: 21, subtotal: 100, quantity: 1, unit_price: 100 }],
+          },
+        ],
+      }) as any,
+      "f-cz",
+      { rok: 2026, mesiac: 10 },
+      { oficialnyKurz: kurzy({}) },
+    );
+    expect(vstup.vystavene).toHaveLength(0);
+    expect(vytky.some((v) => v.doklad === "FV1" && /bez kurzu/.test(v.text))).toBe(true);
+  });
+
+  it("vystavená faktúra z prenosu bez kurzu dostane kurz ČNB", async () => {
+    const { vstup } = await nacitajVstup(
+      klient({
+        companies: [{ country: "CZ" }],
+        invoices: [
+          {
+            id: "v2",
+            invoice_number: "FV2",
+            type: "regular",
+            status: "sent",
+            delivery_date: "2026-10-10",
+            currency: "EUR",
+            exchange_rate: null,
+            import_source: "doklado",
+            customer_ic_dph: "CZ25097563",
+            invoice_items: [{ vat_rate: 21, subtotal: 100, quantity: 1, unit_price: 100 }],
+          },
+        ],
+      }) as any,
+      "f-cz",
+      { rok: 2026, mesiac: 10 },
+      { oficialnyKurz: kurzy({ EUR: 25 }) },
+    );
+    expect(vstup.vystavene[0].riadky).toEqual([{ sadzba: 21, zaklad: 2500, dan: 525 }]);
+  });
+
+  it("bloček v Kč so svojím kurzom ECB ide do odpočtu v eurách", async () => {
+    const { vstup } = await nacitajVstup(
+      klient({
+        companies: [{ country: "SK" }],
+        expense_documents: [
+          {
+            id: "b1",
+            document_number: "B-1",
+            issue_date: "2026-10-13",
+            currency: "CZK",
+            exchange_rate: 25,
+            exchange_rate_source: "ecb",
+            status: "processed",
+            net_amount: 2000,
+            vat_amount: 420,
+            vat_breakdown: [{ sadzba: 21, zaklad: 2000, dph: 420 }],
+          },
+        ],
+      }) as any,
+      "f",
+      { rok: 2026, mesiac: 10 },
+      { oficialnyKurz: async () => null },
+    );
+    expect(vstup.doklady).toHaveLength(1);
+    expect(vstup.doklady[0].riadky[0]).toMatchObject({ zaklad: 80, dan: 16.8 });
+  });
+});
+
+describe("kurz-vykazu", () => {
+  it("uložený kurz platí len v tolerancii 3 % od oficiálneho", () => {
+    const of = { kurz: 24.3, den: "2026-10-22", zdroj: "ecb" as const };
+    expect(vyberKurzVykazu(24.26, of, "SK")?.povod).toBe("ulozeny");
+    expect(vyberKurzVykazu(26, of, "SK")?.povod).toBe("oficialny");
+    expect(vyberKurzVykazu(1, of, "SK")?.kurz).toBe(24.3);
+    expect(vyberKurzVykazu(24.26, null, "SK")).toBeNull();
+    expect(vyberKurzVykazu(null, { ...of, kurz: 25, zdroj: "cnb" }, "CZ")?.zaJednu).toBe(25);
+  });
+  it("zástupná 1 a nezmysly nie sú kurz; domáca mena nie je cudzia", () => {
+    expect(ulozenyKurzMozny(1)).toBe(false);
+    expect(ulozenyKurzMozny(0)).toBe(false);
+    expect(ulozenyKurzMozny("abc")).toBe(false);
+    expect(ulozenyKurzMozny(0.04698)).toBe(true);
+    expect(jeCudziaMena("EUR", "SK")).toBe(false);
+    expect(jeCudziaMena("eur", "CZ")).toBe(true);
+    expect(jeCudziaMena("CZK", "CZ")).toBe(false);
+  });
+});

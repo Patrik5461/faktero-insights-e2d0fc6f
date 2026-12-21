@@ -33,7 +33,18 @@ import {
   VYTKA_VLASTNA_FAKTURA,
   VYTKA_ROZPIS_NESEDI,
 } from "./dph-vykazy";
-import { domacaMena, domacejZaJednotku } from "./kurzy";
+import { domacaMena, domacejZaJednotku, krajinaKurzu, type KrajinaKurzu } from "./kurzy";
+import {
+  denKurzuDokladu,
+  doDomacej,
+  jeCudziaMena,
+  textBezKurzu,
+  textDoplnenehoKurzu,
+  ulozenyKurzMozny,
+  vyberKurzVykazu,
+  type KurzVykazu,
+  type OficialnyKurz,
+} from "./kurz-vykazu";
 import { riadkyZalohyVDomacej } from "./dph-vykazy";
 import { dodavatelJeFirma } from "./auto-uctovanie";
 import { KV_PREDVOLENE, kvSPredvolenym } from "./kv-clenenie";
@@ -141,6 +152,11 @@ export type MoznostiVstupu = {
   ist?: boolean;
   /** Výtka pri platbe na zálohovú faktúru bez dokladu k prijatej platbe (Mindest-Ist). */
   kontrolaZaloh?: boolean;
+  /**
+   * Oficiálny kurz pre doklad v cudzej mene bez prepočtu (testy ho podvrhnú;
+   * predvolene `kurzPreDoklad` — SK ECB zo dňa pred dodaním, CZ ČNB).
+   */
+  oficialnyKurz?: (mena: string, den: string) => Promise<OficialnyKurz>;
 };
 
 export async function nacitajVstup(
@@ -157,7 +173,7 @@ export async function nacitajVstup(
       supabase
         .from("invoices")
         .select(
-          "id, invoice_number, type, status, issue_date, delivery_date, datum_dph, paid_at, total, currency, customer_ic_dph, customer_dic, customer_ico, customer_country, customer_name, pohoda_clenenie_dph, reverse_charge, reverse_charge_type, eu_plnenie, oss, oss_country, opravuje_fakturu_id, advance_invoice_id, discount_total, subtotal, vat_total, subtotal_eur, vat_total_eur, exchange_rate, oprava_25a, kv_clenenie, invoice_items(vat_rate, subtotal, vat_amount, quantity, unit_price, prenesenie, kv_clenenie)",
+          "id, invoice_number, type, status, issue_date, delivery_date, datum_dph, paid_at, total, currency, customer_ic_dph, customer_dic, customer_ico, customer_country, customer_name, pohoda_clenenie_dph, reverse_charge, reverse_charge_type, eu_plnenie, oss, oss_country, opravuje_fakturu_id, advance_invoice_id, discount_total, subtotal, vat_total, subtotal_eur, vat_total_eur, exchange_rate, import_source, oprava_25a, kv_clenenie, invoice_items(vat_rate, subtotal, vat_amount, quantity, unit_price, prenesenie, kv_clenenie)",
         )
         .eq("company_id", companyId)
         .is("deleted_at", null)
@@ -186,7 +202,7 @@ export async function nacitajVstup(
       supabase
         .from("expense_documents")
         .select(
-          "id, document_number, supplier_name, supplier_ic_dph, issue_date, currency, status, vat_rate, net_amount, vat_amount, vat_breakdown, odpocet, kv_clenenie, pohoda_predkontacia, pohoda_clenenie_dph, category, items, rozuctovanie, total_amount, vehicle_id, na_kontrolu_at, na_kontrolu_dovod",
+          "id, document_number, supplier_name, supplier_ic_dph, issue_date, currency, exchange_rate, exchange_rate_source, status, vat_rate, net_amount, vat_amount, vat_breakdown, odpocet, kv_clenenie, pohoda_predkontacia, pohoda_clenenie_dph, category, items, rozuctovanie, total_amount, vehicle_id, na_kontrolu_at, na_kontrolu_dovod",
         )
         .eq("company_id", companyId)
         .order("id")
@@ -220,6 +236,22 @@ export async function nacitajVstup(
   const vozidla = await odpocetVozidielFirmy(supabase, companyId, pomery);
   // Do výkazu ide domáca mena firmy (SK eurá, CZ koruny); cudzia je všetko ostatné.
   const domaca = domacaMena((firmaKody as any)?.country);
+  /*
+    Doklad v cudzej mene bez uloženého prepočtu (prenos z Doklada nevyplnil
+    `*_eur`, kurz chýba alebo je zástupná 1, česká firma má kurz v opačnom
+    zápise) — audit 20. 12. 2026: výkaz bral 23 000 Kč ako 23 000 €. Výkaz si
+    ho prepočíta sám kurzom podľa pravidiel (SK ECB zo dňa pred dodaním, CZ
+    ČNB v deň plnenia) a ozve sa výtkou; bez kurzu doklad do výkazu nejde.
+  */
+  const krajinaK = krajinaKurzu((firmaKody as any)?.country);
+  const kurzyDokladov = await kurzyPreVykaz(
+    companyId,
+    krajinaK,
+    (fakturyRes.data ?? []) as any[],
+    (prijateRes.data ?? []) as any[],
+    (dokladyRes.data ?? []) as any[],
+    moznosti.oficialnyKurz,
+  );
   /*
     Osoba registrovaná podľa § 7 / § 7a (CZ identifikovaná osoba) nie je
     platiteľ: daň zo samozdanenia priznáva, ale odpočítať ju nemôže (poučenie
@@ -513,12 +545,21 @@ export async function nacitajVstup(
       ...g,
       riadky: vDomacej(riadkyZPoloziek(riadkySoZlavou(g.polozky, zlavyVlastne[i]))),
     }));
+    /*
+      Bez kurzu faktúra do výkazu nejde — suma v cudzej mene by ho skreslila
+      (audit 20. 12. 2026). Kurz doplnený výkazom sa ohlási výtkou.
+    */
+    const vytkaKurzuF = vytkaKurzu(kurzyDokladov, `invoices:${f.id}`, krajinaK);
     if (cudzia && !(domacejZaJednotku(f.exchange_rate, (firmaKody as any)?.country) > 0)) {
       vytky.push({
         doklad: f.invoice_number,
-        text: `Faktúra je v mene ${f.currency} a chýba jej prepočet kurzom. Otvorte ju a uložte znova, alebo sumu do výkazu opravte ručne.`,
+        text:
+          vytkaKurzuF?.text ??
+          `Faktúra je v mene ${f.currency} a chýba jej prepočet kurzom — do výkazu nevošla. Otvorte ju a uložte znova, alebo sumu do výkazu doplňte ručne.`,
       });
+      continue;
     }
+    if (vytkaKurzuF) vytky.push({ doklad: f.invoice_number, text: vytkaKurzuF.text });
     /*
       Vyúčtovanie zálohy, z ktorej sa už daň priznala: do výkazu ide len
       rozdiel, inak by tá istá daň prešla dvakrát.
@@ -697,6 +738,11 @@ export async function nacitajVstup(
       });
       continue;
     }
+    const vytkaKurzuP = vytkaKurzu(kurzyDokladov, `purchase_invoices:${p.id}`, krajinaK);
+    if (vytkaKurzuP) {
+      vytky.push({ doklad: p.invoice_number ?? p.supplier_name ?? "prijatá faktúra", text: vytkaKurzuP.text });
+      if (vytkaKurzuP.bezKurzu) continue;
+    }
     const cudziaP = Boolean(p.currency && p.currency !== domaca);
     const maPrepocet = p.vat_amount_eur != null || p.amount_without_vat_eur != null;
     if (cudziaP && !maPrepocet) {
@@ -871,17 +917,33 @@ export async function nacitajVstup(
       nespracovanych++;
       continue;
     }
-    // Bloček nemá uložený prepočet na eurá; v cudzej mene by do výkazu išiel koruna za euro.
+    /*
+      Bloček nemá uložené sumy v domácej mene — prepočíta sa kurzom bločku
+      (`exchange_rate` v zápise banky krajiny), ktorý mu Faktero dopĺňa pri
+      nahratí, alebo kurzom, ktorý doplnil výkaz. Bez kurzu do výkazu nejde
+      (koruna za euro by ho skreslila).
+    */
+    let kurzBlocku = 1;
     if (d.currency && String(d.currency).toUpperCase() !== domaca) {
-      vytky.push({
-        doklad: d.document_number || d.supplier_name || "doklad",
-        text: `Doklad je v mene ${d.currency} — do výkazu patrí ${domaca}. Odpočet z neho doplňte ručne prepočítaný kurzom.`,
-      });
-      continue;
+      const vytkaKurzuD = vytkaKurzu(kurzyDokladov, `expense_documents:${d.id}`, krajinaK);
+      const zaJednuD = jeCudziaMena(d.currency, krajinaK)
+        ? domacejZaJednotku(d.exchange_rate, (firmaKody as any)?.country)
+        : 0;
+      if (!(zaJednuD > 0)) {
+        vytky.push({
+          doklad: d.document_number || d.supplier_name || "doklad",
+          text:
+            vytkaKurzuD?.text ??
+            `Doklad je v mene ${d.currency} — do výkazu patrí ${domaca}. Odpočet z neho doplňte ručne prepočítaný kurzom.`,
+        });
+        continue;
+      }
+      if (vytkaKurzuD) vytky.push({ doklad: d.document_number || d.supplier_name || "doklad", text: vytkaKurzuD.text });
+      kurzBlocku = zaJednuD;
     }
     const rozpis = Array.isArray(d.vat_breakdown) ? d.vat_breakdown : null;
     // „Nie je predmetom DPH“ do odpočtu ani KV nejde.
-    const riadky: SadzbovyRiadok[] = rozpis?.length
+    const riadkyVMene: SadzbovyRiadok[] = rozpis?.length
       ? rozpis
           .filter((r: any) => ideDoPriznania({ rate: r.sadzba ?? r.rate, vat_category: r.vat_category }))
           .map((r: any) => {
@@ -901,6 +963,10 @@ export async function nacitajVstup(
           return r.dph_rucne === true && Number.isFinite(sadzba) && sadzba > 0 ? { ...riadok, sadzba } : riadok;
         })
       : [riadokZoSum(Number(d.net_amount ?? 0), dan, d.issue_date)];
+    const riadky: SadzbovyRiadok[] =
+      kurzBlocku === 1
+        ? riadkyVMene
+        : riadkyVMene.map((r) => ({ ...r, zaklad: doDomacej(r.zaklad, kurzBlocku), dan: doDomacej(r.dan, kurzBlocku) }));
     const rozbor = rozborPrijateho(
       d,
       rozpisBlocku(d),
@@ -959,6 +1025,8 @@ export async function nacitajVstup(
       (p) =>
         !NEPLATNE_STAVY.includes(String(p.status)) &&
         zapocitatelna(p) &&
+        // Cudzia mena bez kurzu — v cudzej sume by oprava odpočtu skreslila výkaz.
+        !(kurzyDokladov.has(`purchase_invoices:${p.id}`) && !kurzyDokladov.get(`purchase_invoices:${p.id}`)!.kurz) &&
         (p.povodna_splatnost || p.due_date),
     )
     .map((p) => {
@@ -1057,4 +1125,97 @@ function riadkyPrijatej(
     if (vsetky.length && !rozpis.length) return [];
   }
   return [riadokZoSum(zaklad, dan, den)];
+}
+
+/** Výsledok prepočtu dokladu pre výkaz: doplnený kurz, alebo `null` = bez kurzu. */
+type KurzyPreVykaz = Map<string, { mena: string; kurz: KurzVykazu | null }>;
+
+/**
+ * Nájde doklady v cudzej mene bez použiteľného prepočtu a doplní im ho v pamäti
+ * (do databázy sa nič nezapisuje): vystavenej faktúre `exchange_rate`, prijatej
+ * `*_eur`, bločku `exchange_rate`. Kľúč mapy je `tabuľka:id`; výtku pridá
+ * volajúci, keď doklad patrí do obdobia.
+ */
+async function kurzyPreVykaz(
+  companyId: string,
+  krajina: KrajinaKurzu,
+  faktury: any[],
+  prijate: any[],
+  bloky: any[],
+  podvrhnuty?: (mena: string, den: string) => Promise<OficialnyKurz>,
+): Promise<KurzyPreVykaz> {
+  const vysledok: KurzyPreVykaz = new Map();
+  const mena = (r: any) => String(r?.currency ?? "").trim().toUpperCase();
+  const treba: { kluc: string; r: any; tab: "invoices" | "purchase_invoices" | "expense_documents" }[] = [];
+  for (const f of faktury) {
+    if (!jeCudziaMena(f.currency, krajina)) continue;
+    // Kurz z prenosu (Doklado, SuperFaktúra) bez prepočtu sa overí; faktúra z Faktera má kurz aj sumy.
+    const bezPrepoctu = f.subtotal_eur == null && f.vat_total_eur == null;
+    if (ulozenyKurzMozny(f.exchange_rate) && !(f.import_source && bezPrepoctu)) continue;
+    treba.push({ kluc: `invoices:${f.id}`, r: f, tab: "invoices" });
+  }
+  for (const p of prijate) {
+    if (!jeCudziaMena(p.currency, krajina)) continue;
+    if (p.vat_amount_eur != null || p.amount_without_vat_eur != null) continue;
+    treba.push({ kluc: `purchase_invoices:${p.id}`, r: p, tab: "purchase_invoices" });
+  }
+  for (const d of bloky) {
+    if (!jeCudziaMena(d.currency, krajina)) continue;
+    if (ulozenyKurzMozny(d.exchange_rate) && d.exchange_rate_source) continue;
+    treba.push({ kluc: `expense_documents:${d.id}`, r: d, tab: "expense_documents" });
+  }
+  if (!treba.length) return vysledok;
+
+  let zdroj = podvrhnuty;
+  if (!zdroj) {
+    /*
+      Testy nesmú siahať na ostrú pamäť kurzov (vitest načíta `.env` s ostrými
+      kľúčmi a `kurzPreDoklad` kurzy aj ukladá) — bez podvrhnutého kurzu je doklad „bez kurzu“.
+    */
+    if (process.env.VITEST) zdroj = async () => null;
+    else {
+      const { kurzPreDoklad, pravidloKurzuFirmy } = await import("./kurzy.server");
+      const pravidlo = await pravidloKurzuFirmy(companyId).catch(() => ({ krajina, nastavenieDe: null }));
+      zdroj = (m, den) => kurzPreDoklad(m, den, krajina, pravidlo.nastavenieDe);
+    }
+  }
+  const pamat = new Map<string, Promise<OficialnyKurz>>();
+  const oficialny = (m: string, den: string) => {
+    const k = `${m}|${den}`;
+    if (!pamat.has(k)) pamat.set(k, zdroj!(m, den).catch(() => null));
+    return pamat.get(k)!;
+  };
+  // Po desiatich naraz — tie isté meny a dni sa hľadajú len raz.
+  for (let i = 0; i < treba.length; i += 10) {
+    await Promise.all(
+      treba.slice(i, i + 10).map(async ({ kluc, r, tab }) => {
+        const m = mena(r);
+        const den = tab === "expense_documents" ? denKurzuDokladu({ issue_date: r.issue_date }) : denKurzuDokladu(r);
+        const k = den ? vyberKurzVykazu(r.exchange_rate, await oficialny(m, den), krajina) : null;
+        vysledok.set(kluc, { mena: m, kurz: k });
+        if (!k) {
+          // Bez kurzu: vystavená faktúra a bloček sa vo výkaze vynechajú (nižšie), prijatá tiež.
+          if (tab !== "purchase_invoices") r.exchange_rate = null;
+          return;
+        }
+        if (tab === "purchase_invoices") {
+          r.amount_without_vat_eur = doDomacej(r.amount_without_vat, k.zaJednu);
+          r.vat_amount_eur = doDomacej(r.vat_amount, k.zaJednu);
+        } else r.exchange_rate = k.kurz;
+      }),
+    );
+  }
+  return vysledok;
+}
+
+/** Výtka k dokladu, ktorému výkaz kurz doplnil (alebo ho nenašiel). */
+function vytkaKurzu(
+  kurzy: KurzyPreVykaz,
+  kluc: string,
+  krajina: KrajinaKurzu,
+): { bezKurzu: boolean; text: string } | null {
+  const z = kurzy.get(kluc);
+  if (!z) return null;
+  if (!z.kurz) return { bezKurzu: true, text: textBezKurzu(z.mena, krajina) };
+  return { bezKurzu: false, text: textDoplnenehoKurzu(z.mena, z.kurz, krajina) };
 }
