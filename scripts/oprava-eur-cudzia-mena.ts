@@ -62,6 +62,8 @@ const arg = (n: string) => {
   return i > 0 ? process.argv[i + 1] : undefined;
 };
 const ma = (n: string) => process.argv.includes(n);
+/** Koncept a stornovaný doklad do výkazu nepatria — ako `NEPLATNE_STAVY` v dph-vykazy.server.ts. */
+const NEPLATNE_STAVY = ["draft", "cancelled"];
 
 function nacitajEnv(cesta: string) {
   try {
@@ -241,6 +243,8 @@ async function main() {
     if (!f) continue;
     const krajina = krajinaKurzu(f.country);
     if (!jeCudziaMena(p.currency, krajina)) continue;
+    // Koncept a stornovaná do výkazu nepatria (NEPLATNE_STAVY v dph-vykazy.server.ts).
+    if (NEPLATNE_STAVY.includes(String(p.status))) continue;
     if (p.vat_amount_eur != null || p.amount_without_vat_eur != null) continue;
     // Obdobie odpočtu: neskorší z DUZP a prijatia (`denOdpoctu`), výslovný dátum DPH má prednosť.
     const duzp = String(p.datum_dph || p.delivery_date || p.issue_date || "").slice(0, 10) || null;
@@ -273,6 +277,7 @@ async function main() {
     if (!f) continue;
     const krajina = krajinaKurzu(f.country);
     if (!jeCudziaMena(v.currency, krajina)) continue;
+    if (NEPLATNE_STAVY.includes(String(v.status))) continue;
     const bezPrepoctu = v.subtotal_eur == null && v.vat_total_eur == null;
     if (ulozenyKurzMozny(v.exchange_rate) && !(v.import_source && bezPrepoctu)) continue;
     const denDane = String(v.datum_dph || v.delivery_date || v.issue_date || "").slice(0, 10) || null;
@@ -290,6 +295,8 @@ async function main() {
       total_eur: doDomacej(v.total, k.zaJednu),
     };
     if (zamknute(f, denDane)) z.dovod = `uzamknuté obdobie (do ${f.locked_until})`;
+    else if (!bezPrepoctu)
+      z.dovod = "má prepočet (*_eur), ale neplatný kurz — skript prepočet neprepíše; skontrolovať ručne";
     else if (v.exported_at) z.dovod = "odovzdaná do účtovníctva — zámok Pohody chráni kurz aj *_eur; vrátiť z Pohody a opraviť";
     else {
       z.akcia = "doplni";
@@ -298,6 +305,7 @@ async function main() {
   }
 
   for (const d of bloky) {
+    if (String(d.status ?? "") === "new") continue;
     const f = F.get(d.company_id);
     if (!f) continue;
     const krajina = krajinaKurzu(f.country);
@@ -385,15 +393,17 @@ async function main() {
   let ok = 0;
   const chyby: string[] = [];
   for (const z of doplni) {
-    const stlpecPrazdny = z.tabulka === "purchase_invoices" ? "vat_amount_eur" : "subtotal_eur";
-    const { data, error } = await db
-      .from(z.tabulka)
-      .update(z.zmena as any)
-      .eq("id", z.id)
-      .is(stlpecPrazdny, null)
-      .select("id");
+    /*
+      Poistka podľa prečítaných hodnôt: prepočet je stále prázdny a kurz je
+      ten istý, aký skript videl (inak sa doklad medzitým zmenil).
+    */
+    const prazdne = z.tabulka === "purchase_invoices" ? ["vat_amount_eur", "amount_without_vat_eur"] : ["subtotal_eur", "vat_total_eur"];
+    let q: any = db.from(z.tabulka).update(z.zmena as any).eq("id", z.id);
+    for (const c of prazdne) q = q.is(c, null);
+    q = z.kurzPovodny == null ? q.is("exchange_rate", null) : q.eq("exchange_rate", z.kurzPovodny);
+    const { data, error } = await q.select("id");
     if (error) chyby.push(`${z.firma} ${z.cislo}: ${error.message}`);
-    else if (!data?.length) chyby.push(`${z.firma} ${z.cislo}: medzitým zmenený (prepočet už nie je prázdny) — preskočené`);
+    else if (!data?.length) chyby.push(`${z.firma} ${z.cislo}: medzitým zmenený (prepočet alebo kurz) — preskočené`);
     else ok++;
   }
   console.log(`\nZapísané ${ok} z ${doplni.length}.`);

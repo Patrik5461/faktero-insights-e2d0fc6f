@@ -263,3 +263,87 @@ describe("kurz-vykazu", () => {
     expect(jeCudziaMena("CZK", "CZ")).toBe(false);
   });
 });
+
+describe("review a7badb52", () => {
+  it("riadky z databázy sa nemenia (kurz je len v pamäti výkazu)", async () => {
+    const riadok = { ...prijataCzk, exchange_rate: 1 };
+    const fa = {
+      id: "v3",
+      invoice_number: "FV3",
+      type: "regular",
+      status: "sent",
+      delivery_date: "2026-10-10",
+      currency: "EUR",
+      exchange_rate: null,
+      import_source: "doklado",
+      invoice_items: [{ vat_rate: 21, subtotal: 100, quantity: 1, unit_price: 100 }],
+    };
+    await nacitajVstup(
+      klient({ companies: [{ country: "SK" }], purchase_invoices: [riadok], invoices: [fa] }) as any,
+      "f",
+      { rok: 2026, mesiac: 10 },
+      { oficialnyKurz: kurzy({ CZK: 25 }) },
+    );
+    expect(riadok.vat_amount_eur).toBeNull();
+    expect(riadok.exchange_rate).toBe(1);
+    expect(fa.exchange_rate).toBeNull();
+  });
+
+  it("kurz sa hľadá len pre doklady obdobia; pamäť kurzov sa zdieľa medzi volaniami", async () => {
+    let hladane = 0;
+    const zdroj = async (m: string, den: string) => (hladane++, { kurz: 25, den, zdroj: "ecb" as const });
+    const pamatKurzov = new Map();
+    const tab = { companies: [{ country: "SK" }], purchase_invoices: [{ ...prijataCzk }] };
+    // Faktúra je z októbra — september ju nehľadá.
+    await nacitajVstup(klient(tab) as any, "f", { rok: 2026, mesiac: 9 }, { oficialnyKurz: zdroj, pamatKurzov });
+    expect(hladane).toBe(0);
+    await nacitajVstup(klient(tab) as any, "f", { rok: 2026, mesiac: 10 }, { oficialnyKurz: zdroj, pamatKurzov });
+    await nacitajVstup(klient(tab) as any, "f", { rok: 2026, mesiac: 10 }, { oficialnyKurz: zdroj, pamatKurzov });
+    expect(hladane).toBe(1);
+  });
+
+  it("výtka o kurze len pri doklade, ktorý do výkazu vošiel", async () => {
+    const { vytky } = await nacitajVstup(
+      klient({
+        companies: [{ country: "SK" }],
+        purchase_invoices: [{ ...prijataCzk, odberatel_nesedi: true }],
+      }) as any,
+      "f",
+      { rok: 2026, mesiac: 10 },
+      { oficialnyKurz: kurzy({ CZK: 24.26 }) },
+    );
+    expect(vytky.some((v) => /prepočítalo/.test(v.text))).toBe(false);
+    expect(vytky.some((v) => /nepatrí tejto firme/.test(v.text))).toBe(true);
+  });
+
+  it("bloček v cudzej mene s časťou „nezahrnovať“ odčíta PN v domácej mene", async () => {
+    const { vstup } = await nacitajVstup(
+      klient({
+        companies: [{ country: "SK" }],
+        expense_documents: [
+          {
+            id: "b2",
+            document_number: "B-2",
+            issue_date: "2026-10-13",
+            currency: "CZK",
+            exchange_rate: 25,
+            exchange_rate_source: "ecb",
+            status: "processed",
+            net_amount: 2000,
+            vat_amount: 420,
+            vat_breakdown: [{ sadzba: 21, zaklad: 2000, dph: 420 }],
+            rozuctovanie: [
+              { predkontacia: "518", clenenie: "PN", sadzba: 21, zaklad: 1000, dph: 210 },
+              { predkontacia: "518", clenenie: "PD", sadzba: 21, zaklad: 1000, dph: 210 },
+            ],
+          },
+        ],
+      }) as any,
+      "f",
+      { rok: 2026, mesiac: 10 },
+      { oficialnyKurz: async () => null },
+    );
+    // 2 000 Kč / 25 = 80 €, z toho polovica PN → 40 € a 8,40 € DPH (nie 80 − 1 000).
+    expect(vstup.doklady[0].riadky).toEqual([{ sadzba: 21, zaklad: 40, dan: 8.4 }]);
+  });
+});

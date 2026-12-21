@@ -157,6 +157,11 @@ export type MoznostiVstupu = {
    * predvolene `kurzPreDoklad` — SK ECB zo dňa pred dodaním, CZ ČNB).
    */
   oficialnyKurz?: (mena: string, den: string) => Promise<OficialnyKurz>;
+  /**
+   * Spoločná pamäť kurzov (`mena|deň`) pre viac volaní za sebou — štvrťročné
+   * kontrolné hlásenie volá výkaz za štvrťrok aj po mesiacoch.
+   */
+  pamatKurzov?: Map<string, OficialnyKurz>;
 };
 
 export async function nacitajVstup(
@@ -245,13 +250,20 @@ export async function nacitajVstup(
   */
   const krajinaK = krajinaKurzu((firmaKody as any)?.country);
   const kurzyDokladov = await kurzyPreVykaz(
-    companyId,
     krajinaK,
+    krajinaDane((firmaKody as any)?.country) === "DE",
+    { od, doDna },
     (fakturyRes.data ?? []) as any[],
     (prijateRes.data ?? []) as any[],
     (dokladyRes.data ?? []) as any[],
     moznosti.oficialnyKurz,
+    moznosti.pamatKurzov,
   );
+  /*
+    Výtka o kurze patrí len k dokladu, ktorý do výkazu naozaj vošiel —
+    zbiera sa tu a pridá sa po zostavení zoznamov (podľa čísla dokladu).
+  */
+  const cakajuceVytkyKurzu: { druh: "vystavena" | "prijata"; doklad: string; text: string }[] = [];
   /*
     Osoba registrovaná podľa § 7 / § 7a (CZ identifikovaná osoba) nie je
     platiteľ: daň zo samozdanenia priznáva, ale odpočítať ju nemôže (poučenie
@@ -384,13 +396,17 @@ export async function nacitajVstup(
       f.advance_invoice_id,
       riadkyZalohyVDomacej(
         riadkyZPoloziek(riadkySoZlavou(f.invoice_items ?? [], f.discount_total)),
-        f.currency && f.currency !== domaca ? domacejZaJednotku(f.exchange_rate, (firmaKody as any)?.country) : 1,
+        f.currency && f.currency !== domaca
+          ? domacejZaJednotku(sKurzomVykazu(kurzyDokladov, "invoices", f).exchange_rate, (firmaKody as any)?.country)
+          : 1,
       ),
     );
   }
 
   const vystavene: VystavenaFaktura[] = [];
-  for (const f of (fakturyRes.data ?? []) as any[]) {
+  for (const f0 of (fakturyRes.data ?? []) as any[]) {
+    // Kurz doplnený výkazom (riadok z databázy ostáva nezmenený).
+    const f = sKurzomVykazu(kurzyDokladov, "invoices", f0);
     /*
       Opravná faktúra (dobropis, ťarchopis) patrí do obdobia, v ktorom bola
       vyhotovená (§ 25 ods. 1) — nie podľa dátumu dodania, ktorý môže niesť
@@ -559,7 +575,8 @@ export async function nacitajVstup(
       });
       continue;
     }
-    if (vytkaKurzuF) vytky.push({ doklad: f.invoice_number, text: vytkaKurzuF.text });
+    if (vytkaKurzuF)
+      cakajuceVytkyKurzu.push({ druh: "vystavena", doklad: String(f.invoice_number), text: vytkaKurzuF.text });
     /*
       Vyúčtovanie zálohy, z ktorej sa už daň priznala: do výkazu ide len
       rozdiel, inak by tá istá daň prešla dvakrát.
@@ -657,7 +674,9 @@ export async function nacitajVstup(
     záporný riadok (`odpocet-zalohy-vytazenie.ts`).
   */
   const dvojitaDph = new Set(dvojitaDphZalohy((prijateRes.data ?? []) as any[]).map((x) => x.fakturaId));
-  for (const p0 of (prijateRes.data ?? []) as any[]) {
+  for (const pDb of (prijateRes.data ?? []) as any[]) {
+    // Prepočet doplnený výkazom (kópia — riadok z databázy ostáva nezmenený).
+    const p0 = prijataSPrepoctom(kurzyDokladov, pDb);
     /*
       Koncept (draft) ešte nie je prijatý doklad a stornovaná faktúra už nie —
       do priznania ani KV nepatria, rovnako ako ich vynechá zoznam prijatých
@@ -739,10 +758,12 @@ export async function nacitajVstup(
       continue;
     }
     const vytkaKurzuP = vytkaKurzu(kurzyDokladov, `purchase_invoices:${p.id}`, krajinaK);
-    if (vytkaKurzuP) {
+    if (vytkaKurzuP?.bezKurzu) {
       vytky.push({ doklad: p.invoice_number ?? p.supplier_name ?? "prijatá faktúra", text: vytkaKurzuP.text });
-      if (vytkaKurzuP.bezKurzu) continue;
+      continue;
     }
+    if (vytkaKurzuP)
+      cakajuceVytkyKurzu.push({ druh: "prijata", doklad: String(p.invoice_number ?? ""), text: vytkaKurzuP.text });
     const cudziaP = Boolean(p.currency && p.currency !== domaca);
     const maPrepocet = p.vat_amount_eur != null || p.amount_without_vat_eur != null;
     if (cudziaP && !maPrepocet) {
@@ -924,10 +945,11 @@ export async function nacitajVstup(
       (koruna za euro by ho skreslila).
     */
     let kurzBlocku = 1;
+    let vytkaKurzuBlocku: string | null = null;
     if (d.currency && String(d.currency).toUpperCase() !== domaca) {
       const vytkaKurzuD = vytkaKurzu(kurzyDokladov, `expense_documents:${d.id}`, krajinaK);
       const zaJednuD = jeCudziaMena(d.currency, krajinaK)
-        ? domacejZaJednotku(d.exchange_rate, (firmaKody as any)?.country)
+        ? domacejZaJednotku(sKurzomVykazu(kurzyDokladov, "expense_documents", d).exchange_rate, (firmaKody as any)?.country)
         : 0;
       if (!(zaJednuD > 0)) {
         vytky.push({
@@ -938,7 +960,7 @@ export async function nacitajVstup(
         });
         continue;
       }
-      if (vytkaKurzuD) vytky.push({ doklad: d.document_number || d.supplier_name || "doklad", text: vytkaKurzuD.text });
+      if (vytkaKurzuD) vytkaKurzuBlocku = vytkaKurzuD.text;
       kurzBlocku = zaJednuD;
     }
     const rozpis = Array.isArray(d.vat_breakdown) ? d.vat_breakdown : null;
@@ -985,12 +1007,18 @@ export async function nacitajVstup(
     if (predRegistraciouD && d.odpocet !== false && blocekNesieDph)
       vytkaMimoPlatitelstva(cisloD, VYTKA_PRIJATA_MIMO_PLATITELSTVA);
     vytkaSadzby(cisloD, riadky);
+    if (vytkaKurzuBlocku) vytky.push({ doklad: cisloD, text: vytkaKurzuBlocku });
+    // Riadky s PN sú v mene bločku — odčítajú sa prepočítané tým istým kurzom.
+    const pnBlocku =
+      kurzBlocku === 1
+        ? rozbor.pn
+        : rozbor.pn.map((x) => ({ ...x, zaklad: doDomacej(x.zaklad, kurzBlocku), dph: doDomacej(x.dph, kurzBlocku) }));
     doklady.push({
       dodavatelNazov: d.supplier_name,
       dodavatelIcDph: d.supplier_ic_dph,
       // Bloček s členením „nezahrnovať do priznania“ (PN) sa neodpočíta — ako v Pohode.
       odpocet: d.odpocet !== false && !rozbor.nezahrnovat && !registrovanaOsoba && !predRegistraciouD,
-      riadky: bezNezahrnovanych(riadky, rozbor.pn),
+      riadky: bezNezahrnovanych(riadky, pnBlocku),
       kv: String(d.kv_clenenie ?? "").trim() || null,
       kvPredvolene: KV_PREDVOLENE.doklady.kody.includes(predvolenyBlocek) ? predvolenyBlocek : null,
       clenenieDph: rozbor.clenenie,
@@ -999,6 +1027,13 @@ export async function nacitajVstup(
       podielOdpoctu: rozbor.podiel,
     });
   }
+
+  // Výtky o kurze len k dokladom, ktoré do výkazu vošli.
+  const vosliVystavene = new Set(vystavene.map((f) => f.cislo));
+  const vosliPrijate = new Set(prijate.map((p) => p.cislo));
+  for (const v of cakajuceVytkyKurzu)
+    if ((v.druh === "vystavena" ? vosliVystavene : vosliPrijate).has(v.doklad))
+      vytky.push({ doklad: v.doklad, text: v.text });
 
   if (nespracovanych) {
     vytky.push({
@@ -1020,13 +1055,14 @@ export async function nacitajVstup(
     .maybeSingle();
   const { opravy53b } = await import("./dph-nezaplatene");
   const naKontrolu = ((prijateRes.data ?? []) as any[])
+    .map((p) => prijataSPrepoctom(kurzyDokladov, p))
     // Lehota sa počíta od pôvodnej splatnosti — predĺženie dohodou ju neposúva.
     .filter(
       (p) =>
         !NEPLATNE_STAVY.includes(String(p.status)) &&
         zapocitatelna(p) &&
-        // Cudzia mena bez kurzu — v cudzej sume by oprava odpočtu skreslila výkaz.
-        !(kurzyDokladov.has(`purchase_invoices:${p.id}`) && !kurzyDokladov.get(`purchase_invoices:${p.id}`)!.kurz) &&
+        // Cudzia mena bez prepočtu — v cudzej sume by oprava odpočtu skreslila výkaz.
+        !(jeCudziaMena(p.currency, krajinaK) && p.vat_amount_eur == null && p.amount_without_vat_eur == null) &&
         (p.povodna_splatnost || p.due_date),
     )
     .map((p) => {
@@ -1130,82 +1166,144 @@ function riadkyPrijatej(
 /** Výsledok prepočtu dokladu pre výkaz: doplnený kurz, alebo `null` = bez kurzu. */
 type KurzyPreVykaz = Map<string, { mena: string; kurz: KurzVykazu | null }>;
 
+const pridajDni = (den: string, n: number) => {
+  const d = new Date(`${den}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
 /**
- * Nájde doklady v cudzej mene bez použiteľného prepočtu a doplní im ho v pamäti
- * (do databázy sa nič nezapisuje): vystavenej faktúre `exchange_rate`, prijatej
- * `*_eur`, bločku `exchange_rate`. Kľúč mapy je `tabuľka:id`; výtku pridá
- * volajúci, keď doklad patrí do obdobia.
+ * Kurzy len z uložených tabuliek (`exchange_rates` ECB, `kurzy_cnb` ČNB) —
+ * výkaz nič nesťahuje (nginx preruší volanie po 30 s). Na menu jeden dotaz
+ * na rozsah dní; posledný kurz najneskôr k hranici, najviac 5 dní starý.
+ * Nemecká firma (kurz BMF) a testy (ostré kľúče v `.env`) → bez kurzu.
+ */
+async function kurzyZPamate(
+  krajina: KrajinaKurzu,
+  nemecka: boolean,
+  poziadavky: { mena: string; den: string }[],
+  pamat: Map<string, OficialnyKurz>,
+): Promise<void> {
+  const chybaju = poziadavky.filter((x) => !pamat.has(`${x.mena}|${x.den}`));
+  if (!chybaju.length) return;
+  if (nemecka || process.env.VITEST) {
+    for (const x of chybaju) pamat.set(`${x.mena}|${x.den}`, null);
+    return;
+  }
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { denKurzu, kurzKDatumu } = await import("./kurzy");
+  const tab = krajina === "CZ" ? "kurzy_cnb" : "exchange_rates";
+  const podlaMeny = new Map<string, string[]>();
+  for (const x of chybaju) podlaMeny.set(x.mena, [...(podlaMeny.get(x.mena) ?? []), x.den]);
+  await Promise.all(
+    [...podlaMeny.entries()].map(async ([mena, dni]) => {
+      const hranice = dni.map((d) => denKurzu(d, krajina)).sort();
+      let kurzy: { den: string; mena: string; kurz: number }[] = [];
+      try {
+        const { data } = await (supabaseAdmin as any)
+          .from(tab)
+          .select("den, mena, kurz")
+          .eq("mena", mena)
+          .gte("den", pridajDni(hranice[0]!, -7))
+          .lte("den", hranice[hranice.length - 1]!)
+          .order("den")
+          .limit(5000);
+        kurzy = ((data ?? []) as any[]).map((r) => ({ den: String(r.den), mena, kurz: Number(r.kurz) }));
+      } catch (e) {
+        console.warn("[dph-vykazy] kurzy z pamäte:", String((e as Error)?.message ?? e));
+      }
+      for (const den of dni) {
+        const hranica = denKurzu(den, krajina);
+        const k = kurzKDatumu(kurzy, mena, hranica);
+        const ok = k && k.kurz > 0 && Date.parse(hranica) - Date.parse(k.den) <= 5 * 86_400_000;
+        pamat.set(`${mena}|${den}`, ok ? { kurz: k!.kurz, den: k!.den, zdroj: krajina === "CZ" ? "cnb" : "ecb" } : null);
+      }
+    }),
+  );
+}
+
+/**
+ * Nájde doklady obdobia v cudzej mene bez použiteľného prepočtu a určí im
+ * kurz. Riadky z databázy sa nemenia — kurz je v mape (kľúč `tabuľka:id`),
+ * doklad bez kurzu tam má `kurz: null`.
+ *
+ * Len doklady, ktoré do obdobia môžu patriť: niektorý ich dátum (dodanie,
+ * vystavenie, prijatie, DPH, úhrada) je v období, alebo pri prijatej v ňom
+ * padne 101. deň po splatnosti (§ 53b).
  */
 async function kurzyPreVykaz(
-  companyId: string,
   krajina: KrajinaKurzu,
+  nemecka: boolean,
+  okno: { od: string; doDna: string },
   faktury: any[],
   prijate: any[],
   bloky: any[],
   podvrhnuty?: (mena: string, den: string) => Promise<OficialnyKurz>,
+  pamat: Map<string, OficialnyKurz> = new Map(),
 ): Promise<KurzyPreVykaz> {
   const vysledok: KurzyPreVykaz = new Map();
   const mena = (r: any) => String(r?.currency ?? "").trim().toUpperCase();
-  const treba: { kluc: string; r: any; tab: "invoices" | "purchase_invoices" | "expense_documents" }[] = [];
+  const vObdobi = (x: unknown) => {
+    const d = String(x ?? "").slice(0, 10);
+    return d >= okno.od && d <= okno.doDna;
+  };
+  const vOkne = (r: any, prijata: boolean) => {
+    if (
+      [r.delivery_date, r.issue_date, r.received_date, r.datum_dph, r.payment_date, r.paid_at].some(vObdobi)
+    )
+      return true;
+    const spl = String(r.povodna_splatnost || r.due_date || "").slice(0, 10);
+    return prijata && /^\d{4}-\d{2}-\d{2}$/.test(spl) && vObdobi(pridajDni(spl, 101));
+  };
+  const treba: { kluc: string; r: any; den: string | null }[] = [];
   for (const f of faktury) {
-    if (!jeCudziaMena(f.currency, krajina)) continue;
+    if (!jeCudziaMena(f.currency, krajina) || !vOkne(f, false)) continue;
     // Kurz z prenosu (Doklado, SuperFaktúra) bez prepočtu sa overí; faktúra z Faktera má kurz aj sumy.
     const bezPrepoctu = f.subtotal_eur == null && f.vat_total_eur == null;
     if (ulozenyKurzMozny(f.exchange_rate) && !(f.import_source && bezPrepoctu)) continue;
-    treba.push({ kluc: `invoices:${f.id}`, r: f, tab: "invoices" });
+    treba.push({ kluc: `invoices:${f.id}`, r: f, den: denKurzuDokladu(f) });
   }
   for (const p of prijate) {
-    if (!jeCudziaMena(p.currency, krajina)) continue;
+    if (!jeCudziaMena(p.currency, krajina) || !vOkne(p, true)) continue;
     if (p.vat_amount_eur != null || p.amount_without_vat_eur != null) continue;
-    treba.push({ kluc: `purchase_invoices:${p.id}`, r: p, tab: "purchase_invoices" });
+    treba.push({ kluc: `purchase_invoices:${p.id}`, r: p, den: denKurzuDokladu(p) });
   }
   for (const d of bloky) {
-    if (!jeCudziaMena(d.currency, krajina)) continue;
+    if (!jeCudziaMena(d.currency, krajina) || !vObdobi(d.issue_date)) continue;
     if (ulozenyKurzMozny(d.exchange_rate) && d.exchange_rate_source) continue;
-    treba.push({ kluc: `expense_documents:${d.id}`, r: d, tab: "expense_documents" });
+    treba.push({ kluc: `expense_documents:${d.id}`, r: d, den: denKurzuDokladu({ issue_date: d.issue_date }) });
   }
   if (!treba.length) return vysledok;
 
-  let zdroj = podvrhnuty;
-  if (!zdroj) {
-    /*
-      Testy nesmú siahať na ostrú pamäť kurzov (vitest načíta `.env` s ostrými
-      kľúčmi a `kurzPreDoklad` kurzy aj ukladá) — bez podvrhnutého kurzu je doklad „bez kurzu“.
-    */
-    if (process.env.VITEST) zdroj = async () => null;
-    else {
-      const { kurzPreDoklad, pravidloKurzuFirmy } = await import("./kurzy.server");
-      const pravidlo = await pravidloKurzuFirmy(companyId).catch(() => ({ krajina, nastavenieDe: null }));
-      zdroj = (m, den) => kurzPreDoklad(m, den, krajina, pravidlo.nastavenieDe);
-    }
-  }
-  const pamat = new Map<string, Promise<OficialnyKurz>>();
-  const oficialny = (m: string, den: string) => {
-    const k = `${m}|${den}`;
-    if (!pamat.has(k)) pamat.set(k, zdroj!(m, den).catch(() => null));
-    return pamat.get(k)!;
-  };
-  // Po desiatich naraz — tie isté meny a dni sa hľadajú len raz.
-  for (let i = 0; i < treba.length; i += 10) {
-    await Promise.all(
-      treba.slice(i, i + 10).map(async ({ kluc, r, tab }) => {
-        const m = mena(r);
-        const den = tab === "expense_documents" ? denKurzuDokladu({ issue_date: r.issue_date }) : denKurzuDokladu(r);
-        const k = den ? vyberKurzVykazu(r.exchange_rate, await oficialny(m, den), krajina) : null;
-        vysledok.set(kluc, { mena: m, kurz: k });
-        if (!k) {
-          // Bez kurzu: vystavená faktúra a bloček sa vo výkaze vynechajú (nižšie), prijatá tiež.
-          if (tab !== "purchase_invoices") r.exchange_rate = null;
-          return;
-        }
-        if (tab === "purchase_invoices") {
-          r.amount_without_vat_eur = doDomacej(r.amount_without_vat, k.zaJednu);
-          r.vat_amount_eur = doDomacej(r.vat_amount, k.zaJednu);
-        } else r.exchange_rate = k.kurz;
-      }),
-    );
+  const poziadavky = treba.filter((t) => t.den).map((t) => ({ mena: mena(t.r), den: t.den! }));
+  if (podvrhnuty) {
+    for (const x of poziadavky)
+      if (!pamat.has(`${x.mena}|${x.den}`)) pamat.set(`${x.mena}|${x.den}`, await podvrhnuty(x.mena, x.den).catch(() => null));
+  } else await kurzyZPamate(krajina, nemecka, poziadavky, pamat);
+
+  for (const { kluc, r, den } of treba) {
+    const m = mena(r);
+    const k = den ? vyberKurzVykazu(r.exchange_rate, pamat.get(`${m}|${den}`) ?? null, krajina) : null;
+    vysledok.set(kluc, { mena: m, kurz: k });
   }
   return vysledok;
+}
+
+/** Vystavená faktúra s kurzom, ktorý platí pre výkaz (riadok z DB sa nemení). */
+function sKurzomVykazu<T extends { id?: unknown; exchange_rate?: unknown }>(kurzy: KurzyPreVykaz, tab: string, r: T): T {
+  const z = kurzy.get(`${tab}:${r.id}`);
+  return z ? { ...r, exchange_rate: z.kurz ? z.kurz.kurz : null } : r;
+}
+
+/** Prijatá faktúra s prepočtom do domácej meny pre výkaz (kópia, riadok z DB sa nemení). */
+function prijataSPrepoctom(kurzy: KurzyPreVykaz, p: any): any {
+  const z = kurzy.get(`purchase_invoices:${p.id}`);
+  if (!z?.kurz) return p;
+  return {
+    ...p,
+    amount_without_vat_eur: doDomacej(p.amount_without_vat, z.kurz.zaJednu),
+    vat_amount_eur: doDomacej(p.vat_amount, z.kurz.zaJednu),
+  };
 }
 
 /** Výtka k dokladu, ktorému výkaz kurz doplnil (alebo ho nenašiel). */

@@ -158,7 +158,9 @@ export const zostavCzVykazyFn = createServerFn({ method: "POST" })
     if (!firma) throw new Error("Firma sa nenašla.");
 
     const obdobie = { rok: data.rok, mesiac: data.mesiac ?? null, stvrtrok: data.stvrtrok ?? null };
-    const { vstup, vytky } = await nacitajVstup(context.supabase as any, data.company_id, obdobie);
+    // Kurzy pre doklady bez prepočtu sa pri štvrťroku hľadajú raz, nie znova po mesiacoch.
+    const pamatKurzov = new Map();
+    const { vstup, vytky } = await nacitajVstup(context.supabase as any, data.company_id, obdobie, { pamatKurzov });
     const dp = priznaniCz(vstup);
     // Súhrnné hlásenie za to isté obdobie (mesiac, pri samotných službách aj štvrťrok).
     const sh = souhrnneHlaseni(vstup);
@@ -173,7 +175,7 @@ export const zostavCzVykazyFn = createServerFn({ method: "POST" })
       const o = { rok: data.rok, mesiac: m, stvrtrok: null };
       const { vstup: v } = data.mesiac
         ? { vstup }
-        : await nacitajVstup(context.supabase as any, data.company_id, o);
+        : await nacitajVstup(context.supabase as any, data.company_id, o, { pamatKurzov });
       hlasenia.push({
         mesiac: m,
         kh: kontrolniHlaseni(v, { kodPredmetu: data.kod_predmetu, vlastneDic }),
