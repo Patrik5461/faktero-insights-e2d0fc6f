@@ -192,7 +192,7 @@ function BankStatementsPage() {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      toast.success(t("XML pre POHODU je stiahnuté ({n} pohybov). Načítajte ho cez Súbor → Dátová komunikácia → XML import.", { n: r.pocet }));
+      toast.success(t("XML pre POHODU je stiahnuté ({n} pohybov). Načítajte ho cez Súbor → Dátová komunikácia → XML import, nie cez Banka → Načítanie výpisov (tam patrí len XML od banky).", { n: r.pocet }), { duration: 15_000 });
       // Pohyby, ktoré už odišli konektorom či balíkom — POHODA ich odmietne ako duplicitu, len to povieme.
       if (r.uzOdoslanych > 0)
         toast.warning(
@@ -496,7 +496,7 @@ function BankStatementsPage() {
                         <button
                           onClick={() => onPohodaXml(formaty.XML)}
                           disabled={busy === `${formaty.XML.id}:pohoda`}
-                          title={t("Dávka pre XML import v POHODE — každá platba má svoj dátum platby.")}
+                          title={t("Dávka pre Súbor → Dátová komunikácia → XML import v POHODE (nie pre Načítanie výpisov / SEPA XML) — každá platba má svoj dátum platby.")}
                           className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md border border-input bg-background px-3 text-sm font-semibold hover:bg-accent disabled:opacity-50"
                         >
                           <FileCode2 className="h-4 w-4 text-primary" />

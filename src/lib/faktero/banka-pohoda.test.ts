@@ -318,6 +318,20 @@ describe("ručné „XML pre POHODU“ po zjednotení", () => {
     expect(novy).toBe(staraCesta(firma, UCET_CZK, txs, [], { period_end: "2026-10-31" }, "TBCZK", kurzy));
     expect(novy).toContain("<bnk:foreignCurrency>");
   });
+
+  /*
+    Eterno 12/2026: súbor z „XML pre POHODU“ išiel do Banka → Načítanie výpisov
+    a POHODA hlásila „nezodpovedá … formátu SEPA XML“. Je to dávka pre XML import
+    (dataPack, bank.xsd), nie camt.053 — tá prejde schémou Stormware, SEPA nie.
+  */
+  it("je dávka dataPack pre XML import (bank.xsd), nie camt.053 / SEPA XML", async () => {
+    const xml = await xmlVypisuPrePohodu({ company: firma, ucet: UCET_TB, txs: TXS, pravidla, banka: "TB", periodEnd: "2026-10-31" });
+    expect(xml).toMatch(/^<\?xml[^>]*\?>\s*<dat:dataPack\b/);
+    expect(xml).toContain('xmlns:bnk="http://www.stormware.cz/schema/version_2/bank.xsd"');
+    expect(xml).not.toContain("camt.053");
+    expect(xml).not.toContain("<Document");
+    expect(await chybaXsd(xml)).toBeNull();
+  });
 });
 
 /* ------------------------------------------------------------------ dávka */
