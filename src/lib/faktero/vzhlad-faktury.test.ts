@@ -235,7 +235,7 @@ describe("značka „Vystavené cez Faktero“", () => {
     const a = hashSVerziou("abc", { type: "regular" }, null, false);
     const b = hashSVerziou("abc", { type: "regular" }, null, true);
     expect(a).not.toBe(b);
-    expect(a).toContain(":v8"); // VERZIA_SABLONY_PDF 8 (QR PAY by square 1.1.0, 9. 12. 2026)
+    expect(a).toContain(":v9"); // VERZIA_SABLONY_PDF 9 (hlavička PAY by square verzia 0, 21. 12. 2026)
   });
 });
 

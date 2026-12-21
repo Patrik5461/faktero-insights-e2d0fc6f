@@ -62,13 +62,49 @@ describe("QR platby", () => {
 });
 
 describe("PAY by square — verzia", () => {
-  it("píše hlavičku 1.1.0, nie 1.2.0 (Fio banka 1.2.0 odmieta ako nepodporovaný typ)", async () => {
-    const text = await payBySquare({ iban: "SK3112000000198742637541", suma: 12.5, mena: "EUR", vs: "2026001", prijemca: "Test s.r.o." });
+  /*
+    Fio banka hlásila „nepodporovaný QR“ pri hlavičke 2 (1.2.0) aj 1 (1.1.0).
+    Pole Version v hlavičke je verzia typu PAY by square — podľa špecifikácie
+    1.1.0 aj 1.2.0 (tabuľka 4) je to 0. Dekódujem ručne podľa špecifikácie,
+    nie knižnicou, ktorá to kódovala.
+  */
+  it("hlavička nesie typ 0 a verziu 0, meno príjemcu je na konci dát", async () => {
+    const text = await payBySquare({
+      iban: "SK31 1200 0000 1987 4263 7541",
+      suma: 1234.5,
+      mena: "EUR",
+      vs: "2026000123",
+      sprava: "Faktúra č. 2026/123",
+      splatnost: "2027-01-31",
+      prijemca: "Nízkoenergetické domy na 1, s. r. o.",
+    });
     expect(text).toBeTruthy();
-    // Prvé 4 bity = typ (0 = platba), ďalšie 4 = verzia; base32hex „04“ = 0000 0|001 00…
-    expect(text!.slice(0, 2)).toBe("04");
+    // base32hex „00“ = prvých 10 bitov nulových: typ 0, verzia 0.
+    expect(text!.slice(0, 2)).toBe("00");
+
+    const ABC = "0123456789ABCDEFGHIJKLMNOPQRSTUV";
+    const bity = [...text!].map((z) => ABC.indexOf(z).toString(2).padStart(5, "0")).join("");
+    const bajty = Uint8Array.from({ length: Math.floor(bity.length / 8) }, (_, i) =>
+      parseInt(bity.slice(i * 8, i * 8 + 8), 2),
+    );
+    expect(bajty[0]).toBe(0x00); // typ 0 | verzia 0
+    expect(bajty[1]).toBe(0x00); // typ dokumentu 0 | rezerva 0
+
+    // Telo je surová LZMA bez 13-bajtovej hlavičky; doplním ju (lc=3 lp=0 pb=2, 128 kB, dĺžka z hlavičky).
+    const dlzka = bajty[2] | (bajty[3] << 8);
+    const lzmaHlavicka = new Uint8Array(13);
+    lzmaHlavicka.set([0x5d, 0x00, 0x00, 0x02, 0x00, dlzka & 0xff, dlzka >> 8]);
+    const { decompress } = await import("lzma1");
+    const data = decompress(Uint8Array.from([...lzmaHlavicka, ...bajty.subarray(4)])).subarray(0, dlzka);
+    const polia = new TextDecoder().decode(data.subarray(4)).split("\t");
+    expect(polia).toEqual([
+      "2026000123", "1", "1", "1234.5", "EUR", "20270131", "2026000123", "", "", "",
+      "Faktura c. 2026/123", "1", "SK3112000000198742637541", "", "0", "0",
+      "Nizkoenergeticke domy na 1, s. r. o.", "", "",
+    ]);
+
     const { decode } = await import("bysquare/pay");
-    expect(decode(text!).payments[0].amount).toBe(12.5);
+    expect(decode(text!).payments[0].amount).toBe(1234.5);
   });
 });
 

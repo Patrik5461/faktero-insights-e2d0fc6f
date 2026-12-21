@@ -69,8 +69,10 @@ export async function menoAutora(userId: string | null | undefined): Promise<str
         zmena vynúti nové PDF cez hash z databázy.
     8 — 2026-12-09: QR PAY by square vo verzii 1.1.0 (1.2.0 Fio banka
         odmietala ako „nepodporovaný typ“) — všetky uložené PDF raz znova.
+    9 — 2026-12-21: hlavička PAY by square s verziou 0 podľa špecifikácie
+        (Fio banka 1 aj 2 hlásila ako „nepodporovaný QR“).
 */
-export const VERZIA_SABLONY_PDF = 8;
+export const VERZIA_SABLONY_PDF = 9;
 
 /*
   Dobropis sa od 2026-10 kreslí s kladnými sumami. Obsah faktúry sa nezmenil,

@@ -120,11 +120,15 @@ export async function payBySquare(u: UdajePlatby): Promise<string | null> {
       deburr: true,
       validate: true,
       /*
-        Verzia 1.1.0 (hlavička 0x01). Knižnica od v4 píše 1.2.0 (apríl 2025)
-        a Fio banka taký kód odmieta ako „nepodporovaný typ“. Obsah je
-        rovnaký, meno príjemcu posielame aj tak; 1.1.0 čítajú všetky banky.
+        Hlavička musí niesť verziu 0. Štvorbitové pole „Version“ v hlavičke
+        je verzia TYPU PAY by square (tabuľka 4 špecifikácie: „PAY by square
+        0“ — v 1.1.0 aj 1.2.0), nie verzia dokumentu 1.1.0/1.2.0. Knižnica
+        bysquare v4 tam píše 2 (predvolene) alebo 1 a aplikácia Fio banky
+        taký kód hlási ako „nepodporovaný QR“ (Tony 9. a 21. 12. 2026).
+        Meno príjemcu je aj vo verzii 0 na konci dát (príloha E — doplnené
+        tak, aby to staršie čítačky preskočili), takže sa nič nestráca.
       */
-      version: 0x01,
+      version: 0x00,
     } as any);
   } catch {
     return null;
