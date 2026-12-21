@@ -84,13 +84,6 @@ export function pohybZTransakcie(
     protiucet: (t.counterparty_iban ?? ibanZTextu)?.replace(/\s+/g, "") ?? null,
     vs: t.variable_symbol ?? null,
   };
-  /*
-    Výber z bankomatu, poplatok či transakčná daň: banka (napr. UniCredit cez
-    agregáciu TB) dá ako protiúčet vlastný účet. Do POHODY taký protiúčet
-    nepatrí — ostane prázdny (Timotea 21. 12. 2026).
-  */
-  const vlastny = String(o.iban ?? "").replace(/\s+/g, "").toUpperCase();
-  if (vlastny && String(p.protiucet ?? "").toUpperCase() === vlastny) p.protiucet = null;
   if (o.poradie != null) p.poradie = o.poradie;
   if (o.doklad) {
     const d = o.doklad;
@@ -105,6 +98,14 @@ export function pohybZTransakcie(
   // a vyberie predkontáciu podľa označenia (N7).
   p.oznacenie = odhadniOznacenie({ popis: p.popis, protistrana: p.protistrana, smer: p.smer, vs: p.vs });
   const r = pravidloPohybu((o.pravidla ?? []) as any[], p, o.iban);
+  /*
+    Výber z bankomatu, poplatok či transakčná daň: banka (napr. UniCredit cez
+    agregáciu TB) dá ako protiúčet vlastný účet. Do POHODY taký protiúčet
+    nepatrí — ostane prázdny (Timotea 21. 12. 2026). Až po výbere pravidla,
+    aby pravidlo na IBAN protistrany platilo rovnako ako v autopilote.
+  */
+  const vlastny = String(o.iban ?? "").replace(/\s+/g, "").toUpperCase();
+  if (vlastny && String(p.protiucet ?? "").toUpperCase() === vlastny) p.protiucet = null;
   return { ...p, predkontacia: r ? (r as { predkontacia: string }).predkontacia : null };
 }
 
