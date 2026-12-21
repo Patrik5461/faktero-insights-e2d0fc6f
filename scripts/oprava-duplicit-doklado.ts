@@ -332,22 +332,38 @@ async function main() {
         prihláseného človeka). História (`vratene_z_pohody_at`) sa zapíše
         spúšťačom pri zmene exported_at → null, ako v aplikácii. Pri prijatej
         je vrátenie aj kôš jeden UPDATE — vrátený a nezmazaný doklad by inak
-        mohla ďalšia dávka poslať do Pohody znova.
+        mohla ďalšia dávka poslať do Pohody znova. Bloček sa najprv presunie
+        do koša a zmaže; živý riadok sa pred tým nemení.
       */
-      const zablokuj = (dovod: string) => {
+      const zablokuj = (dovod: string): never => {
         throw new Error(`${dovod} — preskočené, rozhodnúť ručne`);
       };
+      const tab = p.druh === "prijata" ? "purchase_invoices" : "expense_documents";
+      const cerstvy = async (id: string): Promise<DokladPara | null> => {
+        const { data: r } = await db.from(tab).select("*").eq("id", id).maybeSingle();
+        if (!r) return null;
+        const x = r as any;
+        if (p.druh === "prijata") {
+          x.uhrady = await podlaId<any>("purchase_invoice_payments", "id", "purchase_invoice_id", [id]);
+          x.banka = await podlaId<any>("bank_transactions", "id", "matched_purchase_invoice_id", [id]);
+          x.prikazy = (await podlaId<any>("bank_payments", "id", "purchase_invoice_id", [id])).length;
+        } else {
+          x.uhrady = [];
+          x.banka = await podlaId<any>("bank_transactions", "id", "matched_expense_id", [id]);
+          x.prikazy = 0;
+        }
+        return x;
+      };
+      const t = (await cerstvy(d.id)) ?? zablokuj("duplikát medzitým zmazaný");
+      const o = (await cerstvy(p.original.id)) ?? zablokuj("originál medzitým zmazaný");
+      if (t.deleted_at) zablokuj("duplikát medzitým zmazaný");
+      if (o.deleted_at) zablokuj("originál medzitým zmazaný");
+      if (o.locked_at) zablokuj("originál je zamknutý");
+      // To isté pravidlo ako vo výpise, ale na čerstvých riadkoch oboch.
+      const m = mozeDoKosa(o, t);
+      if (!m.ok) zablokuj(m.dovod);
       if (p.druh === "prijata") {
-        const { data: teraz } = await db.from("purchase_invoices").select(STLPCE_PRIJATE).eq("id", d.id).single();
-        const t = teraz as any;
-        if (!t || t.deleted_at) zablokuj("medzitým zmazaný");
-        if ((await podlaId<any>("purchase_invoice_payments", "id", "purchase_invoice_id", [d.id])).length) zablokuj("má úhradu");
-        if ((await podlaId<any>("bank_transactions", "id", "matched_purchase_invoice_id", [d.id])).length) zablokuj("spárovaný s bankou");
-        if ((await podlaId<any>("bank_payments", "id", "purchase_invoice_id", [d.id])).length) zablokuj("má príkaz na úhradu");
-        if (t.rucne_upravene_at) zablokuj("ručne upravený");
-        if (t.locked_at) zablokuj("zamknutý");
-        const { data: orig } = await db.from("purchase_invoices").select("id, deleted_at, locked_at").eq("id", p.original.id).single();
-        if (!orig || (orig as any).deleted_at) zablokuj("originál medzitým zmazaný");
+        // Vrátenie z Pohody aj kôš v jednom UPDATE — buď oboje, alebo nič.
         const { data, error } = await db
           .from("purchase_invoices")
           .update({
@@ -364,41 +380,34 @@ async function main() {
         if (error || !data?.length) throw new Error(error?.message ?? "nezmazané (0 riadkov)");
         if (t.exported_at) await zvysVerziu("purchase_invoices", d.id);
       } else {
-        const { data: cely } = await db.from("expense_documents").select("*").eq("id", d.id).single();
-        const c = cely as any;
-        if (!c) zablokuj("medzitým zmazaný");
-        if ((await podlaId<any>("bank_transactions", "id", "matched_expense_id", [d.id])).length) zablokuj("spárovaný s bankou");
-        if (c.rucne_upravene_at) zablokuj("ručne upravený");
-        if (c.locked_at) zablokuj("zamknutý");
-        if (c.duplicita_potvrdena) zablokuj("potvrdené „nie je duplicita“");
-        if (c.exported_at) {
-          const { error: ev } = await db
-            .from("expense_documents")
-            .update({ exported_at: null, export_job_id: null, pohoda_cislo: null, status: "new" })
-            .eq("id", d.id)
-            .eq("company_id", p.company_id);
-          if (ev) throw new Error(`vrátenie z Pohody: ${ev.message}`);
-          await zvysVerziu("expense_documents", d.id);
-        }
-        const { data: poVrateni } = await db.from("expense_documents").select("*").eq("id", d.id).single();
+        /*
+          Bloček: najprv kôš a zmazanie, živý riadok sa pred tým nemení (keby
+          zmazanie zlyhalo, ostane odovzdaný ako bol). Do koša ide v stave „po
+          vrátení z Pohody“ — obnovený z koša by sa vrátil ako neodovzdaný,
+          ako keby ho človek vrátil a zmazal; pôvodný stav je vo väzbách.
+        */
+        const { uhrady: _u, banka: _b, prikazy: _p, ...riadok } = t as any;
+        const zaznam = t.exported_at
+          ? { ...riadok, exported_at: null, export_job_id: null, pohoda_cislo: null, status: "new" }
+          : riadok;
         const { data: vKosi, error: ek } = await db
           .from("kos_dokladov")
           .insert({
             company_id: p.company_id,
             druh: "doklad",
             zaznam_id: d.id,
-            zaznam: poVrateni ?? c,
-            vazby: { banka: [] },
-            popis: `Duplicita z prenosu Doklado (originál ${p.original.id}) · ${[c.supplier_name, c.document_number].filter(Boolean).join(" · ")}`,
+            zaznam,
+            vazby: { banka: [], pred_zmazanim: { exported_at: t.exported_at, export_job_id: t.export_job_id, status: t.status } },
+            popis: `Duplicita z prenosu Doklado (originál ${p.original.id}) · ${[t.supplier_name, t.document_number].filter(Boolean).join(" · ")}`,
             zmazal: null,
           })
           .select("id")
           .single();
-        if (ek || !vKosi) throw new Error(`${ek?.message ?? "kôš sa nezapísal"}${c.exported_at ? " — POZOR: bloček je už vrátený z Pohody" : ""}`);
+        if (ek || !vKosi) throw new Error(ek?.message ?? "kôš sa nezapísal");
         const { data, error } = await db.from("expense_documents").delete().eq("id", d.id).select("id");
         if (error || !data?.length) {
           await db.from("kos_dokladov").delete().eq("id", vKosi.id);
-          throw new Error(`${error?.message ?? "nezmazané (0 riadkov)"}${c.exported_at ? " — POZOR: bloček je už vrátený z Pohody" : ""}`);
+          throw new Error(error?.message ?? "nezmazané (0 riadkov)");
         }
       }
       ok++;

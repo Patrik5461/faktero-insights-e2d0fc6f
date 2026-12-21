@@ -712,6 +712,15 @@ async function dryRunFirmy(a: {
   }
   const partneri = new Set<string>();
   const noviPartneri = new Set<string>();
+  // Doklady, ktoré zápis nezaloží, lebo sú vo Fakteri zmazané alebo idú na kontrolu.
+  let dryZmazane = 0;
+  let dryNaKontrolu = 0;
+  const dryZhoda = (z: Zhoda<unknown> | null) => {
+    if (!z) return false;
+    if (z.ako === "na_kontrolu") dryNaKontrolu++;
+    else if (z.zmazany) dryZmazane++;
+    return true;
+  };
   for (const dr of ["vystavena", "prijata", "blocek"] as const) {
     for (const d of podlaDruhu.get(dr) ?? []) {
       const id = String(d.documentId);
@@ -730,7 +739,7 @@ async function dryRunFirmy(a: {
             (() => {
               try {
                 const h = prijata(d as FakturaV2, { ...a, exportovany: a.exportovane.has(id) }).hlavicka;
-                return najdiPrijatuVoFakteri({ ...h, id, doklado_id: id }, ex.prijateVsetky);
+                return dryZhoda(najdiPrijatuVoFakteri({ ...h, id, doklado_id: id }, ex.prijateVsetky));
               } catch {
                 return null; // chybu mapovania ukáže zápis; tu len počty
               }
@@ -749,7 +758,7 @@ async function dryRunFirmy(a: {
         uz = Boolean(
           ex &&
           (ex.blockyPodlaDoklado.has(id) ||
-            najdiBlocekVoFakteri({ ...b, id, doklado_id: id }, ex.blockyVsetky) ||
+            dryZhoda(najdiBlocekVoFakteri({ ...b, id, doklado_id: id }, ex.blockyVsetky)) ||
             ex.blocky.has(
               klucBlocku(b.supplier_ico, b.document_number ?? b.qr_raw, b.issue_date, b.total_amount),
             )),
@@ -768,7 +777,10 @@ async function dryRunFirmy(a: {
     }
   }
   s.partneriNovi = noviPartneri.size;
-  log(`  nové: ${s.nove}, už vo Fakteri (podľa čísla/doklado_id): ${s.sparovane}`);
+  log(
+    `  nové: ${s.nove}, už vo Fakteri (podľa čísla/doklado_id): ${s.sparovane}` +
+      ` (z toho zmazané vo Fakteri, nevrátia sa: ${dryZmazane}; na kontrolu, nezaložia sa: ${dryNaKontrolu})`,
+  );
   log(`  partneri: ${partneri.size} (noví: ${noviPartneri.size})`);
 
   // Číselný rad, v ktorom by pokračovali nové faktúry.
@@ -1156,14 +1168,20 @@ async function zapisFirmy(a: {
       */
       const zhoda = najdiPrijatuVoFakteri({ ...m.hlavicka, id, doklado_id: id }, ex.prijateVsetky);
       const popisZ = `prijatá ${z.invoiceNumber ?? id} (${z.organizationName ?? "?"}, ${z.totalPrice} €)`;
-      if (zhoda?.zmazany) {
+      if (zhoda?.zmazany && zhoda.ako !== "na_kontrolu") {
         s.preskocene++;
         log(`  ${popisZ} je vo Fakteri zmazaná (${zhoda.doklad.id}) — nevraciam`);
         continue;
       }
       if (zhoda?.ako === "na_kontrolu") {
+        // Aj zmazaná podobná (iná suma) — nevracať potichu ani nezakladať, rozhodne človek.
         s.preskocene++;
-        naKontrolu(String(firma.name ?? a.ico), popisZ, zhoda, id);
+        naKontrolu(
+          String(firma.name ?? a.ico),
+          popisZ,
+          zhoda.zmazany ? { ...zhoda, dovod: `${zhoda.dovod ?? "iná suma"}; podobný doklad je vo Fakteri zmazaný` } : zhoda,
+          id,
+        );
         continue;
       }
       const pravidlom = najdiPravidlom(ex, m.hlavicka);
@@ -1181,12 +1199,17 @@ async function zapisFirmy(a: {
           `  duplicita: prijatá ${z.invoiceNumber} (${z.organizationName}) už je v evidencii — ${pravidlom.popis}; nezakladám`,
         );
       if (uz) {
-        if (!uz.doklado_id)
+        if (!uz.doklado_id) {
           await db
             .from("purchase_invoices")
             .update({ doklado_id: id })
             .eq("id", uz.id)
-            .eq("company_id", cid);
+            .eq("company_id", cid)
+            .is("doklado_id", null);
+          // Aj v pamäti — ďalší doklad Doklada s tým istým číslom ho už nesmie prevziať.
+          uz.doklado_id = id;
+          if (zhoda) zhoda.doklad.doklado_id = id;
+        }
         else if (uz.doklado_id !== id)
           log(
             `  duplicita v Doklade: prijatá ${z.invoiceNumber} (${z.organizationName}, ${z.totalPrice} €) — ${id} = ${uz.doklado_id}, prenesená raz`,
@@ -1263,26 +1286,36 @@ async function zapisFirmy(a: {
       // UID eKasy, predajca + deň + suma/číslo, kôš (parovanie.ts) — iná suma už nezaloží druhý bloček.
       const zhoda = najdiBlocekVoFakteri({ ...m, id, doklado_id: id }, ex.blockyVsetky);
       const popisZ = `bloček ${m.supplier_name ?? "?"} ${m.issue_date ?? ""} ${m.total_amount} € (${id})`;
-      if (zhoda?.zmazany) {
+      if (zhoda?.zmazany && zhoda.ako !== "na_kontrolu") {
         s.preskocene++;
         log(`  ${popisZ} je vo Fakteri v koši — nevraciam`);
         continue;
       }
       if (zhoda?.ako === "na_kontrolu") {
+        // Aj zmazaná podobná (iná suma) — nevracať potichu ani nezakladať, rozhodne človek.
         s.preskocene++;
-        naKontrolu(String(firma.name ?? a.ico), popisZ, zhoda, id);
+        naKontrolu(
+          String(firma.name ?? a.ico),
+          popisZ,
+          zhoda.zmazany ? { ...zhoda, dovod: `${zhoda.dovod ?? "iná suma"}; podobný doklad je vo Fakteri zmazaný` } : zhoda,
+          id,
+        );
         continue;
       }
       const uz = zhoda
         ? { id: zhoda.doklad.id, doklado_id: zhoda.doklad.doklado_id ?? null }
         : ex.blocky.get(k);
       if (uz) {
-        if (!uz.doklado_id)
+        if (!uz.doklado_id) {
           await db
             .from("expense_documents")
             .update({ doklado_id: id })
             .eq("id", uz.id)
-            .eq("company_id", cid);
+            .eq("company_id", cid)
+            .is("doklado_id", null);
+          uz.doklado_id = id;
+          if (zhoda) zhoda.doklad.doklado_id = id;
+        }
         else if (uz.doklado_id !== id)
           log(`  duplicita v Doklade: bloček ${id} = ${uz.doklado_id}, prenesený raz`);
         if (

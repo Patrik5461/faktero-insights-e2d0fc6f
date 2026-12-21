@@ -88,6 +88,22 @@ describe("prijatá z Doklada — je už vo Fakteri?", () => {
     expect(najdiPrijatu({ ...prvy, id: "n", doklado_id: "FLf" }, [prvy])?.ako).toBe("rovnaky");
   });
 
+  it("rovnaká suma o 2 roky neskôr (fixný nájom s opakovaným číslom) — nový doklad", () => {
+    const najom = { id: "r1", supplier_ico: "11111111", invoice_number: "1", amount_total: 500, issue_date: "2024-01-31" };
+    expect(najdiPrijatu({ ...najom, id: "n", doklado_id: "x", issue_date: "2026-01-31" }, [najom])).toBeNull();
+    expect(najdiPrijatu({ ...najom, id: "n", doklado_id: "x", issue_date: "2025-01-31" }, [najom])?.ako).toBe("rovnaky");
+  });
+
+  it("iná mena pri tom istom čísle — na kontrolu, nie zhoda", () => {
+    const z = najdiPrijatu({ ...tempusDoklado, amount_total: 74900, currency: "CZK" }, [{ ...tempusFakteri, currency: "EUR" }]);
+    expect(z).toMatchObject({ ako: "na_kontrolu", dovod: "iná mena" });
+  });
+
+  it("zmazaná podobná s inou sumou ostáva na kontrolu (nepreskočí sa potichu)", () => {
+    const z = najdiPrijatu(tempusDoklado, [{ ...tempusFakteri, deleted_at: "2026-12-01" }]);
+    expect(z).toMatchObject({ ako: "na_kontrolu", zmazany: true });
+  });
+
   it("„bez čísla“ nič nespája", () => {
     const a = { id: "b1", supplier_ico: "1", invoice_number: "bez čísla", amount_total: 10 };
     expect(najdiPrijatu({ ...a, id: "n", doklado_id: "x", amount_total: 12 }, [a])).toBeNull();

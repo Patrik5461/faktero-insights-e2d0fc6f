@@ -18,9 +18,9 @@
      dodávateľ (IČO len číslice, keď ho majú oba, inak názov), rovnaký druh
      (dobropis / zálohová / bežná):
      - doklad vo Fakteri BEZ doklado_id (nahratý ručne, mailom, eFaktúrou)
-       je ten istý doklad bez ohľadu na sumu (rok nanajvýš o 1 vedľa, inak
-       Alza opakuje čísla); pri inej sume sa nič nezakladá ani neprepisuje,
-       len sa zapíše na kontrolu;
+       s rokom nanajvýš o 1 vedľa (Alza, fixný nájom opakujú čísla) je ten
+       istý doklad bez ohľadu na sumu; pri inej sume či mene sa nič
+       nezakladá ani neprepisuje, len sa zapíše na kontrolu;
      - doklad s INÝM doklado_id je v Doklade samostatný doklad — ten istý je
        len pri rovnakej sume a roku (Doklado ich má dva, prenesie sa raz).
   3. Zmazaný doklad (deleted_at) podľa 1–2 sa nevracia.
@@ -48,6 +48,7 @@ export type PrijataNaParovanie = {
   invoice_number?: string | null;
   type?: string | null;
   amount_total?: number | string | null;
+  currency?: string | null;
   issue_date?: string | null;
   opravuje_cislo?: string | null;
   opravuje_id?: string | null;
@@ -116,6 +117,7 @@ const druhPrijatej = (r: PrijataNaParovanie) => {
 };
 
 const rok = (d: unknown) => Number(String(d ?? "").slice(0, 4)) || null;
+const mena = (v: unknown) => String(v ?? "").trim().toUpperCase();
 
 /** Tá istá prijatá faktúra vo Fakteri (živé aj zmazané) — null = nová. Živá má prednosť. */
 export function najdiPrijatu<T extends PrijataNaParovanie>(
@@ -127,6 +129,7 @@ export function najdiPrijatu<T extends PrijataNaParovanie>(
   const druh = druhPrijatej(nova);
   const suma = centy(nova.amount_total);
   const r = rok(nova.issue_date);
+  const mn = mena(nova.currency);
   const zhody: Zhoda<T>[] = [];
   for (const e of existujuce) {
     const zmazany = Boolean(e.deleted_at);
@@ -137,16 +140,20 @@ export function najdiPrijatu<T extends PrijataNaParovanie>(
     if (!cislo || cisloPrijatej(e.invoice_number) !== cislo) continue;
     if (druhPrijatej(e) !== druh || !rovnakyDodavatel(nova, e)) continue;
     const se = centy(e.amount_total);
-    const rovnakaSuma = suma == null || se == null || suma === se;
+    const me = mena(e.currency);
+    const rovnakaMena = !mn || !me || mn === me;
+    const rovnakaSuma = rovnakaMena && (suma == null || se == null || suma === se);
     const re = rok(e.issue_date);
     if (e.doklado_id) {
-      // Iný doklad Doklada s tým istým číslom — ten istý len pri rovnakej sume a roku.
+      // Iný doklad Doklada s tým istým číslom — ten istý len pri rovnakej sume, mene a roku.
       if (rovnakaSuma && (!r || !re || r === re)) zhody.push({ doklad: e, ako: "rovnaky", zmazany });
       continue;
     }
+    // Rok nanajvýš o 1 vedľa aj pri rovnakej sume — Alza aj fixný nájom opakujú čísla po rokoch.
+    if (r && re && Math.abs(r - re) > 1) continue;
     if (rovnakaSuma) zhody.push({ doklad: e, ako: "rovnaky", zmazany });
-    else if (!r || !re || Math.abs(r - re) <= 1)
-      zhody.push({ doklad: e, ako: "na_kontrolu", zmazany, dovod: "iná suma" });
+    else
+      zhody.push({ doklad: e, ako: "na_kontrolu", zmazany, dovod: rovnakaMena ? "iná suma" : "iná mena" });
   }
   return vyber(zhody);
 }
