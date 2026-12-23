@@ -601,10 +601,12 @@ export async function nacitajVstup(
     */
     if (f.type === "regular") {
       for (const idZalohy of odpoctyFaktury.get(f.id) ?? []) {
+        // Záloha bez kurzu nevošla ani do výkazu svojho obdobia — výtka, keď faktúra do výkazu vojde.
         if (zalohyBezKurzu.has(idZalohy))
-          vytky.push({
+          cakajuceVytkyKurzu.push({
+            id: `invoices:${f.id}`,
             doklad: String(f.invoice_number ?? "faktúra"),
-            text: `Odpočet zdanenej zálohy ${zalohyBezKurzu.get(idZalohy)} sa vynechal — záloha je v cudzej mene bez kurzu. Doplňte jej kurz, inak je daň zo zálohy vo výkaze dvakrát.`,
+            text: `Odpočet zdanenej zálohy ${zalohyBezKurzu.get(idZalohy)} sa vynechal — záloha je v cudzej mene bez kurzu a do výkazu nevošla ani ona. Doplňte kurz zálohy a skontrolujte obdobie zálohy aj tejto faktúry.`,
           });
         const zaloha = zdaneneZalohy.get(idZalohy);
         if (zaloha?.length) riadky = odpocitajZdanenuZalohu(riadky, zaloha);
@@ -1219,14 +1221,26 @@ function zlucIntervaly(xs: [string, string][]): [string, string][] {
   return out;
 }
 
+/** Meny referenčných kurzov ECB (bez RUB — pozastavený od 2022, HRK a BGN zanikli). */
+const MENY_ECB = new Set([
+  "USD", "JPY", "CZK", "DKK", "HUF", "PLN", "RON", "SEK", "GBP", "CHF", "ISK", "NOK", "TRY", "AUD", "BRL",
+  "CAD", "CNY", "HKD", "IDR", "ILS", "INR", "KRW", "MXN", "MYR", "NZD", "PHP", "SGD", "THB", "ZAR",
+]);
+/** Meny denného kurzového lístka ČNB. */
+const MENY_CNB = new Set([
+  "AUD", "BRL", "CAD", "CHF", "CNY", "DKK", "EUR", "GBP", "HKD", "HUF", "IDR", "ILS", "INR", "ISK", "JPY",
+  "KRW", "MXN", "MYR", "NOK", "NZD", "PHP", "PLN", "RON", "SEK", "SGD", "THB", "TRY", "USD", "XDR", "ZAR",
+]);
+
 /**
- * Kurzy len z uložených tabuliek — výkaz nič nesťahuje (nginx preruší volanie
- * po 30 s), pravidlá ako `kurzPreDoklad`:
+ * Kurzy len z uložených tabuliek — výkaz nič nesťahuje a nečaká (nginx preruší
+ * volanie po 30 s), pravidlá ako `kurzPreDoklad`:
  *  - SK: `exchange_rates` (ECB) k dňu pred dodaním, CZ: `kurzy_cnb` k dňu plnenia,
- *  - DE: BMF za mesiac dodania (`kurzy_bmf`), inak ECB z dňa dodania
- *    (`ecb_predbezne` / `ecb_tageskurs` podľa voľby firmy).
+ *  - DE: BMF za mesiac dodania (`kurzy_bmf`), inak predbežne ECB z dňa dodania.
  * Na menu sa číta len okolie potrebných dní (± 7 dní, zlúčené, po stránkach).
- * Chýbajúci kurz sa stiahne na pozadí (bez čakania) — výkaz otvorený o chvíľu ho už má.
+ * Chýbajúci kurz meny, ktorú banka vydáva, sa stiahne na pozadí (najstarší
+ * chýbajúci deň za menu a rok) — výkaz otvorený o chvíľu ho už má. Mena mimo
+ * zoznamu bez čerstvého kurzu (AZN, RUB) = banka ju nevydáva.
  */
 async function kurzyZPamate(
   krajina: KrajinaKurzu,
@@ -1252,8 +1266,15 @@ async function kurzyZPamate(
     if (dovod === "chyba") chyby.add(`${x.mena}|${x.den}`);
     else pamat.set(`${x.mena}|${x.den}`, { kurz, dovod });
   };
+  /** Na stiahnutie na pozadí: `mena|rok` → najstarší chýbajúci deň. */
+  const stiahnut = new Map<string, string>();
+  const naStiahnutie = (mena: string, den: string) => {
+    const k = `${mena}|${den.slice(0, 4)}`;
+    const d = stiahnut.get(k);
+    if (!d || den < d) stiahnut.set(k, den);
+  };
 
-  // DE + BMF: mesačný kurz z pamäte; čo v nej nie je, ide na ECB z dňa dodania (predbežne).
+  // DE + BMF: mesačný kurz z pamäte; čo v nej nie je, ide predbežne na ECB z dňa dodania.
   let ecbPoziadavky = chybaju;
   if (nastavenieDe === "bmf") {
     ecbPoziadavky = [];
@@ -1270,39 +1291,43 @@ async function kurzyZPamate(
       console.warn("[dph-vykazy] kurzy BMF:", String((e as Error)?.message ?? e));
     }
     for (const x of chybaju) {
-      const k = bmf.find((r) => r.mena === x.mena && String(r.mesiac).slice(0, 10) === mesiacBmf(x.den));
-      if (k && Number(k.kurz) > 0) nastav(x, { kurz: Number(k.kurz), den: mesiacBmf(x.den), zdroj: "bmf" }, null);
+      const mesiac = mesiacBmf(x.den);
+      const k = bmf.find((r) => r.mena === x.mena && String(r.mesiac).slice(0, 10) === mesiac);
+      if (k && Number(k.kurz) > 0) nastav(x, { kurz: Number(k.kurz), den: mesiac, zdroj: "bmf" }, null);
       else if (chyba) nastav(x, null, "chyba");
-      else ecbPoziadavky.push(x);
+      else {
+        // Uzavretý mesiac bez kurzu BMF — BMF sa stiahne na pozadí, dovtedy predbežne ECB.
+        if (mesiac < mesiacBmf(dnes)) naStiahnutie(x.mena, x.den);
+        ecbPoziadavky.push(x);
+      }
     }
   }
-  if (!ecbPoziadavky.length) return;
 
   const tab = krajina === "CZ" ? "kurzy_cnb" : "exchange_rates";
+  const vydava = krajina === "CZ" ? MENY_CNB : MENY_ECB;
   // DE: ECB z dňa dodania; SK: deň pred dodaním; CZ: deň plnenia.
   const hranicaPre = (den: string) => (nastavenieDe ? den : denKurzu(den, krajina));
   const zdrojKurzu: ZdrojKurzu =
     krajina === "CZ" ? "cnb" : nastavenieDe === "bmf" ? "ecb_predbezne" : nastavenieDe ? "ecb_tageskurs" : "ecb";
   const podlaMeny = new Map<string, { mena: string; den: string }[]>();
   for (const x of ecbPoziadavky) podlaMeny.set(x.mena, [...(podlaMeny.get(x.mena) ?? []), x]);
-  const stiahnut = new Set<string>();
   await Promise.all(
     [...podlaMeny.entries()].map(async ([mena, xs]) => {
       const intervaly = zlucIntervaly(xs.map((x) => [pridajDni(hranicaPre(x.den), -7), pridajDni(hranicaPre(x.den), 7)]));
-      let riadky: { den: string; kurz: number }[] = [];
+      const riadky: { den: string; kurz: number }[] = [];
+      let najnovsi: string | null = null;
       try {
-        // Menu, ktorú banka vôbec nevydáva (AZN pri ECB), netreba sťahovať — kurz zadá človek.
-        const { data: aspon, error: chybaMeny } = await db.from(tab).select("den").eq("mena", mena).limit(1);
-        if (chybaMeny) throw new Error(chybaMeny.message);
-        if (!aspon?.length) {
-          for (const x of xs) nastav(x, null, "nevydava");
-          return;
-        }
         for (const [od, po] of intervaly) {
           const r = await vsetkyRiadky((a, b) =>
             db.from(tab).select("den, kurz").eq("mena", mena).gte("den", od).lte("den", po).order("den").range(a, b),
           );
           riadky.push(...r.map((x: any) => ({ den: String(x.den).slice(0, 10), kurz: Number(x.kurz) })));
+        }
+        if (!vydava.has(mena)) {
+          // Mena mimo zoznamu: platí, len kým banka kurz vydávala (posledný uložený deň).
+          const { data, error } = await db.from(tab).select("den").eq("mena", mena).order("den", { ascending: false }).limit(1);
+          if (error) throw new Error(error.message);
+          najnovsi = data?.[0]?.den ? String(data[0].den).slice(0, 10) : null;
         }
       } catch (e) {
         console.warn("[dph-vykazy] kurzy z pamäte:", String((e as Error)?.message ?? e));
@@ -1310,30 +1335,26 @@ async function kurzyZPamate(
         return;
       }
       for (const x of xs) {
-        const k = kurzZRiadkov(riadky, hranicaPre(x.den), dnes);
-        if ("kurz" in k) nastav(x, { kurz: k.kurz, den: k.den, zdroj: zdrojKurzu }, null);
-        else {
-          nastav(x, null, k.dovod);
-          if (k.dovod === "nestiahnuty") stiahnut.add(`${mena}|${x.den.slice(0, 4)}|${x.den}`);
+        const hranica = hranicaPre(x.den);
+        const k = kurzZRiadkov(riadky, hranica, dnes);
+        if ("kurz" in k) {
+          nastav(x, { kurz: k.kurz, den: k.den, zdroj: zdrojKurzu }, null);
+          continue;
         }
+        if (!vydava.has(mena) && (!najnovsi || najnovsi < pridajDni(hranica, -30))) {
+          nastav(x, null, "nevydava");
+          continue;
+        }
+        nastav(x, null, k.dovod);
+        if (k.dovod === "nestiahnuty") naStiahnutie(mena, x.den);
       }
     }),
   );
-  /*
-    Chýbajúci kurz staršieho dňa: stiahne sa na pozadí (rok ČNB, história ECB)
-    a uloží do pamäte — výkaz na to nečaká. Za menu a rok raz.
-  */
   if (stiahnut.size) {
-    const rokMeny = new Map<string, string>();
-    for (const k of stiahnut) {
-      const [mena, rok, den] = k.split("|");
-      if (!rokMeny.has(`${mena}|${rok}`)) rokMeny.set(`${mena}|${rok}`, `${mena}|${den}`);
-    }
     void import("./kurzy.server")
       .then(async ({ kurzPreDoklad }) => {
-        for (const v of rokMeny.values()) {
-          const [mena, den] = v.split("|");
-          await kurzPreDoklad(mena!, den!, krajina, nastavenieDe).catch(() => null);
+        for (const [k, den] of stiahnut) {
+          await kurzPreDoklad(k.split("|")[0]!, den, krajina, nastavenieDe).catch(() => null);
         }
       })
       .catch((e) => console.warn("[dph-vykazy] sťahovanie kurzov:", String((e as Error)?.message ?? e)));
@@ -1348,7 +1369,7 @@ async function kurzyZPamate(
  * Len doklady, ktoré do obdobia môžu patriť: niektorý ich dátum (dodanie,
  * vystavenie, prijatie, DPH, úhrada) je v období, alebo pri prijatej v ňom
  * padne 101. deň po splatnosti (§ 53b). Daňové doklady k prijatej platbe
- * (zálohy) vždy — ich daň sa odpočíta z konečnej faktúry v neskoršom období.
+ * (zálohy) aj zo starších období, keď ich odpočítava faktúra z obdobia.
  */
 async function kurzyPreVykaz(
   krajina: KrajinaKurzu,
@@ -1382,7 +1403,7 @@ async function kurzyPreVykaz(
   const odpocitavane = new Set<string>();
   for (const f of faktury)
     if (vOkne(f, false)) for (const z of odpoctyFaktury.get(f.id) ?? []) odpocitavane.add(z);
-  const treba: { kluc: string; r: any; den: string | null }[] = [];
+  const treba: { kluc: string; r: any; den: string | null; zaloha?: boolean }[] = [];
   for (const f of faktury) {
     if (!jeCudziaMena(f.currency, krajina)) continue;
     const odpocitavanaZaloha = f.type === "advance_payment" && odpocitavane.has(f.advance_invoice_id);
@@ -1390,7 +1411,7 @@ async function kurzyPreVykaz(
     // Kurz z prenosu (Doklado, SuperFaktúra) bez prepočtu sa overí; faktúra z Faktera má kurz aj sumy.
     const bezPrepoctu = f.subtotal_eur == null && f.vat_total_eur == null;
     if (ulozenyKurzMozny(f.exchange_rate) && !(f.import_source && bezPrepoctu)) continue;
-    treba.push({ kluc: `invoices:${f.id}`, r: f, den: denKurzuDokladu(f) });
+    treba.push({ kluc: `invoices:${f.id}`, r: f, den: denKurzuDokladu(f), zaloha: odpocitavanaZaloha });
   }
   for (const p of prijate) {
     if (!jeCudziaMena(p.currency, krajina) || !vOkne(p, true)) continue;
@@ -1420,7 +1441,7 @@ async function kurzyPreVykaz(
     }
   } else await kurzyZPamate(krajina, nastavenieDe, poziadavky, pamat, chyby);
 
-  for (const { kluc, r, den } of treba) {
+  for (const { kluc, r, den, zaloha } of treba) {
     const m = mena(r);
     const z = den
       ? chyby.has(`${m}|${den}`)
@@ -1429,10 +1450,10 @@ async function kurzyPreVykaz(
       : null;
     let k = z?.kurz ? vyberKurzVykazu(r.exchange_rate, z.kurz, krajina) : null;
     /*
-      Oficiálny kurz nie je (nestiahnutý, chyba, mena ho nemá): dôveryhodný kurz
-      z dokladu ostáva — inak by sa napr. záloha odpočítala v cudzej sume.
+      Záloha odpočítaná faktúrou obdobia bez oficiálneho kurzu (nie pri chybe
+      načítania): ostáva jej kurz, ak ho počítalo Faktero (vyplnený zdroj kurzu).
     */
-    if (!k && ulozenyKurzDoveryhodny(r, krajina)) {
+    if (!k && zaloha && z?.dovod !== "chyba" && r.exchange_rate_source && ulozenyKurzDoveryhodny(r, krajina)) {
       const u = Number(r.exchange_rate);
       k = { kurz: u, zaJednu: domacejZaJednotku(u, krajina === "CZ" ? "CZ" : "SK"), den: null, zdroj: null, povod: "ulozeny" };
     }

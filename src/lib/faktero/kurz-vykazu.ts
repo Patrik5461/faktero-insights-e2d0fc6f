@@ -84,10 +84,16 @@ export function denKurzuDokladu(r: { delivery_date?: unknown; issue_date?: unkno
 
 /** Text výtky pre doklad, ktorému výkaz prepočet doplnil sám. */
 export function textDoplnenehoKurzu(mena: string, k: KurzVykazu, krajina: KrajinaKurzu): string {
-  const banka = krajina === "CZ" ? "ČNB" : "ECB";
   const kurzText = k.kurz.toLocaleString("sk-SK", { maximumFractionDigits: 6 });
+  const z = k.den ? ` z ${k.den}` : "";
   const odkial =
-    k.povod === "ulozeny" ? "kurzom uloženým na doklade" : `kurzom ${banka}${k.den ? ` z ${k.den}` : ""}`;
+    k.povod === "ulozeny"
+      ? "kurzom uloženým na doklade"
+      : k.zdroj === "bmf"
+        ? `kurzom BMF za mesiac${k.den ? ` ${k.den.slice(0, 7)}` : ""}`
+        : k.zdroj === "ecb_predbezne"
+          ? `predbežne kurzom ECB${z} (kurz BMF za mesiac ešte nie je, sťahuje sa)`
+          : `kurzom ${krajina === "CZ" || k.zdroj === "cnb" ? "ČNB" : "ECB"}${z}`;
   return `Doklad je v mene ${mena} a nemá uložený prepočet do ${domacaMena(krajina)} — do výkazu ho Faktero prepočítalo ${odkial} (${kurzText}). Skontrolujte ho a prepočet na doklade doplňte.`;
 }
 
@@ -124,9 +130,9 @@ const dniMedzi = (a: string, b: string) => (Date.parse(`${b}T00:00:00Z`) - Date.
 
 /**
  * Kurz k hranici z uložených riadkov jednej meny (ECB/ČNB) — tolerancia ako
- * pri vystavení (`kurzPreDoklad`): pre deň v minulosti posledný kurz najviac
- * 5 dní starý (víkend, sviatky aj Veľká noc). Dnešok či budúcnosť bez
- * presného kurzu = kurz ešte nie je zverejnený (nie potichu včerajší).
+ * pri vystavení (`kurzPreDoklad`): pre deň do dneška posledný kurz najviac
+ * 5 dní starý (víkend, sviatky aj Veľká noc). Budúci deň bez presného kurzu
+ * = kurz ešte nie je zverejnený.
  */
 export function kurzZRiadkov(
   riadky: { den: string; kurz: number }[],
@@ -137,7 +143,7 @@ export function kurzZRiadkov(
   for (const r of riadky)
     if (Number(r.kurz) > 0 && r.den <= hranica && (!najdeny || r.den > najdeny.den)) najdeny = r;
   if (najdeny?.den === hranica) return { kurz: Number(najdeny.kurz), den: najdeny.den };
-  if (hranica >= dnes) return { dovod: "nezverejneny" };
+  if (hranica > dnes) return { dovod: "nezverejneny" };
   if (najdeny && dniMedzi(najdeny.den, hranica) <= 5) return { kurz: Number(najdeny.kurz), den: najdeny.den };
   return { dovod: "nestiahnuty" };
 }
