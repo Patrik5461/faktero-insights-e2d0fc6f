@@ -97,17 +97,25 @@ export function textDoplnenehoKurzu(mena: string, k: KurzVykazu, krajina: Krajin
  * = kurz k dňu nie je stiahnutý vo Fakteri (sťahuje sa na pozadí),
  * `nezverejneny` = banka kurz k tomuto dňu ešte nezverejnila.
  */
-export type DovodBezKurzu = "chyba" | "nestiahnuty" | "nezverejneny" | null;
+export type DovodBezKurzu = "chyba" | "nestiahnuty" | "nezverejneny" | "nevydava" | null;
 
-export function textBezKurzu(mena: string, krajina: KrajinaKurzu, dovod: DovodBezKurzu = null): string {
-  const banka = krajina === "CZ" ? "ČNB" : "ECB";
+export function textBezKurzu(
+  mena: string,
+  krajina: KrajinaKurzu,
+  dovod: DovodBezKurzu = null,
+  /** Nemecká firma s kurzom BMF — kurz je BMF (inak denný ECB). */
+  bmf = false,
+): string {
+  const banka = krajina === "CZ" ? "ČNB" : bmf ? "BMF ani ECB" : "ECB";
+  if (dovod === "nevydava")
+    return `Kurz pre menu ${mena} ${krajina === "CZ" ? "ČNB" : "ECB"} nevydáva — zadajte kurz na doklade. Do výkazu nevošiel (suma v ${mena} by výkaz skreslila).`;
   if (dovod === "chyba")
     return `Kurzy ${mena} sa nepodarilo načítať — doklad do výkazu nevošiel. Otvorte výkaz znova o chvíľu.`;
   const preco =
     dovod === "nestiahnuty"
       ? `kurz ${banka} k jeho dňu nie je stiahnutý vo Fakteri (sťahuje sa — otvorte výkaz znova o chvíľu)`
       : dovod === "nezverejneny"
-        ? `${banka} kurz k jeho dňu ešte nezverejnila`
+        ? `${banka} kurz k jeho dňu ešte ${bmf ? "nezverejnili" : "nezverejnila"}`
         : "nemá kurz";
   return `Doklad je v mene ${mena} bez kurzu — skontrolovať: ${preco}. Do výkazu nevošiel (suma v ${mena} by výkaz skreslila); doplňte kurz a prepočet do ${domacaMena(krajina)}.`;
 }
@@ -115,31 +123,35 @@ export function textBezKurzu(mena: string, krajina: KrajinaKurzu, dovod: DovodBe
 const dniMedzi = (a: string, b: string) => (Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000;
 
 /**
- * Kurz k hranici z uložených riadkov jednej meny (ECB/ČNB). Starší kurz sa
- * použije len cez víkend (piatkový) alebo cez sviatok — sviatok je dokázaný
- * tým, že po hranici už ďalší kurz v pamäti je. Hranica dnes alebo neskôr
- * bez presného kurzu = kurz ešte nie je zverejnený (nie potichu včerajší);
- * staršia hranica bez kurzu = kurz nie je stiahnutý.
+ * Kurz k hranici z uložených riadkov jednej meny (ECB/ČNB) — tolerancia ako
+ * pri vystavení (`kurzPreDoklad`): pre deň v minulosti posledný kurz najviac
+ * 5 dní starý (víkend, sviatky aj Veľká noc). Dnešok či budúcnosť bez
+ * presného kurzu = kurz ešte nie je zverejnený (nie potichu včerajší).
  */
 export function kurzZRiadkov(
   riadky: { den: string; kurz: number }[],
   hranica: string,
   dnes: string,
-): { kurz: number; den: string } | { dovod: Exclude<DovodBezKurzu, "chyba" | null> } {
+): { kurz: number; den: string } | { dovod: "nestiahnuty" | "nezverejneny" } {
   let najdeny: { den: string; kurz: number } | null = null;
-  let neskorsi = false;
-  for (const r of riadky) {
-    if (!(Number(r.kurz) > 0)) continue;
-    if (r.den <= hranica) {
-      if (!najdeny || r.den > najdeny.den) najdeny = r;
-    } else neskorsi = true;
-  }
-  const bez = { dovod: hranica >= dnes ? ("nezverejneny" as const) : ("nestiahnuty" as const) };
-  if (!najdeny) return bez;
-  if (najdeny.den === hranica) return { kurz: Number(najdeny.kurz), den: najdeny.den };
-  const medzera = dniMedzi(najdeny.den, hranica);
-  const denTyzdna = new Date(`${hranica}T00:00:00Z`).getUTCDay();
-  const vikend = (denTyzdna === 6 && medzera <= 1) || (denTyzdna === 0 && medzera <= 2);
-  const sviatok = neskorsi && medzera <= 5;
-  return vikend || sviatok ? { kurz: Number(najdeny.kurz), den: najdeny.den } : bez;
+  for (const r of riadky)
+    if (Number(r.kurz) > 0 && r.den <= hranica && (!najdeny || r.den > najdeny.den)) najdeny = r;
+  if (najdeny?.den === hranica) return { kurz: Number(najdeny.kurz), den: najdeny.den };
+  if (hranica >= dnes) return { dovod: "nezverejneny" };
+  if (najdeny && dniMedzi(najdeny.den, hranica) <= 5) return { kurz: Number(najdeny.kurz), den: najdeny.den };
+  return { dovod: "nestiahnuty" };
+}
+
+/**
+ * Kurz uložený na doklade, ktorému sa dá veriť aj bez porovnania s oficiálnym:
+ * kladný, nie zástupná 1 a nie z prenosu z Doklada pri českej firme (tam je
+ * v opačnom zápise, „USD za 1 Kč“) — pokiaľ ho neprepočítal Faktero (zdroj kurzu).
+ */
+export function ulozenyKurzDoveryhodny(
+  r: { exchange_rate?: unknown; exchange_rate_source?: unknown; import_source?: unknown; source?: unknown },
+  krajina: KrajinaKurzu,
+): boolean {
+  if (!ulozenyKurzMozny(r?.exchange_rate)) return false;
+  if (krajina !== "CZ" || r?.exchange_rate_source) return true;
+  return !(r?.import_source === "doklado" || r?.source === "import");
 }

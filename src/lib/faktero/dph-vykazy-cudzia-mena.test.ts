@@ -349,26 +349,85 @@ describe("review a7badb52", () => {
 });
 
 describe("review 2cceb463", () => {
-  it("kurzZRiadkov: presný deň, víkend, sviatok, nezverejnený a nestiahnutý kurz", async () => {
+  it("kurzZRiadkov: presný deň, staršý do 5 dní (víkend, Veľká noc), dnešok bez kurzu nezverejnený", async () => {
     const { kurzZRiadkov } = await import("./kurz-vykazu");
     const r = [
       { den: "2026-12-17", kurz: 24.3 },
       { den: "2026-12-18", kurz: 24.5 },
     ];
     expect(kurzZRiadkov(r, "2026-12-18", "2026-12-23")).toEqual({ kurz: 24.5, den: "2026-12-18" });
-    // sobota a nedeľa → piatkový
-    expect(kurzZRiadkov(r, "2026-12-19", "2026-12-23")).toEqual({ kurz: 24.5, den: "2026-12-18" });
     expect(kurzZRiadkov(r, "2026-12-20", "2026-12-23")).toEqual({ kurz: 24.5, den: "2026-12-18" });
-    // pondelok bez kurzu a bez neskoršieho → nestiahnutý (nie potichu piatkový)
-    expect(kurzZRiadkov(r, "2026-12-21", "2026-12-23")).toEqual({ dovod: "nestiahnuty" });
-    // dnes pred zverejnením → nezverejnený
+    expect(kurzZRiadkov(r, "2026-12-22", "2026-12-23")).toEqual({ kurz: 24.5, den: "2026-12-18" });
+    // dnes (aj víkend dnes) bez presného kurzu → ešte nezverejnený, nie potichu piatkový
     expect(kurzZRiadkov(r, "2026-12-21", "2026-12-21")).toEqual({ dovod: "nezverejneny" });
-    // sviatok: po hranici už ďalší kurz je
-    expect(kurzZRiadkov([...r, { den: "2026-12-22", kurz: 24.6 }], "2026-12-21", "2026-12-23")).toEqual({
-      kurz: 24.5,
-      den: "2026-12-18",
-    });
+    // starší ako 5 dní → nie je stiahnutý
+    expect(kurzZRiadkov(r, "2026-12-28", "2026-12-30")).toEqual({ dovod: "nestiahnuty" });
     expect(kurzZRiadkov([], "2026-12-01", "2026-12-23")).toEqual({ dovod: "nestiahnuty" });
+  });
+
+  it("dôveryhodný uložený kurz: CZ firma z Doklada nie (opačný zápis), SK áno, 1 nikdy", async () => {
+    const { ulozenyKurzDoveryhodny: d } = await import("./kurz-vykazu");
+    expect(d({ exchange_rate: 24.26, source: "import" }, "SK")).toBe(true);
+    expect(d({ exchange_rate: 0.04698, source: "import" }, "CZ")).toBe(false);
+    expect(d({ exchange_rate: 0.04, import_source: "doklado" }, "CZ")).toBe(false);
+    expect(d({ exchange_rate: 25, exchange_rate_source: "cnb", import_source: "doklado" }, "CZ")).toBe(true);
+    expect(d({ exchange_rate: 1 }, "SK")).toBe(false);
+  });
+
+  it("záloha bez kurzu sa neodpočíta v cudzej sume — vynechá sa s výtkou ku konečnej faktúre", async () => {
+    const polozka = (z: number) => ({ vat_rate: 21, subtotal: z, quantity: 1, unit_price: z });
+    const { vstup, vytky } = await nacitajVstup(
+      klient({
+        companies: [{ country: "CZ" }],
+        invoices: [
+          { id: "zf", invoice_number: "ZF1", type: "proforma", status: "paid", delivery_date: "2026-08-20", currency: "EUR", invoice_items: [polozka(1000)] },
+          { id: "ddp", invoice_number: "DD1", type: "advance_payment", status: "paid", advance_invoice_id: "zf", delivery_date: "2026-08-25", currency: "EUR", exchange_rate: 0.04, import_source: "doklado", invoice_items: [polozka(1000)] },
+          { id: "fa", invoice_number: "FA1", type: "regular", status: "issued", delivery_date: "2026-09-15", currency: "EUR", exchange_rate: 25, invoice_items: [polozka(2000)] },
+        ],
+        invoice_advances: [{ invoice_id: "fa", advance_invoice_id: "zf" }],
+      }) as any,
+      "f-cz",
+      { rok: 2026, mesiac: 9 },
+      { oficialnyKurz: async () => null },
+    );
+    expect(vstup.vystavene.find((f) => f.cislo === "FA1")!.riadky).toEqual([{ sadzba: 21, zaklad: 50000, dan: 10500 }]);
+    expect(vytky.some((v) => v.doklad === "FA1" && /zálohy DD1 sa vynechal/.test(v.text))).toBe(true);
+  });
+
+  it("záloha s dôveryhodným kurzom si ho nechá, keď oficiálny chýba", async () => {
+    const polozka = (z: number) => ({ vat_rate: 21, subtotal: z, quantity: 1, unit_price: z });
+    const { vstup } = await nacitajVstup(
+      klient({
+        companies: [{ country: "CZ" }],
+        invoices: [
+          { id: "zf", invoice_number: "ZF1", type: "proforma", status: "paid", delivery_date: "2026-08-20", currency: "EUR", invoice_items: [polozka(1000)] },
+          { id: "ddp", invoice_number: "DD1", type: "advance_payment", status: "paid", advance_invoice_id: "zf", delivery_date: "2026-08-25", currency: "EUR", exchange_rate: 24.5, exchange_rate_source: "cnb", import_source: "superfaktura", invoice_items: [polozka(1000)] },
+          { id: "fa", invoice_number: "FA1", type: "regular", status: "issued", delivery_date: "2026-09-15", currency: "EUR", exchange_rate: 25, invoice_items: [polozka(2000)] },
+        ],
+        invoice_advances: [{ invoice_id: "fa", advance_invoice_id: "zf" }],
+      }) as any,
+      "f-cz",
+      { rok: 2026, mesiac: 9 },
+      { oficialnyKurz: async () => null },
+    );
+    expect(vstup.vystavene.find((f) => f.cislo === "FA1")!.riadky).toEqual([{ sadzba: 21, zaklad: 25500, dan: 5355 }]);
+  });
+
+  it("chyba načítania sa do zdieľanej pamäte kurzov neuloží", async () => {
+    const pamatKurzov = new Map();
+    await nacitajVstup(
+      klient({ companies: [{ country: "SK" }], purchase_invoices: [{ ...prijataCzk, exchange_rate: 1 }] }) as any,
+      "f",
+      { rok: 2026, mesiac: 10 },
+      { oficialnyKurz: async () => { throw new Error("db"); }, pamatKurzov },
+    );
+    expect(pamatKurzov.size).toBe(0);
+  });
+
+  it("mena, ktorú banka nevydáva, má vlastnú výtku; pri BMF sa spomenie BMF", async () => {
+    const { textBezKurzu } = await import("./kurz-vykazu");
+    expect(textBezKurzu("AZN", "SK", "nevydava")).toMatch(/ECB nevydáva — zadajte kurz na doklade/);
+    expect(textBezKurzu("USD", "SK", "nezverejneny", true)).toMatch(/BMF/);
   });
 
   it("daňový doklad k platbe z predošlého obdobia dostane kurz aj pre odpočet zálohy", async () => {
