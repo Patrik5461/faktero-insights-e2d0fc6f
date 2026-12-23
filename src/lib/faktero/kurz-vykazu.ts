@@ -92,6 +92,54 @@ export function textDoplnenehoKurzu(mena: string, k: KurzVykazu, krajina: Krajin
 }
 
 /** Text výtky pre doklad v cudzej mene bez kurzu — do výkazu nevošiel. */
-export function textBezKurzu(mena: string, krajina: KrajinaKurzu): string {
-  return `Doklad je v mene ${mena} bez kurzu — skontrolovať. Do výkazu nevošiel (suma v ${mena} by výkaz skreslila); doplňte kurz a prepočet do ${domacaMena(krajina)}.`;
+/**
+ * Prečo výkaz kurz nemá: `chyba` = kurzy sa nepodarilo načítať, `nestiahnuty`
+ * = kurz k dňu nie je stiahnutý vo Fakteri (sťahuje sa na pozadí),
+ * `nezverejneny` = banka kurz k tomuto dňu ešte nezverejnila.
+ */
+export type DovodBezKurzu = "chyba" | "nestiahnuty" | "nezverejneny" | null;
+
+export function textBezKurzu(mena: string, krajina: KrajinaKurzu, dovod: DovodBezKurzu = null): string {
+  const banka = krajina === "CZ" ? "ČNB" : "ECB";
+  if (dovod === "chyba")
+    return `Kurzy ${mena} sa nepodarilo načítať — doklad do výkazu nevošiel. Otvorte výkaz znova o chvíľu.`;
+  const preco =
+    dovod === "nestiahnuty"
+      ? `kurz ${banka} k jeho dňu nie je stiahnutý vo Fakteri (sťahuje sa — otvorte výkaz znova o chvíľu)`
+      : dovod === "nezverejneny"
+        ? `${banka} kurz k jeho dňu ešte nezverejnila`
+        : "nemá kurz";
+  return `Doklad je v mene ${mena} bez kurzu — skontrolovať: ${preco}. Do výkazu nevošiel (suma v ${mena} by výkaz skreslila); doplňte kurz a prepočet do ${domacaMena(krajina)}.`;
+}
+
+const dniMedzi = (a: string, b: string) => (Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000;
+
+/**
+ * Kurz k hranici z uložených riadkov jednej meny (ECB/ČNB). Starší kurz sa
+ * použije len cez víkend (piatkový) alebo cez sviatok — sviatok je dokázaný
+ * tým, že po hranici už ďalší kurz v pamäti je. Hranica dnes alebo neskôr
+ * bez presného kurzu = kurz ešte nie je zverejnený (nie potichu včerajší);
+ * staršia hranica bez kurzu = kurz nie je stiahnutý.
+ */
+export function kurzZRiadkov(
+  riadky: { den: string; kurz: number }[],
+  hranica: string,
+  dnes: string,
+): { kurz: number; den: string } | { dovod: Exclude<DovodBezKurzu, "chyba" | null> } {
+  let najdeny: { den: string; kurz: number } | null = null;
+  let neskorsi = false;
+  for (const r of riadky) {
+    if (!(Number(r.kurz) > 0)) continue;
+    if (r.den <= hranica) {
+      if (!najdeny || r.den > najdeny.den) najdeny = r;
+    } else neskorsi = true;
+  }
+  const bez = { dovod: hranica >= dnes ? ("nezverejneny" as const) : ("nestiahnuty" as const) };
+  if (!najdeny) return bez;
+  if (najdeny.den === hranica) return { kurz: Number(najdeny.kurz), den: najdeny.den };
+  const medzera = dniMedzi(najdeny.den, hranica);
+  const denTyzdna = new Date(`${hranica}T00:00:00Z`).getUTCDay();
+  const vikend = (denTyzdna === 6 && medzera <= 1) || (denTyzdna === 0 && medzera <= 2);
+  const sviatok = neskorsi && medzera <= 5;
+  return vikend || sviatok ? { kurz: Number(najdeny.kurz), den: najdeny.den } : bez;
 }
