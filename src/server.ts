@@ -88,7 +88,7 @@ function sPlatnostou(request: Request, response: Response): Response {
   if (!jeKusok && !jeHtml) return response;
 
   const hodnota = jeKusok ? "public, max-age=31536000, immutable" : "no-cache";
-  // CSP zatiaľ len hlási porušenia (Admin → Chyby), nič neblokuje — viď lib/systemove-chyby/csp.ts.
+  // CSP sa vynucuje (návrat na len hlásenie: env CSP_REZIM=report-only) — viď lib/systemove-chyby/csp.ts.
   const nastav = (h: Headers) => {
     h.set("cache-control", hodnota);
     if (jeHtml) for (const [k, v] of hlavickyCsp()) h.set(k, v);

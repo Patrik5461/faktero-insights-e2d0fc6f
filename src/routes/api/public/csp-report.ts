@@ -1,8 +1,8 @@
 /**
- * Hlásenia porušení Content-Security-Policy (zatiaľ režim Report-Only,
- * hlavičku pridáva `src/server.ts`). Idú do Admin → Chyby ako varovanie
- * z prehliadača — pred zapnutím ostrej CSP tam bude vidno, ktoré zdroje
- * appka naozaj potrebuje. Formát report-uri aj Reporting API (report-to).
+ * Hlásenia porušení Content-Security-Policy (od 25. 12. 2026 vynútenej,
+ * hlavičku pridáva `src/server.ts`; režim viď `lib/systemove-chyby/csp.ts`).
+ * Idú do Admin → Chyby ako varovanie z prehliadača — vidno tam, čo politika
+ * zablokovala. Formát report-uri aj Reporting API (report-to).
  */
 import { createFileRoute } from "@tanstack/react-router";
 

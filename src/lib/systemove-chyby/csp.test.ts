@@ -1,5 +1,15 @@
-import { describe, expect, it } from "vitest";
-import { hlavickyCsp, politikaCsp, rozoberCspHlasenia, spravaCsp } from "./csp";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  hlavickyCsp,
+  nazovHlavickyCsp,
+  politikaCsp,
+  povolenePolitikou,
+  rezimCsp,
+  rozoberCspHlasenia,
+  spravaCsp,
+} from "./csp";
+
+const smerom = (p: string) => (d: string) => p.split("; ").find((x) => x.startsWith(`${d} `)) ?? "";
 
 describe("politikaCsp", () => {
   it("obsahuje Supabase vrátane wss a hlásenie na náš endpoint", () => {
@@ -22,11 +32,77 @@ describe("politikaCsp", () => {
     ])
       expect(smer("connect-src")).toContain(povod);
   });
-  it("je len Report-Only", () => {
+  it("pokryje GTM, GA4, Ads, Turnstile, Packetu, GoPay, pdf.js a médiá", () => {
+    const smer = smerom(politikaCsp("https://abc.supabase.co"));
+    for (const z of [
+      "'self'",
+      "'unsafe-inline'",
+      "'wasm-unsafe-eval'",
+      "https://www.googletagmanager.com",
+      "https://www.googleadservices.com",
+      "https://www.google.com",
+      "https://challenges.cloudflare.com",
+      "https://widget.packeta.com",
+    ])
+      expect(smer("script-src").split(" ")).toContain(z);
+    expect(smer("script-src")).not.toContain("'unsafe-eval'");
+    expect(smer("script-src")).not.toContain("'strict-dynamic'");
+    for (const z of [
+      "https://*.google-analytics.com",
+      "https://*.analytics.google.com",
+      "https://*.googletagmanager.com",
+      "https://*.google.com",
+      "https://www.google.sk",
+      "https://*.googlesyndication.com",
+      "wss://abc.supabase.co",
+    ])
+      expect(smer("connect-src").split(" ")).toContain(z);
+    for (const z of [
+      "https://td.doubleclick.net",
+      "https://*.gopay.cz",
+      "https://www.googletagmanager.com",
+      "blob:",
+    ])
+      expect(smer("frame-src").split(" ")).toContain(z);
+    expect(smer("worker-src")).toBe("worker-src 'self' blob:");
+    expect(smer("media-src")).toBe("media-src 'self' data: blob: https://abc.supabase.co");
+    expect(smer("img-src")).toBe("img-src 'self' data: blob: https:");
+    expect(smer("form-action")).toContain("https://*.gopay.com");
+    expect(smer("report-to")).toBe("report-to csp");
+  });
+});
+
+describe("režim", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("predvolene vynucuje — hlavička Content-Security-Policy s hlásením", () => {
+    vi.stubEnv("CSP_REZIM", "");
+    expect(rezimCsp()).toBe("vynutit");
     const h = Object.fromEntries(hlavickyCsp());
-    expect(h["content-security-policy-report-only"]).toBeTruthy();
-    expect(h["content-security-policy"]).toBeUndefined();
+    expect(h["content-security-policy"]).toContain("report-uri /api/public/csp-report");
+    expect(h["content-security-policy-report-only"]).toBeUndefined();
     expect(h["reporting-endpoints"]).toBe('csp="/api/public/csp-report"');
+  });
+
+  it("CSP_REZIM=report-only vráti len hlásenie", () => {
+    vi.stubEnv("CSP_REZIM", " Report-Only ");
+    expect(rezimCsp()).toBe("report-only");
+    expect(nazovHlavickyCsp()).toBe("content-security-policy-report-only");
+    vi.stubEnv("CSP_REZIM", "nieco-ine");
+    expect(nazovHlavickyCsp()).toBe("content-security-policy");
+  });
+
+  it("správa podľa režimu", () => {
+    const h = {
+      direktiva: "connect-src",
+      blokovane: "https://x.example",
+      stranka: null,
+      subor: null,
+    };
+    expect(spravaCsp(h, "vynutit")).toBe("CSP: connect-src zablokovalo https://x.example");
+    expect(spravaCsp(h, "report-only")).toBe(
+      "CSP (report-only): connect-src zablokovalo https://x.example",
+    );
   });
 });
 
@@ -51,7 +127,7 @@ describe("rozoberCspHlasenia", () => {
         subor: "https://www.faktero.sk/assets/a.js",
       },
     ]);
-    expect(spravaCsp(r[0])).toBe(
+    expect(spravaCsp(r[0], "report-only")).toBe(
       "CSP (report-only): script-src-elem zablokovalo https://evil.example",
     );
   });
@@ -88,5 +164,32 @@ describe("rozoberCspHlasenia", () => {
       ),
     ).toEqual([]);
     expect(rozoberCspHlasenia("nie je json")).toEqual([]);
+  });
+
+  it("povolený zdroj (presmerovanie GTM ochranou Firefoxu) a prázdne hlásenie nezapíše", () => {
+    const gtm = {
+      "csp-report": {
+        "document-uri": "https://www.faktero.sk/bankove-ucty/transakcie",
+        "effective-directive": "script-src-elem",
+        "blocked-uri": "https://www.googletagmanager.com/gtag/js?id=AW-1",
+      },
+    };
+    expect(rozoberCspHlasenia(JSON.stringify(gtm))).toEqual([]);
+    expect(rozoberCspHlasenia(JSON.stringify({ "csp-report": {} }))).toEqual([]);
+    // Nepovolený zdroj ostáva.
+    gtm["csp-report"]["blocked-uri"] = "https://www.googletagmanager.com.evil.example/x.js";
+    expect(rozoberCspHlasenia(JSON.stringify(gtm))).toHaveLength(1);
+  });
+});
+
+describe("povolenePolitikou", () => {
+  const p = politikaCsp("https://abc.supabase.co");
+  it("presný pôvod aj hviezdička, len pre svoju direktívu", () => {
+    expect(povolenePolitikou("script-src-elem", "https://www.googletagmanager.com", p)).toBe(true);
+    expect(povolenePolitikou("connect-src", "https://region1.google-analytics.com", p)).toBe(true);
+    expect(povolenePolitikou("connect-src", "https://google-analytics.com", p)).toBe(false);
+    expect(povolenePolitikou("frame-src", "https://www.googleadservices.com", p)).toBe(false);
+    expect(povolenePolitikou("script-src-elem", "inline", p)).toBe(false);
+    expect(povolenePolitikou("script-src-elem", "https://evil.example", p)).toBe(false);
   });
 });
