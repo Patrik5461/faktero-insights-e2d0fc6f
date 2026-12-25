@@ -18,5 +18,7 @@ export function moznostiPdf(url: string) {
     cMapUrl: `${PDFJS_ZDROJE}cmaps/`,
     cMapPacked: true,
     standardFontDataUrl: `${PDFJS_ZDROJE}standard_fonts/`,
+    // Bez skúšky `new Function` — vynútená CSP nepovoľuje eval (hlásenie by chodilo pri každom PDF).
+    isEvalSupported: false,
   };
 }

@@ -70,7 +70,12 @@ export function politikaCsp(supabase = supabasePovod()): string {
     doménu krajiny nejde zapísať hviezdičkou, preto naše trhy + susedia).
   */
   const googleBeacony =
-    "https://*.google.com https://*.googlesyndication.com https://www.google.sk https://www.google.cz https://www.google.de https://www.google.at https://www.google.hu https://www.google.pl";
+    "https://*.google.com https://*.googlesyndication.com " +
+    ["sk", "cz", "de", "at", "hu", "pl", "co.uk", "it", "fr", "es", "nl", "be", "ch", "ie", "pt", "ro", "bg", "hr", "si", "se", "dk", "no", "fi", "gr", "lt", "lv", "ee", "lu", "com.ua", "rs", "com.cy", "com.mt"]
+      .map((t) => `https://www.google.${t}`)
+      .join(" ");
+  // Widget Zásielkovne načítava zoznam miest a mapu aj z ďalších hostov Packety/Zásielkovne.
+  const packeta = "https://widget.packeta.com https://*.packeta.com https://*.zasilkovna.cz";
   const direktivy: [string, string][] = [
     ["default-src", "'self'"],
     [
@@ -82,11 +87,11 @@ export function politikaCsp(supabase = supabasePovod()): string {
     ["img-src", "'self' data: blob: https:"],
     [
       "connect-src",
-      `'self' data: blob: ${supabase} ${wss} https://challenges.cloudflare.com https://widget.packeta.com ${google} ${googleAds} ${googleBeacony}`,
+      `'self' data: blob: ${supabase} ${wss} https://challenges.cloudflare.com ${packeta} ${google} ${googleAds} ${googleBeacony}`,
     ],
     [
       "frame-src",
-      `'self' blob: https://challenges.cloudflare.com https://widget.packeta.com https://www.googletagmanager.com https://td.doubleclick.net https://*.doubleclick.net ${gopay}`,
+      `'self' blob: https://challenges.cloudflare.com ${packeta} https://www.googletagmanager.com https://td.doubleclick.net https://*.doubleclick.net ${gopay}`,
     ],
     ["worker-src", "'self' blob:"],
     // data: — hlásenie z /registracia (19. 11.; zdroj neuvedený, zrejme Turnstile); data: médium nič nespúšťa.
@@ -187,10 +192,12 @@ export function povolenePolitikou(
   if (!riadok) return false;
   let host: string;
   let schema: string;
+  let portUrl = "";
   try {
     const u = new URL(povod);
     host = u.hostname;
     schema = u.protocol;
+    portUrl = u.port;
   } catch {
     return false;
   }
@@ -200,7 +207,7 @@ export function povolenePolitikou(
     .some((zdroj) => {
       if (zdroj === povod) return true;
       const m = /^(https|wss):\/\/\*\.(.+)$/.exec(zdroj);
-      return !!m && `${m[1]}:` === schema && host.endsWith(`.${m[2]}`);
+      return !!m && `${m[1]}:` === schema && !portUrl && host.endsWith(`.${m[2]}`);
     });
 }
 
@@ -226,7 +233,7 @@ export function rozoberCspHlasenia(text: string): CspHlasenie[] {
     const subor = r["source-file"] ?? r.sourceFile ?? "";
     if (SUM.test(String(blokovaneUri)) || SUM.test(String(subor))) continue;
     const direktiva = String(
-      r["effective-directive"] ?? r.effectiveDirective ?? r["violated-directive"] ?? "?",
+      r["effective-directive"] || r.effectiveDirective || r["violated-directive"] || "?",
     )
       .split(" ")[0]
       .slice(0, 40);
@@ -239,8 +246,13 @@ export function rozoberCspHlasenia(text: string): CspHlasenie[] {
     const blokovane = povodAleboSlovo(blokovaneUri);
     // Prázdne hlásenie (in-app prehliadač Facebooku na iOS) — nedá sa s ním nič robiť.
     if (direktiva === "?" && blokovane === "?") continue;
-    // Povolený zdroj = presmerovanie doplnkom / ochranou prehliadača, viď vyššie.
-    if (povolenePolitikou(direktiva, blokovane)) continue;
+    /*
+      Povolený zdroj = presmerovanie doplnkom / ochranou prehliadača, viď vyššie —
+      len pri skripte bez source-file (podpis SmartBlock/blokovača). Iné hlásenie
+      s povoleným pôvodom môže byť skutočné presmerovanie na nepovolenú doménu
+      (napr. beacon Ads → google.<krajina>), to sa zapíše.
+    */
+    if (direktiva.startsWith("script-src") && !String(subor).trim() && povolenePolitikou(direktiva, blokovane)) continue;
     vysledok.push({
       direktiva,
       blokovane,
