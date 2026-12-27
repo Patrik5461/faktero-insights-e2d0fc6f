@@ -206,7 +206,7 @@ export const generateEfakturaXmlFn = createServerFn({ method: "POST" })
     const { mapToEN16931 } = await import("./en16931.server");
     const { generatePeppolBisXml } = await import("./xml.server");
 
-    const [{ data: company }, { data: profile }, { data: invoice }, { data: items }] =
+    const [{ data: company }, { data: profile }, { data: invoiceRow }, { data: items }] =
       await Promise.all([
         supabase.from("companies").select("*").eq("id", data.companyId).maybeSingle(),
         supabase
@@ -227,7 +227,10 @@ export const generateEfakturaXmlFn = createServerFn({ method: "POST" })
           .order("position"),
       ]);
     if (!company) throw new Error("Firma neexistuje.");
-    if (!invoice) throw new Error("Faktúra neexistuje.");
+    if (!invoiceRow) throw new Error("Faktúra neexistuje.");
+    // Ručné Peppol ID z karty odberateľa — rovnako ako pri odoslaní.
+    const { sPeppolIdOdberatela } = await import("./peppol-odberatela.server");
+    const invoice = await sPeppolIdOdberatela(supabase, invoiceRow as any);
     /*
       eFaktúra je len medzi firmami. Faktúra pre súkromnú osobu (bez IČO, DIČ
       aj IČ DPH) by sa zapísala ako neúspešná a znižovala by pripravenosť,

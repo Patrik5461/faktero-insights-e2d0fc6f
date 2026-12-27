@@ -1350,6 +1350,11 @@ export const hu: Partial<Record<Kluc, string>> = {
   "efo.posli.stav.dorucena": "kézbesítve",
   "efo.posli.stav.zlyhala": "sikertelen",
   "efo.posli.stav.odmietnuta": "elutasítva",
+  "efo.prijemca.ano": "A vevő fogad e-számlát.",
+  "efo.prijemca.anoPoskytovatel": "A vevő fogad e-számlát (szolgáltató: {p}).",
+  "efo.prijemca.nie": "A vevő nincs a Peppol hálózatban ({id}) — az e-számla nem kézbesíthető. Küldje el a számlát e-mailben.",
+  "efo.prijemca.napriekTomu": "Küldés e-számlaként mégis (a vevő most regisztrált)",
+  "efo.prijemca.neznamy": "Nem sikerült ellenőrizni, hogy a vevő fogad-e e-számlát — küldéskor újra ellenőrizzük.",
   /* Prijaté eFaktúry (oblasť efp) */
   "efp.nazov": "Beérkezett e-számlák",
   "efp.filterNove": "Rögzítésre vár",

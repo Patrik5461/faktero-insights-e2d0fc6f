@@ -1,5 +1,5 @@
 {
- "vytvorene": "2026-12-17",
+ "vytvorene": "2026-12-27",
  "clanky": [
   {
    "cesta": "/pomoc/ai-asistent",
@@ -384,6 +384,10 @@
     {
      "nadpis": "Odoslanie eFaktúry",
      "text": "<>\nFaktúru vystavíte ako doteraz. Na jej detaile je hlavné tlačidlo\nOdoslať eFaktúru (e-mail je vedľa neho). Otvorí sa okno, v ktorom\nvyberiete, čo pôjde s faktúrou:\n-\nPriložiť PDF faktúry — zapnuté vopred, odberateľ uvidí faktúru tak, ako\nju poznáte.\n-\nPrílohy dokladu — súbory nahraté k faktúre (výkaz práce, dodací list…)\nzaškrtnete jednotlivo. Prejdú PDF, PNG, JPG, CSV, XLSX a ODS, najviac 20 súborov, 10 MB\nna súbor a 15 MB spolu. Čo sa poslať nedá, okno povie hneď.\nPred odoslaním overí, či je odberateľ v sieti Peppol . Ak nie je, povie to\nhneď — faktúra by inak odišla do prázdna. Odberateľ potrebuje vyplnené DIČ alebo IČ DPH,\npodľa nich sa v sieti hľadá.\nKontrola eFaktúry: po otvorení okna sa faktúra sama skontroluje podľa\npravidiel EN 16931 a Peppol BIS. Zelené Kontrola prešla znamená, že je v\nporiadku. Pri chybe okno vypíše, čo opraviť (s odkazom na pravidlo), a tlačidlo Odoslať\nostane zablokované; varovania odoslaniu nebránia. Pri hromadnom odoslaní sa faktúry s\nchybou preskočia.\nViac faktúr naraz: v zozname faktúr ich zaškrtnite a v lište hore zvoľte\nOdoslať eFaktúrou . Odídu s PDF faktúry; koncepty, storná, zálohové a už\nodoslané sa preskočia. Ďalšie prílohy pošlite jednotlivo z detailu faktúry.\nOdoslanie sa nedá vziať späť. Chybu na odoslanej faktúre opravíte dobropisom alebo\nťarchopisom, ktoré tiež odídu ako eFaktúra.\nCez eFaktúru sa neposielajú zálohové faktúry (nie sú daňovým dokladom —\npošlite ich e-mailom, daňový doklad k prijatej platbe už áno) ani faktúry\nsúkromným osobám bez IČO a DIČ."
+    },
+    {
+     "nadpis": "Prijíma odberateľ eFaktúru?",
+     "text": "<>\nV adresári Odberatelia (/odberatelia) má slovenská firma odznak\neFaktúra ✓ (prijíma eFaktúru cez sieť Peppol), bez eFaktúry\nalebo neoverené . Pri českých a nemeckých odberateľoch sa ukáže len eFaktúra\n✓. Po prejdení myšou uvidíte poskytovateľa odberateľa a dátum overenia; zoznam sa dá podľa\ntoho aj vyfiltrovať. Ten istý odznak je pri výbere odberateľa na novej faktúre.\nOveruje sa podľa DIČ (alebo IČ DPH) na karte odberateľa — pri uložení karty, tlačidlom\nOveriť na karte a každú noc znova (do 31. 1. 2027 raz za týždeň, potom raz\nza 30 dní). Keď overenie zlyhá, odberateľ ostane neoverený — Faktero\nnetvrdí „bez eFaktúry“ len preto, že sa nepodarilo opýtať.\nAk odberateľ dostal Peppol ID, ktoré sa z DIČ odvodiť nedá, zapíšte ho na karte do poľa\nVlastné Peppol ID . eFaktúra potom pôjde naň.\nV okne odoslania sa príjemca overí ešte raz naživo. Keď v sieti Peppol nie je, okno to\npovie a odoslať sa dá až po zaškrtnutí Napriek tomu odoslať eFaktúrou —\ninak faktúru pošlite e-mailom."
     },
     {
      "nadpis": "Kde vidím, či eFaktúra odišla",

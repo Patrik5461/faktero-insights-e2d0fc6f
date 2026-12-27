@@ -1353,6 +1353,11 @@ export const en: Partial<Record<Kluc, string>> = {
   "efo.posli.stav.dorucena": "delivered",
   "efo.posli.stav.zlyhala": "failed",
   "efo.posli.stav.odmietnuta": "rejected",
+  "efo.prijemca.ano": "The customer receives e-invoices.",
+  "efo.prijemca.anoPoskytovatel": "The customer receives e-invoices (provider {p}).",
+  "efo.prijemca.nie": "The customer is not on the Peppol network ({id}) — the e-invoice cannot be delivered. Send the invoice by e-mail.",
+  "efo.prijemca.napriekTomu": "Send as e-invoice anyway (the customer has just registered)",
+  "efo.prijemca.neznamy": "Couldn't check whether the customer receives e-invoices — it will be checked again when sending.",
   /* Prijaté eFaktúry (oblasť efp) */
   "efp.nazov": "Received e-invoices",
   "efp.filterNove": "To record",

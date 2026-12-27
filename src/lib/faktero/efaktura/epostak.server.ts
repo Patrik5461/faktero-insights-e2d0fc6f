@@ -20,6 +20,7 @@ import {
   type LookupResult,
 } from "./peppol-provider.server";
 import { peppolId, schemaZId } from "./peppol-id";
+import { organizaciaZCertifikatu } from "./efaktura-odberatela";
 import { sUctomFaktury } from "@/lib/faktero/platobny-ucet";
 import { createHash } from "node:crypto";
 import { zastavAkTestovacia } from "@/lib/faktero/testovacia-firma.server";
@@ -326,13 +327,17 @@ export async function sendEfaktura(
   } = {},
 ): Promise<SendEfakturaResult> {
   // 1) Load invoice + items + company
-  const { data: invoice, error: invErr } = await supabaseAdmin
+  const { data: invoiceRow, error: invErr } = await supabaseAdmin
     .from("invoices")
     .select("*")
     .eq("id", invoiceId)
     .maybeSingle();
   if (invErr) throw invErr;
-  if (!invoice) throw new Error("Faktúra nenájdená.");
+  if (!invoiceRow) throw new Error("Faktúra nenájdená.");
+  // Ručné Peppol ID z karty odberateľa (`customers.peppol_id`) má prednosť pred DIČ.
+  const invoice = await (
+    await import("./peppol-odberatela.server")
+  ).sPeppolIdOdberatela(supabaseAdmin, invoiceRow as typeof invoiceRow & { customer_peppol_id?: string | null });
   // Testovacia firma nikdy neposiela do siete Peppol (pokrýva web, appku, API aj cron).
   await zastavAkTestovacia(invoice.company_id, HLASKA_TESTOVACIA_EFAKTURA);
   // Po skončení predplatného sa eFaktúra neodošle — rovnako pre web, appku, API aj cron.
@@ -827,6 +832,62 @@ export async function overPrijemcuUEPostaka(
   }
 }
 
+/**
+ * Hromadné overenie účastníkov Peppolu (`POST /peppol/participants/batch`,
+ * najviac 50 naraz). Vracia surové výsledky v poradí požiadavky — význam im
+ * dáva `stavZVysledku` v `efaktura-odberatela.ts`. Pri chybe celej
+ * požiadavky vyhodí výnimku (volajúci z nej spraví „neznamy“, nie „nie“).
+ */
+export async function overUcastnikovUEPostaka(
+  ucastnici: { scheme: string; identifier: string }[],
+  firmEpostakId: string,
+): Promise<import("./efaktura-odberatela").VysledokUcastnika[]> {
+  if (!ucastnici.length) return [];
+  if (ucastnici.length > 50) throw new Error("ePošták overí najviac 50 účastníkov naraz.");
+  const r = await epostakFetch<{ results?: (import("./efaktura-odberatela").VysledokUcastnika & { index?: number })[] }>(
+    "/api/v1/peppol/participants/batch",
+    {
+      method: "POST",
+      firmId: firmEpostakId,
+      body: { participants: ucastnici.map((u) => ({ scheme: u.scheme, identifier: u.identifier })) },
+    },
+  );
+  const vysledky = r?.results ?? [];
+  // Podľa `index`, ak ho pošlú; inak v poradí.
+  return ucastnici.map((_, i) => vysledky.find((v) => v.index === i) ?? vysledky[i] ?? {});
+}
+
+/**
+ * Id firmy v ePoštákovi, pod ktorou sa smie robiť overenie v sieti:
+ * prednostne vlastná firma (aktívna, nie testovacia), inak najstaršia
+ * aktívna firma — rovnako ako `zistiPoskytovatelaVSmp`. V testovacom režime
+ * ePoštáka nič (pieskovisko skutočných odberateľov nepozná).
+ */
+export async function firmaNaOverenieVSieti(companyId?: string | null): Promise<string | null> {
+  if (jeTestovaciRezim()) return null;
+  try {
+    if (companyId) {
+      const { data } = await (supabaseAdmin as any)
+        .from("efaktura_profiles")
+        .select("epostak_firm_id, enabled, test_mode")
+        .eq("company_id", companyId)
+        .maybeSingle();
+      if (data?.epostak_firm_id && data.enabled && !data.test_mode) return data.epostak_firm_id;
+    }
+    const { data } = await (supabaseAdmin as any)
+      .from("efaktura_profiles")
+      .select("epostak_firm_id")
+      .eq("enabled", true)
+      .eq("test_mode", false)
+      .not("epostak_firm_id", "is", null)
+      .order("activated_at", { ascending: true })
+      .limit(1);
+    return data?.[0]?.epostak_firm_id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Nájde firmu podľa IČO. Porovnáva sa bez medzier — inak sa „12 345 678" nikdy netrafí. */
 export function najdiFirmuPodlaIco(
   firmy: EPostakFirma[],
@@ -1123,14 +1184,8 @@ export function klucMigracie(ziadostId: string, kod: string): string {
   return `faktero-pds-migracia:${ziadostId}:${hash}`;
 }
 
-/** `O=` z predmetu certifikátu, napr. „CN=POP000123, O=Doklado s.r.o., C=SK“ → „Doklado s.r.o.“. */
-export function organizaciaZCertifikatu(subject: unknown): string | null {
-  if (typeof subject !== "string") return null;
-  const m = subject.match(/(?:^|[,/]\s*)O\s*=\s*("(?:[^"\\]|\\.)*"|(?:[^,/\\]|\\.)+)/);
-  if (!m) return null;
-  const o = m[1].trim().replace(/^"|"$/g, "").replace(/\\(.)/g, "$1").trim();
-  return o ? o.slice(0, 200) : null;
-}
+/** `O=` z predmetu certifikátu (riadky aj čiarky) — spoločné s overením odberateľa. */
+export { organizaciaZCertifikatu };
 
 /**
  * Kto firmu v Peppole drží — podľa certifikátu prístupového bodu v SMP.

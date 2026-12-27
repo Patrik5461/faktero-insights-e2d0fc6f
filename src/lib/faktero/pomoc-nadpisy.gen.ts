@@ -389,6 +389,10 @@ export const NADPISY_POMOCI: ClanokPomoci[] = [
         "nadpis": "Odoslanie eFaktúry"
       },
       {
+        "id": "prijima-odberatel",
+        "nadpis": "Prijíma odberateľ eFaktúru?"
+      },
+      {
         "id": "stav",
         "nadpis": "Kde vidím, či eFaktúra odišla"
       },

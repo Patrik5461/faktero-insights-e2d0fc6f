@@ -1359,6 +1359,11 @@ export const sk = {
   "efo.posli.stav.dorucena": "doručená",
   "efo.posli.stav.zlyhala": "zlyhala",
   "efo.posli.stav.odmietnuta": "odmietnutá",
+  "efo.prijemca.ano": "Odberateľ prijíma eFaktúru.",
+  "efo.prijemca.anoPoskytovatel": "Odberateľ prijíma eFaktúru (poskytovateľ {p}).",
+  "efo.prijemca.nie": "Odberateľ nie je v sieti Peppol ({id}) — eFaktúra sa mu nedoručí. Pošlite mu faktúru e-mailom.",
+  "efo.prijemca.napriekTomu": "Napriek tomu odoslať eFaktúrou (odberateľ sa práve zaregistroval)",
+  "efo.prijemca.neznamy": "Nepodarilo sa overiť, či odberateľ prijíma eFaktúru — overí sa ešte pri odoslaní.",
   /* Prijaté eFaktúry (oblasť efp) */
   "efp.nazov": "Prijaté eFaktúry",
   "efp.filterNove": "Na zaevidovanie",

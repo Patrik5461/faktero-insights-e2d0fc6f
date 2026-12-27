@@ -10,6 +10,8 @@ import {
   posliEfakturuFn,
   skontrolujPredOdoslanimFn,
 } from "@/lib/faktero/efaktura/efaktura.functions";
+import { overPrijemcuFakturyFn } from "@/lib/faktero/efaktura/efaktura-odberatela.functions";
+import { PrijemcaEfaktury, type StavPrijemcu } from "@/components/faktero/PrijemcaEfaktury";
 import {
   KontrolaPredOdoslanimPanel,
   blokujeOdoslanie,
@@ -58,6 +60,10 @@ export function OdoslanieEfakturyOkno({
   const nacitaj = useServerFn(prilohyFakturyFn);
   const posli = useServerFn(posliEfakturuFn);
   const skontroluj = useServerFn(skontrolujPredOdoslanimFn);
+  const overPrijemcu = useServerFn(overPrijemcuFakturyFn);
+  // Živé overenie príjemcu v Peppole — pri „nie“ treba odoslanie výslovne potvrdiť.
+  const [prijemca, setPrijemca] = useState<StavPrijemcu>({ druh: "nacitavam" });
+  const [napriekTomu, setNapriekTomu] = useState(false);
   // Odoslanie eFaktúry je odoslanie — po skončení predplatného vypnuté (server ho aj tak odmietne).
   const vystup = useVystupPovoleny(companyId);
   const [stavKontroly, setStavKontroly] = useState<StavKontroly>({ druh: "nacitavam" });
@@ -116,6 +122,20 @@ export function OdoslanieEfakturyOkno({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [datumVyrieseny, invoiceId, companyId, kolo]);
+
+  useEffect(() => {
+    if (!datumVyrieseny) return;
+    let zive = true;
+    setPrijemca({ druh: "nacitavam" });
+    overPrijemcu({ data: { company_id: companyId, invoice_id: invoiceId } })
+      .then((r) => zive && setPrijemca({ druh: "hotovo", ...r }))
+      .catch(() => zive && setPrijemca({ druh: "zlyhalo" }));
+    return () => {
+      zive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [datumVyrieseny, invoiceId, companyId]);
+  const prijemcaNie = prijemca.druh === "hotovo" && prijemca.stav === "nie";
 
   useEffect(() => {
     let zive = true;
@@ -258,6 +278,12 @@ export function OdoslanieEfakturyOkno({
           })}
         </p>
         <KontrolaPredOdoslanimPanel stav={stavKontroly} onZnova={() => setKolo((k) => k + 1)} />
+        <PrijemcaEfaktury
+          stav={prijemca}
+          napriekTomu={napriekTomu}
+          onNapriekTomu={setNapriekTomu}
+          zaneprazdnene={odosielam}
+        />
 
         {kontrola.chyby.length > 0 && (
           <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
@@ -293,13 +319,16 @@ export function OdoslanieEfakturyOkno({
               !vystup.povoleny ||
               prilohy === null ||
               kontrola.chyby.length > 0 ||
-              blokujeOdoslanie(stavKontroly)
+              blokujeOdoslanie(stavKontroly) ||
+              (prijemcaNie && !napriekTomu)
             }
             title={
               vystup.dovod ??
               (stavKontroly.druh === "hotovo" && !stavKontroly.kontrola.mozno
                 ? t("Najprv opravte chyby z kontroly eFaktúry.")
-                : undefined)
+                : prijemcaNie && !napriekTomu
+                  ? t("Odberateľ nie je v sieti Peppol — potvrďte odoslanie alebo pošlite faktúru e-mailom.")
+                  : undefined)
             }
             className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
           >

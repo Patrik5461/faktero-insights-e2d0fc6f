@@ -2320,6 +2320,10 @@ export type Database = {
           zip: string | null
           vies_platne: boolean | null
           vies_overene_at: string | null
+          peppol_id: string | null
+          efaktura_stav: string | null
+          efaktura_poskytovatel: string | null
+          efaktura_overene_at: string | null
           typ: string
           povinne_cislo_objednavky: boolean
         }
@@ -2357,6 +2361,10 @@ export type Database = {
           zip?: string | null
           vies_platne?: boolean | null
           vies_overene_at?: string | null
+          peppol_id?: string | null
+          efaktura_stav?: string | null
+          efaktura_poskytovatel?: string | null
+          efaktura_overene_at?: string | null
           typ?: string
           povinne_cislo_objednavky?: boolean
         }
@@ -2394,6 +2402,10 @@ export type Database = {
           zip?: string | null
           vies_platne?: boolean | null
           vies_overene_at?: string | null
+          peppol_id?: string | null
+          efaktura_stav?: string | null
+          efaktura_poskytovatel?: string | null
+          efaktura_overene_at?: string | null
           typ?: string
           povinne_cislo_objednavky?: boolean
         }

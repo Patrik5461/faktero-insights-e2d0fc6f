@@ -21,6 +21,11 @@ export type PripravaEfaktury = {
   dorucenie: { status: string; sent_at: string | null; delivered_at: string | null } | null;
   /** `null` = kontrola sa nerobila (eFaktúra nie je aktivovaná). */
   kontrola: KontrolaAppky | { nedaSa: string } | null;
+  /**
+   * Prijme odberateľ eFaktúru? (živé overenie v Peppole; staršia verzia
+   * servera ho neposiela). „nie“ = upozornenie a potvrdenie pred odoslaním.
+   */
+  prijemca?: { stav: string | null; peppolId: string | null; poskytovatel: string | null } | null;
 };
 
 /** Nález kontroly pred odoslaním — kód pravidla a popis z webu (po slovensky). */

@@ -226,8 +226,11 @@ export function OknoEfaktury({
   const [sPdf, setSPdf] = useState(true);
   const [prilohy, setPrilohy] = useState<PrilohaNaVyber[] | null>(null);
   const [vybrane, setVybrane] = useState<string[]>([]);
+  const [napriekTomu, setNapriekTomu] = useState(false);
   useZatvorNaEscape(odosielam ? null : onZavriet);
   const mozno = stav.druh === "mozno";
+  const prijemca = priprava.prijemca ?? null;
+  const prijemcaNie = prijemca?.stav === "nie";
 
   useEffect(() => {
     if (!mozno) return;
@@ -368,6 +371,39 @@ export function OknoEfaktury({
               </p>
             )}
             {stav.kontrola && <Nalezy nalezy={stav.kontrola.varovania} chyba={false} />}
+            {prijemca?.stav === "ano" && (
+              <p className="text-[13px] leading-snug text-app-zelena" data-prijemca="ano">
+                {prijemca.poskytovatel
+                  ? t("efo.prijemca.anoPoskytovatel", { p: prijemca.poskytovatel })
+                  : t("efo.prijemca.ano")}
+              </p>
+            )}
+            {prijemcaNie && (
+              <div
+                role="alert"
+                data-prijemca="nie"
+                className="space-y-2 rounded-app-sm bg-app-chyba-jemna p-3 text-[13px] leading-snug"
+              >
+                <p className="text-app-chyba">
+                  {t("efo.prijemca.nie", { id: prijemca?.peppolId ?? "—" })}
+                </p>
+                <label className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={napriekTomu}
+                    disabled={odosielam}
+                    onChange={(e) => setNapriekTomu(e.target.checked)}
+                    className="mt-0.5 h-5 w-5 accent-[var(--app-zelena)]"
+                  />
+                  <span>{t("efo.prijemca.napriekTomu")}</span>
+                </label>
+              </div>
+            )}
+            {(prijemca?.stav === "neznamy" || prijemca?.stav === "chyba") && (
+              <p className="text-[12px] text-app-text-2" data-prijemca={prijemca.stav}>
+                {t("efo.prijemca.neznamy")}
+              </p>
+            )}
 
             <label className="flex items-start gap-3 rounded-app-sm border border-app-ramik p-3 text-[14px]">
               <input
@@ -452,7 +488,9 @@ export function OknoEfaktury({
             </button>
             <button
               onClick={odosli}
-              disabled={odosielam || prilohy === null || vyber.chyby.length > 0}
+              disabled={
+                odosielam || prilohy === null || vyber.chyby.length > 0 || (prijemcaNie && !napriekTomu)
+              }
               className="rounded-app-sm bg-app-zelena-plocha px-4 py-3 text-[15px] font-semibold text-white disabled:opacity-50"
             >
               {odosielam

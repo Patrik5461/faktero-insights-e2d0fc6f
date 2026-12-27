@@ -352,6 +352,7 @@ import { Route as ApiPublicHooksBankSyncRouteImport } from './routes/api/public/
 import { Route as ApiPublicHooksBlockyOverenieFsRouteImport } from './routes/api/public/hooks/blocky-overenie-fs'
 import { Route as ApiPublicHooksCommanderSyncRouteImport } from './routes/api/public/hooks/commander-sync'
 import { Route as ApiPublicHooksDennySuhrnRouteImport } from './routes/api/public/hooks/denny-suhrn'
+import { Route as ApiPublicHooksEfakturaOdberateliaRouteImport } from './routes/api/public/hooks/efaktura-odberatelia'
 import { Route as ApiPublicHooksEfakturaRegistracieRouteImport } from './routes/api/public/hooks/efaktura-registracie'
 import { Route as ApiPublicHooksEfakturaSyncRouteImport } from './routes/api/public/hooks/efaktura-sync'
 import { Route as ApiPublicHooksFsZoznamyRouteImport } from './routes/api/public/hooks/fs-zoznamy'
@@ -2291,6 +2292,12 @@ const ApiPublicHooksDennySuhrnRoute =
     path: '/api/public/hooks/denny-suhrn',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksEfakturaOdberateliaRoute =
+  ApiPublicHooksEfakturaOdberateliaRouteImport.update({
+    id: '/api/public/hooks/efaktura-odberatelia',
+    path: '/api/public/hooks/efaktura-odberatelia',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksEfakturaRegistracieRoute =
   ApiPublicHooksEfakturaRegistracieRouteImport.update({
     id: '/api/public/hooks/efaktura-registracie',
@@ -3021,6 +3028,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/blocky-overenie-fs': typeof ApiPublicHooksBlockyOverenieFsRoute
   '/api/public/hooks/commander-sync': typeof ApiPublicHooksCommanderSyncRoute
   '/api/public/hooks/denny-suhrn': typeof ApiPublicHooksDennySuhrnRoute
+  '/api/public/hooks/efaktura-odberatelia': typeof ApiPublicHooksEfakturaOdberateliaRoute
   '/api/public/hooks/efaktura-registracie': typeof ApiPublicHooksEfakturaRegistracieRoute
   '/api/public/hooks/efaktura-sync': typeof ApiPublicHooksEfakturaSyncRoute
   '/api/public/hooks/fs-zoznamy': typeof ApiPublicHooksFsZoznamyRoute
@@ -3427,6 +3435,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/blocky-overenie-fs': typeof ApiPublicHooksBlockyOverenieFsRoute
   '/api/public/hooks/commander-sync': typeof ApiPublicHooksCommanderSyncRoute
   '/api/public/hooks/denny-suhrn': typeof ApiPublicHooksDennySuhrnRoute
+  '/api/public/hooks/efaktura-odberatelia': typeof ApiPublicHooksEfakturaOdberateliaRoute
   '/api/public/hooks/efaktura-registracie': typeof ApiPublicHooksEfakturaRegistracieRoute
   '/api/public/hooks/efaktura-sync': typeof ApiPublicHooksEfakturaSyncRoute
   '/api/public/hooks/fs-zoznamy': typeof ApiPublicHooksFsZoznamyRoute
@@ -3844,6 +3853,7 @@ export interface FileRoutesById {
   '/api/public/hooks/blocky-overenie-fs': typeof ApiPublicHooksBlockyOverenieFsRoute
   '/api/public/hooks/commander-sync': typeof ApiPublicHooksCommanderSyncRoute
   '/api/public/hooks/denny-suhrn': typeof ApiPublicHooksDennySuhrnRoute
+  '/api/public/hooks/efaktura-odberatelia': typeof ApiPublicHooksEfakturaOdberateliaRoute
   '/api/public/hooks/efaktura-registracie': typeof ApiPublicHooksEfakturaRegistracieRoute
   '/api/public/hooks/efaktura-sync': typeof ApiPublicHooksEfakturaSyncRoute
   '/api/public/hooks/fs-zoznamy': typeof ApiPublicHooksFsZoznamyRoute
@@ -4261,6 +4271,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/blocky-overenie-fs'
     | '/api/public/hooks/commander-sync'
     | '/api/public/hooks/denny-suhrn'
+    | '/api/public/hooks/efaktura-odberatelia'
     | '/api/public/hooks/efaktura-registracie'
     | '/api/public/hooks/efaktura-sync'
     | '/api/public/hooks/fs-zoznamy'
@@ -4667,6 +4678,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/blocky-overenie-fs'
     | '/api/public/hooks/commander-sync'
     | '/api/public/hooks/denny-suhrn'
+    | '/api/public/hooks/efaktura-odberatelia'
     | '/api/public/hooks/efaktura-registracie'
     | '/api/public/hooks/efaktura-sync'
     | '/api/public/hooks/fs-zoznamy'
@@ -5083,6 +5095,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/blocky-overenie-fs'
     | '/api/public/hooks/commander-sync'
     | '/api/public/hooks/denny-suhrn'
+    | '/api/public/hooks/efaktura-odberatelia'
     | '/api/public/hooks/efaktura-registracie'
     | '/api/public/hooks/efaktura-sync'
     | '/api/public/hooks/fs-zoznamy'
@@ -5306,6 +5319,7 @@ export interface RootRouteChildren {
   ApiPublicHooksBlockyOverenieFsRoute: typeof ApiPublicHooksBlockyOverenieFsRoute
   ApiPublicHooksCommanderSyncRoute: typeof ApiPublicHooksCommanderSyncRoute
   ApiPublicHooksDennySuhrnRoute: typeof ApiPublicHooksDennySuhrnRoute
+  ApiPublicHooksEfakturaOdberateliaRoute: typeof ApiPublicHooksEfakturaOdberateliaRoute
   ApiPublicHooksEfakturaRegistracieRoute: typeof ApiPublicHooksEfakturaRegistracieRoute
   ApiPublicHooksEfakturaSyncRoute: typeof ApiPublicHooksEfakturaSyncRoute
   ApiPublicHooksFsZoznamyRoute: typeof ApiPublicHooksFsZoznamyRoute
@@ -7755,6 +7769,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksDennySuhrnRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/efaktura-odberatelia': {
+      id: '/api/public/hooks/efaktura-odberatelia'
+      path: '/api/public/hooks/efaktura-odberatelia'
+      fullPath: '/api/public/hooks/efaktura-odberatelia'
+      preLoaderRoute: typeof ApiPublicHooksEfakturaOdberateliaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/efaktura-registracie': {
       id: '/api/public/hooks/efaktura-registracie'
       path: '/api/public/hooks/efaktura-registracie'
@@ -9217,6 +9238,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksBlockyOverenieFsRoute: ApiPublicHooksBlockyOverenieFsRoute,
   ApiPublicHooksCommanderSyncRoute: ApiPublicHooksCommanderSyncRoute,
   ApiPublicHooksDennySuhrnRoute: ApiPublicHooksDennySuhrnRoute,
+  ApiPublicHooksEfakturaOdberateliaRoute:
+    ApiPublicHooksEfakturaOdberateliaRoute,
   ApiPublicHooksEfakturaRegistracieRoute:
     ApiPublicHooksEfakturaRegistracieRoute,
   ApiPublicHooksEfakturaSyncRoute: ApiPublicHooksEfakturaSyncRoute,

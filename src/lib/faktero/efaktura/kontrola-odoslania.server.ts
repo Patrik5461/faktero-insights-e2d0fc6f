@@ -255,7 +255,7 @@ export async function nacitajAKontrolujFakturu(
   companyId: string,
   invoiceId: string,
 ): Promise<VysledokPredOdoslanim | null> {
-  const [{ data: invoice }, { data: items }, { data: company }, { data: profile }] =
+  const [{ data: invoiceRow }, { data: items }, { data: company }, { data: profile }] =
     await Promise.all([
       sb.from("invoices").select("*").eq("id", invoiceId).eq("company_id", companyId).maybeSingle(),
       sb
@@ -266,7 +266,10 @@ export async function nacitajAKontrolujFakturu(
       sb.from("companies").select("*").eq("id", companyId).maybeSingle(),
       sb.from("efaktura_profiles").select("*").eq("company_id", companyId).maybeSingle(),
     ]);
-  if (!invoice || !company) return null;
+  if (!invoiceRow || !company) return null;
+  // Ručné Peppol ID z karty odberateľa — rovnako ako `sendEfaktura`.
+  const { sPeppolIdOdberatela } = await import("./peppol-odberatela.server");
+  const invoice = await sPeppolIdOdberatela(sb, invoiceRow);
   // Rovnaké podmienky ako `sendEfaktura` — bez adresy príjemcu sa nedá poslať nič.
   if (
     !peppolId({

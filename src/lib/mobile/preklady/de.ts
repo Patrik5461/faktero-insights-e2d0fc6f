@@ -1365,6 +1365,11 @@ export const de: Partial<Record<Kluc, string>> = {
   "efo.posli.stav.dorucena": "zugestellt",
   "efo.posli.stav.zlyhala": "fehlgeschlagen",
   "efo.posli.stav.odmietnuta": "abgelehnt",
+  "efo.prijemca.ano": "Der Kunde empfängt E-Rechnungen.",
+  "efo.prijemca.anoPoskytovatel": "Der Kunde empfängt E-Rechnungen (Anbieter {p}).",
+  "efo.prijemca.nie": "Der Kunde ist nicht im Peppol-Netz ({id}) — die E-Rechnung kann nicht zugestellt werden. Senden Sie die Rechnung per E-Mail.",
+  "efo.prijemca.napriekTomu": "Trotzdem als E-Rechnung senden (Kunde hat sich gerade registriert)",
+  "efo.prijemca.neznamy": "Es konnte nicht geprüft werden, ob der Kunde E-Rechnungen empfängt — das wird beim Versand erneut geprüft.",
   /* Prijaté eFaktúry (oblasť efp) */
   "efp.nazov": "Empfangene E-Rechnungen",
   "efp.filterNove": "Zu erfassen",

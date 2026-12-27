@@ -16,6 +16,9 @@ import { triggerEventFn } from "@/lib/faktero/email.functions";
 import { IcoLookupButton } from "@/components/faktero/IcoLookupButton";
 import { CompanyNameAutocomplete } from "@/components/faktero/CompanyNameAutocomplete";
 import { OverenieVies } from "@/components/faktero/OverenieVies";
+import { EfakturaKartaOdberatela, EfakturaOdznak } from "@/components/faktero/EfakturaOdberatela";
+import { overEfakturuOdberatelaFn } from "@/lib/faktero/efaktura/efaktura-odberatela.functions";
+import { peppolIdNaOverenie } from "@/lib/faktero/efaktura/efaktura-odberatela";
 import { mergeCompanyAutofill } from "@/lib/faktero/company-autofill";
 import { findCustomerByIcoFn } from "@/lib/faktero/company-lookup.functions";
 import { JobPicker } from "@/components/faktero/JobPicker";
@@ -79,6 +82,12 @@ type Customer = {
   /** Posledné overenie IČ DPH vo VIES. */
   vies_platne?: boolean | null;
   vies_overene_at?: string | null;
+  /** Ručne zadané Peppol ID — prednosť pred odvodeným z DIČ. */
+  peppol_id?: string | null;
+  /** Prijíma eFaktúru (ano/nie/neznamy/chyba) — zapisuje server po overení. */
+  efaktura_stav?: string | null;
+  efaktura_poskytovatel?: string | null;
+  efaktura_overene_at?: string | null;
   /** Doplní sa do nového dokladu tohto odberateľa. */
   default_job_id?: string | null;
   /** Cenová skupina — jej zľava a dohodnuté ceny sa premietnu do dokladu. */
@@ -169,6 +178,10 @@ export function KontaktyStranka({
   // Filter podľa zoznamov FS (index spoľahlivosti, rizikoví) — pozri useFsFilterKontaktov.
   const [fsFilter, setFsFilter] = useState<FsFilter>("");
   const fs = useFsFilterKontaktov(rola, fsFilter);
+  // Filter eFaktúry — len keď stĺpce existujú (migrácia customers_efaktura_stav).
+  const [efFilter, setEfFilter] = useState<"" | "ano" | "nie" | "neoverene">("");
+  const maEfStlpce = useMaEfakturuStlpce();
+  const overEf = useServerFn(overEfakturuOdberatelaFn);
   // Hľadanie bez diakritiky a s preklepom — doplnok k `ilike` (useTolerantneKontakty).
   // Kandidáti majú ten istý filter FS ako zoznam.
   const fsKandidat = useMemo(() => {
@@ -185,6 +198,17 @@ export function KontaktyStranka({
     hladanieNavyse: tolerantne.navyse,
     equals: { [rola]: true },
     upravDotaz: (q: any) => {
+      if (maEfStlpce && efFilter) {
+        if (efFilter === "neoverene") {
+          // Len tí, čo majú čo overiť (firma s DIČ / IČ DPH alebo Peppol ID).
+          q = q
+            .neq("typ", "fyzicka")
+            .or("efaktura_stav.is.null,efaktura_stav.in.(neznamy,chyba)")
+            .or("dic.not.is.null,ic_dph.not.is.null,peppol_id.not.is.null")
+            // CZ/DE odznak ukazuje len „áno“ — neoverení sú len slovenskí (alebo s Peppol ID).
+            .or("country.is.null,country.eq.SK,country.eq.sk,country.eq.,peppol_id.not.is.null");
+        } else q = q.eq("efaktura_stav", efFilter);
+      }
       if (!fsFilter) return q;
       // Kým sa filter nezistí (alebo zlyhal), zoznam neukazuje nič — nie všetkých.
       if (!fs.podmienka) return q.in("id", ["00000000-0000-0000-0000-000000000000"]);
@@ -192,7 +216,7 @@ export function KontaktyStranka({
       if (negovat) return ids.length ? q.not("id", "in", `(${ids.join(",")})`) : q;
       return q.in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
     },
-    filterKey: `fs:${fsFilter}:${fs.kluc}`,
+    filterKey: `fs:${fsFilter}:${fs.kluc}:ef:${maEfStlpce ? efFilter : ""}`,
   });
   const { nacitaj: nacitajTolerantne } = tolerantne;
   const hladaSa = !list.showDeleted && list.search.trim() !== "";
@@ -296,6 +320,25 @@ export function KontaktyStranka({
         ? { dalsie_emaily: dalsieEmailyNaZapis(c.dalsie_emaily ?? [], c.email) }
         : {}),
     };
+    /*
+      eFaktúra: iné DIČ / IČ DPH / Peppol ID / krajina = iná adresa v Peppole,
+      starý výsledok overenia neplatí. Overí sa znova na pozadí po uložení.
+    */
+    const povodny = editing;
+    const zmenaAdresy =
+      !c.id ||
+      !povodny ||
+      peppolIdNaOverenie({ ...povodny, id: "x" } as any) !== peppolIdNaOverenie({ ...c, id: "x" } as any) ||
+      String(povodny.peppol_id ?? "") !== String(c.peppol_id ?? "");
+    if (c.id && zmenaAdresy && "efaktura_stav" in c) {
+      Object.assign(payload, {
+        efaktura_stav: null,
+        efaktura_poskytovatel: null,
+        efaktura_overene_at: null,
+      });
+    }
+    if ("peppol_id" in c) Object.assign(payload, { peppol_id: c.peppol_id?.trim() || null });
+    let ulozeneId = c.id ?? null;
     if (c.id) {
       const { error } = await supabase.from("customers").update(payload).eq("id", c.id);
       if (error) return toast.error(error.message);
@@ -309,6 +352,7 @@ export function KontaktyStranka({
         const { friendlyError } = await import("@/lib/faktero/plan-error");
         return toast.error(friendlyError(error));
       }
+      ulozeneId = created.id;
       try {
         await triggerEvt({ data: { event: "customer.created", id: created.id } });
       } catch (e) {
@@ -317,6 +361,19 @@ export function KontaktyStranka({
     }
     toast.success(t("Uložené"));
     setEditing(null);
+    // Prijíma eFaktúru? — na pozadí, uloženie nečaká; zoznam sa potom obnoví.
+    if (
+      maEfStlpce &&
+      ulozeneId &&
+      c.odberatel &&
+      !jeFyzicka(c) &&
+      (zmenaAdresy || !c.efaktura_overene_at) &&
+      (peppolIdNaOverenie({ ...c, id: ulozeneId } as any) || c.peppol_id)
+    ) {
+      void overEf({ data: { company_id: cid, customer_id: ulozeneId } })
+        .then(() => list.reload())
+        .catch(() => {});
+    }
     // Zmenené IČO/názov — údaje zo zoznamov FS sa načítajú nanovo.
     zabudniFsPartnerov();
     fs.obnov();
@@ -441,6 +498,20 @@ export function KontaktyStranka({
               <option value="spolahlivy">{t("Spoľahliví a vysoko spoľahliví")}</option>
               <option value="ziadny">{t("Bez indexu")}</option>
             </select>
+            {maEfStlpce && rola === "odberatel" && (
+              <select
+                aria-label={t("eFaktúra")}
+                title={t("Prijíma odberateľ eFaktúru (Peppol)")}
+                value={efFilter}
+                onChange={(e) => setEfFilter(e.target.value as typeof efFilter)}
+                className="rounded-md border border-input bg-background px-2 py-1.5 text-sm"
+              >
+                <option value="">{t("eFaktúra: všetci")}</option>
+                <option value="ano">{t("Prijíma eFaktúru")}</option>
+                <option value="nie">{t("Bez eFaktúry")}</option>
+                <option value="neoverene">{t("eFaktúra neoverená")}</option>
+              </select>
+            )}
             <DeletedToggle value={list.showDeleted} onChange={list.setShowDeleted} />
             <PageSizeSelect value={list.pageSize} onChange={list.setPageSize} />
           </div>
@@ -541,6 +612,7 @@ export function KontaktyStranka({
                         {c.name}
                       </button>
                       <FsRizikoIkona partner={fsPartner(c)} dodavatel={Boolean(c.dodavatel)} className="ml-1.5" />
+                      {c.odberatel && <EfakturaOdznak odberatel={c as any} className="ml-1.5 align-middle" />}
                       {/* Kopírovanie vedľa odkazu, nie v ňom (FAK-677). */}
                       <TlacidloKopirovat hodnota={c.name} popis={t("Názov")} className="-my-1" />
                       {jeFyzicka(c) && (
@@ -633,6 +705,7 @@ export function KontaktyStranka({
                     </span>
                   )}
                   <FsRizikoIkona partner={fsPartner(c)} dodavatel={Boolean(c.dodavatel)} className="ml-1.5" />
+                  {c.odberatel && <EfakturaOdznak odberatel={c as any} className="ml-1.5 align-middle" />}
                   <TlacidloKopirovat hodnota={c.name} popis={t("Názov")} className="-my-1" />
                   {jeFyzicka(c) && (
                     <span className="ml-2 inline-block whitespace-nowrap rounded-sm bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
@@ -711,6 +784,32 @@ export function KontaktyStranka({
       />
     </>
   );
+}
+
+/**
+ * Existujú stĺpce eFaktúry na customers? (migrácia customers_efaktura_stav)
+ * Bez nich sa filter, odznak ani ručné Peppol ID neukážu — uloženie by padlo.
+ */
+let efStlpcePamat: boolean | null = null;
+function useMaEfakturuStlpce(): boolean {
+  const [ma, setMa] = useState<boolean>(efStlpcePamat ?? false);
+  useEffect(() => {
+    if (efStlpcePamat !== null) return;
+    let zive = true;
+    (supabase as any)
+      // aj-zmazane: len skúška, či stĺpec existuje
+      .from("customers")
+      .select("peppol_id, efaktura_stav")
+      .limit(1)
+      .then(({ error }: { error: unknown }) => {
+        efStlpcePamat = !error;
+        if (zive) setMa(!error);
+      });
+    return () => {
+      zive = false;
+    };
+  }, []);
+  return ma;
 }
 
 /** Kontakt → partner pre kontrolu v zoznamoch FS. */
@@ -944,6 +1043,7 @@ function CustomerDialog({
     (migrácia PENDING_erechnung), inak by uloženie kontaktu zlyhalo.
   */
   const [maLeitweg, setMaLeitweg] = useState(false);
+  const maEfStlpceKarty = useMaEfakturuStlpce();
   useEffect(() => {
     if (krajinaFirmy !== "DE") return;
     (supabase as any)
@@ -1157,6 +1257,15 @@ function CustomerDialog({
                 }
               />
             </div>
+          )}
+          {c.odberatel !== false && !jeFyzicka(c) && (
+            <EfakturaKartaOdberatela
+              className="sm:col-span-2"
+              companyId={getActiveCompanyId()}
+              odberatel={c as any}
+              maStlpce={maEfStlpceKarty}
+              onZmena={(z) => setC((prev) => ({ ...(prev ?? {}), ...z }) as Customer)}
+            />
           )}
           <In
             label={tr("Kontaktná osoba")}

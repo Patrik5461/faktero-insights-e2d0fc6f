@@ -40,6 +40,7 @@ import {
 import { PrilohyFaktury } from "@/components/faktero/PrilohyFaktury";
 import { Kopirovatelne, TlacidloKopirovat } from "@/components/faktero/Kopirovat";
 import { OdoslanieEfakturyOkno } from "@/components/faktero/OdoslanieEfakturyOkno";
+import { EfakturaOdznak, useEfakturaOdberatela } from "@/components/faktero/EfakturaOdberatela";
 import { useAktualnyDatum } from "@/components/faktero/AktualnyDatumOkno";
 import { Oprava25aPanel } from "@/components/faktero/Oprava25aPanel";
 import { ZauctovanieVystavenejPanel } from "@/components/faktero/ZauctovanieVystavenejPanel";
@@ -421,6 +422,8 @@ function InvoiceDetail() {
   });
   const stavEf = dorucenieQuery.data ?? null;
   const popisEfaktury = usePopisEfaktury();
+  // Prijíma odberateľ eFaktúru? (karta odberateľa; pred migráciou nič)
+  const efOdberatela = useEfakturaOdberatela((inv as any)?.customer_id ?? null);
 
   async function handleGenerateXml() {
     if (!inv?.company_id) return;
@@ -2100,6 +2103,28 @@ function InvoiceDetail() {
         {!stavEf && <span className="text-muted-foreground">{t("eFaktúra:")}</span>}
         <EfakturaStatusBadge status={efakturaUi} stav={stavEf} />
         <OdpovedOdberatelaWeb stav={stavEf} />
+        {/* Ešte neodoslaná: či ju odberateľ cez Peppol prijme (z karty odberateľa). */}
+        {!stavEf && inv.type !== "proforma" && inv.status !== "cancelled" && (
+          <EfakturaOdznak odberatel={efOdberatela.udaje} />
+        )}
+        {!stavEf &&
+          inv.type !== "proforma" &&
+          inv.status !== "draft" &&
+          inv.status !== "cancelled" &&
+          efOdberatela.udaje?.efaktura_stav === "ano" &&
+          akcie.efaktura &&
+          vystup.povoleny && (
+            <button
+              type="button"
+              onClick={handleSendEfaktura}
+              disabled={efakturaOkno}
+              data-efaktura-ponuka
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 px-2.5 py-1 text-emerald-700 hover:bg-emerald-500/10 disabled:opacity-50 dark:text-emerald-400"
+            >
+              <Send className="h-3 w-3" aria-hidden="true" />
+              {t("Odberateľ prijíma eFaktúru — odoslať eFaktúrou")}
+            </button>
+          )}
         {efakturaTest && (
           <span className="fk-oznam fk-oznam-pozor rounded-full px-2.5 py-1">
             {t("testovací režim — odberateľovi nič nepríde")}

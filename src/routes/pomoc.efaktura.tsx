@@ -301,6 +301,36 @@ const sections: HelpSection[] = [
     ),
   },
   {
+    id: "prijima-odberatel",
+    title: "Prijíma odberateľ eFaktúru?",
+    body: (
+      <>
+        <p>
+          V adresári <Link to="/odberatelia">Odberatelia</Link> má slovenská firma odznak{" "}
+          <strong>eFaktúra ✓</strong> (prijíma eFaktúru cez sieť Peppol), <strong>bez eFaktúry</strong>{" "}
+          alebo <strong>neoverené</strong>. Pri českých a nemeckých odberateľoch sa ukáže len eFaktúra
+          ✓. Po prejdení myšou uvidíte poskytovateľa odberateľa a dátum overenia; zoznam sa dá podľa
+          toho aj vyfiltrovať. Ten istý odznak je pri výbere odberateľa na novej faktúre.
+        </p>
+        <p>
+          Overuje sa podľa DIČ (alebo IČ DPH) na karte odberateľa — pri uložení karty, tlačidlom{" "}
+          <strong>Overiť</strong> na karte a každú noc znova (do 31. 1. 2027 raz za týždeň, potom raz
+          za 30 dní). Keď overenie zlyhá, odberateľ ostane <strong>neoverený</strong> — Faktero
+          netvrdí „bez eFaktúry“ len preto, že sa nepodarilo opýtať.
+        </p>
+        <p>
+          Ak odberateľ dostal Peppol ID, ktoré sa z DIČ odvodiť nedá, zapíšte ho na karte do poľa{" "}
+          <strong>Vlastné Peppol ID</strong>. eFaktúra potom pôjde naň.
+        </p>
+        <p>
+          V okne odoslania sa príjemca overí ešte raz naživo. Keď v sieti Peppol nie je, okno to
+          povie a odoslať sa dá až po zaškrtnutí <strong>Napriek tomu odoslať eFaktúrou</strong> —
+          inak faktúru pošlite e-mailom.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "stav",
     title: "Kde vidím, či eFaktúra odišla",
     body: (

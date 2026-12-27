@@ -75,10 +75,23 @@ export const pripravOdoslanieEfakturyFn = createServerFn({ method: "POST" })
       kod: n.kod,
       text: textNalezu(n),
     });
+    // Prijme odberateľ eFaktúru? — rovnako ako okno na webe (pri „nie“ upozornenie).
+    let prijemca: { stav: string | null; peppolId: string | null; poskytovatel: string | null } | null =
+      null;
+    if (v.kontrola.mozno && !testovaci) {
+      try {
+        const { overPrijemcuFaktury } = await import("./efaktura-odberatela.server");
+        const r = await overPrijemcuFaktury(sb, data.company_id, data.invoice_id);
+        prijemca = { stav: r.stav, peppolId: r.peppolId, poskytovatel: r.poskytovatel };
+      } catch {
+        prijemca = null;
+      }
+    }
     return {
       aktivovana,
       testovaci,
       dorucenie,
+      prijemca,
       kontrola: {
         mozno: v.kontrola.mozno,
         chyby: v.kontrola.chyby.map(naText),

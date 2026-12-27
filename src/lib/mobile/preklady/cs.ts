@@ -1341,6 +1341,11 @@ export const cs: Partial<Record<Kluc, string>> = {
   "efo.posli.stav.dorucena": "doručená",
   "efo.posli.stav.zlyhala": "selhala",
   "efo.posli.stav.odmietnuta": "odmítnutá",
+  "efo.prijemca.ano": "Odběratel přijímá e-fakturu.",
+  "efo.prijemca.anoPoskytovatel": "Odběratel přijímá e-fakturu (poskytovatel {p}).",
+  "efo.prijemca.nie": "Odběratel není v síti Peppol ({id}) — e-faktura mu nebude doručena. Pošlete mu fakturu e-mailem.",
+  "efo.prijemca.napriekTomu": "Přesto odeslat e-fakturou (odběratel se právě zaregistroval)",
+  "efo.prijemca.neznamy": "Nepodařilo se ověřit, zda odběratel přijímá e-fakturu — ověří se ještě při odeslání.",
   /* Prijaté eFaktúry (oblasť efp) */
   "efp.nazov": "Přijaté eFaktury",
   "efp.filterNove": "K zaevidování",

@@ -131,6 +131,7 @@ import {
 } from "@/lib/faktero/rezim-odberatela";
 import { historickeSadzby, zoradSadzby } from "@/lib/faktero/vat-rates";
 import { CustomerSearch } from "@/components/faktero/OdberatelPicker";
+import { EfakturaOdznak, useEfakturaOdberatela } from "@/components/faktero/EfakturaOdberatela";
 import { PreddefinovanaPoznamka } from "@/components/faktero/PreddefinovanaPoznamka";
 import { UpozornenieObjednavky } from "@/components/faktero/PovinnaObjednavka";
 import { vlozDoPoznamky } from "@/lib/faktero/preddefinovane-poznamky";
@@ -938,6 +939,8 @@ function NewInvoice() {
     krajina === "DE" ? textRezimuDe(sk) : krajina === "CZ" ? textRezimuCz(sk) : sk;
   const rezimRucneRef = useRef(false);
   const odberatelFormulara = customers.find((c) => c.id === form.customer_id) as any;
+  // Prijíma odberateľ eFaktúru? (odznak pri výbere; pred migráciou nič)
+  const efOdberatela = useEfakturaOdberatela(form.customer_id || null);
   const signalTovaru = druhPlneniaZPoloziek(items).plnenie === "tovar";
   const navrhRezimu = useMemo(
     () =>
@@ -1831,7 +1834,12 @@ function NewInvoice() {
               a rýchle tlačidlá sú v riadku popisu, aby nerozbíjali výšku riadkov.
             */}
             <MriezkaDokladu>
-              <PoleDokladu label={t("Odberateľ *")} htmlFor="odberatel-dokladu" className={bunka.cela}>
+              <PoleDokladu
+                label={t("Odberateľ *")}
+                htmlFor="odberatel-dokladu"
+                className={bunka.cela}
+                doplnok={<EfakturaOdznak odberatel={efOdberatela.udaje} className="min-w-0 truncate" />}
+              >
                 <CustomerSearch
                   ako="pole"
                   id="odberatel-dokladu"
