@@ -92,6 +92,8 @@ export async function kontaktySPreklepom(
         .select(`${DEF_SKUPIN.kontakty.stlpce}, dic, ic_dph`)
         .eq("company_id", companyId)
         .is("deleted_at", null)
+        // Rovnaké poradie ako skupina kontaktov (podľa názvu), id drží stránky stabilné.
+        .order("name", { ascending: true })
         .order("id", { ascending: true })
         .range(od, Math.min(od + 999, KONTAKTY_S_PREKLEPOM_MAX - 1));
       if (error) throw new Error(error.message);

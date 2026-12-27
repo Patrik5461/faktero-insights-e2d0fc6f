@@ -159,3 +159,20 @@ describe("výplňové slová a preklepy len keď nič presné", () => {
     expect(idNavyseKIlike(FIRMY, "pale", poliaFirmy, ilike)).toEqual([]);
   });
 });
+
+describe("dotaz bez písmen a číslic", () => {
+  it("„-“, „&“, „.“ nevrátia nič, prázdny dotaz všetko", async () => {
+    const { idNavyseKIlike } = await import("./hladanie-tolerantne");
+    expect(hladaj("-")).toEqual([]);
+    expect(hladaj("&")).toEqual([]);
+    expect(hladaj(".")).toEqual([]);
+    expect(hladaj("")).toHaveLength(FIRMY.length);
+    expect(idNavyseKIlike(FIRMY, "&", poliaFirmy, (f) => [f.name])).toEqual([]);
+  });
+  it("ilikeNaslo od volajúceho zastaví preklepy", async () => {
+    const { idNavyseKIlike } = await import("./hladanie-tolerantne");
+    const ilike = (f: (typeof FIRMY)[number]) => [f.name];
+    expect(idNavyseKIlike(FIRMY, "paler", poliaFirmy, ilike, 100, { ilikeNaslo: true })).toEqual([]);
+    expect(idNavyseKIlike(FIRMY, "paler", poliaFirmy, ilike, 100, { ilikeNaslo: false })[0]).toBe("pal");
+  });
+});

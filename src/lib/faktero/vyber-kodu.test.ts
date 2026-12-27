@@ -166,3 +166,14 @@ describe("filtrujMoznosti s preklepom", () => {
     expect(filtrujMoznosti(D, "palivq").map((m) => m.hodnota)).toEqual(["3", "2"]);
   });
 });
+
+describe("filtrujMoznosti — dosť presných zhôd", () => {
+  it("pri 20+ presných zhodách sa preklepy nepridajú", () => {
+    const vela: MoznostVyberu[] = [
+      ...Array.from({ length: 20 }, (_, i) => ({ hodnota: `p${i}`, text: `Paleta ${i}`, preklepy: true })),
+      { hodnota: "x", text: "PALIERA s.r.o.", preklepy: true },
+    ];
+    expect(filtrujMoznosti(vela, "pale").map((m) => m.hodnota)).not.toContain("x");
+    expect(filtrujMoznosti(vela.slice(1), "pale").map((m) => m.hodnota)).toContain("x");
+  });
+});

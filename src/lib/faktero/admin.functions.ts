@@ -141,33 +141,69 @@ const ListInput = z.object({
   suspended: z.enum(["all", "active", "suspended"]).default("all"),
 });
 
+type FirmaNaHladanieAdmin = {
+  id: string;
+  name: string;
+  ico: string | null;
+  dic: string | null;
+  suspended_at: string | null;
+};
+type FiltrPozastavenia = "all" | "active" | "suspended";
+
+/** Zoznam firiem na hľadanie s preklepom — krátko v pamäti, nech ho nečíta každá klávesa. */
+let firmyNaHladanie: { at: number; rows: FirmaNaHladanieAdmin[] } | null = null;
+const FIRMY_NA_HLADANIE_MS = 60_000;
+
+async function nacitajFirmyNaHladanie(supabaseAdmin: any): Promise<FirmaNaHladanieAdmin[]> {
+  if (firmyNaHladanie && Date.now() - firmyNaHladanie.at < FIRMY_NA_HLADANIE_MS) return firmyNaHladanie.rows;
+  const { vsetkyRiadky } = await import("./strankovanie");
+  const rows = await vsetkyRiadky<FirmaNaHladanieAdmin>((od, po) =>
+    supabaseAdmin
+      .from("companies")
+      .select("id, name, ico, dic, suspended_at")
+      .is("testovacia_pre", null)
+      .order("id", { ascending: true })
+      .range(od, po),
+  );
+  firmyNaHladanie = { at: Date.now(), rows };
+  return rows;
+}
+
 /**
  * Podmienka `or` pre hľadanie firiem v admine: `ilike` nad názvom, IČO a DIČ
  * ako doteraz, plus `id.in.(…)` firiem, ktoré nájde až hľadanie bez
- * diakritiky a s preklepom (`hladanie-tolerantne.ts`, „paler“ → PALIERA).
- * Firiem je pár stoviek, načítajú sa len id, názov, IČO a DIČ. Keď sa
- * nenačítajú, ostane samotné `ilike`.
+ * diakritiky (vždy) alebo s preklepom (`hladanie-tolerantne.ts`, „paler“ →
+ * PALIERA) — preklep len keď `ilike` s rovnakým filtrom pozastavenia nenašiel
+ * nič. Kandidáti majú ten istý filter. Keď sa niečo nepodarí, ostane `ilike`.
  */
-async function hladanieFiriemAdmin(supabaseAdmin: any, dotaz: string): Promise<string> {
+async function hladanieFiriemAdmin(
+  supabaseAdmin: any,
+  dotaz: string,
+  pozastavene: FiltrPozastavenia,
+): Promise<string> {
   const term = dotaz.trim().replace(/[%_,]/g, "");
   const ilike = `name.ilike.%${term}%,ico.ilike.%${term}%,dic.ilike.%${term}%`;
   try {
-    const { vsetkyRiadky } = await import("./strankovanie");
     const { idNavyseKIlike } = await import("./hladanie-tolerantne");
-    const firmy = await vsetkyRiadky<{ id: string; name: string; ico: string | null; dic: string | null }>(
-      (od, po) =>
-        supabaseAdmin
-          .from("companies")
-          .select("id, name, ico, dic")
-          .is("testovacia_pre", null)
-          .order("id", { ascending: true })
-          .range(od, po),
+    let pocet = supabaseAdmin
+      .from("companies")
+      .select("id", { count: "exact", head: true })
+      .is("testovacia_pre", null)
+      .or(ilike);
+    if (pozastavene === "active") pocet = pocet.is("suspended_at", null);
+    if (pozastavene === "suspended") pocet = pocet.not("suspended_at", "is", null);
+    const [{ count, error }, vsetky] = await Promise.all([pocet, nacitajFirmyNaHladanie(supabaseAdmin)]);
+    if (error) throw error;
+    const firmy = vsetky.filter((f) =>
+      pozastavene === "active" ? !f.suspended_at : pozastavene === "suspended" ? !!f.suspended_at : true,
     );
     const ids = idNavyseKIlike(
       firmy,
       dotaz,
       (f) => ({ nazov: f.name, identifikatory: [f.ico, f.dic] }),
       (f) => [f.name, f.ico, f.dic],
+      100,
+      { ilikeNaslo: (count ?? 0) > 0 },
     );
     return ids.length ? `${ilike},id.in.(${ids.join(",")})` : ilike;
   } catch {
@@ -192,7 +228,7 @@ export const listAdminCompanies = createServerFn({ method: "POST" })
       .is("testovacia_pre", null)
       .order("created_at", { ascending: false })
       .range(from, to);
-    if (data.q.trim()) q = q.or(await hladanieFiriemAdmin(supabaseAdmin, data.q));
+    if (data.q.trim()) q = q.or(await hladanieFiriemAdmin(supabaseAdmin, data.q, data.suspended));
     if (data.suspended === "active") q = q.is("suspended_at", null);
     if (data.suspended === "suspended") q = q.not("suspended_at", "is", null);
     const { data: rows, count, error } = await q;
@@ -300,7 +336,7 @@ export const exportAdminCompanies = createServerFn({ method: "POST" })
       r = { data: riadky, error: null };
     } else {
       // Označené firmy hľadanie ignorujú — podmienka sa skladá len tu.
-      const hladanie = data.q.trim() ? await hladanieFiriemAdmin(supabaseAdmin, data.q) : null;
+      const hladanie = data.q.trim() ? await hladanieFiriemAdmin(supabaseAdmin, data.q, data.suspended) : null;
       r = await vsetkoAkoData((zac: number, kon: number) => {
         let q = supabaseAdmin
           .from("companies")

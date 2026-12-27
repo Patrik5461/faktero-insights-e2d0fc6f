@@ -27,6 +27,9 @@ function hladanyText(m: MoznostVyberu): string {
   return bezDiakritiky(`${m.bezHodnotyVHladani ? "" : m.hodnota} ${m.text} ${m.popis ?? ""}`);
 }
 
+/** Od toľkých presných zhôd sa preklepy nehľadajú. */
+export const DOST_PRESNYCH = 20;
+
 /**
  * Voľby, ktoré zodpovedajú hľadanému textu. Každé slovo musí byť niekde
  * v kóde, názve alebo účtoch („phm 501“ nájde „Nákup PHM · 1Fk · 501/325“).
@@ -57,7 +60,9 @@ export function filtrujMoznosti(moznosti: MoznostVyberu[], hladane: string): Moz
     s preklepom („paler“ → PALIERA). Tieto voľby idú až za presné zhody;
     kódy, rady a kategórie sa s preklepom nehľadajú.
   */
-  const nazvy = moznosti.filter((m) => m.preklepy && m.text.trim() && !zhodne.includes(m));
+  if (zhodne.length >= DOST_PRESNYCH) return presne; // presných je dosť, preklepy by len zavadzali
+  const uzZhodne = new Set(zhodne);
+  const nazvy = moznosti.filter((m) => m.preklepy && m.text.trim() && !uzZhodne.has(m));
   if (!nazvy.length) return presne;
   const sPreklepom = hladajTolerantne(nazvy, hladane, (m) => ({ nazov: m.text, dalsie: [m.popis] }));
   return sPreklepom.length ? [...presne, ...sPreklepom] : presne;

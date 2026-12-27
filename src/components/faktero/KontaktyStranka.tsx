@@ -170,7 +170,15 @@ export function KontaktyStranka({
   const [fsFilter, setFsFilter] = useState<FsFilter>("");
   const fs = useFsFilterKontaktov(rola, fsFilter);
   // Hľadanie bez diakritiky a s preklepom — doplnok k `ilike` (useTolerantneKontakty).
-  const tolerantne = useTolerantneKontakty(rola);
+  // Kandidáti majú ten istý filter FS ako zoznam.
+  const fsKandidat = useMemo(() => {
+    if (!fsFilter) return null;
+    if (!fs.podmienka) return () => false;
+    const { ids, negovat } = fs.podmienka;
+    const mnozina = new Set(ids);
+    return (id: string) => (negovat ? !mnozina.has(id) : mnozina.has(id));
+  }, [fsFilter, fs.podmienka]);
+  const tolerantne = useTolerantneKontakty(rola, fsKandidat);
   const list = usePagedList({
     resource: "customers",
     searchColumns: ["name", "ico", "email"],
@@ -189,9 +197,11 @@ export function KontaktyStranka({
   const { nacitaj: nacitajTolerantne } = tolerantne;
   const hladaSa = !list.showDeleted && list.search.trim() !== "";
   // Kontakty sa načítajú pri každom začatí hľadania — nový kontakt sa tak nájde hneď.
+  // Aj po prepnutí firmy — kontakty predchádzajúcej sa nepoužijú.
+  const aktivnaFirma = getActiveCompanyId();
   useEffect(() => {
     if (hladaSa) return nacitajTolerantne();
-  }, [hladaSa, nacitajTolerantne]);
+  }, [hladaSa, nacitajTolerantne, aktivnaFirma]);
   const [editing, setEditing] = useState<Customer | null>(null);
   /*
     Nový kontakt z hľadania: IČO / DIČ / IČ DPH ide do svojho poľa (formulár
@@ -733,7 +743,7 @@ type FsFilter = "" | "riziko" | "menej" | "spolahlivy" | "ziadny";
  * istého `or` ako `id.in.(…)`. Stránkovanie, počet aj zoradenie ostanú
  * v databáze. Kôš sa hľadá po starom; keď sa kontakty nenačítajú, tiež.
  */
-function useTolerantneKontakty(rola: Rola) {
+function useTolerantneKontakty(rola: Rola, kandidat: ((id: string) => boolean) | null) {
   // Kontakty patria firme, pre ktorú sa načítali — po prepnutí firmy sa nepoužijú.
   const [kontakty, setKontakty] = useState<{ cid: string; rows: any[] } | null>(null);
   /** Načíta kontakty roly aktívnej firmy; vráti zrušenie (pre useEffect). */
@@ -766,14 +776,18 @@ function useTolerantneKontakty(rola: Rola) {
     };
   }, [rola]);
   // Výsledok podľa textu — usePagedList sa pýta pri každom vykreslení.
-  const pamat = useMemo(() => new Map<string, string | null>(), [kontakty]);
+  const kandidati = useMemo(
+    () => (kontakty && kandidat ? kontakty.rows.filter((c) => kandidat(String(c.id))) : (kontakty?.rows ?? [])),
+    [kontakty, kandidat],
+  );
+  const pamat = useMemo(() => new Map<string, string | null>(), [kandidati]);
   const navyse = useCallback(
     (hladane: string) => {
-      if (!kontakty?.rows.length || kontakty.cid !== getActiveCompanyId()) return null;
+      if (!kontakty || !kandidati.length || kontakty.cid !== getActiveCompanyId()) return null;
       const kluc = hladane.trim();
       if (pamat.has(kluc)) return pamat.get(kluc)!;
       const ids = idNavyseKIlike(
-        kontakty.rows,
+        kandidati,
         hladane,
         (c) => ({ nazov: c.name, identifikatory: [c.ico, c.dic, c.ic_dph], dalsie: [c.email] }),
         (c) => [c.name, c.ico, c.email],
@@ -782,7 +796,7 @@ function useTolerantneKontakty(rola: Rola) {
       pamat.set(kluc, v);
       return v;
     },
-    [kontakty, pamat],
+    [kontakty, kandidati, pamat],
   );
   return { nacitaj, navyse };
 }

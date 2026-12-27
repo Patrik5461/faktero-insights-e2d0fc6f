@@ -154,7 +154,7 @@ export function usePagedList({
   // Clear selection when page / filter / deleted toggle changes
   useEffect(() => {
     setSelected({});
-  }, [pageV, pageSizeV, searchV, showDeleted, nonce, filterKey]);
+  }, [pageV, pageSizeV, searchV, navyseV, showDeleted, nonce, filterKey]);
   // Výber celého filtra prežije len prechod medzi stranami.
   useEffect(() => {
     setVsetkyFiltra(null);

@@ -195,7 +195,8 @@ export function zhodaTolerantna(
 /**
  * Položky zodpovedajúce dotazu, zoradené: začiatok slova, potom časť, potom
  * preklep (menej preklepov skôr). V rámci rovnakej zhody ostane pôvodné
- * poradie (napr. abecedné z databázy). Prázdny dotaz = všetko v pôvodnom poradí.
+ * poradie (napr. abecedné z databázy). Prázdny dotaz = všetko v pôvodnom
+ * poradí; dotaz bez písmen a číslic („-“, „&“) = nič.
  *
  * `bezPreklepov` — len zhody 0 a 1 (napr. keď sa preklepy majú ukázať, až keď
  * nič iné nesedí).
@@ -217,7 +218,10 @@ export function hladajSUrovnou<T>(
   volby: { bezPreklepov?: boolean; zlucitPresne?: boolean } = {},
 ): { t: T; uroven: UrovenZhody }[] {
   const q = pripravDotaz(dotaz);
-  if (!q.slova.length) return polozky.map((t) => ({ t, uroven: 0 as UrovenZhody }));
+  if (!q.slova.length) {
+    // Prázdny dotaz = všetko; dotaz bez písmen a číslic („-“, „&“) = nič.
+    return String(dotaz ?? "").trim() ? [] : polozky.map((t) => ({ t, uroven: 0 as UrovenZhody }));
+  }
   const out: { t: T; i: number; u: number; v: number; uroven: UrovenZhody }[] = [];
   polozky.forEach((t, i) => {
     const z = zhodaTolerantna(q, polia(t));
@@ -258,7 +262,10 @@ export function dotazPripustaPreklep(dotaz: string | null | undefined): boolean 
  *   `ilike` (napodobnený nad načítanými položkami), ani zhoda bez preklepu.
  *   Preklepy sa nemiešajú medzi presné zhody.
  *
- * Najviac `strop` ID — adresa dotazu má obmedzenú dĺžku; najlepšie zhody prvé.
+ * `polozky` musia byť len kandidáti s rovnakými filtrami ako zoznam (rola,
+ * filter FS, pozastavené…) — inak by „nič presné“ rátalo aj s tým, čo zoznam
+ * neukazuje. Najviac `strop` ID — adresa dotazu má obmedzenú dĺžku; najlepšie
+ * zhody prvé.
  */
 export function idNavyseKIlike<T extends { id: string }>(
   polozky: readonly T[],
@@ -266,13 +273,21 @@ export function idNavyseKIlike<T extends { id: string }>(
   polia: (t: T) => PoliaTolerantne,
   ilikeHodnoty: (t: T) => (string | null | undefined)[],
   strop = 100,
+  volby: {
+    /**
+     * Našiel databázový `ilike` niečo? Keď to volajúci vie (zistil počtom),
+     * neodhaduje sa to z `polozky`. Preklepy sa potom nepridajú.
+     */
+    ilikeNaslo?: boolean;
+  } = {},
 ): string[] {
   const term = String(dotaz ?? "").trim().replace(/[%_,]/g, "").toLowerCase();
-  if (!term) return [];
+  if (!term || !pripravDotaz(dotaz).slova.length) return [];
   const ilike = (t: T) => ilikeHodnoty(t).some((v) => String(v ?? "").toLowerCase().includes(term));
   const najdene = hladajSUrovnou(polozky, dotaz, polia);
   const presne = najdene.filter((x) => x.uroven < 2);
-  const nicPresne = !presne.length && !polozky.some(ilike);
+  const ilikeNaslo = volby.ilikeNaslo ?? polozky.some(ilike);
+  const nicPresne = !presne.length && !ilikeNaslo;
   return (nicPresne ? najdene : presne)
     .filter((x) => !ilike(x.t))
     .slice(0, strop)
