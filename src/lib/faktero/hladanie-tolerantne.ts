@@ -16,9 +16,9 @@
      našlo aj „Kováč“. Slová s číslicou (IČO, číslo) a slová kratšie ako 3
      znaky sa s preklepom neporovnávajú.
 
-  Dotaz len z právnej formy („sro“, „s.r.o.“, „a.s.“) sa zlepí a porovná
-  s celým slovom názvu (bez preklepu) — nájde „SRO Group“, ale nevráti
-  všetky firmy s „s.r.o.“.
+  Výplňové slová („s.r.o.“, „pre“, „od“) sa vyhodia, len keď v dotaze ostane
+  aj iné slovo. Dotaz len z nich sa hľadá bez preklepu — „pre“ nájde
+  „Prešov“, „sro“ nájde „SRO Group“, ale „s.r.o.“ nevráti každú s.r.o.
 
   Výkon: stovky položiek na klávesu sú v poriadku — porovnáva sa len pár
   krátkych reťazcov na položku.
@@ -40,19 +40,31 @@ export type UrovenZhody = 0 | 1 | 2;
 export type ZhodaTolerantna = { uroven: UrovenZhody; vzdialenost: number };
 
 export type PripravenyDotaz = {
-  /** Slová dotazu bez právnej formy (alebo doslovné, keď `doslova`). */
+  /** Slová dotazu bez právnej formy (alebo výplňové slová, keď `vyplnove`). */
   slova: string[];
-  /** Dotaz mal len právnu formu — porovnať doslova, bez preklepu. */
-  doslova: boolean;
+  /** Dotaz mal len výplňové slová („pre“, „od“, „spol“, „sro“) — hľadá sa bez preklepu. */
+  vyplnove: boolean;
 };
 
-/** Rozloží dotaz raz — pri filtrovaní stoviek položiek sa nerobí zakaždým. */
+/**
+ * Rozloží dotaz raz — pri filtrovaní stoviek položiek sa nerobí zakaždým.
+ * Výplňové slová (`PRAZDNE_SLOVA`) sa vyhodia len vtedy, keď ostane aj iné
+ * slovo. Dotaz len z nich („pre“, „od“, „spol“) sa hľadá normálne (začiatok
+ * slova, časť), len bez preklepu; samostatné písmená sa zlepia („s.r.o.“ →
+ * „sro“, „a.s.“ → „as“), aby nesedelo „s“, „r“, „o“ každej s.r.o.
+ */
 export function pripravDotaz(dotaz: string | null | undefined): PripravenyDotaz {
   const vsetky = normalizuj(dotaz).split(" ").filter(Boolean);
   const slova = vsetky.filter((s) => !PRAZDNE_SLOVA.has(s));
-  if (slova.length) return { slova, doslova: false };
-  // „sro“, „a.s.“, „s.r.o.“ — jedno zlepené slovo, porovná sa s celým slovom názvu.
-  return { slova: vsetky.length ? [vsetky.join("")] : [], doslova: true };
+  if (slova.length) return { slova, vyplnove: false };
+  const zlepene: string[] = [];
+  let zPismen = false; // posledné slovo vzniklo zo samostatných písmen
+  for (const w of vsetky) {
+    if (w.length === 1 && zPismen) zlepene[zlepene.length - 1] += w;
+    else zlepene.push(w);
+    zPismen = w.length === 1;
+  }
+  return { slova: zlepene, vyplnove: true };
 }
 
 /** Koľko preklepov sa toleruje pri slove danej dĺžky. */
@@ -131,17 +143,18 @@ function pripravNazov(p: PoliaTolerantne): PripravenyNazov {
   };
 }
 
-function zhodaSlova(w: string, n: PripravenyNazov, doslova: boolean): ZhodaTolerantna | null {
-  if (doslova) {
-    // Len právna forma — celé slovo názvu („SRO Group“), nie „s.r.o.“ každej firmy.
-    return n.slovaDoslova.includes(w) ? { uroven: 1, vzdialenost: 0 } : null;
+function zhodaSlova(w: string, n: PripravenyNazov, vyplnove: boolean): ZhodaTolerantna | null {
+  if (vyplnove) {
+    // „pre“, „od“, „spol“, „sro“ — začiatok celého slova názvu (aj právnej
+    // formy, „SRO Group“, „Kováč, spol.“) alebo časť názvu bez právnej formy.
+    if (n.slovaDoslova.some((s) => s.startsWith(w))) return { uroven: 0, vzdialenost: 0 };
   }
   if (n.odSlova.some((s) => s.startsWith(w))) return { uroven: 0, vzdialenost: 0 };
   if (n.spolu.includes(w)) return { uroven: 1, vzdialenost: 0 };
   if (n.identifikatory.some((v) => v.includes(w))) return { uroven: 1, vzdialenost: 0 };
   if (n.dalsie.some((v) => v.includes(w) || v.replace(/ /g, "").includes(w)))
     return { uroven: 1, vzdialenost: 0 };
-  if (/[0-9]/.test(w)) return null;
+  if (vyplnove || /[0-9]/.test(w)) return null;
   const k = povolenePreklepy(w.length);
   if (!k) return null;
   /*
@@ -171,7 +184,7 @@ export function zhodaTolerantna(
   let uroven: UrovenZhody = 0;
   let vzdialenost = 0;
   for (const w of q.slova) {
-    const z = zhodaSlova(w, n, q.doslova);
+    const z = zhodaSlova(w, n, q.vyplnove);
     if (!z) return null;
     if (z.uroven > uroven) uroven = z.uroven;
     vzdialenost += z.vzdialenost;
@@ -193,18 +206,30 @@ export function hladajTolerantne<T>(
   polia: (t: T) => PoliaTolerantne,
   volby: { bezPreklepov?: boolean; zlucitPresne?: boolean } = {},
 ): T[] {
+  return hladajSUrovnou(polozky, dotaz, polia, volby).map((x) => x.t);
+}
+
+/** Ako `hladajTolerantne`, aj s úrovňou zhody každej položky. */
+export function hladajSUrovnou<T>(
+  polozky: readonly T[],
+  dotaz: string | null | undefined,
+  polia: (t: T) => PoliaTolerantne,
+  volby: { bezPreklepov?: boolean; zlucitPresne?: boolean } = {},
+): { t: T; uroven: UrovenZhody }[] {
   const q = pripravDotaz(dotaz);
-  if (!q.slova.length) return [...polozky];
-  const out: { t: T; i: number; u: number; v: number }[] = [];
+  if (!q.slova.length) return polozky.map((t) => ({ t, uroven: 0 as UrovenZhody }));
+  const out: { t: T; i: number; u: number; v: number; uroven: UrovenZhody }[] = [];
   polozky.forEach((t, i) => {
     const z = zhodaTolerantna(q, polia(t));
     if (!z) return;
     if (volby.bezPreklepov && z.uroven === 2) return;
     // `zlucitPresne`: začiatok a časť sa neradia medzi sebou (ostane pôvodné poradie).
     const u = volby.zlucitPresne && z.uroven < 2 ? 0 : z.uroven;
-    out.push({ t, i, u, v: z.vzdialenost });
+    out.push({ t, i, u, v: z.vzdialenost, uroven: z.uroven });
   });
-  return out.sort((a, b) => a.u - b.u || a.v - b.v || a.i - b.i).map((x) => x.t);
+  return out
+    .sort((a, b) => a.u - b.u || a.v - b.v || a.i - b.i)
+    .map((x) => ({ t: x.t, uroven: x.uroven }));
 }
 
 /** Bežné polia firmy / kontaktu. */
@@ -220,15 +245,20 @@ export function poliaFirmy(f: {
 /** Má dotaz aspoň jedno slovo, pri ktorom sa dá hľadať s preklepom? */
 export function dotazPripustaPreklep(dotaz: string | null | undefined): boolean {
   const q = pripravDotaz(dotaz);
-  return !q.doslova && q.slova.some((w) => !/[0-9]/.test(w) && povolenePreklepy(w.length) > 0);
+  return !q.vyplnove && q.slova.some((w) => !/[0-9]/.test(w) && povolenePreklepy(w.length) > 0);
 }
 
 /**
  * Doplnok k hľadaniu v databáze (`ilike` nad stĺpcami): ID položiek, ktoré
- * tolerantné hľadanie nájde, ale `ilike '%dotaz%'` nie (diakritika, preklep,
- * zlepené slová). Ide do toho istého `or` ako `id.in.(…)`, takže stránkovanie,
- * počet aj zoradenie robí ďalej databáza. Najviac `strop` ID — adresa dotazu
- * má obmedzenú dĺžku; najlepšie zhody idú prvé.
+ * `ilike '%dotaz%'` nenájde. Ide do toho istého `or` ako `id.in.(…)`, takže
+ * stránkovanie, počet aj zoradenie robí ďalej databáza.
+ *
+ * - Bez preklepu (diakritika „novak“ → „Novák“, zlepené slová) sa doplní vždy.
+ * - S preklepom („paler“ → PALIERA) len vtedy, keď nič iné nesedí — ani
+ *   `ilike` (napodobnený nad načítanými položkami), ani zhoda bez preklepu.
+ *   Preklepy sa nemiešajú medzi presné zhody.
+ *
+ * Najviac `strop` ID — adresa dotazu má obmedzenú dĺžku; najlepšie zhody prvé.
  */
 export function idNavyseKIlike<T extends { id: string }>(
   polozky: readonly T[],
@@ -239,8 +269,12 @@ export function idNavyseKIlike<T extends { id: string }>(
 ): string[] {
   const term = String(dotaz ?? "").trim().replace(/[%_,]/g, "").toLowerCase();
   if (!term) return [];
-  return hladajTolerantne(polozky, dotaz, polia)
-    .filter((t) => !ilikeHodnoty(t).some((v) => String(v ?? "").toLowerCase().includes(term)))
+  const ilike = (t: T) => ilikeHodnoty(t).some((v) => String(v ?? "").toLowerCase().includes(term));
+  const najdene = hladajSUrovnou(polozky, dotaz, polia);
+  const presne = najdene.filter((x) => x.uroven < 2);
+  const nicPresne = !presne.length && !polozky.some(ilike);
+  return (nicPresne ? najdene : presne)
+    .filter((x) => !ilike(x.t))
     .slice(0, strop)
-    .map((t) => t.id);
+    .map((x) => x.t.id);
 }

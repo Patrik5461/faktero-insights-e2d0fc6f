@@ -273,6 +273,7 @@ export function RozdelovacMailov({ otvorenyNaZaciatku = false }: { otvorenyNaZac
                               {/* Pri desiatkach firiem výber s hľadaním (aj s preklepom, VyberZoZoznamu). */}
                               <VyberZoZoznamu
                                 ariaLabel={t("Firma")}
+                                sPreklepom
                                 value={vyber[n.id] ?? ""}
                                 onChange={(v) => setVyber({ ...vyber, [n.id]: v })}
                                 className="min-w-0 max-w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm"

@@ -55,17 +55,19 @@ export function CustomerSearch({
   const identifikator = rozpoznajIdentifikator(q);
   const cisla = identifikator ? q.replace(/[^0-9]/g, "") : "";
   const filtered = q.trim()
-    ? hladajTolerantne(
-        customers,
-        cisla ? cisla : q,
-        (c) => ({
-          nazov: cisla ? null : c.name,
-          identifikatory: [c.ico, c.dic, c.ic_dph].map((v) =>
-            cisla ? String(v ?? "").replace(/[^0-9]/g, "") : v,
-          ),
-          dalsie: cisla ? [] : [c.email],
-        }),
-      ).slice(0, 8)
+    ? (() => {
+        const podlaMena = hladajTolerantne(customers, q, (c) => ({
+          nazov: c.name,
+          identifikatory: [c.ico, c.dic, c.ic_dph],
+          dalsie: [c.email],
+        }));
+        if (!cisla) return podlaMena.slice(0, 8);
+        // Identifikátor: najprv zhoda číslic v IČO / DIČ / IČ DPH, potom meno a e-mail.
+        const podlaCisla = customers.filter((c) =>
+          [c.ico, c.dic, c.ic_dph].some((v) => String(v ?? "").replace(/[^0-9]/g, "").includes(cisla)),
+        );
+        return [...new Set([...podlaCisla, ...podlaMena])].slice(0, 8);
+      })()
     : customers.slice(0, 8);
 
   return (

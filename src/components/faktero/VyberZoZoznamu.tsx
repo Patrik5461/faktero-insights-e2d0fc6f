@@ -30,6 +30,7 @@ export function VyberZoZoznamu({
   disabled,
   title,
   prah = PRAH_HLADANIA,
+  sPreklepom,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -42,6 +43,8 @@ export function VyberZoZoznamu({
   disabled?: boolean;
   title?: string;
   prah?: number;
+  /** Zoznam mien (odberatelia, dodávatelia, firmy) — hľadať aj s preklepom. */
+  sPreklepom?: boolean;
 }) {
   const { t } = useT();
   if (moznosti.length <= prah) {
@@ -74,6 +77,8 @@ export function VyberZoZoznamu({
         text: m.label,
         popis: m.popis,
         bezHodnotyVHladani: true,
+        // Prázdna voľba („— nevybraný —“) sa s preklepom nehľadá.
+        preklepy: !!sPreklepom && m.value !== "",
       }))}
       textHodnoty={vybrana ? vybrana.label : value || "—"}
       disabled={disabled}

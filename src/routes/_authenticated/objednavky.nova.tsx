@@ -334,6 +334,7 @@ function NewOrder() {
                 <VyberZoZoznamu
                   id="odberatel-objednavky"
                   ariaLabel={t("Odberateľ")}
+                  sPreklepom
                   className={VSTUP_DOKLADU}
                   value={form.customer_id}
                   onChange={(v) => setForm({ ...form, customer_id: v })}

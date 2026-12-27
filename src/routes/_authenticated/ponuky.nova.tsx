@@ -370,6 +370,7 @@ function NewQuote() {
                 <VyberZoZoznamu
                   id="odberatel-ponuky"
                   ariaLabel={t("Odberateľ")}
+                  sPreklepom
                   value={form.customer_id}
                   onChange={(v) => setForm({ ...form, customer_id: v })}
                   className={VSTUP_DOKLADU}

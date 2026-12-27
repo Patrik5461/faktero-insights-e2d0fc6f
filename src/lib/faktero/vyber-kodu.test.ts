@@ -148,17 +148,21 @@ describe("popisyVyberu", () => {
 
 describe("filtrujMoznosti s preklepom", () => {
   const D: MoznostVyberu[] = [
-    { hodnota: "1", text: "Eterno s.r.o.", popis: "Bratislava", bezHodnotyVHladani: true },
-    { hodnota: "2", text: "PALIERA s.r.o.", popis: "Žilina", bezHodnotyVHladani: true },
-    { hodnota: "3", text: "Palivá Trade", popis: null, bezHodnotyVHladani: true },
+    { hodnota: "1", text: "Eterno s.r.o.", popis: "Bratislava", bezHodnotyVHladani: true, preklepy: true },
+    { hodnota: "2", text: "PALIERA s.r.o.", popis: "Žilina", bezHodnotyVHladani: true, preklepy: true },
+    { hodnota: "3", text: "Palivá Trade", popis: null, bezHodnotyVHladani: true, preklepy: true },
+    // rad / kategória — bez príznaku, s preklepom sa nenájde
+    { hodnota: "4", text: "Palivo", popis: null, bezHodnotyVHladani: true },
   ];
   it("názvy partnerov nájde aj s preklepom, za presnými zhodami", () => {
     expect(filtrujMoznosti(D, "paler").map((m) => m.hodnota)).toEqual(["2"]);
-    expect(filtrujMoznosti(D, "pali").map((m) => m.hodnota)).toEqual(["2", "3"]);
-    expect(filtrujMoznosti(D, "paliv").map((m) => m.hodnota)).toEqual(["3", "2"]);
+    expect(filtrujMoznosti(D, "pali").map((m) => m.hodnota)).toEqual(["2", "3", "4"]);
+    expect(filtrujMoznosti(D, "paliv").map((m) => m.hodnota)).toEqual(["3", "4", "2"]);
   });
   it("kódy sa s preklepom nehľadajú", () => {
     expect(filtrujMoznosti(M, "nakuq")).toEqual([]);
     expect(filtrujMoznosti(M, "502")).toEqual([]);
+    // „Palivo“ (bez príznaku) sa s preklepom nenájde, mená áno
+    expect(filtrujMoznosti(D, "palivq").map((m) => m.hodnota)).toEqual(["3", "2"]);
   });
 });

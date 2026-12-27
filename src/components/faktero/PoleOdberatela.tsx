@@ -65,6 +65,7 @@ export function PoleOdberatela({
       <span className="text-sm font-medium">{t(label)}</span>
       <VyberZoZoznamu
         ariaLabel={t(label)}
+        sPreklepom
         value={value}
         onChange={(id) => onChange(id, zoznam?.find((o) => o.id === id) ?? null)}
         className="input mt-1"

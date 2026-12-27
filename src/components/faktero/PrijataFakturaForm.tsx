@@ -1026,6 +1026,7 @@ export function PrijataFakturaForm({
         <Field label="Z adresára dodávateľov">
           <VyberZoZoznamu
             ariaLabel={t("Z adresára dodávateľov")}
+            sPreklepom
             value={znamyDodavatel?.id ?? ""}
             onChange={vyberDodavatela}
             className="input"

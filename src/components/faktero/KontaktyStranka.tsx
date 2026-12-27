@@ -734,10 +734,12 @@ type FsFilter = "" | "riziko" | "menej" | "spolahlivy" | "ziadny";
  * v databáze. Kôš sa hľadá po starom; keď sa kontakty nenačítajú, tiež.
  */
 function useTolerantneKontakty(rola: Rola) {
-  const [kontakty, setKontakty] = useState<any[] | null>(null);
-  /** Načíta kontakty roly; vráti zrušenie (pre useEffect). */
+  // Kontakty patria firme, pre ktorú sa načítali — po prepnutí firmy sa nepoužijú.
+  const [kontakty, setKontakty] = useState<{ cid: string; rows: any[] } | null>(null);
+  /** Načíta kontakty roly aktívnej firmy; vráti zrušenie (pre useEffect). */
   const nacitaj = useCallback(() => {
     const cid = getActiveCompanyId();
+    setKontakty((k) => (k && k.cid !== cid ? null : k));
     if (!cid) return undefined;
     let zrusene = false;
     (async () => {
@@ -755,7 +757,7 @@ function useTolerantneKontakty(rola: Rola) {
         out.push(...(data ?? []));
         if ((data ?? []).length < 1000) break;
       }
-      if (!zrusene) setKontakty(out);
+      if (!zrusene) setKontakty({ cid, rows: out });
     })().catch(() => {
       if (!zrusene) setKontakty(null); // hľadá sa len cez ilike
     });
@@ -763,18 +765,24 @@ function useTolerantneKontakty(rola: Rola) {
       zrusene = true;
     };
   }, [rola]);
+  // Výsledok podľa textu — usePagedList sa pýta pri každom vykreslení.
+  const pamat = useMemo(() => new Map<string, string | null>(), [kontakty]);
   const navyse = useCallback(
     (hladane: string) => {
-      if (!kontakty?.length) return null;
+      if (!kontakty?.rows.length || kontakty.cid !== getActiveCompanyId()) return null;
+      const kluc = hladane.trim();
+      if (pamat.has(kluc)) return pamat.get(kluc)!;
       const ids = idNavyseKIlike(
-        kontakty,
+        kontakty.rows,
         hladane,
         (c) => ({ nazov: c.name, identifikatory: [c.ico, c.dic, c.ic_dph], dalsie: [c.email] }),
         (c) => [c.name, c.ico, c.email],
       );
-      return ids.length ? `id.in.(${ids.join(",")})` : null;
+      const v = ids.length ? `id.in.(${ids.join(",")})` : null;
+      pamat.set(kluc, v);
+      return v;
     },
-    [kontakty],
+    [kontakty, pamat],
   );
   return { nacitaj, navyse };
 }

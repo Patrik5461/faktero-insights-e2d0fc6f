@@ -286,7 +286,6 @@ export const exportAdminCompanies = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { supabaseAdmin } = await getAdmin(context);
     const { vsetkoAkoData } = await import("./strankovanie");
-    const hladanie = data.q.trim() ? await hladanieFiriemAdmin(supabaseAdmin, data.q) : null;
     let r: any;
     if (data.ids?.length) {
       const riadky: any[] = [];
@@ -299,18 +298,22 @@ export const exportAdminCompanies = createServerFn({ method: "POST" })
         riadky.push(...(d ?? []));
       }
       r = { data: riadky, error: null };
-    } else r = await vsetkoAkoData((zac: number, kon: number) => {
-      let q = supabaseAdmin
-        .from("companies")
-        .select("name, ico, dic, country")
-        .is("testovacia_pre", null)
-        .order("name", { ascending: true })
-        .range(zac, kon);
-      if (hladanie) q = q.or(hladanie);
-      if (data.suspended === "active") q = q.is("suspended_at", null);
-      if (data.suspended === "suspended") q = q.not("suspended_at", "is", null);
-      return q;
-    });
+    } else {
+      // Označené firmy hľadanie ignorujú — podmienka sa skladá len tu.
+      const hladanie = data.q.trim() ? await hladanieFiriemAdmin(supabaseAdmin, data.q) : null;
+      r = await vsetkoAkoData((zac: number, kon: number) => {
+        let q = supabaseAdmin
+          .from("companies")
+          .select("name, ico, dic, country")
+          .is("testovacia_pre", null)
+          .order("name", { ascending: true })
+          .range(zac, kon);
+        if (hladanie) q = q.or(hladanie);
+        if (data.suspended === "active") q = q.is("suspended_at", null);
+        if (data.suspended === "suspended") q = q.not("suspended_at", "is", null);
+        return q;
+      });
+    }
     if ((r as any).error) throw (r as any).error;
     const firmy = (((r as any).data ?? []) as any[]).sort((a, b) =>
       String(a.name ?? "").localeCompare(String(b.name ?? ""), "sk"),

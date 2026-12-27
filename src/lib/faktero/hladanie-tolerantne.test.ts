@@ -60,7 +60,8 @@ describe("tolerantné hľadanie firiem", () => {
     expect(hladaj("s.r.o.")).toEqual([]);
     // „spol.“ je celé slovo len v názve Kováča
     expect(hladaj("spol")).toEqual(["kov"]);
-    expect(hladaj("a.s.")).toEqual([]);
+    // „a.s.“ → „as“ hľadá normálne (časť „zilinsk-as-tavebna“), nie všetky a.s.
+    expect(hladaj("a.s.")).toEqual(["zil"]);
     // celé slovo názvu však áno
     expect(
       hladajTolerantne([{ name: "SRO Group" }, { name: "Alfa s.r.o." }], "sro", (x) => ({ nazov: x.name })),
@@ -126,5 +127,35 @@ describe("doplnok k ilike v databáze", () => {
     expect(idNavyseKIlike(FIRMY, "eterno", poliaFirmy, ilike)).toEqual([]);
     expect(idNavyseKIlike(FIRMY, "paler", poliaFirmy, ilike, 1)).toEqual(["pal"]);
     expect(idNavyseKIlike(FIRMY, "  ", poliaFirmy, ilike)).toEqual([]);
+  });
+});
+
+describe("výplňové slová a preklepy len keď nič presné", () => {
+  const F = [
+    { id: "pre", name: "Prešovská pekáreň s.r.o." },
+    { id: "od", name: "Odeta, a.s." },
+    { id: "se", name: "Servis Bratislava" },
+    { id: "as", name: "Astra spol. s r.o." },
+    { id: "sup", name: "Supreme Trade" },
+  ];
+  const h = (q: string) => hladajTolerantne(F, q, (x) => ({ nazov: x.name })).map((x) => x.id);
+  it("dotaz len z výplňových slov hľadá normálne, bez preklepu", () => {
+    expect(h("pre")).toEqual(["pre", "sup"]);
+    expect(h("od")).toEqual(["od"]);
+    expect(h("se")).toEqual(["se"]);
+    expect(h("as")).toEqual(["as"]);
+    expect(h("spol")).toEqual(["as"]);
+    expect(h("a.s.")).toEqual(["as"]); // „as“ = začiatok „Astra“
+    expect(h("s.r.o.")).toEqual([]);
+  });
+  it("výplňové slovo vedľa iného sa vyhodí", () => {
+    expect(h("odeta as")).toEqual(["od"]);
+    expect(h("pekaren pre")).toEqual(["pre"]);
+  });
+  it("ilike doplnok: preklep len keď nič presné", async () => {
+    const { idNavyseKIlike } = await import("./hladanie-tolerantne");
+    const ilike = (f: (typeof FIRMY)[number]) => [f.name, f.ico];
+    // „pale“ ilike nájde Paletu — PALIERA s preklepom sa nepridá
+    expect(idNavyseKIlike(FIRMY, "pale", poliaFirmy, ilike)).toEqual([]);
   });
 });

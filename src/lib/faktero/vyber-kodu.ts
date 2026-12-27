@@ -13,6 +13,8 @@ export type MoznostVyberu = {
   popis?: string | null;
   /** Hľadať len v texte a popise — hodnota je interná (id), nie kód, ktorý človek píše. */
   bezHodnotyVHladani?: boolean;
+  /** Názov firmy / partnera — nájde sa aj s preklepom („paler“ → PALIERA). */
+  preklepy?: boolean;
 };
 
 /** Malé písmená bez diakritiky — „Nákup PHM“ aj „nakup phm“ sa nájdu rovnako. */
@@ -51,11 +53,11 @@ export function filtrujMoznosti(moznosti: MoznostVyberu[], hladane: string): Moz
     .sort((a, b) => a.s - b.s || a.i - b.i)
     .map((x) => x.m);
   /*
-    Výbery s názvami (odberateľ, dodávateľ… — `bezHodnotyVHladani`) nájdu aj
+    Zoznamy mien (odberateľ, dodávateľ, firma — príznak `preklepy`) nájdu aj
     s preklepom („paler“ → PALIERA). Tieto voľby idú až za presné zhody;
-    kódy (predkontácia, členenie) sa s preklepom nehľadajú.
+    kódy, rady a kategórie sa s preklepom nehľadajú.
   */
-  const nazvy = moznosti.filter((m) => m.bezHodnotyVHladani && !zhodne.includes(m));
+  const nazvy = moznosti.filter((m) => m.preklepy && m.text.trim() && !zhodne.includes(m));
   if (!nazvy.length) return presne;
   const sPreklepom = hladajTolerantne(nazvy, hladane, (m) => ({ nazov: m.text, dalsie: [m.popis] }));
   return sPreklepom.length ? [...presne, ...sPreklepom] : presne;
