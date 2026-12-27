@@ -51,8 +51,8 @@ describe("stavZVysledku — mapovanie odpovede ePoštáka", () => {
     expect(stavZVysledku(null).stav).toBe("neznamy");
     expect(stavZVysledku({}).stav).toBe("neznamy");
   });
-  it("chybný identifikátor → chyba", () => {
-    expect(stavZVysledku({ error: "invalid identifier" }).stav).toBe("chyba");
+  it("chyba položky → neznámy (chyba je len pre neplatné ručné ID)", () => {
+    expect(stavZVysledku({ error: "invalid identifier" }).stav).toBe("neznamy");
   });
   it("zaregistrovaný, ale faktúru neprijíma → nie (poskytovateľ ostane)", () => {
     expect(stavZVysledku({ ...NAJDENY, accepts: false, routingStatus: "document_type_not_supported" })).toEqual({
@@ -140,10 +140,10 @@ describe("zostavDavky", () => {
 
 describe("záloha SMP", () => {
   const SERVICE_GROUP = `<smp:ServiceGroup><smp:ServiceMetadataReference href="https://sml.peppol-smp.sk/iso6523-actorid-upis%3A%3A0245%3A2121733614/services/busdox-docid-qns%3A%3Aurn%3Aoasis%3Anames%3Aspecification%3Aubl%3Aschema%3Axsd%3AInvoice-2%3A%3AInvoice%23%23urn%3Acen.eu%3Aen16931%3A2017%23compliant%23urn%3Afdc%3Apeppol.eu%3A2017%3Apoacc%3Abilling%3A3.0%3A%3A2.1" /></smp:ServiceGroup>`;
-  it("200 s Invoice BIS 3 → áno, 404 → nie, iné → neznámy", () => {
+  it("len 200 s Invoice BIS 3 → áno; 404 (môže byť v inom SMP) aj ostatné → neznámy", () => {
     expect(stavZoSmp(200, SERVICE_GROUP).stav).toBe("ano");
-    expect(stavZoSmp(200, "<smp:ServiceGroup></smp:ServiceGroup>").stav).toBe("nie");
-    expect(stavZoSmp(404, null).stav).toBe("nie");
+    expect(stavZoSmp(200, "<smp:ServiceGroup></smp:ServiceGroup>").stav).toBe("neznamy");
+    expect(stavZoSmp(404, null).stav).toBe("neznamy");
     expect(stavZoSmp(500, null).stav).toBe("neznamy");
     expect(stavZoSmp(200, "<html>chyba</html>").stav).toBe("neznamy");
   });

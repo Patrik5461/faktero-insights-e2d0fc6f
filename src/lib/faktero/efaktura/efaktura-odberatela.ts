@@ -141,15 +141,16 @@ export const INVOICE_BIS3 =
   "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0";
 
 /**
- * found + accepts → „ano“, found:false → „nie“, výpadok → „neznamy“,
- * chybný identifikátor → „chyba“. Pri chybe nikdy „nie“.
+ * found + accepts → „ano“, found:false → „nie“, výpadok aj chyba položky →
+ * „neznamy“. „chyba“ dáva len neplatné ručné Peppol ID (bez volania von,
+ * `jeNeplatnePeppolId`). Pri chybe nikdy „nie“.
  */
 export function stavZVysledku(r: VysledokUcastnika | null | undefined): ZistenyStav {
   if (!r || typeof r !== "object") return { stav: "neznamy", poskytovatel: null };
   if (r.temporaryFailure || r.lookupFailed || r.routingStatus === "lookup_failed") {
     return { stav: "neznamy", poskytovatel: null };
   }
-  if (r.error) return { stav: "chyba", poskytovatel: null };
+  if (r.error) return { stav: "neznamy", poskytovatel: null };
   if (r.found === true) {
     const poskytovatel = organizaciaZCertifikatu(r.certificate?.subject);
     if (r.accepts === true) return { stav: "ano", poskytovatel };
@@ -169,11 +170,11 @@ export function stavZVysledku(r: VysledokUcastnika | null | undefined): ZistenyS
 
 /**
  * Odpoveď SMP (`GET https://sml.peppol-smp.sk/iso6523-actorid-upis::0245:<DIČ>`):
- * 200 so ServiceGroup, ktorá odkazuje na Invoice BIS 3 → „ano“; 200 bez
- * faktúry → „nie“; 404 → „nie“; čokoľvek iné → „neznamy“.
+ * len 200 so ServiceGroup, ktorá odkazuje na Invoice BIS 3 → „ano“. Všetko
+ * ostatné (aj 404) → „neznamy“: účastník môže byť zapísaný v inom SMP, takže
+ * 404 z tohto jedného nie je dôkaz, že eFaktúru neprijíma.
  */
 export function stavZoSmp(status: number, telo: string | null | undefined): ZistenyStav {
-  if (status === 404) return { stav: "nie", poskytovatel: null };
   if (status !== 200 || !telo || !/ServiceGroup/.test(telo)) {
     return { stav: "neznamy", poskytovatel: null };
   }
@@ -183,7 +184,7 @@ export function stavZoSmp(status: number, telo: string | null | undefined): Zist
   } catch {
     /* necháme pôvodný text */
   }
-  return { stav: text.includes(INVOICE_BIS3) ? "ano" : "nie", poskytovatel: null };
+  return { stav: text.includes(INVOICE_BIS3) ? "ano" : "neznamy", poskytovatel: null };
 }
 
 /** Do 31. 1. 2027 (štart povinnej eFaktúry) sa overuje týždenne, potom raz za 30 dní. */

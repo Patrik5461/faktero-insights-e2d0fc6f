@@ -269,7 +269,7 @@ export async function nacitajAKontrolujFakturu(
   if (!invoiceRow || !company) return null;
   // Ručné Peppol ID z karty odberateľa — rovnako ako `sendEfaktura`.
   const { sPeppolIdOdberatela } = await import("./peppol-odberatela.server");
-  const invoice = await sPeppolIdOdberatela(sb, invoiceRow);
+  const invoice = await sPeppolIdOdberatela(invoiceRow);
   // Rovnaké podmienky ako `sendEfaktura` — bez adresy príjemcu sa nedá poslať nič.
   if (
     !peppolId({

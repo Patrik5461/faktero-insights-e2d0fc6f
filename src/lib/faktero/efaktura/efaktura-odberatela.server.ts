@@ -63,54 +63,90 @@ export async function overVSmp(
 }
 
 export type Zavislosti = {
-  /** Firma v ePoštákovi na overenie (null = len SMP). */
-  firma?: () => Promise<string | null>;
+  /** Firmy v ePoštákovi na overenie v poradí (prázdne = len SMP). */
+  firmy?: () => Promise<string[]>;
   batch?: (
     ucastnici: { scheme: string; identifier: string }[],
     firmId: string,
+    timeoutMs: number,
   ) => Promise<import("./efaktura-odberatela").VysledokUcastnika[]>;
   smp?: (id: string) => Promise<ZistenyStav>;
+  /** Hodiny (testy). */
+  teraz?: () => number;
 };
+
+export type Rezim = {
+  /**
+   * Volanie z prehliadača/appky (nginx reže po 30 s): požiadavka na ePoštáka
+   * najviac 8 s, záloha SMP len pri najviac 5 ID a všetko spolu do ~15 s.
+   */
+  interaktivne?: boolean;
+};
+
+/** Strop ePoštáka na jednu dávku a celkový rozpočet interaktívneho overenia. */
+export const LIMITY = {
+  batchInteraktivne: 8_000,
+  batchNocne: 25_000,
+  rozpocetInteraktivne: 15_000,
+  smpInteraktivneNajviac: 5,
+} as const;
+
+/** 401/403 — táto firma overenie nesmie, má zmysel skúsiť ďalšiu. */
+function jeOdmietnutiePristupu(e: unknown): boolean {
+  const st = (e as { status?: number })?.status;
+  return st === 401 || st === 403;
+}
 
 /**
  * Zistí stav pre zoznam Peppol ID. Výsledok podľa id; chýbajúce id = výpadok.
- * `companyId` — overuje sa prednostne pod vlastnou firmou.
+ * `companyId` — overuje sa prednostne pod vlastnou firmou; pri 401/403 sa
+ * skúsi ďalšia aktívna firma.
  */
 export async function zistiStavy(
   polozky: { id: string; scheme: string; identifier: string }[],
   companyId?: string | null,
   z: Zavislosti = {},
+  rezim: Rezim = {},
 ): Promise<Map<string, ZistenyStav>> {
-  const ep = await import("./epostak.server");
-  const firma = z.firma ?? (() => ep.firmaNaOverenieVSieti(companyId));
-  const batch = z.batch ?? ep.overUcastnikovUEPostaka;
+  const ep = z.firmy && z.batch ? null : await import("./epostak.server");
+  const firmyFn = z.firmy ?? (() => ep!.firmyNaOverenieVSieti(companyId));
+  const batch = z.batch ?? ep!.overUcastnikovUEPostaka;
   const smp = z.smp ?? ((id: string) => overVSmp(id));
+  const hodiny = z.teraz ?? Date.now;
+  const koniec = rezim.interaktivne ? hodiny() + LIMITY.rozpocetInteraktivne : Infinity;
+  const timeoutBatch = rezim.interaktivne ? LIMITY.batchInteraktivne : LIMITY.batchNocne;
   const vysledok = new Map<string, ZistenyStav>();
-  let firmId: string | null = null;
+  let firmy: string[] = [];
   try {
-    firmId = await firma();
+    firmy = await firmyFn();
   } catch {
-    firmId = null;
+    firmy = [];
   }
+  let kFirma = 0;
+  const smpPovolene = !rezim.interaktivne || polozky.length <= LIMITY.smpInteraktivneNajviac;
   for (let i = 0; i < polozky.length; i += DAVKA_EPOSTAK) {
     const davka = polozky.slice(i, i + DAVKA_EPOSTAK);
     let odpovede: import("./efaktura-odberatela").VysledokUcastnika[] | null = null;
-    if (firmId) {
+    while (!odpovede && kFirma < firmy.length && hodiny() < koniec) {
       try {
-        odpovede = await batch(davka, firmId);
+        odpovede = await batch(davka, firmy[kFirma], timeoutBatch);
       } catch (e) {
+        if (jeOdmietnutiePristupu(e)) {
+          kFirma += 1; // táto firma overenie nesmie — ďalšia
+          continue;
+        }
         console.warn("[efaktura-odberatela] ePošták batch zlyhal:", (e as Error)?.message);
-        odpovede = null;
+        break;
       }
     }
-    // Záloha cez SMP po menších skupinách — nech to netrvá večnosť.
+    // Záloha cez SMP po menších skupinách; interaktívne len pri pár ID a v rozpočte.
     const naSmp: string[] = [];
     davka.forEach((p, j) => {
       const s = odpovede ? stavZVysledku(odpovede[j]) : { stav: "neznamy" as const, poskytovatel: null };
       vysledok.set(p.id, s);
-      if (s.stav === "neznamy" && p.scheme === "0245") naSmp.push(p.id);
+      if (smpPovolene && s.stav === "neznamy" && p.scheme === "0245") naSmp.push(p.id);
     });
-    for (let k = 0; k < naSmp.length; k += 5) {
+    for (let k = 0; k < naSmp.length && hodiny() < koniec; k += 5) {
       const skupina = naSmp.slice(k, k + 5);
       const zoSmp = await Promise.all(skupina.map((id) => smp(id).catch(() => null)));
       skupina.forEach((id, j) => {
@@ -135,6 +171,7 @@ export type ZapisanyStav = {
  * Zapíše výsledky na karty odberateľov. „neznamy“ neprepíše známy stav ani
  * dátum — výpadok nemá zmazať, že odberateľ eFaktúru prijíma; neoverený
  * odberateľ dostane „neznamy“ bez dátumu (skúsi sa znova ďalšiu noc).
+ * Počet zapísaných je z vrátených riadkov, nie z počtu id.
  */
 export async function zapisStavy(
   sb: Klient,
@@ -159,6 +196,7 @@ export async function zapisStavy(
               .update({ efaktura_stav: "neznamy" })
               .in("id", cast)
               .is("efaktura_stav", null)
+              .select("id")
           : sb
               .from("customers")
               .update({
@@ -166,13 +204,14 @@ export async function zapisStavy(
                 efaktura_poskytovatel: s.poskytovatel,
                 efaktura_overene_at: teraz,
               })
-              .in("id", cast);
-      const { error } = await q;
+              .in("id", cast)
+              .select("id");
+      const { data, error } = await q;
       if (error) {
         if (chybaChybajucichStlpcov(error)) return { zapisanych, chybaStlpcov: true };
         throw error;
       }
-      zapisanych += cast.length;
+      zapisanych += (data ?? []).length;
     }
   }
   return { zapisanych };
@@ -187,6 +226,7 @@ export async function overAZapisOdberatelov(
   riadky: OdberatelNaOverenie[],
   companyId?: string | null,
   z: Zavislosti = {},
+  rezim: Rezim = {},
 ): Promise<{
   overenych: number;
   ano: number;
@@ -198,7 +238,7 @@ export async function overAZapisOdberatelov(
 }> {
   const { davky, neplatne } = zostavDavky(riadky);
   const polozky = davky.flat();
-  const podlaId = await zistiStavy(polozky, companyId, z);
+  const podlaId = await zistiStavy(polozky, companyId, z, rezim);
   const stavy = new Map<string, ZistenyStav>();
   for (const p of polozky) {
     const s = podlaId.get(p.id) ?? { stav: "neznamy" as const, poskytovatel: null };
@@ -380,15 +420,16 @@ export async function overPrijemcuFaktury(
 ): Promise<PrijemcaFaktury> {
   const { data: f } = await sb
     .from("invoices")
-    .select("id, customer_id, customer_dic, customer_ic_dph")
+    .select("id, company_id, customer_id, customer_dic, customer_ic_dph")
     .eq("id", invoiceId)
     .eq("company_id", companyId)
     .maybeSingle();
   if (!f) throw new Error("Faktúra nepatrí tejto firme.");
   const { jeTestovaciRezim } = await import("./epostak.server");
   if (jeTestovaciRezim()) return { test: true, peppolId: null, stav: null, poskytovatel: null };
+  // Ručné Peppol ID rovnako ako pri odoslaní (admin klient, len karta tej istej firmy).
   const { sPeppolIdOdberatela } = await import("./peppol-odberatela.server");
-  const sId = (await sPeppolIdOdberatela(sb, f)) as typeof f & { customer_peppol_id?: string | null };
+  const sId = (await sPeppolIdOdberatela(f)) as typeof f & { customer_peppol_id?: string | null };
   const { peppolId: zlozId } = await import("./peppol-id");
   // Rovnaké adresovanie ako `sendEfaktura`.
   const peppolId = zlozId({
@@ -403,6 +444,8 @@ export async function overPrijemcuFaktury(
   const stavy = await zistiStavy(
     [{ id: peppolId, scheme: peppolId.slice(0, i), identifier: peppolId.slice(i + 1) }],
     companyId,
+    {},
+    { interaktivne: true },
   );
   const v = stavy.get(peppolId) ?? { stav: "neznamy" as const, poskytovatel: null };
   if (f.customer_id) {

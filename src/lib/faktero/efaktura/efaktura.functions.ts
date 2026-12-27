@@ -230,7 +230,7 @@ export const generateEfakturaXmlFn = createServerFn({ method: "POST" })
     if (!invoiceRow) throw new Error("Faktúra neexistuje.");
     // Ručné Peppol ID z karty odberateľa — rovnako ako pri odoslaní.
     const { sPeppolIdOdberatela } = await import("./peppol-odberatela.server");
-    const invoice = await sPeppolIdOdberatela(supabase, invoiceRow as any);
+    const invoice = await sPeppolIdOdberatela(invoiceRow as any);
     /*
       eFaktúra je len medzi firmami. Faktúra pre súkromnú osobu (bez IČO, DIČ
       aj IČ DPH) by sa zapísala ako neúspešná a znižovala by pripravenosť,

@@ -4041,10 +4041,7 @@ export const BIS_ZIP: ExportStrategy = {
     const preskocene: string[] = [];
     // Ručné Peppol ID z karty odberateľa (adresa príjemcu v BIS XML).
     const { sPeppolIdOdberatelov } = await import("./efaktura/peppol-odberatela.server");
-    const sPeppol = await sPeppolIdOdberatelov(
-      supabaseAdmin as any,
-      invoices.map(({ invoice }) => invoice as any),
-    );
+    const sPeppol = await sPeppolIdOdberatelov(invoices.map(({ invoice }) => invoice as any));
     for (const [poradie, { items }] of invoices.entries()) {
       const invoice = sPeppol[poradie];
       const p = (povodne ?? []).find((x: any) => x.id === (invoice as any).opravuje_fakturu_id);

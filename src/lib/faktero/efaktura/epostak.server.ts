@@ -181,6 +181,8 @@ type FetchOpts = {
    * nevypíše do logu ani nepriloží k chybe; ostane len stav a text chyby.
    */
   tajnaOdpoved?: boolean;
+  /** Strop na jednu požiadavku (ms) — interaktívne overenia nesmú visieť. */
+  timeoutMs?: number;
 };
 
 /**
@@ -238,6 +240,7 @@ async function epostakFetch<T>(path: string, opts: FetchOpts = {}): Promise<T> {
       method: opts.method ?? "GET",
       headers,
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      ...(opts.timeoutMs ? { signal: AbortSignal.timeout(opts.timeoutMs) } : {}),
     });
   };
 
@@ -337,7 +340,7 @@ export async function sendEfaktura(
   // Ručné Peppol ID z karty odberateľa (`customers.peppol_id`) má prednosť pred DIČ.
   const invoice = await (
     await import("./peppol-odberatela.server")
-  ).sPeppolIdOdberatela(supabaseAdmin, invoiceRow as typeof invoiceRow & { customer_peppol_id?: string | null });
+  ).sPeppolIdOdberatela(invoiceRow as typeof invoiceRow & { customer_peppol_id?: string | null });
   // Testovacia firma nikdy neposiela do siete Peppol (pokrýva web, appku, API aj cron).
   await zastavAkTestovacia(invoice.company_id, HLASKA_TESTOVACIA_EFAKTURA);
   // Po skončení predplatného sa eFaktúra neodošle — rovnako pre web, appku, API aj cron.
@@ -841,6 +844,7 @@ export async function overPrijemcuUEPostaka(
 export async function overUcastnikovUEPostaka(
   ucastnici: { scheme: string; identifier: string }[],
   firmEpostakId: string,
+  timeoutMs = 25_000,
 ): Promise<import("./efaktura-odberatela").VysledokUcastnika[]> {
   if (!ucastnici.length) return [];
   if (ucastnici.length > 50) throw new Error("ePošták overí najviac 50 účastníkov naraz.");
@@ -849,6 +853,7 @@ export async function overUcastnikovUEPostaka(
     {
       method: "POST",
       firmId: firmEpostakId,
+      timeoutMs,
       body: { participants: ucastnici.map((u) => ({ scheme: u.scheme, identifier: u.identifier })) },
     },
   );
@@ -858,13 +863,14 @@ export async function overUcastnikovUEPostaka(
 }
 
 /**
- * Id firmy v ePoštákovi, pod ktorou sa smie robiť overenie v sieti:
- * prednostne vlastná firma (aktívna, nie testovacia), inak najstaršia
- * aktívna firma — rovnako ako `zistiPoskytovatelaVSmp`. V testovacom režime
- * ePoštáka nič (pieskovisko skutočných odberateľov nepozná).
+ * Firmy v ePoštákovi, pod ktorými sa smie robiť overenie v sieti, v poradí:
+ * vlastná firma (aktívna, nie testovacia), potom najstaršie aktívne firmy —
+ * ako `zistiPoskytovatelaVSmp`. Volajúci pri 401/403 skúsi ďalšiu.
+ * V testovacom režime ePoštáka žiadna (pieskovisko skutočných odberateľov nepozná).
  */
-export async function firmaNaOverenieVSieti(companyId?: string | null): Promise<string | null> {
-  if (jeTestovaciRezim()) return null;
+export async function firmyNaOverenieVSieti(companyId?: string | null): Promise<string[]> {
+  if (jeTestovaciRezim()) return [];
+  const out: string[] = [];
   try {
     if (companyId) {
       const { data } = await (supabaseAdmin as any)
@@ -872,7 +878,7 @@ export async function firmaNaOverenieVSieti(companyId?: string | null): Promise<
         .select("epostak_firm_id, enabled, test_mode")
         .eq("company_id", companyId)
         .maybeSingle();
-      if (data?.epostak_firm_id && data.enabled && !data.test_mode) return data.epostak_firm_id;
+      if (data?.epostak_firm_id && data.enabled && !data.test_mode) out.push(data.epostak_firm_id);
     }
     const { data } = await (supabaseAdmin as any)
       .from("efaktura_profiles")
@@ -881,11 +887,12 @@ export async function firmaNaOverenieVSieti(companyId?: string | null): Promise<
       .eq("test_mode", false)
       .not("epostak_firm_id", "is", null)
       .order("activated_at", { ascending: true })
-      .limit(1);
-    return data?.[0]?.epostak_firm_id ?? null;
+      .limit(3);
+    for (const r of data ?? []) if (r.epostak_firm_id && !out.includes(r.epostak_firm_id)) out.push(r.epostak_firm_id);
   } catch {
-    return null;
+    /* bez firmy ostane len záloha SMP */
   }
+  return out;
 }
 
 /** Nájde firmu podľa IČO. Porovnáva sa bez medzier — inak sa „12 345 678" nikdy netrafí. */

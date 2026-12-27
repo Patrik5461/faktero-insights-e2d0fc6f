@@ -98,6 +98,8 @@ export const overEfakturuOdberatelaFn = createServerFn({ method: "POST" })
     const stavy = await s.zistiStavy(
       [{ id: peppolId, scheme: peppolId.slice(0, i), identifier: peppolId.slice(i + 1) }],
       data.company_id,
+      {},
+      { interaktivne: true },
     );
     const v = stavy.get(peppolId) ?? { stav: "neznamy" as const, poskytovatel: null };
     const teraz = new Date().toISOString();
@@ -113,70 +115,6 @@ export const overEfakturuOdberatelaFn = createServerFn({ method: "POST" })
       poskytovatel: v.poskytovatel,
       overene_at: v.stav === "neznamy" ? (karta?.efaktura_overene_at ?? null) : teraz,
       ulozene,
-    };
-  });
-
-/**
- * Hromadné overenie odberateľov firmy (tlačidlo v adresári). Najviac `limit`
- * odberateľov na jedno volanie — rozhranie volá znova, kým `zostava` > 0
- * (dlhé volanie by nginx po 30 s prerušil).
- */
-export const overEfakturuOdberatelovFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((input: unknown) =>
-    z
-      .object({
-        company_id: z.string().uuid(),
-        /** Aj tých, čo boli overení nedávno (prvé spustenie tlačidlom). */
-        vsetkych: z.boolean().optional(),
-        /** Id odberateľov, ktorí sa v tomto kole už overili (aby sa necyklilo). */
-        preskocit: z.array(z.string().uuid()).max(5000).optional(),
-      })
-      .parse(input),
-  )
-  .handler(async ({ data, context }) => {
-    const ctx = context as Ctx;
-    const { overPristup } = await import("../over-pristup");
-    await overPristup(ctx, data.company_id, { oblast: "kontakty" });
-    const m = await import("./efaktura-odberatela");
-    const s = await import("./efaktura-odberatela.server");
-    const { vsetkyRiadky } = await import("../strankovanie");
-    let riadky: any[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
-    try {
-      riadky = await vsetkyRiadky((od, po) =>
-        ctx.supabase
-          .from("customers")
-          .select(s.STLPCE_OVERENIA)
-          .eq("company_id", data.company_id)
-          .eq("odberatel", true)
-          .is("deleted_at", null)
-          .order("id")
-          .range(od, po),
-      );
-    } catch (e) {
-      if (s.chybaChybajucichStlpcov(e)) return { chybaStlpcov: true as const, overenych: 0, zostava: 0, ano: 0, nie: 0, neznamy: 0, chyba: 0, ids: [] as string[] };
-      throw e;
-    }
-    const preskocit = new Set(data.preskocit ?? []);
-    const naRad = riadky.filter(
-      (r) =>
-        !preskocit.has(r.id) &&
-        (Boolean(m.peppolIdNaOverenie(r)) || m.jeNeplatnePeppolId(r)) &&
-        (data.vsetkych || m.trebaOverit(r.efaktura_overene_at)),
-    );
-    // Do ~20 s: 200 odberateľov = najviac 4 dávky ePoštáka.
-    const teraz = naRad.slice(0, 200);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const r = await s.overAZapisOdberatelov(supabaseAdmin, teraz, data.company_id);
-    return {
-      chybaStlpcov: r.chybaStlpcov ?? false,
-      overenych: r.overenych,
-      zostava: naRad.length - teraz.length,
-      ano: r.ano,
-      nie: r.nie,
-      neznamy: r.neznamy,
-      chyba: r.chyba,
-      ids: teraz.map((x) => x.id as string),
     };
   });
 

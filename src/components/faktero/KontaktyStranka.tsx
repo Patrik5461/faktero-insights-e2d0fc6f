@@ -207,7 +207,13 @@ export function KontaktyStranka({
             .or("dic.not.is.null,ic_dph.not.is.null,peppol_id.not.is.null")
             // CZ/DE odznak ukazuje len „áno“ — neoverení sú len slovenskí (alebo s Peppol ID).
             .or("country.is.null,country.eq.SK,country.eq.sk,country.eq.,peppol_id.not.is.null");
-        } else q = q.eq("efaktura_stav", efFilter);
+        } else if (efFilter === "nie") {
+          // Ako odznak: „bez eFaktúry“ len pri slovenskom odberateľovi (alebo s Peppol ID).
+          q = q
+            .eq("efaktura_stav", "nie")
+            .neq("typ", "fyzicka")
+            .or("country.is.null,country.eq.SK,country.eq.sk,country.eq.,peppol_id.not.is.null");
+        } else q = q.eq("efaktura_stav", efFilter).neq("typ", "fyzicka");
       }
       if (!fsFilter) return q;
       // Kým sa filter nezistí (alebo zlyhal), zoznam neukazuje nič — nie všetkých.
@@ -330,6 +336,15 @@ export function KontaktyStranka({
       !povodny ||
       peppolIdNaOverenie({ ...povodny, id: "x" } as any) !== peppolIdNaOverenie({ ...c, id: "x" } as any) ||
       String(povodny.peppol_id ?? "") !== String(c.peppol_id ?? "");
+    /*
+      Výsledok overenia zapisuje len server. Z formulára sa neposiela (karta
+      otvorená pred nočným behom by ho prepísala starým); pri zmene adresy
+      sa len vynuluje.
+    */
+    const bezVysledku = payload as Record<string, unknown>;
+    delete bezVysledku.efaktura_stav;
+    delete bezVysledku.efaktura_poskytovatel;
+    delete bezVysledku.efaktura_overene_at;
     if (c.id && zmenaAdresy && "efaktura_stav" in c) {
       Object.assign(payload, {
         efaktura_stav: null,
