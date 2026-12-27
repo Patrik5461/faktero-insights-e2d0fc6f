@@ -2,7 +2,7 @@ import { JAZYKY_DOKLADU } from "@/lib/faktero/faktura-jazyk";
 import { useJazykFirmyDokladov } from "@/lib/faktero/jazyk-firmy-dokladov";
 import { useKrajinaDane } from "@/lib/faktero/krajina-firmy";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
@@ -41,6 +41,7 @@ import {
 } from "@/components/faktero/FsZoznamy";
 import { fsPartneriFn } from "@/lib/faktero/fs-zoznamy.functions";
 import { predvyplnZVstupu } from "@/lib/faktero/partner-zo-vstupu";
+import { idNavyseKIlike } from "@/lib/faktero/hladanie-tolerantne";
 import { useDohladaniePartnera } from "@/hooks/useDohladaniePartnera";
 import { StavDohladaniaPartnera } from "@/components/faktero/StavDohladaniaPartnera";
 import { rizikaPartnera, zavaznostRizik } from "@/lib/faktero/fs-zoznamy";
@@ -168,9 +169,12 @@ export function KontaktyStranka({
   // Filter podľa zoznamov FS (index spoľahlivosti, rizikoví) — pozri useFsFilterKontaktov.
   const [fsFilter, setFsFilter] = useState<FsFilter>("");
   const fs = useFsFilterKontaktov(rola, fsFilter);
+  // Hľadanie bez diakritiky a s preklepom — doplnok k `ilike` (useTolerantneKontakty).
+  const tolerantne = useTolerantneKontakty(rola);
   const list = usePagedList({
     resource: "customers",
     searchColumns: ["name", "ico", "email"],
+    hladanieNavyse: tolerantne.navyse,
     equals: { [rola]: true },
     upravDotaz: (q: any) => {
       if (!fsFilter) return q;
@@ -182,6 +186,12 @@ export function KontaktyStranka({
     },
     filterKey: `fs:${fsFilter}:${fs.kluc}`,
   });
+  const { nacitaj: nacitajTolerantne } = tolerantne;
+  const hladaSa = !list.showDeleted && list.search.trim() !== "";
+  // Kontakty sa načítajú pri každom začatí hľadania — nový kontakt sa tak nájde hneď.
+  useEffect(() => {
+    if (hladaSa) return nacitajTolerantne();
+  }, [hladaSa, nacitajTolerantne]);
   const [editing, setEditing] = useState<Customer | null>(null);
   /*
     Nový kontakt z hľadania: IČO / DIČ / IČ DPH ide do svojho poľa (formulár
@@ -713,6 +723,61 @@ function fsPartner(c: {
 }
 
 type FsFilter = "" | "riziko" | "menej" | "spolahlivy" | "ziadny";
+
+/**
+ * Hľadanie v adresári bez diakritiky a s preklepom („paler“ → PALIERA).
+ * Zoznam sa stránkuje v databáze cez `ilike`, ktoré nevie ani „novak“ pre
+ * „Novák“. Kontakty roly (firma ich má najviac pár stoviek) sa preto pri
+ * začatí hľadania načítajú — len id, názov, IČO, DIČ, IČ DPH a e-mail — a
+ * tie, ktoré nájde `hladanie-tolerantne.ts`, ale `ilike` nie, idú do toho
+ * istého `or` ako `id.in.(…)`. Stránkovanie, počet aj zoradenie ostanú
+ * v databáze. Kôš sa hľadá po starom; keď sa kontakty nenačítajú, tiež.
+ */
+function useTolerantneKontakty(rola: Rola) {
+  const [kontakty, setKontakty] = useState<any[] | null>(null);
+  /** Načíta kontakty roly; vráti zrušenie (pre useEffect). */
+  const nacitaj = useCallback(() => {
+    const cid = getActiveCompanyId();
+    if (!cid) return undefined;
+    let zrusene = false;
+    (async () => {
+      const out: any[] = [];
+      for (let od = 0; od < 5000; od += 1000) {
+        const { data, error } = await supabase
+          .from("customers")
+          .select("id, name, ico, dic, ic_dph, email")
+          .eq("company_id", cid)
+          .eq(rola, true)
+          .is("deleted_at", null)
+          .order("id")
+          .range(od, od + 999);
+        if (error) throw error;
+        out.push(...(data ?? []));
+        if ((data ?? []).length < 1000) break;
+      }
+      if (!zrusene) setKontakty(out);
+    })().catch(() => {
+      if (!zrusene) setKontakty(null); // hľadá sa len cez ilike
+    });
+    return () => {
+      zrusene = true;
+    };
+  }, [rola]);
+  const navyse = useCallback(
+    (hladane: string) => {
+      if (!kontakty?.length) return null;
+      const ids = idNavyseKIlike(
+        kontakty,
+        hladane,
+        (c) => ({ nazov: c.name, identifikatory: [c.ico, c.dic, c.ic_dph], dalsie: [c.email] }),
+        (c) => [c.name, c.ico, c.email],
+      );
+      return ids.length ? `id.in.(${ids.join(",")})` : null;
+    },
+    [kontakty],
+  );
+  return { nacitaj, navyse };
+}
 
 /** Najviac toľko ID ide do podmienky dotazu (dĺžka adresy PostgREST). */
 const FS_STROP = 300;

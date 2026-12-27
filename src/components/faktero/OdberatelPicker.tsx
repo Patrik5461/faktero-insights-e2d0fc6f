@@ -3,6 +3,7 @@ import { Search, User, UserPlus } from "lucide-react";
 import { NewCustomerModal } from "@/components/faktero/NewCustomerModal";
 import { useT } from "@/lib/i18n/useT";
 import { rozpoznajIdentifikator } from "@/lib/faktero/partner-zo-vstupu";
+import { hladajTolerantne } from "@/lib/faktero/hladanie-tolerantne";
 
 /**
  * Výber odberateľa s vyhľadávaním.
@@ -46,20 +47,25 @@ export function CustomerSearch({
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
 
-  // IČO / DIČ / IČ DPH sa porovnáva bez medzier („36 421 928“ = „36421928“).
+  /*
+    Názov bez diakritiky a aj s preklepom („paler“ → PALIERA), IČO / DIČ /
+    IČ DPH bez medzier („36 421 928“ = „36421928“), e-mail časťou
+    (`hladanie-tolerantne.ts`). Presné zhody idú pred preklepmi.
+  */
   const identifikator = rozpoznajIdentifikator(q);
   const cisla = identifikator ? q.replace(/[^0-9]/g, "") : "";
-  const filtered = q
-    ? customers
-        .filter(
-          (c) =>
-            `${c.name} ${c.ico ?? ""} ${c.email ?? ""}`.toLowerCase().includes(q.toLowerCase()) ||
-            (cisla !== "" &&
-              [c.ico, c.dic, c.ic_dph].some((v) =>
-                String(v ?? "").replace(/[^0-9]/g, "").includes(cisla),
-              )),
-        )
-        .slice(0, 8)
+  const filtered = q.trim()
+    ? hladajTolerantne(
+        customers,
+        cisla ? cisla : q,
+        (c) => ({
+          nazov: cisla ? null : c.name,
+          identifikatory: [c.ico, c.dic, c.ic_dph].map((v) =>
+            cisla ? String(v ?? "").replace(/[^0-9]/g, "") : v,
+          ),
+          dalsie: cisla ? [] : [c.email],
+        }),
+      ).slice(0, 8)
     : customers.slice(0, 8);
 
   return (

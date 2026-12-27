@@ -49,3 +49,19 @@ describe("poradie firiem", () => {
     expect(ids(r.vsetky)).toEqual(["3", "2", "1"]);
   });
 });
+
+describe("naposledy použité a preklep", () => {
+  it("naposledy použitá s preklepom nepredbehne presnú zhodu", async () => {
+    const { zoradFirmy } = await import("./poradie-firiem");
+    const firmy = [
+      { id: "p", name: "PALIERA s.r.o." },
+      { id: "a", name: "Paleta a.s." },
+      ...Array.from({ length: 8 }, (_, i) => ({ id: `x${i}`, name: `Iná ${i}` })),
+    ];
+    const z = zoradFirmy(firmy, "pale", null, ["p"]);
+    expect(z.posledne.map((x) => x.id)).toEqual([]);
+    expect(z.vsetky.map((x) => x.id)).toEqual(["a", "p"]);
+    // bez presnej zhody ostane naposledy použitá hore
+    expect(zoradFirmy(firmy, "paler", null, ["p"]).posledne.map((x) => x.id)).toEqual(["p"]);
+  });
+});

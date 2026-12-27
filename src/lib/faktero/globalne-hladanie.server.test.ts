@@ -83,3 +83,48 @@ describe("hladajGlobalne", () => {
     expect(t).toContain("bank_transactions");
   });
 });
+
+describe("kontakty s preklepom", () => {
+  /** Regulárny výraz (`or`) nenájde nič, načítanie všetkých kontaktov (`range`) vráti zoznam. */
+  function klient(kontakty: Record<string, unknown>[]) {
+    return {
+      from(tabulka: string) {
+        const volania: string[] = [];
+        const b: any = new Proxy(
+          {},
+          {
+            get(_t, kluc: string) {
+              if (kluc === "then") {
+                let data: unknown = [];
+                if (tabulka === "company_users") data = { role: "owner" };
+                else if (tabulka === "customers" && !volania.includes("or")) data = kontakty;
+                return (ok: (v: unknown) => void) => ok({ data, error: null, count: 0 });
+              }
+              return () => {
+                volania.push(kluc);
+                return b;
+              };
+            },
+          },
+        );
+        return b;
+      },
+    };
+  }
+  const K = [
+    { id: "k1", name: "PALIERA s.r.o.", ico: "53123456", odberatel: true },
+    { id: "k2", name: "Eterno s.r.o.", ico: "47111222", odberatel: true },
+  ];
+
+  it("paler nájde PALIERA, keď regulárny výraz nič", async () => {
+    const r = await hladajGlobalne(klient(K), { ...P, dotaz: "paler" });
+    const g = r.skupiny.find((x) => x.skupina === "kontakty")!;
+    expect(g.pocet).toBe(1);
+    expect(g.polozky.map((p) => p.id)).toEqual(["k1"]);
+  });
+
+  it("nič podobné ani číslo bez preklepu", async () => {
+    const r = await hladajGlobalne(klient(K), { ...P, dotaz: "xyzqw" });
+    expect(r.skupiny.find((x) => x.skupina === "kontakty")).toBeUndefined();
+  });
+});

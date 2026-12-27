@@ -28,7 +28,8 @@ export type ZoradeneFirmy<F> = {
 
 /**
  * Firmy zodpovedajúce dotazu: aktívna a naposledy použité hore, potom
- * abecedne. Hľadá sa v názve aj IČO bez ohľadu na diakritiku (`filtrujFirmy`).
+ * abecedne. Hľadá sa v názve aj IČO bez ohľadu na diakritiku a aj s preklepom
+ * (`filtrujFirmy`) — firmy s preklepom idú až za presnými zhodami.
  * Pri jedinej alebo pár firmách sa skupina „naposledy“ neoddeľuje — pri
  * krátkom zozname by len zavadzala.
  */
@@ -45,7 +46,12 @@ export function zoradFirmy<F extends Firma>(
     return { posledne: [], ostatne: vsetky, vsetky };
   }
   const poradie = aktivnaId ? pridajMedziPosledne(posledne, aktivnaId, POSLEDNE_MAX + 1) : posledne;
-  const podlaId = new Map(abecedne.map((f) => [f.id, f]));
+  /*
+    Naposledy použitá firma, ktorá sedí len s preklepom, nesmie predbehnúť
+    presnú zhodu — hore idú len presné (keď nejaké sú), preklep ostane dole.
+  */
+  const presne = dotaz.trim() ? filtrujFirmy(firmy, dotaz, null, { bezPreklepov: true }) : abecedne;
+  const podlaId = new Map((presne.length ? presne : abecedne).map((f) => [f.id, f]));
   const hore = poradie.map((id) => podlaId.get(id)).filter((f): f is F => Boolean(f));
   const horeIds = new Set(hore.map((f) => f.id));
   const ostatne = abecedne.filter((f) => !horeIds.has(f.id));

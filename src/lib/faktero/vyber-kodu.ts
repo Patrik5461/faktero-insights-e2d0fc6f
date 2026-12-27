@@ -5,6 +5,8 @@
   diakritiku a veľkosť písmen a pohyb po zozname šípkami.
 */
 
+import { hladajTolerantne } from "./hladanie-tolerantne";
+
 export type MoznostVyberu = {
   hodnota: string;
   text: string;
@@ -44,10 +46,19 @@ export function filtrujMoznosti(moznosti: MoznostVyberu[], hladane: string): Moz
     return 2;
   };
   // Stabilné zoradenie — v rámci rovnakého skóre ostane pôvodné poradie.
-  return zhodne
+  const presne = zhodne
     .map((m, i) => ({ m, i, s: skore(m) }))
     .sort((a, b) => a.s - b.s || a.i - b.i)
     .map((x) => x.m);
+  /*
+    Výbery s názvami (odberateľ, dodávateľ… — `bezHodnotyVHladani`) nájdu aj
+    s preklepom („paler“ → PALIERA). Tieto voľby idú až za presné zhody;
+    kódy (predkontácia, členenie) sa s preklepom nehľadajú.
+  */
+  const nazvy = moznosti.filter((m) => m.bezHodnotyVHladani && !zhodne.includes(m));
+  if (!nazvy.length) return presne;
+  const sPreklepom = hladajTolerantne(nazvy, hladane, (m) => ({ nazov: m.text, dalsie: [m.popis] }));
+  return sPreklepom.length ? [...presne, ...sPreklepom] : presne;
 }
 
 export type Klavesa = "ArrowDown" | "ArrowUp" | "Home" | "End" | "PageDown" | "PageUp";

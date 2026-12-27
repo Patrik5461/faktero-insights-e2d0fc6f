@@ -1,5 +1,6 @@
 import { udajeMailuFaktury } from "@/lib/mobile/mail-faktury";
 import { normalizuj } from "@/lib/faktero/hladanie-text";
+import { hladajTolerantne } from "@/lib/faktero/hladanie-tolerantne";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { VyberPoznamky } from "./DokladOznacenie";
 import { SablonaMailu, type VybranaSablona } from "./SablonaMailu";
@@ -870,11 +871,13 @@ function KrokOdberatel({
   const [novy, setNovy] = useState(false);
 
   const najdene = useMemo(() => {
-    const q = hladanie.trim().toLowerCase();
-    if (!q) return odberatelia;
-    return odberatelia.filter((o) =>
-      [o.name, o.ico, o.city].filter(Boolean).some((x) => String(x).toLowerCase().includes(q)),
-    );
+    // Bez diakritiky a aj s preklepom („paler“ → PALIERA); presné zhody prvé.
+    if (!hladanie.trim()) return odberatelia;
+    return hladajTolerantne(odberatelia, hladanie, (o) => ({
+      nazov: o.name,
+      identifikatory: [o.ico],
+      dalsie: [o.city],
+    }));
   }, [odberatelia, hladanie]);
 
   if (novy) {

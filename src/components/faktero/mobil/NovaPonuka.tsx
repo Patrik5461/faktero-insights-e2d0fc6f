@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { hladajTolerantne } from "@/lib/faktero/hladanie-tolerantne";
 import { toast } from "sonner";
 import { Plus, User, UserPlus } from "lucide-react";
 import { useOperacia } from "@/lib/mobile/server-most";
@@ -91,10 +92,10 @@ export function NovaPonuka({
     si vyberie zle. Ponuka sa robí u zákazníka, ktorého meno človek pozná.
   */
   const najdene = useMemo(() => {
-    const q = hladanie.trim().toLowerCase();
-    if (!q) return [];
+    if (!hladanie.trim()) return [];
     const zoznam = podklady?.odberatelia ?? [];
-    return zoznam.filter((o) => `${o.name} ${o.ico ?? ""}`.toLowerCase().includes(q)).slice(0, 8);
+    // Bez diakritiky a aj s preklepom („paler“ → PALIERA); presné zhody prvé.
+    return hladajTolerantne(zoznam, hladanie, (o) => ({ nazov: o.name, identifikatory: [o.ico] })).slice(0, 8);
   }, [hladanie, podklady]);
 
   async function uloz() {

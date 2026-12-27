@@ -19,6 +19,8 @@ import {
   type SkupinaVysledkov,
 } from "./globalne-hladanie";
 import { normalizuj } from "./hladanie-text";
+import { dotazPripustaPreklep, hladajTolerantne, poliaFirmy } from "./hladanie-tolerantne";
+import { vsetkyRiadky } from "./strankovanie";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Klient = any;
@@ -67,6 +69,36 @@ export async function hladajSkupinu(
   return { pocet: count ?? (data ?? []).length, riadky: data ?? [] };
 }
 
+/**
+ * Kontakty s preklepom („paler“ → PALIERA) — len keď regulárny výraz nenašiel
+ * nič. Firma má najviac pár stoviek kontaktov, takže sa načítajú (klientom
+ * prihláseného, RLS platí) a porovnajú v `hladanie-tolerantne.ts`. Rozšírenie
+ * pg_trgm netreba; pri chybe ostane skupina prázdna ako doteraz.
+ */
+export async function kontaktySPreklepom(
+  sb: Klient,
+  companyId: string,
+  dotaz: string,
+): Promise<{ pocet: number; riadky: Record<string, unknown>[] }> {
+  if (!dotazPripustaPreklep(dotaz)) return { pocet: 0, riadky: [] };
+  try {
+    const vsetky = await vsetkyRiadky<Record<string, any>>((od, po) =>
+      sb
+        .from("customers")
+        .select(`${DEF_SKUPIN.kontakty.stlpce}, dic, ic_dph`)
+        .eq("company_id", companyId)
+        .is("deleted_at", null)
+        .order("id", { ascending: true })
+        .range(od, po),
+    );
+    const najdene = hladajTolerantne(vsetky.slice(0, 5000), dotaz, poliaFirmy);
+    return { pocet: najdene.length, riadky: najdene.slice(0, NACITAT_NA_SKUPINU) };
+  } catch (e) {
+    console.warn(`[globalne-hladanie] kontakty s preklepom: ${(e as Error).message}`);
+    return { pocet: 0, riadky: [] };
+  }
+}
+
 export async function hladajGlobalne(
   sb: Klient,
   p: { companyId: string; userId: string; dotaz: string; dnes: string },
@@ -81,7 +113,10 @@ export async function hladajGlobalne(
     prehladane.map(async (s) => {
       const filter = filterSkupiny(s, rozbor);
       if (!filter) return { skupina: s, pocet: 0, riadky: [] };
-      const { pocet, riadky } = await hladajSkupinu(sb, p.companyId, s, filter);
+      let { pocet, riadky } = await hladajSkupinu(sb, p.companyId, s, filter);
+      if (s === "kontakty" && !riadky.length && rozbor.nazov) {
+        ({ pocet, riadky } = await kontaktySPreklepom(sb, p.companyId, rozbor.text));
+      }
       return { skupina: s, pocet, riadky: riadky.map((r) => mapujRiadok(s, r, p.dnes)) };
     }),
   );

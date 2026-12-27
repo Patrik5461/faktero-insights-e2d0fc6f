@@ -141,6 +141,40 @@ const ListInput = z.object({
   suspended: z.enum(["all", "active", "suspended"]).default("all"),
 });
 
+/**
+ * Podmienka `or` pre hľadanie firiem v admine: `ilike` nad názvom, IČO a DIČ
+ * ako doteraz, plus `id.in.(…)` firiem, ktoré nájde až hľadanie bez
+ * diakritiky a s preklepom (`hladanie-tolerantne.ts`, „paler“ → PALIERA).
+ * Firiem je pár stoviek, načítajú sa len id, názov, IČO a DIČ. Keď sa
+ * nenačítajú, ostane samotné `ilike`.
+ */
+async function hladanieFiriemAdmin(supabaseAdmin: any, dotaz: string): Promise<string> {
+  const term = dotaz.trim().replace(/[%_,]/g, "");
+  const ilike = `name.ilike.%${term}%,ico.ilike.%${term}%,dic.ilike.%${term}%`;
+  try {
+    const { vsetkyRiadky } = await import("./strankovanie");
+    const { idNavyseKIlike } = await import("./hladanie-tolerantne");
+    const firmy = await vsetkyRiadky<{ id: string; name: string; ico: string | null; dic: string | null }>(
+      (od, po) =>
+        supabaseAdmin
+          .from("companies")
+          .select("id, name, ico, dic")
+          .is("testovacia_pre", null)
+          .order("id", { ascending: true })
+          .range(od, po),
+    );
+    const ids = idNavyseKIlike(
+      firmy,
+      dotaz,
+      (f) => ({ nazov: f.name, identifikatory: [f.ico, f.dic] }),
+      (f) => [f.name, f.ico, f.dic],
+    );
+    return ids.length ? `${ilike},id.in.(${ids.join(",")})` : ilike;
+  } catch {
+    return ilike;
+  }
+}
+
 export const listAdminCompanies = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input) => ListInput.parse(input))
@@ -158,10 +192,7 @@ export const listAdminCompanies = createServerFn({ method: "POST" })
       .is("testovacia_pre", null)
       .order("created_at", { ascending: false })
       .range(from, to);
-    if (data.q.trim()) {
-      const term = data.q.trim().replace(/[%_,]/g, "");
-      q = q.or(`name.ilike.%${term}%,ico.ilike.%${term}%,dic.ilike.%${term}%`);
-    }
+    if (data.q.trim()) q = q.or(await hladanieFiriemAdmin(supabaseAdmin, data.q));
     if (data.suspended === "active") q = q.is("suspended_at", null);
     if (data.suspended === "suspended") q = q.not("suspended_at", "is", null);
     const { data: rows, count, error } = await q;
@@ -255,7 +286,7 @@ export const exportAdminCompanies = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { supabaseAdmin } = await getAdmin(context);
     const { vsetkoAkoData } = await import("./strankovanie");
-    const term = data.q.trim().replace(/[%_,]/g, "");
+    const hladanie = data.q.trim() ? await hladanieFiriemAdmin(supabaseAdmin, data.q) : null;
     let r: any;
     if (data.ids?.length) {
       const riadky: any[] = [];
@@ -275,7 +306,7 @@ export const exportAdminCompanies = createServerFn({ method: "POST" })
         .is("testovacia_pre", null)
         .order("name", { ascending: true })
         .range(zac, kon);
-      if (term) q = q.or(`name.ilike.%${term}%,ico.ilike.%${term}%,dic.ilike.%${term}%`);
+      if (hladanie) q = q.or(hladanie);
       if (data.suspended === "active") q = q.is("suspended_at", null);
       if (data.suspended === "suspended") q = q.not("suspended_at", "is", null);
       return q;

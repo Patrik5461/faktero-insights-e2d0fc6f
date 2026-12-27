@@ -15,6 +15,13 @@ export type Zoradenie = { column: string; ascending?: boolean };
 export type PagedListOptions = {
   resource: SoftDeletable;
   searchColumns?: string[]; // ilike OR search
+  /**
+   * Ďalšia podmienka do toho istého `or` ako hľadanie (napr. `id.in.(…)`
+   * z tolerantného hľadania s preklepom) pre napísaný text; null = nič.
+   * Volá sa pri každom vykreslení — má byť rýchla; dotaz sa zopakuje, keď
+   * sa vrátený reťazec zmení. Platí len pri neprázdnom hľadaní.
+   */
+  hladanieNavyse?: (hladane: string) => string | null;
   /** Predvolené zoradenie. Používateľ si ho môže prestaviť cez `setSort`. */
   orderBy?: Zoradenie;
   /** Kľúč, pod ktorým sa zapamätá voľba zoradenia. Bez neho sa nepamätá. */
@@ -77,6 +84,7 @@ export function vybraneZRiadkov(
 export function usePagedList({
   resource,
   searchColumns = [],
+  hladanieNavyse,
   orderBy,
   sortKey,
   pageSizeKey,
@@ -133,6 +141,7 @@ export function usePagedList({
   const searchV = r ? r.q : search;
   const setSearchV = r ? r.setQ : setSearch;
   const sortV = r ? (r.sort ?? vychodzieZoradenie) : sort;
+  const navyseV = hladanieNavyse && searchV.trim() ? hladanieNavyse(searchV) : null;
   const setSortV = r ? r.setSort : setSort;
 
   // Reset to page 1 when filters change
@@ -149,7 +158,7 @@ export function usePagedList({
   // Výber celého filtra prežije len prechod medzi stranami.
   useEffect(() => {
     setVsetkyFiltra(null);
-  }, [searchV, showDeleted, nonce, filterKey, JSON.stringify(equals ?? {})]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [searchV, navyseV, showDeleted, nonce, filterKey, JSON.stringify(equals ?? {})]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Ten istý dotaz ako zoznam (filter, hľadanie, kôš) — bez zoradenia a stránky. */
   function zostavDotaz(cid: string, select: string, pocitat = false) {
@@ -166,7 +175,9 @@ export function usePagedList({
     if (upravDotaz) q = upravDotaz(q);
     if (searchV.trim() && searchColumns.length) {
       const term = searchV.trim().replace(/[%_,]/g, "");
-      q = q.or(searchColumns.map((c) => `${c}.ilike.%${term}%`).join(","));
+      const casti = searchColumns.map((c) => `${c}.ilike.%${term}%`);
+      if (navyseV) casti.push(navyseV);
+      q = q.or(casti.join(","));
     }
     return q;
   }
@@ -216,6 +227,7 @@ export function usePagedList({
     sortV.column,
     sortV.ascending,
     searchColumns.join(","),
+    navyseV,
     JSON.stringify(equals ?? {}),
     filterKey,
   ]);
@@ -262,6 +274,7 @@ export function usePagedList({
     sortV.column,
     sortV.ascending,
     searchColumns.join(","),
+    navyseV,
     JSON.stringify(equals ?? {}),
     filterKey,
   ]);

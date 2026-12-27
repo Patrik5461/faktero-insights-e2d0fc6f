@@ -9,6 +9,7 @@ import {
   type StavRozdelovaca,
 } from "@/lib/faktero/mail-prijem.functions";
 import { potvrd } from "@/lib/potvrdenie";
+import { VyberZoZoznamu } from "@/components/faktero/VyberZoZoznamu";
 import { useMenaFirmy } from "@/lib/faktero/krajina-firmy";
 import { useT } from "@/lib/i18n/useT";
 import { lokalJazyka } from "@/lib/i18n/jazyk";
@@ -269,21 +270,20 @@ export function RozdelovacMailov({ otvorenyNaZaciatku = false }: { otvorenyNaZac
                           {(n.status === "caka" ||
                             (n.status === "chyba" && n.prilohy.length > 0)) && (
                             <div className="mt-2 flex flex-wrap items-center gap-2">
-                              <select
-                                aria-label={t("Firma")}
+                              {/* Pri desiatkach firiem výber s hľadaním (aj s preklepom, VyberZoZoznamu). */}
+                              <VyberZoZoznamu
+                                ariaLabel={t("Firma")}
                                 value={vyber[n.id] ?? ""}
-                                onChange={(e) => setVyber({ ...vyber, [n.id]: e.target.value })}
+                                onChange={(v) => setVyber({ ...vyber, [n.id]: v })}
                                 className="min-w-0 max-w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm"
-                              >
-                                <option value="">{t("— vyberte firmu —")}</option>
-                                {firmy.map((f) => (
-                                  <option key={f.id} value={f.id}>
-                                    {kandidati.has(f.id) ? "★ " : ""}
-                                    {f.name}
-                                    {f.ico ? ` (${f.ico})` : ""}
-                                  </option>
-                                ))}
-                              </select>
+                                moznosti={[
+                                  { value: "", label: t("— vyberte firmu —") },
+                                  ...firmy.map((f) => ({
+                                    value: f.id,
+                                    label: `${kandidati.has(f.id) ? "★ " : ""}${f.name}${f.ico ? ` (${f.ico})` : ""}`,
+                                  })),
+                                ]}
+                              />
                               <button
                                 disabled={!vyber[n.id] || pracuje}
                                 onClick={async () => {
