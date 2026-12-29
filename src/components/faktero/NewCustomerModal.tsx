@@ -213,11 +213,11 @@ export function NewCustomerModal({ defaultName, onClose, onCreated }: Props) {
             </Field>
             {!fyzicka && (
               <Field label="IČO">
-                <div className="flex -space-x-px items-start">
+                <div className="flex flex-wrap -space-x-px items-start">
                   <input
                     value={f.ico}
                     onChange={(e) => setF({ ...f, ico: e.target.value })}
-                    className={`${input} min-w-0 rounded-l-md focus:z-10`}
+                    className={`${input} min-w-[7.5rem] flex-1 rounded-l-md focus:z-10`}
                   />
                   <IcoLookupButton
                     ico={f.ico}

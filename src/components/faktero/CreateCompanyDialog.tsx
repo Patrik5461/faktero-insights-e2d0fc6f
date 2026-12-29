@@ -163,14 +163,18 @@ export function CreateCompanyDialog({ open, onOpenChange, onCreated }: Props) {
               />
             </div>
           </label>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <label className="block">
+          {/* IČO má širší stĺpec a políčko najmenej 7,5 rem — tlačidlo a hlášky
+              z registra ho nesmú stlačiť (Tony 29. 12. 2026); keď sa nezmestia,
+              tlačidlo prejde pod políčko. */}
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]">
+            <label className="block min-w-0">
               <span className="text-sm font-semibold">{t(popisky.ico)}</span>
-              <div className="mt-1 flex -space-x-px items-start">
+              <div className="mt-1 flex flex-wrap -space-x-px items-start">
                 <input
                   value={form.ico}
                   onChange={(e) => set("ico", e.target.value)}
-                  className={`w-full min-w-0 border border-input bg-background px-3 py-2 text-sm focus:z-10 ${jeDe ? "rounded-md" : "rounded-l-md"}`}
+                  inputMode="numeric"
+                  className={`min-w-[7.5rem] flex-1 border border-input bg-background px-3 py-2 text-sm focus:z-10 ${jeDe ? "rounded-md" : "rounded-l-md"}`}
                 />
                 {!jeDe && (
                   <IcoLookupButton

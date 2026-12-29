@@ -180,16 +180,17 @@ function CompanyPage() {
           <label className="block min-w-0">
             <span className="text-sm font-semibold">{t(popisky.ico)}</span>
             {/* Políčko sa zmenší (min-w-0), tlačidlo nie — česky je jeho text dlhší. */}
-            <div className="mt-1 flex min-w-0 -space-x-px items-start">
+            <div className="mt-1 flex min-w-0 flex-wrap -space-x-px items-start">
               {/* Ikona kopírovania je vnútri políčka, tlačidlo ARES ostáva vedľa neho. */}
               <PoleSKopirovanim
                 hodnota={c.ico}
                 popis={t(popisky.ico)}
-                className="min-w-0 flex-1 focus-within:z-10"
+                className="min-w-[7.5rem] flex-1 focus-within:z-10"
               >
                 <input
                   value={c.ico ?? ""}
                   onChange={(e) => f("ico")(e.target.value)}
+                  inputMode="numeric"
                   className={`h-10 w-full min-w-0 border border-input bg-background py-2 pl-3 pr-9 text-sm ${jeDe ? "rounded-md" : "rounded-l-md"}`}
                 />
               </PoleSKopirovanim>

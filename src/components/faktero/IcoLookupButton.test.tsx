@@ -21,6 +21,49 @@ describe("IcoLookupButton", () => {
     expect(h).toMatch(/^<div class="[^"]*\bshrink-0\b/);
     expect(h.match(/whitespace-nowrap/g)?.length).toBeGreaterThanOrEqual(2);
   });
+
+  it("hlášky neroztiahnu obal — políčko IČO vedľa ostane viditeľné (Tony 29. 12. 2026)", () => {
+    const h = renderToStaticMarkup(
+      <JazykProvider jazyk="sk">
+        <IcoLookupButton ico="" onResult={() => {}} />
+      </JazykProvider>,
+    );
+    expect(h).toMatch(/^<div class="[^"]*\bmax-w-\[60%\]/);
+  });
+
+  it("IČO s inou dĺžkou len upozorní, nič neblokuje", () => {
+    const zle = renderToStaticMarkup(
+      <JazykProvider jazyk="sk">
+        <IcoLookupButton ico="355555555749" krajina="SK" onResult={() => {}} />
+      </JazykProvider>,
+    );
+    expect(zle).toContain("Skontrolujte IČO");
+    const dobre = renderToStaticMarkup(
+      <JazykProvider jazyk="sk">
+        <IcoLookupButton ico="57376964" krajina="SK" onResult={() => {}} />
+      </JazykProvider>,
+    );
+    expect(dobre).not.toContain("Skontrolujte IČO");
+  });
+});
+
+import { readFileSync as citaj } from "node:fs";
+import { join as spoj } from "node:path";
+describe("políčko IČO sa vedľa tlačidla nestlačí (Tony 29. 12. 2026)", () => {
+  const koren = spoj(__dirname, "..", "..");
+  it.each([
+    "components/faktero/CreateCompanyDialog.tsx",
+    "routes/_authenticated/onboarding.tsx",
+    "routes/_authenticated/firma.tsx",
+    "components/faktero/NewCustomerModal.tsx",
+    "components/faktero/KontaktyStranka.tsx",
+  ])("%s", (f) => {
+    const zdroj = citaj(spoj(koren, f), "utf8");
+    const pred = zdroj.slice(0, zdroj.indexOf("<IcoLookupButton"));
+    const riadok = pred.slice(pred.lastIndexOf("<div"));
+    expect(riadok).toMatch(/flex-wrap/);
+    expect(riadok).toMatch(/min-w-\[7\.5rem\]/);
+  });
 });
 
 import { rozdielyOdRegistra } from "./IcoLookupButton";

@@ -97,3 +97,62 @@ describe("ručne zvolený režim DPH ostáva (Tony 18. 12. 2026)", () => {
     expect(mergeCompanyAutofill(prev, d, { mode: "fill-empty" })).toMatchObject({ vat_payer: true, vat_scheme: "cz_platce", ic_dph: "CZ23952415" });
   });
 });
+
+describe("IČO a prázdne hodnoty z registra (Tony 29. 12. 2026)", () => {
+  const zlozka: any = {
+    ico: "57376964",
+    name: "CINZIA s.r.o., organizačná zložka",
+    dic: "",
+    ic_dph: null,
+    street: "",
+    city: "Bratislava",
+    zip: null,
+    country: "SK",
+  };
+  const prev: any = {
+    name: "CINZIA s.r.o., organizačná zložka",
+    ico: "57376964",
+    dic: "2120000000",
+    ic_dph: "SK4120892512",
+    street: "Hlavná 1",
+    city: "",
+    zip: "81101",
+    country: "SK",
+  };
+
+  it("prázdny výsledok registra neprepíše vyplnené polia ani po výslovnom výbere", () => {
+    for (const mode of ["overwrite", "fill-empty"] as const) {
+      const r = mergeCompanyAutofill(prev, zlozka, { mode });
+      expect(r).toMatchObject({
+        ico: "57376964",
+        dic: "2120000000",
+        ic_dph: "SK4120892512",
+        street: "Hlavná 1",
+        zip: "81101",
+        city: "Bratislava",
+      });
+    }
+  });
+
+  it("register bez IČO zadané IČO nezmaže", () => {
+    const r = mergeCompanyAutofill({ ...prev, ico: "12345678" }, { ...zlozka, ico: "" }, { mode: "overwrite" });
+    expect(r.ico).toBe("12345678");
+  });
+
+  it("výber podľa názvu nezmení vyplnené IČO (IČO sa neodvodzuje z názvu)", () => {
+    const materska: any = { ico: "23952415", name: "CINZIA s.r.o.", country: "CZ" };
+    const r = mergeCompanyAutofill({ ...prev, ico: "57376964" }, materska, { mode: "overwrite" });
+    expect(r.ico).toBe("57376964");
+    expect(r.name).toBe("CINZIA s.r.o.");
+  });
+
+  it("prázdne IČO register doplní", () => {
+    const r = mergeCompanyAutofill({ ...prev, ico: "" }, zlozka, { mode: "fill-empty" });
+    expect(r.ico).toBe("57376964");
+  });
+
+  it("neprázdne hodnoty po výslovnom prevzatí prepíše ako doteraz", () => {
+    const r = mergeCompanyAutofill(prev, { ...zlozka, street: "Nová 5", dic: "2129999999" }, { mode: "overwrite" });
+    expect(r).toMatchObject({ street: "Nová 5", dic: "2129999999" });
+  });
+});

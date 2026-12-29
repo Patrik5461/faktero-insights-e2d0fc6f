@@ -191,6 +191,8 @@ export default {
   "Neplatné IČO": "Neplatné IČO",
   "Údaje boli načítané z FinStat (cache).": "Údaje byly načteny z FinStatu (cache).",
   "Údaje boli načítané z FinStat.": "Údaje byly načteny z FinStatu.",
+  "V registri sme ho nenašli — IČO môžete aj tak uložiť.": "IČO nebylo v registru nalezeno — můžete ho přesto uložit.",
+  "Skontrolujte IČO — má mať 8 číslic.": "Zkontrolujte IČO — má mít 8 číslic.",
   "Firma nebola nájdená.": "Firma nebyla nalezena.",
   "FinStat: {sprava}": "FinStat: {sprava}",
   "Autorizácia FinStat API zlyhala. Skontrolujte API kľúče alebo spôsob generovania hash.":

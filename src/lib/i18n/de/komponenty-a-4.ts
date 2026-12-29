@@ -208,6 +208,8 @@ export default {
   "Neplatné IČO": "Ungültige Firmen-ID (IČO)",
   "Údaje boli načítané z FinStat (cache).": "Die Daten wurden aus FinStat geladen (Cache).",
   "Údaje boli načítané z FinStat.": "Die Daten wurden aus FinStat geladen.",
+  "V registri sme ho nenašli — IČO môžete aj tak uložiť.": "Im Register nicht gefunden — Sie können die Nummer trotzdem speichern.",
+  "Skontrolujte IČO — má mať 8 číslic.": "Bitte prüfen — die IČO hat 8 Ziffern.",
   "Firma nebola nájdená.": "Unternehmen nicht gefunden.",
   "FinStat: {sprava}": "FinStat: {sprava}",
   "Autorizácia FinStat API zlyhala. Skontrolujte API kľúče alebo spôsob generovania hash.":

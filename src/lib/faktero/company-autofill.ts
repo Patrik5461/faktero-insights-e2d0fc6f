@@ -26,7 +26,8 @@ export type AutofillTarget = {
 
 /**
  * Merge FinStat data into a form state. Manual-edit safety:
- * - mode "overwrite" (explicit user click): replace every field FinStat returned.
+ * - mode "overwrite" (explicit user click): replace every field FinStat returned
+ *   with a non-empty value — except a filled IČO, which only the user changes.
  * - mode "fill-empty" (automatic debounce lookup or name pick): only fill fields
  *   that are currently empty in the form; never overwrite a value the user typed.
  *
@@ -48,7 +49,18 @@ export function mergeCompanyAutofill<T extends AutofillTarget>(
     const current = (prev as any)[key];
     const isEmpty = current === null || current === undefined || String(current).trim() === "";
     if (fillEmpty && !isEmpty) return current;
-    return value ?? current ?? null;
+    // Prázdna hodnota z registra nikdy nezmaže, čo je vo formulári — register
+    // nemusí poznať IČO organizačnej zložky ani DIČ (Tony 29. 12. 2026).
+    const prazdnaZRegistra =
+      value === null || value === undefined || (typeof value === "string" && value.trim() === "");
+    if (prazdnaZRegistra) return current ?? null;
+    /*
+      Vyplnené IČO register neprepíše nikdy, ani po výslovnom výbere podľa
+      názvu — IČO je pridelené firme bez ohľadu na názov (organizačná zložka
+      má vlastné, register ho ešte nemusí mať). Mení ho len človek.
+    */
+    if (key === "ico" && !isEmpty) return current;
+    return value;
   };
   const icDph = take("ic_dph", d.ic_dph ?? null);
   const krajina = krajinaDane(take("country", kodKrajiny(d.country) || "SK"));

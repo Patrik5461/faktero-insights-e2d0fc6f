@@ -1225,11 +1225,11 @@ function CustomerDialog({
           {!jeFyzicka(c) && (
             <label className="block">
               <span className="text-sm font-semibold">{tr("IČO")}</span>
-              <div className="mt-1 flex -space-x-px items-start">
+              <div className="mt-1 flex flex-wrap -space-x-px items-start">
                 <input
                   value={c.ico ?? ""}
                   onChange={(e) => f("ico", e.target.value)}
-                  className="w-full min-w-0 rounded-l-md border border-input bg-background px-3 py-2 text-sm focus:z-10"
+                  className="min-w-[7.5rem] flex-1 rounded-l-md border border-input bg-background px-3 py-2 text-sm focus:z-10"
                 />
                 <IcoLookupButton
                   ico={c.ico ?? ""}

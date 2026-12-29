@@ -64,6 +64,8 @@ export function IcoLookupButton({ ico, onResult, className, autoLookup = true, k
   const [missing, setMissing] = useState<null | { dic: boolean; ic_dph: boolean }>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Register IČO nepozná — len upozornenie, uložiť sa dá (Tony 29. 12. 2026).
+  const [nenajdene, setNenajdene] = useState(false);
   // Tá istá IČO aj v druhej krajine (SK ↔ CZ) — ponuka jedným klikom.
   const [alternativa, setAlternativa] = useState<NormalizedCompany | null>(null);
   // Register hovorí niečo iné, než je vyplnené — ponuka prevziať (nič sa neprepíše samo).
@@ -87,6 +89,9 @@ export function IcoLookupButton({ ico, onResult, className, autoLookup = true, k
     [],
   );
 
+  // Nové IČO — stará hláška „nenašli“ už neplatí.
+  useEffect(() => setNenajdene(false), [ico]);
+
   useEffect(() => {
     cfg()
       .then((r) => setEnabled(!!r?.enabled))
@@ -103,6 +108,7 @@ export function IcoLookupButton({ ico, onResult, className, autoLookup = true, k
     // Clear any previous success/error before issuing a new lookup.
     setError(null);
     setSuccess(null);
+    setNenajdene(false);
     setAlternativa(null);
     setRozdiel(null);
     try {
@@ -127,10 +133,10 @@ export function IcoLookupButton({ ico, onResult, className, autoLookup = true, k
         showSuccess(msg);
         if (!auto) toast.success(msg);
       } else if (res.status === "not_found") {
-        if (!auto) {
-          setError(t("Firma nebola nájdená."));
-          toast.error(t("Firma nebola nájdená."));
-        }
+        // Nie chyba: IČO môže byť pridelené a register ho ešte nemá
+        // (organizačná zložka). Vyplnené polia ostávajú, uložiť sa dá.
+        setNenajdene(true);
+        if (!auto) toast.info(t("V registri sme ho nenašli — IČO môžete aj tak uložiť."));
       } else {
         const m = String(res.message ?? "");
         let label = t("FinStat: {sprava}", { sprava: m });
@@ -171,13 +177,22 @@ export function IcoLookupButton({ ico, onResult, className, autoLookup = true, k
     return () => clearTimeout(handle);
   }, [ico, enabled, autoLookup]);
 
+  const icoCisla = (ico ?? "").replace(/\s+/g, "");
+  const kodKrajiny = String(krajina ?? "").trim().toUpperCase();
+  // Slovenské a české IČO má 8 číslic — len upozornenie, nič neblokuje.
+  const podozriveIco =
+    icoCisla !== "" && (!kodKrajiny || kodKrajiny === "SK" || kodKrajiny === "CZ") && !/^\d{6,8}$/.test(icoCisla);
+
   /*
+    Hlášky pod tlačidlom zalomia text radšej, než by roztiahli obal: obal má
+    najviac 60 % riadku, aby políčko IČO vedľa neho nikdy nezmizlo (Tony
+    29. 12. 2026 — dlhá hláška „FinStat nevrátil…“ ho stlačila na pár pixelov).
     Obal sa nesmie zmenšiť (shrink-0) a text sa nesmie lámať — česky je
     „Načíst / podle IČO“ dlhšie a tlačidlo sa vedľa políčka IČO stláčalo
     do dvoch-troch riadkov. Zmenšuje sa radšej políčko (min-w-0 u volajúceho).
   */
   return (
-    <div className="flex shrink-0 flex-col items-start gap-1">
+    <div className="flex max-w-[60%] shrink-0 flex-col items-start gap-1">
       <button
         type="button"
         onClick={() => run(false)}
@@ -218,6 +233,18 @@ export function IcoLookupButton({ ico, onResult, className, autoLookup = true, k
         <p className="flex items-start gap-1 text-[11px] text-destructive">
           <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
           {error}
+        </p>
+      )}
+      {nenajdene && !error && (
+        <p className="flex items-start gap-1 text-[11px] text-amber-700 dark:text-amber-400">
+          <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+          {t("V registri sme ho nenašli — IČO môžete aj tak uložiť.")}
+        </p>
+      )}
+      {podozriveIco && (
+        <p className="flex items-start gap-1 text-[11px] text-amber-700 dark:text-amber-400">
+          <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+          {t("Skontrolujte IČO — má mať 8 číslic.")}
         </p>
       )}
       {alternativa && (
