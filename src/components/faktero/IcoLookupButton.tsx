@@ -73,6 +73,9 @@ export function IcoLookupButton({ ico, onResult, className, autoLookup = true, k
   const lookup = useServerFn(lookupCompanyByIcoFn);
   const cfg = useServerFn(companyLookupConfiguredFn);
   const lastAutoIcoRef = useRef<string>("");
+  // Aktuálne IČO — neskorá odpoveď pre staré IČO nesmie hlásiť „nenašli“ pri novom.
+  const aktualneIcoRef = useRef<string>("");
+  aktualneIcoRef.current = (ico ?? "").trim().replace(/\s+/g, "");
   const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function showSuccess(msg: string) {
@@ -135,7 +138,7 @@ export function IcoLookupButton({ ico, onResult, className, autoLookup = true, k
       } else if (res.status === "not_found") {
         // Nie chyba: IČO môže byť pridelené a register ho ešte nemá
         // (organizačná zložka). Vyplnené polia ostávajú, uložiť sa dá.
-        setNenajdene(true);
+        if (aktualneIcoRef.current === v) setNenajdene(true);
         if (!auto) toast.info(t("V registri sme ho nenašli — IČO môžete aj tak uložiť."));
       } else {
         const m = String(res.message ?? "");
@@ -179,9 +182,29 @@ export function IcoLookupButton({ ico, onResult, className, autoLookup = true, k
 
   const icoCisla = (ico ?? "").replace(/\s+/g, "");
   const kodKrajiny = String(krajina ?? "").trim().toUpperCase();
-  // Slovenské a české IČO má 8 číslic — len upozornenie, nič neblokuje.
+  /*
+    Slovenské a české IČO má 6–8 číslic — len upozornenie, nič neblokuje.
+    Kratšie sa ukáže až po opustení políčka (počas písania by blikalo),
+    písmená alebo viac ako 8 číslic hneď.
+  */
+  const [opustene, setOpustene] = useState(false);
+  useEffect(() => setOpustene(false), [ico]);
+  const icoNaSkCz = !kodKrajiny || kodKrajiny === "SK" || kodKrajiny === "CZ";
   const podozriveIco =
-    icoCisla !== "" && (!kodKrajiny || kodKrajiny === "SK" || kodKrajiny === "CZ") && !/^\d{6,8}$/.test(icoCisla);
+    icoNaSkCz &&
+    icoCisla !== "" &&
+    (!/^\d*$/.test(icoCisla) || icoCisla.length > 8 || (opustene && icoCisla.length < 6));
+  // Opustenie políčka IČO (je hneď pred obalom) — focusout prebuble k rodičovi.
+  const obalRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const pole = obalRef.current?.parentElement;
+    if (!pole) return;
+    const naOdchod = (e: FocusEvent) => {
+      if (e.target instanceof HTMLInputElement) setOpustene(true);
+    };
+    pole.addEventListener("focusout", naOdchod);
+    return () => pole.removeEventListener("focusout", naOdchod);
+  }, []);
 
   /*
     Hlášky pod tlačidlom zalomia text radšej, než by roztiahli obal: obal má
@@ -192,7 +215,7 @@ export function IcoLookupButton({ ico, onResult, className, autoLookup = true, k
     do dvoch-troch riadkov. Zmenšuje sa radšej políčko (min-w-0 u volajúceho).
   */
   return (
-    <div className="flex max-w-[60%] shrink-0 flex-col items-start gap-1">
+    <div ref={obalRef} className="flex max-w-[60%] shrink-0 flex-col items-start gap-1">
       <button
         type="button"
         onClick={() => run(false)}
@@ -244,7 +267,7 @@ export function IcoLookupButton({ ico, onResult, className, autoLookup = true, k
       {podozriveIco && (
         <p className="flex items-start gap-1 text-[11px] text-amber-700 dark:text-amber-400">
           <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
-          {t("Skontrolujte IČO — má mať 8 číslic.")}
+          {t("Skontrolujte IČO — má mať 6 až 8 číslic.")}
         </p>
       )}
       {alternativa && (

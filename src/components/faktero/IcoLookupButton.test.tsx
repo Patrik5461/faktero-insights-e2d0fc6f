@@ -38,6 +38,19 @@ describe("IcoLookupButton", () => {
       </JazykProvider>,
     );
     expect(zle).toContain("Skontrolujte IČO");
+    // Kratšie IČO počas písania neupozorňuje (až po opustení políčka).
+    const pise = renderToStaticMarkup(
+      <JazykProvider jazyk="sk">
+        <IcoLookupButton ico="5737" krajina="SK" onResult={() => {}} />
+      </JazykProvider>,
+    );
+    expect(pise).not.toContain("Skontrolujte IČO");
+    const pismena = renderToStaticMarkup(
+      <JazykProvider jazyk="sk">
+        <IcoLookupButton ico="5737A" krajina="SK" onResult={() => {}} />
+      </JazykProvider>,
+    );
+    expect(pismena).toContain("Skontrolujte IČO");
     const dobre = renderToStaticMarkup(
       <JazykProvider jazyk="sk">
         <IcoLookupButton ico="57376964" krajina="SK" onResult={() => {}} />

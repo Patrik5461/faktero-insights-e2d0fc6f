@@ -190,7 +190,7 @@ function CompanyPage() {
                 <input
                   value={c.ico ?? ""}
                   onChange={(e) => f("ico")(e.target.value)}
-                  inputMode="numeric"
+                  inputMode={jeDe ? undefined : "numeric"}
                   className={`h-10 w-full min-w-0 border border-input bg-background py-2 pl-3 pr-9 text-sm ${jeDe ? "rounded-md" : "rounded-l-md"}`}
                 />
               </PoleSKopirovanim>

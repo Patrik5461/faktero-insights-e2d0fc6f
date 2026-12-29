@@ -27,7 +27,7 @@ export type AutofillTarget = {
 /**
  * Merge FinStat data into a form state. Manual-edit safety:
  * - mode "overwrite" (explicit user click): replace every field FinStat returned
- *   with a non-empty value — except a filled IČO, which only the user changes.
+ *   with a non-empty value; a different company (other IČO) replaces everything.
  * - mode "fill-empty" (automatic debounce lookup or name pick): only fill fields
  *   that are currently empty in the form; never overwrite a value the user typed.
  *
@@ -42,6 +42,17 @@ export function mergeCompanyAutofill<T extends AutofillTarget>(
   opts: { mode: "overwrite" | "fill-empty" },
 ): T {
   const fillEmpty = opts.mode === "fill-empty";
+  /*
+    Výslovný výber INEJ firmy (iné IČO, než je vo formulári): je to iná firma,
+    nahradí sa aj IČO a polia, ktoré register vráti prázdne (DIČ, IČ DPH,
+    adresa, zápis v OR), sa vyčistia — nesmú ostať údaje predošlej firmy ani
+    sa z cudzieho IČ DPH odvodiť platiteľ. Pri tej istej firme (rovnaké IČO —
+    cesty z tlačidla IČO: doplnenie, „Prevziať z registra“, „Použiť túto“)
+    a pri dopĺňaní prázdnych polí sa vyplnené nikdy nemaže a IČO sa nemení.
+  */
+  const icoPrev = normIco((prev as any).ico);
+  const icoReg = normIco(d.ico);
+  const inaFirma = !fillEmpty && icoReg !== "" && icoPrev !== "" && icoReg !== icoPrev;
   const take = <K extends keyof AutofillTarget>(
     key: K,
     value: AutofillTarget[K],
@@ -49,16 +60,13 @@ export function mergeCompanyAutofill<T extends AutofillTarget>(
     const current = (prev as any)[key];
     const isEmpty = current === null || current === undefined || String(current).trim() === "";
     if (fillEmpty && !isEmpty) return current;
-    // Prázdna hodnota z registra nikdy nezmaže, čo je vo formulári — register
-    // nemusí poznať IČO organizačnej zložky ani DIČ (Tony 29. 12. 2026).
     const prazdnaZRegistra =
       value === null || value === undefined || (typeof value === "string" && value.trim() === "");
+    if (inaFirma) return prazdnaZRegistra ? (key === "name" ? current : null) : value;
+    // Prázdna hodnota z registra nikdy nezmaže, čo je vo formulári — register
+    // nemusí poznať IČO organizačnej zložky ani DIČ (Tony 29. 12. 2026).
     if (prazdnaZRegistra) return current ?? null;
-    /*
-      Vyplnené IČO register neprepíše nikdy, ani po výslovnom výbere podľa
-      názvu — IČO je pridelené firme bez ohľadu na názov (organizačná zložka
-      má vlastné, register ho ešte nemusí mať). Mení ho len človek.
-    */
+    // Vyplnené IČO tej istej firmy sa nemení (len formát z registra by ho prepísal).
     if (key === "ico" && !isEmpty) return current;
     return value;
   };
@@ -94,14 +102,16 @@ export function mergeCompanyAutofill<T extends AutofillTarget>(
   */
   const smieMenitRezim = opts.mode === "overwrite" || predvoleny;
   const zRegistraPlatitel = smieMenitRezim && krajina === "CZ" && d.vatStatus === "Áno";
+  // Iná firma: režim predošlej firmy neplatí, odvodí sa nanovo z jej údajov.
+  const drzRezim = uzVybrate && !inaFirma;
   const platitel = zRegistraPlatitel
     ? true
-    : uzVybrate
+    : drzRezim
       ? (prev as any).vat_payer
       : Boolean(String(icDph ?? "").trim());
   // Vybraný režim ostáva, len ak patrí ku krajine z registra — inak by česká
   // firma odišla do databázy so slovenským „neplatiteľom“.
-  const schema: SchemaDph = uzVybrate
+  const schema: SchemaDph = drzRezim
     ? zosuladSchemu((prev as any).vat_scheme as SchemaDph, krajina, Boolean(platitel))
     : predvolenaSchema(krajina, Boolean(platitel));
 
@@ -138,6 +148,12 @@ function zaklad<T extends AutofillTarget>(
         }
       : {}),
   };
+}
+
+/** IČO na porovnanie: len číslice, doplnené nulami na 8. */
+function normIco(v: unknown): string {
+  const c = String(v ?? "").replace(/\D/g, "");
+  return c ? c.padStart(8, "0") : "";
 }
 
 /**

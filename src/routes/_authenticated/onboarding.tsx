@@ -266,7 +266,7 @@ function Onboarding() {
               <input
                 value={form.ico}
                 onChange={(e) => set("ico", e.target.value)}
-                inputMode="numeric"
+                inputMode={jeDe ? undefined : "numeric"}
                 className={`min-w-[7.5rem] flex-1 basis-24 border border-input bg-background px-3 py-2 text-sm outline-none focus:z-10 focus:ring-2 focus:ring-ring ${jeDe ? "rounded-md" : "rounded-l-md"}`}
               />
               {!jeDe && (

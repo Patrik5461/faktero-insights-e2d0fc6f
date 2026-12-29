@@ -139,11 +139,28 @@ describe("IČO a prázdne hodnoty z registra (Tony 29. 12. 2026)", () => {
     expect(r.ico).toBe("12345678");
   });
 
-  it("výber podľa názvu nezmení vyplnené IČO (IČO sa neodvodzuje z názvu)", () => {
+  it("výslovný výber inej firmy nahradí IČO a vyčistí polia, ktoré register nevrátil", () => {
+    const materska: any = { ico: "23952415", name: "CINZIA s.r.o.", country: "CZ", dic: null, ic_dph: "", street: "Varšavská 715/36", city: "Praha", zip: "12000" };
+    const r = mergeCompanyAutofill(
+      { ...prev, vat_payer: true, vat_scheme: "sk_4", registracia_text: "OR OS BA I" },
+      materska,
+      { mode: "overwrite" },
+    );
+    expect(r).toMatchObject({ ico: "23952415", name: "CINZIA s.r.o.", dic: null, ic_dph: null, street: "Varšavská 715/36", country: "CZ" });
+    expect((r as any).registracia_text).toBeNull();
+    // Platiteľ sa neodvodí z IČ DPH predošlej firmy.
+    expect((r as any).vat_payer).toBe(false);
+  });
+
+  it("dopĺňanie (aj výber podľa názvu) vyplnené IČO nemení", () => {
     const materska: any = { ico: "23952415", name: "CINZIA s.r.o.", country: "CZ" };
-    const r = mergeCompanyAutofill({ ...prev, ico: "57376964" }, materska, { mode: "overwrite" });
+    const r = mergeCompanyAutofill({ ...prev, ico: "57376964" }, materska, { mode: "fill-empty" });
     expect(r.ico).toBe("57376964");
-    expect(r.name).toBe("CINZIA s.r.o.");
+  });
+
+  it("tá istá firma s IČO bez núl na začiatku sa nepovažuje za inú", () => {
+    const r = mergeCompanyAutofill({ ...prev, ico: "123456" }, { ...zlozka, ico: "00123456" }, { mode: "overwrite" });
+    expect(r).toMatchObject({ ico: "123456", dic: "2120000000", ic_dph: "SK4120892512" });
   });
 
   it("prázdne IČO register doplní", () => {
