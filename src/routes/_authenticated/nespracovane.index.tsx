@@ -72,6 +72,9 @@ import { useListFilters, zoznamSearch } from "@/hooks/useListFilters";
 import { useStrankovanie } from "@/hooks/useStrankovanie";
 import { useKontextHlasu } from "@/lib/faktero/hlas-kontext";
 import { StavOdznak } from "@/components/faktero/web/Stav";
+import { NastaveniaZoznamu } from "@/components/faktero/NastaveniaZoznamu";
+import { useNastaveniaZoznamu } from "@/hooks/useNastaveniaZoznamu";
+import { STLPCE_NESPRACOVANYCH, sumyRiadkuNespracovanych } from "@/lib/faktero/nespracovane-stlpce";
 
 export const Route = createFileRoute("/_authenticated/nespracovane/")({
   head: ({ match }) => ({ meta: [{ title: preloz(match.context.jazyk, "Nespracované doklady — Faktero") }] }),
@@ -106,6 +109,9 @@ const TRIEDENIE_NESPRACOVANYCH: MapaTriedenia = {
   datum: {},
   datumDph: {},
   suma: { hodnota: (r) => cisloAleboNic(r.suma) },
+  // Voliteľné stĺpce: bloček nesie základ v `netto` (pozri `sumyRiadkuNespracovanych`).
+  zaklad: { hodnota: (r) => cisloAleboNic(r.typ === "blocek" ? r.netto : r.zaklad) },
+  dph: { hodnota: (r) => cisloAleboNic(r.dph) },
   // Stav čítania (`stav` v databáze): bločky zo skenu sú už vyťažené.
   stav: {},
   vytvorene: {},
@@ -115,7 +121,9 @@ const STLPCE_TRIEDENIA_NESPRACOVANYCH: StlpecTriedenia[] = [
   { column: "cislo", label: "Číslo" },
   { column: "datum", label: "Dátum" },
   { column: "datumDph", label: "Dát. daň. povinnosti" },
-  { column: "suma", label: "Suma" },
+  { column: "zaklad", label: "Suma bez DPH" },
+  { column: "dph", label: "DPH" },
+  { column: "suma", label: "Suma s DPH" },
   { column: "stav", label: "Stav" },
 ];
 const PREDVOLENE_TRIEDENIE_NESPRACOVANYCH: MoznostTriedenia[] = [
@@ -170,6 +178,10 @@ function Stranka() {
   // Naposledy otvorený doklad — zvýraznený riadok po návrate z detailu.
   const posledny = usePoslednyOtvoreny("nespracovane");
   const klik = useKlikNaRiadok();
+  // Výber stĺpcov tabuľky (tlačidlo „Stĺpce“) — pre používateľa, ako v Prijatých faktúrach.
+  const zobrazenie = useNastaveniaZoznamu("nespracovane", STLPCE_NESPRACOVANYCH);
+  const je = zobrazenie.je;
+  const pocetStlpcov = 1 + zobrazenie.viditelne.length;
   // Mená kolegov pre stĺpec „Nahral“ (profily číta server po overení členstva).
   const nacitajMena = useServerFn(menaClenovFirmy);
   const [mena, setMena] = useState<Record<string, string>>({});
@@ -660,7 +672,11 @@ function Stranka() {
       ) : null}
     </>
   );
-  const sumaText = (r: any) => (r.suma != null ? formatujMenu(r.suma, r.mena) : "—");
+  // Dobropis kladne ako všade inde; základ a DPH so znamienkom sumy (`sumyRiadkuNespracovanych`).
+  const sumaZobraz = (v: number | null, r: any) => (v != null ? formatujMenu(v, r.mena) : "—");
+  const sumaText = (r: any) => sumaZobraz(sumyRiadkuNespracovanych(r).sDph, r);
+  const zakladText = (r: any) => sumaZobraz(sumyRiadkuNespracovanych(r).bezDph, r);
+  const dphText = (r: any) => sumaZobraz(sumyRiadkuNespracovanych(r).dph, r);
   const datumText = (r: any) => (r.datum ? datumNaDoklade(r.datum) : "—");
   // Dátum daňovej povinnosti — výslovný, inak z DUZP; bloček, zálohová a iný doklad ho nemajú.
   const datumDphText = (r: any) => (r.datumDph ? datumNaDoklade(r.datumDph) : "—");
@@ -752,7 +768,13 @@ function Stranka() {
           lf={lf}
           searchPlaceholder="Dodávateľ, číslo, suma…"
           sortOptions={PREDVOLENE_TRIEDENIE_NESPRACOVANYCH}
-          sortColumns={STLPCE_TRIEDENIA_NESPRACOVANYCH}
+          sortColumns={STLPCE_TRIEDENIA_NESPRACOVANYCH.filter((c) => je(c.column))}
+          extra={
+            // Na mobile sú karty — stĺpce sa tam nevyberajú.
+            <div className="hidden md:block">
+              <NastaveniaZoznamu nastavenia={zobrazenie} stlpce={STLPCE_NESPRACOVANYCH} lenStlpce />
+            </div>
+          }
           filters={[
             // Jednotné poradie: Obdobie · Zaúčtovanie · Úhrada · vlastné (Druh, Stav čítania, Nahral).
             filterObdobia(["vystavenie", "nahratie"]),
@@ -918,36 +940,46 @@ function Stranka() {
                   />
                   <span className="sr-only">{t("Výber")}</span>
                 </th>
-                <th className="p-3">{t("Druh")}</th>
+                {je("druh") && <th className="p-3">{t("Druh")}</th>}
                 <TriedenaHlavicka lf={lf} stlpec="dodavatel" className="p-3">{t("Dodávateľ")}</TriedenaHlavicka>
-                <TriedenaHlavicka lf={lf} stlpec="cislo" className="p-3">{t("Číslo")}</TriedenaHlavicka>
-                <TriedenaHlavicka lf={lf} stlpec="datum" className="p-3">{t("Dátum")}</TriedenaHlavicka>
-                <TriedenaHlavicka lf={lf} stlpec="datumDph" className="p-3" title={t("Dátum daňovej povinnosti")}>
-                  {t("Dát. daň. povinnosti")}
-                </TriedenaHlavicka>
-                <TriedenaHlavicka lf={lf} stlpec="suma" className="p-3 text-right" zarovnanie="right">{t("Suma")}</TriedenaHlavicka>
-                <th className="p-3">{t("Nahral")}</th>
+                {je("cislo") && <TriedenaHlavicka lf={lf} stlpec="cislo" className="p-3">{t("Číslo")}</TriedenaHlavicka>}
+                {je("datum") && <TriedenaHlavicka lf={lf} stlpec="datum" className="p-3">{t("Dátum")}</TriedenaHlavicka>}
+                {je("datumDph") && (
+                  <TriedenaHlavicka lf={lf} stlpec="datumDph" className="p-3" title={t("Dátum daňovej povinnosti")}>
+                    {t("Dát. daň. povinnosti")}
+                  </TriedenaHlavicka>
+                )}
+                {je("zaklad") && (
+                  <TriedenaHlavicka lf={lf} stlpec="zaklad" className="p-3 text-right" zarovnanie="right">{t("Suma bez DPH")}</TriedenaHlavicka>
+                )}
+                {je("dph") && (
+                  <TriedenaHlavicka lf={lf} stlpec="dph" className="p-3 text-right" zarovnanie="right">{t("DPH")}</TriedenaHlavicka>
+                )}
+                {je("suma") && (
+                  <TriedenaHlavicka lf={lf} stlpec="suma" className="p-3 text-right" zarovnanie="right">{t("Suma s DPH")}</TriedenaHlavicka>
+                )}
+                {je("nahral") && <th className="p-3">{t("Nahral")}</th>}
                 <TriedenaHlavicka lf={lf} stlpec="stav" className="p-3">{t("Stav")}</TriedenaHlavicka>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {!data && (
                 <tr>
-                  <td colSpan={9} className="p-8 text-center text-muted-foreground">
+                  <td colSpan={pocetStlpcov} className="p-8 text-center text-muted-foreground">
                     {t("Načítavam…")}
                   </td>
                 </tr>
               )}
               {data && riadky.length === 0 && (
                 <tr>
-                  <td colSpan={9}>
+                  <td colSpan={pocetStlpcov}>
                     <EmptyState title="Všetko je spracované." icon={FileText} />
                   </td>
                 </tr>
               )}
               {riadky.length > 0 && zobrazene.length === 0 && (
                 <tr>
-                  <td colSpan={9}>
+                  <td colSpan={pocetStlpcov}>
                     <EmptyState title="Nič nevyhovuje filtru." icon={SearchX} />
                   </td>
                 </tr>
@@ -970,10 +1002,12 @@ function Stranka() {
                       />
                     ) : null}
                   </td>
-                  <td className="p-3">
-                    {druhText(r)}
-                    {r.subor ? <div className="max-w-[16rem] truncate text-xs text-muted-foreground">{r.subor}</div> : null}
-                  </td>
+                  {je("druh") && (
+                    <td className="p-3">
+                      {druhText(r)}
+                      {r.subor ? <div className="max-w-[16rem] truncate text-xs text-muted-foreground">{r.subor}</div> : null}
+                    </td>
+                  )}
                   <td className="min-w-[11rem] max-w-[20rem] whitespace-normal p-3">
                     <span className="inline-flex min-w-0 items-center gap-1.5">
                       <CudziaFakturaZnak nesedi={r.odberatelNesedi} />
@@ -981,11 +1015,13 @@ function Stranka() {
                       <DuplicitaZnak duplicita={r.duplicita} />
                     </span>
                   </td>
-                  <td className="whitespace-nowrap p-3"><span className="cislo-dokladu">{r.cislo ?? "—"}</span></td>
-                  <td className="p-3 whitespace-nowrap">{datumText(r)}</td>
-                  <td className="p-3 whitespace-nowrap" data-testid="nespracovany-datum-dph">{datumDphText(r)}</td>
-                  <td className="suma p-3 text-right">{sumaText(r)}</td>
-                  <td className="min-w-[9rem] whitespace-normal p-3 text-xs text-muted-foreground">{zdrojText(r)}</td>
+                  {je("cislo") && <td className="whitespace-nowrap p-3"><span className="cislo-dokladu">{r.cislo ?? "—"}</span></td>}
+                  {je("datum") && <td className="p-3 whitespace-nowrap">{datumText(r)}</td>}
+                  {je("datumDph") && <td className="p-3 whitespace-nowrap" data-testid="nespracovany-datum-dph">{datumDphText(r)}</td>}
+                  {je("zaklad") && <td className="suma p-3 text-right">{zakladText(r)}</td>}
+                  {je("dph") && <td className="suma p-3 text-right">{dphText(r)}</td>}
+                  {je("suma") && <td className="suma p-3 text-right">{sumaText(r)}</td>}
+                  {je("nahral") && <td className="min-w-[9rem] whitespace-normal p-3 text-xs text-muted-foreground">{zdrojText(r)}</td>}
                   <td className="min-w-[9rem] whitespace-normal p-3 text-xs">{stavText(r)}</td>
                 </tr>
               ))}

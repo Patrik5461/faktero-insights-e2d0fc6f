@@ -10,17 +10,20 @@ import { useT } from "@/lib/i18n/useT";
 /**
  * Lišta nad zoznamom: uložené filtre a výber stĺpcov (ako v Doklado).
  * `aktualne` sú hodnoty filtrov, ktoré sa uložia; `pouzi` ich nastaví späť.
+ * `lenStlpce` ukáže len výber stĺpcov (zoznam bez uložených filtrov).
  */
 export function NastaveniaZoznamu({
   nastavenia,
   stlpce,
-  aktualne,
-  pouzi,
+  aktualne = {},
+  pouzi = () => {},
+  lenStlpce = false,
 }: {
   nastavenia: Nastavenia;
   stlpce: StlpecZoznamu[];
-  aktualne: Record<string, string>;
-  pouzi: (hodnoty: Record<string, string>) => void;
+  aktualne?: Record<string, string>;
+  pouzi?: (hodnoty: Record<string, string>) => void;
+  lenStlpce?: boolean;
 }) {
   const { t } = useT();
   const [vybrany, setVybrany] = useState("");
@@ -37,87 +40,94 @@ export function NastaveniaZoznamu({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <select
-        aria-label={t("Uložené filtre")}
-        value={vybrany}
-        onChange={(e) => {
-          setVybrany(e.target.value);
-          const f = nastavenia.filtre.find((x) => kluc(x) === e.target.value);
-          if (f) pouzi(f.hodnoty);
-        }}
-        className="h-9 max-w-48 rounded-md border border-input bg-background px-3 text-sm"
-      >
-        <option value="">{t("Uložené filtre…")}</option>
-        {nastavenia.filtre.map((f) => (
-          <option key={kluc(f)} value={kluc(f)}>
-            {f.nazov}
-            {f.vsetkyFirmy ? ` ${t("(všetky firmy)")}` : ""}
-          </option>
-        ))}
-      </select>
-      {aktivny && (
-        <button
-          type="button"
-          title={t("Zmazať uložený filter")}
-          aria-label={t("Zmazať uložený filter")}
-          onClick={async () => {
-            if (!(await potvrd(t('Zmazať filter „{nazov}"?', { nazov: aktivny.nazov })))) return;
-            await nastavenia
-              .zmazFilter(aktivny)
-              .catch((e) => toast.error(t(e?.message ?? "Nepodarilo sa")));
-            setVybrany("");
-          }}
-          className="inline-flex h-9 items-center rounded-md border border-border px-2 text-muted-foreground hover:bg-secondary"
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
-      )}
-
-      <Popover open={otvoreneUlozenie} onOpenChange={setOtvoreneUlozenie}>
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-sm hover:bg-secondary"
-          >
-            <Bookmark className="h-4 w-4" /> {t("Uložiť filter")}
-          </button>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="space-y-3">
-          <div className="text-sm font-medium">{t("Uložiť aktuálny filter")}</div>
-          <input
-            value={meno}
-            onChange={(e) => setMeno(e.target.value)}
-            placeholder={t("Názov, napr. Neuhradené Orange")}
-            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-          />
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={filtrePreVsetky}
-              onChange={(e) => setFiltrePreVsetky(e.target.checked)}
-            />
-            {t("Pre všetky moje firmy")}
-          </label>
-          <button
-            type="button"
-            disabled={!meno.trim()}
-            onClick={async () => {
-              try {
-                await nastavenia.ulozFilter(meno.trim(), aktualne, filtrePreVsetky);
-                setVybrany(kluc({ nazov: meno.trim().slice(0, 60), vsetkyFirmy: filtrePreVsetky }));
-                setMeno("");
-                setOtvoreneUlozenie(false);
-                toast.success(t("Filter je uložený"));
-              } catch (e: any) {
-                toast.error(t(e?.message ?? "Nepodarilo sa"));
-              }
+      {!lenStlpce && (
+        <>
+          <select
+            aria-label={t("Uložené filtre")}
+            value={vybrany}
+            onChange={(e) => {
+              setVybrany(e.target.value);
+              const f = nastavenia.filtre.find((x) => kluc(x) === e.target.value);
+              if (f) pouzi(f.hodnoty);
             }}
-            className="w-full rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
+            className="h-9 max-w-48 rounded-md border border-input bg-background px-3 text-sm"
           >
-            {t("Uložiť")}
-          </button>
-        </PopoverContent>
-      </Popover>
+            <option value="">{t("Uložené filtre…")}</option>
+            {nastavenia.filtre.map((f) => (
+              <option key={kluc(f)} value={kluc(f)}>
+                {f.nazov}
+                {f.vsetkyFirmy ? ` ${t("(všetky firmy)")}` : ""}
+              </option>
+            ))}
+          </select>
+          {aktivny && (
+            <button
+              type="button"
+              title={t("Zmazať uložený filter")}
+              aria-label={t("Zmazať uložený filter")}
+              onClick={async () => {
+                if (!(await potvrd(t('Zmazať filter „{nazov}"?', { nazov: aktivny.nazov }))))
+                  return;
+                await nastavenia
+                  .zmazFilter(aktivny)
+                  .catch((e) => toast.error(t(e?.message ?? "Nepodarilo sa")));
+                setVybrany("");
+              }}
+              className="inline-flex h-9 items-center rounded-md border border-border px-2 text-muted-foreground hover:bg-secondary"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          )}
+
+          <Popover open={otvoreneUlozenie} onOpenChange={setOtvoreneUlozenie}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-sm hover:bg-secondary"
+              >
+                <Bookmark className="h-4 w-4" /> {t("Uložiť filter")}
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="space-y-3">
+              <div className="text-sm font-medium">{t("Uložiť aktuálny filter")}</div>
+              <input
+                value={meno}
+                onChange={(e) => setMeno(e.target.value)}
+                placeholder={t("Názov, napr. Neuhradené Orange")}
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              />
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={filtrePreVsetky}
+                  onChange={(e) => setFiltrePreVsetky(e.target.checked)}
+                />
+                {t("Pre všetky moje firmy")}
+              </label>
+              <button
+                type="button"
+                disabled={!meno.trim()}
+                onClick={async () => {
+                  try {
+                    await nastavenia.ulozFilter(meno.trim(), aktualne, filtrePreVsetky);
+                    setVybrany(
+                      kluc({ nazov: meno.trim().slice(0, 60), vsetkyFirmy: filtrePreVsetky }),
+                    );
+                    setMeno("");
+                    setOtvoreneUlozenie(false);
+                    toast.success(t("Filter je uložený"));
+                  } catch (e: any) {
+                    toast.error(t(e?.message ?? "Nepodarilo sa"));
+                  }
+                }}
+                className="w-full rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
+              >
+                {t("Uložiť")}
+              </button>
+            </PopoverContent>
+          </Popover>
+        </>
+      )}
 
       <Popover
         open={otvoreneStlpce}

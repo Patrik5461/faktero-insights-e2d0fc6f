@@ -1314,6 +1314,11 @@ export function zhrnutieNespracovaneho(r: Record<string, any>) {
       Array.isArray(u.rozpis) && u.rozpis.length
         ? u.rozpis.reduce((a: number, x: any) => a + Number(x.zaklad || 0), 0)
         : null,
+    /** DPH z rozpisu — voliteľný stĺpec zoznamu; bez rozpisu nie je známa. */
+    dph:
+      Array.isArray(u.rozpis) && u.rozpis.length
+        ? u.rozpis.reduce((a: number, x: any) => a + Number(x.dph || 0), 0)
+        : null,
     platba: (u.platba as string) || null,
     predkontacia: (u.kody?.predkontacia as string) || null,
     subor: (r.file_name ?? null) as string | null,
@@ -1380,6 +1385,12 @@ export function zhrnutieBlocku(b: Record<string, any>) {
     cislo: (b.document_number ?? null) as string | null,
     datum: (b.issue_date ?? null) as string | null,
     suma: b.total_amount == null ? null : Number(b.total_amount),
+    /*
+      Základ a DPH bločka — len voliteľné stĺpce zoznamu. Nie `zaklad`:
+      ten číta lišta výberu (súčet bez DPH) a tá sa tým nemá meniť.
+    */
+    netto: b.net_amount == null ? null : Number(b.net_amount),
+    dph: b.vat_amount == null ? null : Number(b.vat_amount),
     mena: (b.currency as string) || "EUR",
     nahral: (b.created_by ?? null) as string | null,
     vytvorene: b.created_at as string,

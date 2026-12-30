@@ -41,7 +41,7 @@ export const nespracovaneFn = createServerFn({ method: "POST" })
         supabase
           .from("expense_documents")
           .select(
-            "id, supplier_name, supplier_ico, supplier_ic_dph, document_number, total_amount, currency, issue_date, created_at, created_by, source, qr_raw, payment_method, pohoda_predkontacia, zauctovane_at, ai_type:ai_raw->>document_type, ai_subtype:ai_raw->>document_subtype, ai_druh:ai_raw->>druh",
+            "id, supplier_name, supplier_ico, supplier_ic_dph, document_number, total_amount, net_amount, vat_amount, currency, issue_date, created_at, created_by, source, qr_raw, payment_method, pohoda_predkontacia, zauctovane_at, ai_type:ai_raw->>document_type, ai_subtype:ai_raw->>document_subtype, ai_druh:ai_raw->>druh",
             spocitaj ? { count: "exact" } : undefined,
           )
           .eq("company_id", data.company_id)
