@@ -18,6 +18,7 @@ import {
   type ProblemUctuBanky,
   type UcetPrehladuBanky,
 } from "@/lib/faktero/prehlad-banka";
+import { nacitajMenaUctov, sMenamiUctov } from "@/lib/faktero/meno-uctu";
 import { mnozne } from "@/lib/faktero/mnozne";
 import { useT } from "@/lib/i18n/useT";
 import { lokalJazyka } from "@/lib/i18n/jazyk";
@@ -63,7 +64,9 @@ export function UpozornenieBanka() {
         )
         .eq("company_id", firma!);
       if (error) throw error;
-      return (data ?? []) as unknown as UcetPrehladuBanky[];
+      // Meno účtu z Firma → Bankové účty má prednosť pred menom z banky.
+      const mena = await nacitajMenaUctov(supabase, firma!);
+      return sMenamiUctov((data ?? []) as unknown as UcetPrehladuBanky[], mena);
     },
   });
 

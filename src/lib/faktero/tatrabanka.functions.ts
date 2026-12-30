@@ -91,7 +91,10 @@ export const listBankData = createServerFn({ method: "POST" })
       )
       .eq("company_id", data.company_id)
       .order("created_at", { ascending: true });
-    return { connections: connections ?? [], accounts: accounts ?? [] };
+    // Meno účtu z Firma → Bankové účty má prednosť pred menom z banky (len na zobrazenie).
+    const { nacitajMenaUctov, sMenamiUctov } = await import("./meno-uctu");
+    const menaUctov = await nacitajMenaUctov(context.supabase, data.company_id);
+    return { connections: connections ?? [], accounts: sMenamiUctov(accounts ?? [], menaUctov) };
   });
 
 /** Start OAuth connect: create pending connection, return authorize URL. */

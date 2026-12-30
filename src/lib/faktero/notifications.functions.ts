@@ -17,6 +17,7 @@ import { krajinaDane } from "./vat-rates";
 
 import { dnesBratislava } from "@/lib/faktero/datum-vystavenia";
 import { jeAdminRola } from "./opravnenia";
+import { nacitajMenaUctov, sMenamiUctov } from "./meno-uctu";
 const CompanyInput = z.object({ company_id: z.string().uuid() });
 
 const MarkInput = z.object({
@@ -122,7 +123,11 @@ async function zozbierajSignaly(companyId: string): Promise<NotificationInput> {
     unmatchedIncoming: (transakcie.data as any[]) ?? [],
     failedPayments: (platby.data as any[]) ?? [],
     vehicleDeadlines: (vozidla.data as any[]) ?? [],
-    bankAccountsStale: (ucty.data as any[]) ?? [],
+    // Meno účtu z Firma → Bankové účty má prednosť pred menom z banky.
+    bankAccountsStale: sMenamiUctov(
+      (ucty.data as any[]) ?? [],
+      (ucty.data as any[])?.length ? await nacitajMenaUctov(supabaseAdmin, companyId) : [],
+    ),
     bankConsents: (suhlasy.data as any[]) ?? [],
   };
 }

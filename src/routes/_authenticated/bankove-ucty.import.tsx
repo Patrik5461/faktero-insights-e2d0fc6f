@@ -9,6 +9,7 @@ import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import { NacitavanieStav } from "@/components/faktero/web/StavyObsahu";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { supabase } from "@/integrations/supabase/client";
+import { nacitajMenaUctov, sMenamiUctov } from "@/lib/faktero/meno-uctu";
 import { formatujMenu } from "@/lib/faktero/mena";
 import { rozberVypisFn, importujVypisFn } from "@/lib/faktero/import-vypisu.functions";
 
@@ -37,11 +38,11 @@ function ImportVypisuPage() {
   useEffect(() => setCompanyId(getActiveCompanyId()), []);
   useEffect(() => {
     if (!companyId) return;
-    supabase
-      .from("bank_accounts")
-      .select("id, iban, account_name, currency")
-      .eq("company_id", companyId)
-      .then(({ data }) => setUcty(data ?? []));
+    // Meno účtu z Firma → Bankové účty má prednosť pred menom z banky.
+    Promise.all([
+      supabase.from("bank_accounts").select("id, iban, account_name, currency").eq("company_id", companyId),
+      nacitajMenaUctov(supabase, companyId),
+    ]).then(([{ data }, mena]) => setUcty(sMenamiUctov(data ?? [], mena)));
   }, [companyId]);
 
   async function vyberSubor(f: File | null) {

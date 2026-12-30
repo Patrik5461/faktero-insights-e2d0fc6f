@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { sparujDoklady, type Pohyb, type Vydavok } from "./doklad-parovanie";
+import { mapaMienUctov, menoUctu, nacitajMenaUctov } from "./meno-uctu";
 
 /**
  * Návrhy a potvrdzovanie párovania naskenovaných dokladov s pohybmi na účte.
@@ -119,16 +120,17 @@ export const navrhniParovanieDokladov = createServerFn({ method: "POST" })
 
 /** Názvy bankových účtov firmy (RLS) — názov, inak IBAN. */
 async function nazvyUctov(
-  supabase: { from: (t: "bank_accounts") => any },
+  supabase: { from: (t: "bank_accounts" | "company_bank_accounts") => any },
   companyId: string,
 ): Promise<Map<string, string>> {
-  const { data } = await supabase
-    .from("bank_accounts")
-    .select("id, account_name, iban")
-    .eq("company_id", companyId);
+  const [{ data }, mena] = await Promise.all([
+    supabase.from("bank_accounts").select("id, account_name, iban").eq("company_id", companyId),
+    // Meno účtu z Firma → Bankové účty má prednosť pred menom z banky.
+    nacitajMenaUctov(supabase, companyId).then(mapaMienUctov),
+  ]);
   return new Map(
     ((data as { id: string; account_name: string | null; iban: string | null }[]) ?? []).map(
-      (u) => [u.id, u.account_name || u.iban || ""],
+      (u) => [u.id, menoUctu(u, mena) || u.iban || ""],
     ),
   );
 }

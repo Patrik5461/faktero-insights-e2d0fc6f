@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { overPristup } from "./over-pristup";
+import { nacitajMenaUctov, sMenamiUctov } from "./meno-uctu";
 
 /*
   Detail bankového pohybu a jeho označenie bez dokladu („Pohyb nemá doklad“,
@@ -166,9 +167,14 @@ export const detailPohybuFn = createServerFn({ method: "POST" })
         mena: c.currency ?? null,
       });
 
+    // Meno účtu z Firma → Bankové účty má prednosť pred menom z banky.
+    const ucetRiadok = (ucet.data ?? null) as { iban: string | null; account_name: string | null } | null;
+    const ucetSMenom = ucetRiadok
+      ? sMenamiUctov([ucetRiadok], await nacitajMenaUctov(sb, data.company_id))[0]
+      : null;
     return {
       pohyb: p as Record<string, any>,
-      ucet: (ucet.data ?? null) as { iban: string | null; account_name: string | null } | null,
+      ucet: ucetSMenom,
       doklady,
       pravidlo: (pravidlo.data ?? null) as { id: string; nazov: string } | null,
     };

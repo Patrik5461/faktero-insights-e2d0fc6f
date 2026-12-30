@@ -15,6 +15,7 @@
  */
 import { stavSuhlasu, druhEmailuSuhlasu, datumSuhlasu } from "./bank-suhlas";
 import { pohybyZastarane, jeChybaSuhlasu } from "./bank-stav-pohybov";
+import { menoUctu, nacitajMenaUctovPodlaFirmy } from "./meno-uctu";
 
 const ADRESA = "https://www.faktero.sk/bankove-ucty";
 
@@ -250,9 +251,14 @@ export async function runBankConsentReminders(teraz: Date = new Date()) {
       .or("and(pohyby_chyba.not.is.null,unavailable_since.is.null),unavailable_since.not.is.null"),
   ]);
 
+  // Meno účtu z Firma → Bankové účty má prednosť pred menom z banky (len text e-mailu).
+  const uctyRiadky = (ucty ?? []) as Ucet[];
+  const menaPodlaFirmy = await nacitajMenaUctovPodlaFirmy(supabaseAdmin, [
+    ...new Set(uctyRiadky.map((u) => u.company_id)),
+  ]);
   const vsetky = zostavUpozornenia(
     (pripojenia ?? []) as Pripojenie[],
-    (ucty ?? []) as Ucet[],
+    uctyRiadky.map((u) => ({ ...u, account_name: menoUctu(u, menaPodlaFirmy.get(u.company_id)) })),
     teraz,
   );
   const poFirmach = new Map<string, Upozornenie[]>();

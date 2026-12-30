@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { overPristup } from "./over-pristup";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { mapaMienUctov, menoUctu, nacitajMenaUctov } from "./meno-uctu";
 
 /**
  * Nastavenie párovania cez e-mailové notifikácie banky a fronta mailov na kontrolu.
@@ -49,10 +50,12 @@ export const stavNotifikacii = createServerFn({ method: "POST" })
         .limit(1000),
     ]);
 
+    // Meno účtu z Firma → Bankové účty má prednosť pred menom z banky.
+    const menaUctov = mapaMienUctov(await nacitajMenaUctov(supabaseAdmin, data.company_id));
     const zoznamUctov = (ucty ?? []).map((u: any) => ({
       id: u.id as string,
       iban: (u.iban as string) ?? null,
-      nazov: (u.account_name as string) ?? null,
+      nazov: menoUctu(u, menaUctov),
       mena: u.currency as string,
       provider: (u.bank_connections?.provider as string) ?? null,
     }));

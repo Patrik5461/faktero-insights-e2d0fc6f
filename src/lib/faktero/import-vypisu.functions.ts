@@ -4,6 +4,7 @@ import { z } from "zod";
 import { overPristup } from "./over-pristup";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { rozberVypis, rovnakyUcet } from "./import-vypisu";
+import { menoUctu, nacitajMenaUctov } from "./meno-uctu";
 import { vlozPohyby } from "./bank-sync.server";
 
 /**
@@ -141,7 +142,10 @@ export const rozberVypisFn = createServerFn({ method: "POST" })
       vydaj: r.pohyby.filter((p) => p.amount < 0).reduce((s, p) => s + p.amount, 0),
       konecnyZostatok: r.konecnyZostatok,
       navrhnutyUcetId: sediaci?.id ?? null,
-      navrhnutyUcetNazov: sediaci ? (sediaci.account_name ?? sediaci.iban) : null,
+      // Meno účtu z Firma → Bankové účty má prednosť pred menom z banky.
+      navrhnutyUcetNazov: sediaci
+        ? (menoUctu(sediaci, await nacitajMenaUctov(supabase, data.company_id)) ?? sediaci.iban)
+        : null,
       varovanie: r.varovanie,
     };
   });
