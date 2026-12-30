@@ -14,7 +14,7 @@
   ako v spúšťači (`hlaska_zamku_faktury` v migrácii), aby ich preložil `t()`.
 */
 import type { ExportFormat } from "./export.functions";
-import { posunMesiac, prvyDenMesiacaBratislava, dnesBratislava } from "./datum-vystavenia";
+import { posunMesiac, prvyDenMesiacaBratislava } from "./datum-vystavenia";
 import { znamienkoDokladu } from "./faktury-sumy";
 import { sucetPoMenach } from "./mena-sucet";
 import { krajinaDane } from "./vat-rates";
@@ -92,9 +92,13 @@ export function predvolenyZaciatokExportu(mesiacovSpat = 0, teraz: Date = new Da
   return posunMesiac(prvyDenMesiacaBratislava(teraz), -mesiacovSpat);
 }
 
-/** Predvolený mesiac „Odovzdať za mesiac“ (RRRR-MM) podľa Bratislavy, nie UTC. */
+/**
+ * Predvolený mesiac „Odovzdať za mesiac“ (RRRR-MM) podľa Bratislavy, nie UTC:
+ * **minulý** mesiac (v januári december minulého roka) — účtovníčke sa odovzdáva
+ * uzavretý mesiac, bežiaci býva prázdny. Výber v poli ostáva voľný.
+ */
 export function predvolenyMesiacOdovzdania(teraz: Date = new Date()): string {
-  return dnesBratislava(teraz).slice(0, 7);
+  return predvolenyZaciatokExportu(1, teraz).slice(0, 7);
 }
 
 /**

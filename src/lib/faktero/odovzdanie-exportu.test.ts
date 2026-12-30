@@ -160,9 +160,14 @@ describe("E-16/E-17 — predvolené dátumy podľa Bratislavy", () => {
     expect(predvolenyZaciatokExportu(1, poPolnoci)).toBe("2026-10-01");
     expect(predvolenyZaciatokExportu(1, new Date("2026-01-10T10:00:00Z"))).toBe("2025-12-01");
   });
-  it("mesiac odovzdania podľa Bratislavy, nie UTC", () => {
-    expect(predvolenyMesiacOdovzdania(poPolnoci)).toBe("2026-11");
-    expect(predvolenyMesiacOdovzdania(leto)).toBe("2026-07");
+  it("mesiac odovzdania je minulý mesiac podľa Bratislavy, nie UTC", () => {
+    expect(predvolenyMesiacOdovzdania(poPolnoci)).toBe("2026-10");
+    expect(predvolenyMesiacOdovzdania(leto)).toBe("2026-06");
+    // V januári december minulého roka.
+    expect(predvolenyMesiacOdovzdania(new Date("2027-01-10T10:00:00Z"))).toBe("2026-12");
+    // 1. 1. 0:30 v Bratislave = 31. 12. 23:30 UTC — stále už január, teda december.
+    expect(predvolenyMesiacOdovzdania(new Date("2026-12-31T23:30:00Z"))).toBe("2026-12");
+    expect(predvolenyMesiacOdovzdania(new Date("2026-12-30T10:00:00Z"))).toBe("2026-11");
   });
   it("Exporty už nepočítajú dátumy cez toISOString", () => {
     const s = zdroj("../../routes/_authenticated/exporty.tsx");

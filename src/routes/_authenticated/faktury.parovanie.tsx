@@ -202,6 +202,11 @@ function ParovaniePage() {
             <button
               onClick={spustAutomat}
               disabled={busy || loading || (data?.auto.length ?? 0) === 0}
+              title={
+                !busy && !loading && (data?.auto.length ?? 0) === 0
+                  ? t("Žiadny pohyb nemá istú zhodu s faktúrou — spárujte ich ručne nižšie alebo najprv stiahnite nové pohyby.")
+                  : undefined
+              }
               className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}

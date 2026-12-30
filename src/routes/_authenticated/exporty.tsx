@@ -646,6 +646,7 @@ function ExportsPage() {
                       <button
                         onClick={runExport}
                         disabled={busy || !selectedIds.length}
+                        title={!selectedIds.length ? t("Najprv označte doklady na export.") : undefined}
                         className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
                       >
                         {busy ? (
@@ -1032,7 +1033,12 @@ function OdovzdanieZaMesiac() {
           <button
             onClick={() => vystup.over() && void posli()}
             disabled={pracuje || !zostava || !vystup.povoleny}
-            title={vystup.dovod}
+            title={
+              vystup.dovod ??
+              (prehlad !== null && !zostava
+                ? t("Za vybraný mesiac nie je nič neodovzdané — vyberte iný mesiac.")
+                : undefined)
+            }
             className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
           >
             {busy === "mail" ? (

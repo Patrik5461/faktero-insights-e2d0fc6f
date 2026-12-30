@@ -1,23 +1,29 @@
 import { useEffect, useState } from "react";
 import {
-  ODSTUP,
   REZERVA_VPRAVO,
-  SIRKA,
-  VYSKA,
+  TELEFON,
   pisaciePole,
   zdvihTlacidla,
   type Prekazka,
+  type RozmeryTlacidla,
 } from "@/lib/faktero/ai-tlacidlo-miesto";
 
 /**
- * Plávajúce tlačidlo AI na úzkej obrazovke (bez odtiahnutia):
+ * Plávajúce tlačidlo AI na svojom mieste (bez odtiahnutia), telefón aj široká
+ * obrazovka (`rozmery` = `TELEFON` / `DESKTOP`, konštanty — nemeniť za behu):
  * - `main` dostane rezervu na spodku (`html[data-ai-tlacidlo]`), takže
  *   posledné ovládače stránky sa dajú odrolovať nad tlačidlo, a vpravo
  *   (`--ai-rezerva-vpravo`), takže obsah končí pred záložkou;
  * - nad pevnú/prilepenú lištu pri spodku sa tlačidlo zdvihne (`zdvih` v px);
- * - kým sa píše do poľa (otvorená klávesnica), je skryté (`skryte`).
+ * - kým sa píše do poľa (otvorená klávesnica), je skryté (`skryte`) — len keď
+ *   `skryvatPriPisani` (telefón; na počítači klávesnica nič nezakrýva).
+ * Rezervy v styles.css podľa šírky: telefón spodok + vpravo, počítač len spodok.
  */
-export function useMiestoAiTlacidla(aktivne: boolean): { zdvih: number; skryte: boolean } {
+export function useMiestoAiTlacidla(
+  aktivne: boolean,
+  rozmery: RozmeryTlacidla = TELEFON,
+  skryvatPriPisani = true,
+): { zdvih: number; skryte: boolean } {
   const [zdvih, setZdvih] = useState(0);
   const [skryte, setSkryte] = useState(false);
 
@@ -36,14 +42,15 @@ export function useMiestoAiTlacidla(aktivne: boolean): { zdvih: number; skryte: 
       ramec = 0;
       const w = window.innerWidth;
       const h = window.innerHeight;
-      const l = w - SIRKA;
-      const t = h - ODSTUP - VYSKA;
+      const { sirka: S, vyska: V, odstup, vpravo } = rozmery;
+      const l = w - vpravo - S;
+      const t = h - odstup - V;
       const body: Array<[number, number]> = [
-        [l + SIRKA / 2, t + VYSKA / 2],
+        [l + S / 2, t + V / 2],
         [l + 4, t + 4],
-        [l + SIRKA - 4, t + 4],
-        [l + 4, t + VYSKA - 4],
-        [l + SIRKA - 4, t + VYSKA - 4],
+        [l + S - 4, t + 4],
+        [l + 4, t + V - 4],
+        [l + S - 4, t + V - 4],
       ];
       const videne = new Set<Element>();
       const prekazky: Prekazka[] = [];
@@ -69,12 +76,12 @@ export function useMiestoAiTlacidla(aktivne: boolean): { zdvih: number; skryte: 
           }
         }
       }
-      setZdvih(zdvihTlacidla(prekazky, { sirka: w, vyska: h }));
+      setZdvih(zdvihTlacidla(prekazky, { sirka: w, vyska: h }, rozmery));
     };
     const naplanuj = () => {
       if (!ramec) ramec = requestAnimationFrame(prepocitaj);
     };
-    const fokus = () => setSkryte(pisaciePole(document.activeElement));
+    const fokus = () => setSkryte(skryvatPriPisani && pisaciePole(document.activeElement));
     // Pri presune fokusu medzi poliami je activeElement chvíľu body — počká sa.
     const odchod = () => setTimeout(fokus, 0);
 
@@ -101,7 +108,7 @@ export function useMiestoAiTlacidla(aktivne: boolean): { zdvih: number; skryte: 
       document.removeEventListener("focusout", odchod);
       sledovac.disconnect();
     };
-  }, [aktivne]);
+  }, [aktivne, rozmery, skryvatPriPisani]);
 
   return { zdvih, skryte };
 }

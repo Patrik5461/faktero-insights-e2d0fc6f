@@ -663,6 +663,32 @@ select.input {
     padding-right: var(--ai-rezerva-vpravo, 20px);
   }
 }
+/*
+  Na širokej obrazovke je tlačidlo okrúhla ikona 40 px, 24 px od spodku
+  (DESKTOP v ai-tlacidlo-miesto.ts) — spolu 64 px. Rezerva 4.5rem (72 px) dovolí
+  odrolovať posledný riadok zoznamu, sumu či „Vymazať“ nad neho. Vpravo rezerva
+  netreba, stránky majú na počítači dosť okraja.
+*/
+@media (min-width: 640px) {
+  html[data-ai-tlacidlo] main#obsah {
+    padding-bottom: 4.5rem;
+  }
+}
+
+/*
+  Vypnuté primárne (zelené) tlačidlo je sivé, nie svetlozelené — inak vyzerá ako
+  aktívne (UX audit P8). Platí pre `ui/button` (variant default má `bg-primary`)
+  aj pre holé <button className="… bg-primary … disabled:opacity-50">, ktorých je
+  v appke väčšina. Mimo vrstvy Tailwindu, takže prebije `disabled:opacity-*`
+  aj `hover:bg-primary-hover`. Obrys `inset` nemení rozmer tlačidla.
+*/
+button.bg-primary:disabled {
+  background-color: var(--muted);
+  color: var(--muted-foreground);
+  opacity: 1;
+  box-shadow: inset 0 0 0 1px var(--border);
+  cursor: not-allowed;
+}
 
 /*
   Skrytý text pre čítačku (`sr-only`, position: absolute) v posúvacom obale

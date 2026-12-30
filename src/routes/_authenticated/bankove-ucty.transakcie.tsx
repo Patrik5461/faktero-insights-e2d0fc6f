@@ -377,6 +377,11 @@ function TxPage() {
               <button
                 onClick={onSync}
                 disabled={accounts.length === 0 || busy}
+                title={
+                  accounts.length === 0
+                    ? t("Najprv pripojte bankový účet — potom sa dajú pohyby synchronizovať.")
+                    : undefined
+                }
                 className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
               >
                 <RefreshCw className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} /> {t("Synchronizovať")}

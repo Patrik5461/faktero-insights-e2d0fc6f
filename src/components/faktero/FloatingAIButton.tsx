@@ -20,6 +20,7 @@ import { getAiAvailabilityFn } from "@/lib/faktero/ai-availability.functions";
 import { useT } from "@/lib/i18n/useT";
 import { usePresuvanie } from "@/hooks/usePresuvanie";
 import { useMiestoAiTlacidla } from "@/hooks/useMiestoAiTlacidla";
+import { DESKTOP, TELEFON } from "@/lib/faktero/ai-tlacidlo-miesto";
 import {
   KLUC_OKNO,
   KLUC_TLACIDLO,
@@ -93,8 +94,10 @@ export function FloatingAIButton() {
     !pathname.startsWith("/ai-asistent") &&
     !(availability.data && !availability.data.available);
   // Na telefóne: úzka záložka pri pravom okraji (nekryje sumy v kartách), rezerva na
-  // spodku stránky, zdvih nad pevné lišty, skrytie pri písaní.
-  const miesto = useMiestoAiTlacidla(zobrazene && !siroka && !pt);
+  // spodku stránky, zdvih nad pevné lišty, skrytie pri písaní. Na širokej obrazovke
+  // okrúhla ikona 40 px: rezerva na spodku a zdvih nad lepiacu lištu (Vystaviť faktúru,
+  // Uložiť…), kým nie je odtiahnutá inam.
+  const miesto = useMiestoAiTlacidla(zobrazene && !pt, siroka ? DESKTOP : TELEFON, !siroka);
 
   // Na menšej obrazovke sedí tlačidlo presne na tlačidlách v päte okna a klik
   // chytá ono. Kým je okno otvorené, uhne.
@@ -139,10 +142,10 @@ export function FloatingAIButton() {
           title={
             siroka ? t("Faktero AI asistent — potiahnutím ho presuniete") : t("Faktero AI asistent")
           }
-          className="inline-flex h-11 w-8 items-center justify-center gap-2 rounded-l-xl bg-primary text-sm font-semibold text-primary-foreground shadow-lg ring-1 ring-primary-hover/40 transition-colors hover:bg-primary-hover sm:h-auto sm:w-auto sm:touch-none sm:rounded-full sm:p-3 sm:px-4"
+          className="inline-flex h-11 w-8 items-center justify-center rounded-l-xl bg-primary text-sm font-semibold text-primary-foreground shadow-lg ring-1 ring-primary-hover/40 transition-colors hover:bg-primary-hover sm:h-10 sm:w-10 sm:touch-none sm:rounded-full"
         >
           {open ? <X className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
-          <span className="sr-only sm:not-sr-only">{open ? t("Zavrieť") : "AI"}</span>
+          <span className="sr-only">{open ? t("Zavrieť") : "AI"}</span>
         </button>
       </div>
     </>

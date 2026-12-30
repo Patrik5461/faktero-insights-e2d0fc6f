@@ -1181,11 +1181,13 @@ function DokladyPage() {
               onClick={() => setVolbyExportu("odovzdat")}
               disabled={exporting || !rows.length || (!vObdobi && !bezMesiaca && !selected.size)}
               title={
-                !vObdobi && !bezMesiaca && !selected.size
-                  ? t(
-                      "Vyberte obdobie alebo označte doklady — inak by sa za odovzdané označili všetky.",
-                    )
-                  : undefined
+                !rows.length
+                  ? t("Vo filtri nie sú žiadne doklady na odovzdanie.")
+                  : !vObdobi && !bezMesiaca && !selected.size
+                    ? t(
+                        "Vyberte obdobie alebo označte doklady — inak by sa za odovzdané označili všetky.",
+                      )
+                    : undefined
               }
               className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
             >
