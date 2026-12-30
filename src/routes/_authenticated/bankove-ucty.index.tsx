@@ -638,7 +638,13 @@ function BankAccountsPage() {
                               className={cn(triedaStavu("pozor", true), "mt-1 h-auto min-h-[1.125rem] whitespace-normal py-0.5")}
                               title={a.unavailable_reason ?? undefined}
                             >
-                              {t("Účet nie je v súhlase banky — kliknite na Obnoviť súhlas a v Tatra banke ho zaškrtnite")}
+                              {/^Účet nepatrí tejto firme/.test(a.unavailable_reason ?? "")
+                                ? t("Účet nepatrí tejto firme — pohyby sa nesťahujú")
+                                : /^Zdvojený účet/.test(a.unavailable_reason ?? "")
+                                  ? t("Zdvojený účet — pohyby sa sťahujú do staršieho")
+                                  : /nie je v (obnovenom )?súhlase/.test(a.unavailable_reason ?? "")
+                                    ? t("Účet nie je v súhlase banky — kliknite na Obnoviť súhlas a v Tatra banke ho zaškrtnite")
+                                    : t("Banka ho nepozná — obnovte súhlas")}
                             </div>
                           )}
                           {/* Zostatok banka vydá aj bez súhlasu na pohyby — inak by účet vyzeral živý. */}

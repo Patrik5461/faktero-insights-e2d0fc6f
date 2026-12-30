@@ -131,9 +131,25 @@ export function zostavUpozornenia(
     if (u.unavailable_since || !u.pohyby_chyba) continue;
     // Len vypršaný súhlas — iné chyby (výpadok banky) sa opravia samé a e-mail by plašil.
     // `pohyby_chyba` je už ľudský text z `popisChybyPohybov`, surová chyba banky len výnimočne.
-    if (!jeChybaSuhlasu(u.pohyby_chyba) && !/vypršal|už neplatí/i.test(u.pohyby_chyba)) continue;
+    // NO_ACCOUNT pri účte, ktorý banka v súhlase uvádza (DOVOD_NO_ACCOUNT_V_SUHLASE) —
+    // trvá dlhšie než bežný výpadok, tak treba obnoviť súhlas.
+    const noAccount = /\(NO_ACCOUNT\)/.test(u.pohyby_chyba);
+    if (!noAccount && !jeChybaSuhlasu(u.pohyby_chyba) && !/vypršal|už neplatí/i.test(u.pohyby_chyba))
+      continue;
     if (!pohybyZastarane(u, teraz)) continue;
     const ucet = u.account_name || u.iban || "účet";
+    if (noAccount) {
+      out.push({
+        company_id: u.company_id,
+        ref_id: u.id,
+        druh: "pohyby",
+        termin: (u.pohyby_ok_at ?? "1970-01-01").slice(0, 10),
+        popis: u.pohyby_ok_at
+          ? `Z účtu ${ucet} banka od ${datumSuhlasu(u.pohyby_ok_at.slice(0, 10))} nevydáva pohyby — obnovte súhlas (Obnoviť súhlas) a pri potvrdení v banke tento účet označte.`
+          : `Z účtu ${ucet} banka nevydáva pohyby — obnovte súhlas (Obnoviť súhlas) a pri potvrdení v banke tento účet označte.`,
+      });
+      continue;
+    }
     out.push({
       company_id: u.company_id,
       ref_id: u.id,

@@ -543,16 +543,28 @@ export async function upsertBankAccounts(
   }>,
 ): Promise<{ updated: number; inserted: number; skipped: number }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  /*
+    Poradie je pevné (najstarší účet prvý), aby pri dvoch uložených účtoch s tým
+    istým IBAN-om vyhral vždy ten istý — a druhý sa nikdy neprepojil na to isté
+    `external_account_id` (pohyby by sa sťahovali dvakrát). Ten druhý označí
+    `oznacUctyMimoSuhlasu` ako zdvojený.
+  */
   const { data: known } = await supabaseAdmin
     .from("bank_accounts")
-    .select("id, iban, external_account_id")
-    .eq("bank_connection_id", connectionId);
+    .select("id, iban, external_account_id, unavailable_reason, created_at")
+    .eq("bank_connection_id", connectionId)
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
 
   let updated = 0;
   let inserted = 0;
   let skipped = 0;
+  const pouzite = new Set<string>();
   for (const a of accounts) {
-    const match = najdiUlozenyUcet(known ?? [], a);
+    const match = najdiUlozenyUcet(
+      ((known ?? []) as any[]).filter((k) => !pouzite.has(k.id)),
+      a,
+    ) as any;
     const values = {
       external_account_id: a.external_account_id,
       iban: a.iban,
@@ -563,11 +575,31 @@ export async function upsertBankAccounts(
       last_synced_at: new Date().toISOString(),
     };
     if (match) {
-      await supabaseAdmin
+      pouzite.add(match.id);
+      /*
+        Účet, ktorý banka vydala, banka pozná — značka nedostupnosti padá.
+        Okrem účtu inej firmy: ten ostane označený, inak by sa do tejto firmy
+        sťahovali cudzie pohyby (ČSOB …3447 v bager expres).
+      */
+      const iban = a.iban ?? match.iban ?? null;
+      const cudzi =
+        jeDovodCudziUcet(match.unavailable_reason) ||
+        (await ibanMaInaFirma(supabaseAdmin, companyId, iban));
+      const { error } = await supabaseAdmin
         .from("bank_accounts")
-        .update({ ...values, unavailable_since: null, unavailable_reason: null })
-        .eq("id", (match as any).id);
-      updated++;
+        .update({
+          ...values,
+          iban,
+          ...(cudzi
+            ? jeDovodCudziUcet(match.unavailable_reason)
+              ? {}
+              : { unavailable_since: new Date().toISOString(), unavailable_reason: DOVOD_CUDZI_UCET }
+            : { unavailable_since: null, unavailable_reason: null }),
+        })
+        .eq("id", match.id);
+      if (error)
+        console.error(`[bank] účet …${String(iban ?? "").slice(-4)} sa nepodarilo uložiť: ${error.message}`);
+      else updated++;
     } else {
       /*
         Súhlas banky (multibanking TB) nesie všetky účty osoby, ktorá ho dala —
@@ -582,10 +614,12 @@ export async function upsertBankAccounts(
         skipped++;
         continue;
       }
-      await supabaseAdmin
+      const { error } = await supabaseAdmin
         .from("bank_accounts")
         .insert({ company_id: companyId, bank_connection_id: connectionId, ...values });
-      inserted++;
+      if (error)
+        console.error(`[bank] účet …${String(a.iban ?? "").slice(-4)} sa nepodarilo pridať: ${error.message}`);
+      else inserted++;
     }
   }
   return { updated, inserted, skipped };
@@ -620,6 +654,20 @@ export const DOVOD_MIMO_SUHLASU =
   "Banka účet nepozná — nie je v súhlase. Kliknite na Obnoviť súhlas a pri prihlásení do Tatra banky tento účet zaškrtnite.";
 
 /**
+ * Účet, ktorý nepatrí tejto firme (IBAN má vo Fakteri iná firma, alebo ho tak
+ * ručne označil admin). Načítanie účtov z banky mu značku nezmaže.
+ */
+export const DOVOD_CUDZI_UCET =
+  "Účet nepatrí tejto firme — pohyby sa sem nesťahujú. Ak je to omyl, napíšte nám.";
+export function jeDovodCudziUcet(dovod: string | null | undefined): boolean {
+  return /^Účet nepatrí tejto firme/.test(String(dovod ?? ""));
+}
+
+/** Druhý uložený účet s tým istým IBAN-om v tom istom pripojení. */
+export const DOVOD_ZDVOJENY =
+  "Zdvojený účet — ten istý IBAN je v tomto pripojení ešte raz, pohyby sa sťahujú do staršieho z nich.";
+
+/**
  * Uložené účty pripojenia, ktoré banka v zozname účtov nevydala. Keď banka
  * nevydala nič (prázdny zoznam — súhlas je preč alebo banka zakopla), nevraciame
  * nič: radšej neoznačiť, než označiť všetko naraz.
@@ -630,10 +678,23 @@ export function uctyMimoSuhlasu<T extends { iban: string | null; external_accoun
 ): T[] {
   if (!vydane.length) return [];
   const iban = new Set(vydane.map((a) => normIban(a.iban)).filter(Boolean));
-  const idcka = new Set(vydane.map((a) => a.external_account_id).filter(Boolean));
-  return nase.filter((u) =>
-    normIban(u.iban) ? !iban.has(normIban(u.iban)) : !idcka.has(String(u.external_account_id ?? "")),
-  );
+  // Účet bez IBAN-u (karta) sa neoznačuje — podľa id sa spoľahlivo spárovať nedá.
+  return nase.filter((u) => normIban(u.iban) && !iban.has(normIban(u.iban)));
+}
+
+/**
+ * Ďalšie uložené účty s IBAN-om, ktorý už má v pripojení starší účet (poradie
+ * `nase` musí byť od najstaršieho, ako v `upsertBankAccounts`).
+ */
+export function zdvojeneUcty<T extends { iban: string | null }>(nase: T[]): T[] {
+  const videne = new Set<string>();
+  return nase.filter((u) => {
+    const i = normIban(u.iban);
+    if (!i) return false;
+    if (videne.has(i)) return true;
+    videne.add(i);
+    return false;
+  });
 }
 
 /**
@@ -648,28 +709,31 @@ export async function oznacUctyMimoSuhlasu(
 ): Promise<string[]> {
   const { data: nase } = await db
     .from("bank_accounts")
-    .select("id, iban, external_account_id, unavailable_since, unavailable_reason")
-    .eq("bank_connection_id", connectionId);
-  const mimo = uctyMimoSuhlasu(
-    (nase ?? []) as {
-      id: string;
-      iban: string | null;
-      external_account_id: string | null;
-      unavailable_since: string | null;
-      unavailable_reason: string | null;
-    }[],
-    vydane,
-  );
-  for (const u of mimo) {
-    if (u.unavailable_since && u.unavailable_reason === DOVOD_MIMO_SUHLASU) continue;
-    await db
+    .select("id, iban, external_account_id, unavailable_since, unavailable_reason, created_at")
+    .eq("bank_connection_id", connectionId)
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
+  const riadky = (nase ?? []) as {
+    id: string;
+    iban: string | null;
+    external_account_id: string | null;
+    unavailable_since: string | null;
+    unavailable_reason: string | null;
+  }[];
+  const mimo = uctyMimoSuhlasu(riadky, vydane);
+  const zdvojene = vydane.length ? zdvojeneUcty(riadky).filter((u) => !mimo.includes(u)) : [];
+  const oznac = async (u: (typeof riadky)[number], dovod: string) => {
+    // Účet inej firmy si svoj dôvod nechá; hotové sa nepreznačuje.
+    if (jeDovodCudziUcet(u.unavailable_reason)) return;
+    if (u.unavailable_since && u.unavailable_reason === dovod) return;
+    const { error } = await db
       .from("bank_accounts")
-      .update({
-        unavailable_since: u.unavailable_since ?? new Date().toISOString(),
-        unavailable_reason: DOVOD_MIMO_SUHLASU,
-      })
+      .update({ unavailable_since: u.unavailable_since ?? new Date().toISOString(), unavailable_reason: dovod })
       .eq("id", u.id);
-  }
+    if (error) console.error(`[bank] účet …${normIban(u.iban).slice(-4)} sa nepodarilo označiť: ${error.message}`);
+  };
+  for (const u of mimo) await oznac(u, DOVOD_MIMO_SUHLASU);
+  for (const u of zdvojene) await oznac(u, DOVOD_ZDVOJENY);
   return mimo.map((u) => normIban(u.iban).slice(-4)).filter(Boolean);
 }
 

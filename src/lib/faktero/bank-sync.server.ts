@@ -68,8 +68,16 @@ async function syncAccounts(supabaseAdmin: any, conn: any, accessToken: string) 
     .from("bank_accounts")
     .select("id, external_account_id, iban, unavailable_since, unavailable_reason, pohyby_ok_at")
     .eq("bank_connection_id", conn.id);
-  return accounts ?? [];
+  return { ucty: accounts ?? [], vydanych: list.length };
 }
+
+/**
+ * Banka nevydala pod súhlasom ani jeden účet (STAUPRA od 29. 10. 2026) —
+ * súhlas je preč. Pohyby sa vtedy neťahajú a pri účtoch sa ukáže tento dôvod;
+ * „už neplatí“ v ňom spozná e-mailová pripomienka.
+ */
+export const DOVOD_ZIADNY_UCET =
+  "Banka pod súhlasom nevydala žiadny účet — súhlas zrejme už neplatí. Obnovte ho (Obnoviť súhlas).";
 
 /**
  * Ako ďaleko dozadu sa oplatí pýtať pri účte, na ktorom ešte nič nemáme.
@@ -446,7 +454,21 @@ export async function syncPripojenie(
   try {
     if (!conn.access_token) throw new Error("chýba access_token");
     const accessToken = await ensureFreshToken(supabaseAdmin, conn);
-    const vsetkyUcty = await syncAccounts(supabaseAdmin, conn, accessToken);
+    const { ucty: vsetkyUcty, vydanych } = await syncAccounts(supabaseAdmin, conn, accessToken);
+    if (vydanych === 0) {
+      const ids = vsetkyUcty.filter((a: any) => !a.unavailable_since).map((a: any) => a.id);
+      if (ids.length)
+        await supabaseAdmin
+          .from("bank_accounts")
+          .update({ pohyby_chyba: DOVOD_ZIADNY_UCET })
+          .in("id", ids);
+      console.error(`[bank-sync] pripojenie ${conn.id}: banka nevydala žiadny účet — pohyby neťahám`);
+      await supabaseAdmin
+        .from("bank_connections")
+        .update({ last_synced_at: new Date().toISOString() })
+        .eq("id", conn.id);
+      return { ...base, accounts: 0, inserted: 0, error: "banka nevydala žiadny účet" };
+    }
     const vybrane = lenUcty.length
       ? vsetkyUcty.filter((a: any) => lenUcty.includes(a.external_account_id))
       : [];

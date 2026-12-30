@@ -57,6 +57,22 @@ describe("upozornenia na súhlas banky", () => {
     expect(u[0].popis).toContain("od 1. 10. 2026");
   });
 
+  it("trvalé NO_ACCOUNT pri účte zo súhlasu a prázdny zoznam účtov sa ohlásia (bager expres 12/2026)", async () => {
+    const { DOVOD_NO_ACCOUNT_V_SUHLASE, DOVOD_ZIADNY_UCET } = await import("./bank-sync.server");
+    const u = zostavUpozornenia([], [ucet({ pohyby_chyba: DOVOD_NO_ACCOUNT_V_SUHLASE })], teraz);
+    expect(u).toEqual([expect.objectContaining({ druh: "pohyby", termin: "2026-10-01" })]);
+    expect(u[0].popis).toContain("nevydáva pohyby");
+    expect(zostavUpozornenia([], [ucet({ pohyby_chyba: DOVOD_ZIADNY_UCET })], teraz)).toHaveLength(1);
+    // čerstvé NO_ACCOUNT (do 48 h) ešte nie
+    expect(
+      zostavUpozornenia(
+        [],
+        [ucet({ pohyby_chyba: DOVOD_NO_ACCOUNT_V_SUHLASE, pohyby_ok_at: "2026-10-30T09:20:00Z" })],
+        teraz,
+      ),
+    ).toEqual([]);
+  });
+
   it("výpadok banky (5xx), čerstvá chyba a nedostupný účet e-mail nespustia", () => {
     expect(
       zostavUpozornenia(
