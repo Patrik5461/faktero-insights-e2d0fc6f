@@ -31,7 +31,10 @@ import { SlovaSkenu, useNapovedaSkenu } from "./TextovaVrstvaPdf";
   lištou). Myš nad rámčekom ukáže bublinu — čo je to za údaj, hodnota a pole
   formulára; klik pole vo formulári nájde a zabliká. Pole formulára, do
   ktorého človek klikne alebo na ktoré ukáže myšou, sa v náhľade zvýrazní
-  silnejšie a náhľad sa posunie na jeho miesto.
+  silnejšie. Náhľad sa posunie na jeho miesto len po kliknutí do poľa
+  (`posunNa`) a len keď miesto nie je vidno — myš idúca cez formulár náhľad
+  nehýbe (Tony 30. 12. 2026: kontroluje doklad oproti položkám a roluje
+  formulár vedľa, náhľad mu nesmie odskočiť).
 */
 
 /** Čo náhľad potrebuje na zvýraznenie. */
@@ -41,8 +44,14 @@ export type ZvyraznenieNahladu = {
   polia?: KlucPola[];
   /** Prepínač „zobraziť zvýraznenie". */
   zobrazit: boolean;
-  /** Pole formulára (`KlucPola`) alebo údaj (`rozpis.0.zaklad`), na ktorom je práve kurzor. */
+  /** Pole formulára (`KlucPola`) alebo údaj (`rozpis.0.zaklad`), na ktorom je práve kurzor — len silnejší rámček. */
   aktivne?: string | null;
+  /**
+   * Pole, do ktorého človek klikol — náhľad sa naň posunie, ak jeho miesto
+   * nie je vidno. Myš (hover) sem nepatrí: náhľad by odskakoval pri prechode
+   * cez formulár.
+   */
+  posunNa?: string | null;
   /** Polohy údajov od AI (prázdne = len textová vrstva PDF). */
   polohy?: PolohaAi[];
   /** Údaje z AI, ktoré formulár nemá (odberateľ, SWIFT, záloha…). */
@@ -136,18 +145,23 @@ function posuvniPredkovia(el: HTMLElement): HTMLElement[] {
   return out;
 }
 
+/** Je rámček celý vidno v ráme `r`? */
+export function jeVidnoVRame(a: DOMRect, b: DOMRect): boolean {
+  return a.top >= b.top && a.bottom <= b.bottom && a.left >= b.left && a.right <= b.right;
+}
+
 /**
- * Posunie náhľad na zvýraznenie aktívneho poľa. Posúva len rámy náhľadu, nie
- * celú stránku — pole formulára, do ktorého človek práve klikol, musí ostať
- * na mieste.
+ * Posunie náhľad na zvýraznenie poľa, do ktorého človek klikol (`posunNa`,
+ * nie pole pod myšou). Posúva len rámy náhľadu, nie celú stránku — pole
+ * formulára musí ostať na mieste — a len rám, v ktorom miesto nie je vidno.
  */
 export function usePosunNaAktivne(
   kontajner: RefObject<HTMLElement | null>,
-  aktivne: string | null | undefined,
+  posunNa: string | null | undefined,
   zvyraznenia: Zvyraznenie[],
   zobrazit: boolean,
 ) {
-  const ciel = zobrazit && aktivne ? zvyraznenia.find((z) => jeAktivne(z, aktivne)) : undefined;
+  const ciel = zobrazit && posunNa ? zvyraznenia.find((z) => jeAktivne(z, posunNa)) : undefined;
   const kluc = ciel?.kluc ?? null;
   useEffect(() => {
     if (!kluc) return;
@@ -158,6 +172,7 @@ export function usePosunNaAktivne(
     for (const r of posuvniPredkovia(el)) {
       const a = el.getBoundingClientRect();
       const b = r.getBoundingClientRect();
+      if (jeVidnoVRame(a, b)) continue;
       r.scrollBy({
         top: a.top + a.height / 2 - (b.top + b.height / 2),
         left:
@@ -498,12 +513,16 @@ export function useHoverPola(poleZ: (el: EventTarget | null) => KlucPola | null)
 
 /**
  * Pole detailu dokladu pod myšou alebo naposledy kliknuté — rámčeky `Hodnota`
- * a `Pole` nesú popis v `data-hodnota`. Náhľad sa potom posunie na miesto
- * údaja ako v Nespracovaných (tam to robí `useHoverPola` nad formulárom).
+ * a `Pole` nesú popis v `data-hodnota`. `aktivne` (myš, inak klik) sa
+ * v náhľade len silnejšie zvýrazní; posun náhľadu (`posunNa`) je len po
+ * kliknutí, ako v Nespracovaných.
  * Počúva na celom dokumente — panel s údajmi je súrodenec náhľadu a detail
  * je na stránke jeden, tak ho netreba nič učiť.
  */
-export function useAktivnePoleDetailu(zapnute: boolean): string | null {
+export function useAktivnePoleDetailu(zapnute: boolean): {
+  aktivne: string | null;
+  posunNa: string | null;
+} {
   const [klik, setKlik] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   useEffect(() => {
@@ -538,7 +557,7 @@ export function useAktivnePoleDetailu(zapnute: boolean): string | null {
       document.removeEventListener("click", vyber);
     };
   }, [zapnute]);
-  return hover ?? klik;
+  return { aktivne: hover ?? klik, posunNa: klik };
 }
 
 /**
@@ -592,7 +611,7 @@ export function ObrazokSoZvyraznenim({
   const box = useRef<HTMLDivElement>(null);
   const zvyraznenia = useZvyraznenia(BEZ_SLOV, zvyraznenie);
   const zobrazit = Boolean(zvyraznenie?.zobrazit);
-  usePosunNaAktivne(box, zvyraznenie?.aktivne, zvyraznenia, zobrazit);
+  usePosunNaAktivne(box, zvyraznenie?.posunNa, zvyraznenia, zobrazit);
   const slova = useMemo(
     () => slovaZoZvyrazneni(zvyraznenia, zvyraznenie?.udaje, 0),
     [zvyraznenia, zvyraznenie?.udaje],

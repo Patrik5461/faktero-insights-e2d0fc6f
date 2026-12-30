@@ -156,7 +156,7 @@ export function NahladPdf({
 
   const vsetky = useZvyraznenia(slova, zvyraznenie);
   const zobrazit = Boolean(zvyraznenie?.zobrazit);
-  usePosunNaAktivne(box, zvyraznenie?.aktivne, vsetky, zobrazit);
+  usePosunNaAktivne(box, zvyraznenie?.posunNa, vsetky, zobrazit);
 
   return (
     <div className={className}>

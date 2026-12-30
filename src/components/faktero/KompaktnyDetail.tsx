@@ -189,6 +189,7 @@ export function NahladKompaktny({
   zvyraznenie: zvyraznenieZvonka,
   udaje,
   aktivnePole = null,
+  posunNaPole = null,
   onPrepniZvyraznenie: onPrepniZvonka,
   onZmaz,
   onSkryt,
@@ -203,7 +204,10 @@ export function NahladKompaktny({
    * Bez `zvyraznenie` zvonka.
    */
   udaje?: UdajeNespracovaneho | null;
+  /** Pole pod myšou alebo s kurzorom — len silnejší rámček v náhľade. */
   aktivnePole?: string | null;
+  /** Pole, do ktorého človek klikol — náhľad sa naň posunie, keď ho nie je vidno. */
+  posunNaPole?: string | null;
   onPrepniZvyraznenie?: () => void;
   /** „Zmazať do koša“ v nástrojoch (nespracovaný doklad). */
   onZmaz?: () => void;
@@ -225,7 +229,11 @@ export function NahladKompaktny({
   const url = subor?.url ?? null;
   const pdf = String(subor?.mime ?? "").includes("pdf");
   const zv = zvyraznenie
-    ? { ...zvyraznenie, aktivne: zvyraznenieZvonka ? aktivnePole : (aktivnePole ?? poleDetailu) }
+    ? {
+        ...zvyraznenie,
+        aktivne: zvyraznenieZvonka ? aktivnePole : (aktivnePole ?? poleDetailu.aktivne),
+        posunNa: zvyraznenieZvonka ? posunNaPole : (posunNaPole ?? poleDetailu.posunNa),
+      }
     : undefined;
   return (
     <PanelNahladu

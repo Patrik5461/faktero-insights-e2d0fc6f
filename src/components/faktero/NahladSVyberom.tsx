@@ -286,7 +286,8 @@ function Vyber({
   const zvyraznenia = useZvyraznenia(slovaStran, zvyraznenie);
   const zobrazitZvyraznenie = Boolean(zvyraznenie?.zobrazit);
   const aktivne = zvyraznenie?.aktivne ?? pole;
-  usePosunNaAktivne(obal, aktivne, zvyraznenia, zobrazitZvyraznenie);
+  // Posun len na kliknuté pole (výber z dokladu), nie na pole pod myšou.
+  usePosunNaAktivne(obal, zvyraznenie?.posunNa ?? pole, zvyraznenia, zobrazitZvyraznenie);
 
   // Vykreslenie PDF aj s textovou vrstvou.
   useEffect(() => {

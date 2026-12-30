@@ -911,7 +911,7 @@ function Detail() {
                     setVyberPole(null);
                     zablikajPole(udajeRef.current, kluc);
                   }}
-                  zvyraznenie={{ ...zvyraznenie, aktivne: hoverPola.pole ?? vyberPole }}
+                  zvyraznenie={{ ...zvyraznenie, aktivne: hoverPola.pole ?? vyberPole, posunNa: vyberPole }}
                   onPrepniZvyraznenie={prepniZvyraznenie}
                 />
             ) : (

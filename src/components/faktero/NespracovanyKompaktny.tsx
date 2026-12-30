@@ -143,9 +143,9 @@ export function NespracovanyKompaktny({
   onPrepniZvyraznenie?: () => void;
 }) {
   const { t } = useT();
-  // Pole s kurzorom — jeho miesto sa v náhľade zvýrazní a náhľad sa naň posunie.
+  // Pole s kurzorom — jeho miesto sa v náhľade zvýrazní a náhľad sa naň posunie (len keď ho nie je vidno).
   const [aktivnePole, setAktivnePole] = useState<KlucPola | null>(null);
-  // Pole pod myšou má prednosť pred poľom s kurzorom.
+  // Pole pod myšou má prednosť pred poľom s kurzorom — len pri zvýraznení, náhľad nehýbe.
   const hoverPola = useHoverPola(poleZPrvku);
   const zvyraznenePole = hoverPola.pole ?? aktivnePole;
   const blocek = druh === "blocek";
@@ -238,6 +238,7 @@ export function NespracovanyKompaktny({
       subor={subor}
       zvyraznenie={zvyraznenie}
       aktivnePole={zvyraznenePole}
+      posunNaPole={aktivnePole}
       onPrepniZvyraznenie={onPrepniZvyraznenie}
       onZmaz={onZmaz}
       busy={busy}
@@ -283,6 +284,7 @@ export function NespracovanyKompaktny({
           subor={subor}
           zvyraznenie={zvyraznenie}
           aktivnePole={zvyraznenePole}
+          posunNaPole={aktivnePole}
           onPrepniZvyraznenie={onPrepniZvyraznenie}
           onZmaz={onZmaz}
           busy={busy}
