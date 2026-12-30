@@ -183,6 +183,25 @@ export async function claudeVision(
   return volaj([dokument, { type: "text", text: pokyn }], nastavenie, merac);
 }
 
+/** Text s niekoľkými obrázkami (okno Faktero AI). Obrázky idú pred pokyn. */
+export async function claudeObrazky(
+  obrazky: { base64: string; mimeType: string }[],
+  pokyn: string,
+  nastavenie: ClaudeNastavenie,
+  merac?: MeracTokenov,
+): Promise<string> {
+  const bloky: Anthropic.ContentBlockParam[] = obrazky.map((o) => ({
+    type: "image",
+    source: {
+      type: "base64",
+      media_type: o.mimeType.toLowerCase() as
+        "image/jpeg" | "image/png" | "image/gif" | "image/webp",
+      data: o.base64.replace(/\s+/g, ""),
+    },
+  }));
+  return volaj([...bloky, { type: "text", text: pokyn }], nastavenie, merac);
+}
+
 /** To isté nad obyčajným textom. */
 export async function claudeText(
   pokyn: string,

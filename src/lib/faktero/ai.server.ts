@@ -566,3 +566,86 @@ export async function aiText(pokyn: string, nastavenie?: AiNastavenie): Promise<
     },
   ]);
 }
+
+/**
+ * Text s obrázkami, ktoré používateľ vložil do okna Faktero AI (najviac 5).
+ * Poradie ako pri `aiText`: Claude (bežný model) → Gemini → OpenAI s modelom,
+ * ktorý vidí. `aiText` ani `aiVision` sa tým nemenia.
+ */
+export async function aiObrazky(
+  obrazky: { base64: string; mimeType: string }[],
+  pokyn: string,
+  nastavenie?: AiNastavenie,
+): Promise<string> {
+  const claudeModel = modelClaude();
+  return poradie([
+    {
+      nazov: claudeModel,
+      dostupny: () => maClaude() && obrazky.every((o) => claudeVidi(o.mimeType)),
+      vypnuty: claudeUmlcany,
+      volaj: (nahrada) =>
+        zmeraj(
+          {
+            poskytovatel: "anthropic",
+            model: claudeModel,
+            ucel: nastavenie?.ucel,
+            firma: nastavenie?.firma,
+            nahrada,
+          },
+          async (ohlasTokeny) => {
+            const { claudeObrazky } = await import("./anthropic.server");
+            return claudeObrazky(
+              obrazky,
+              pokyn,
+              {
+                model: claudeModel,
+                maxOutputTokens: nastavenie?.maxOutputTokens,
+                limitMs: LIMIT_CLAUDE_MS,
+              },
+              ohlasTokeny,
+            );
+          },
+        ),
+      poZlyhani: umlcClaude,
+      konecna: (e) => !opravitelna(e),
+    },
+    {
+      nazov: modelGemini(),
+      dostupny: maGemini,
+      vypnuty: () => Boolean(process.env.GEMINI_API_KEY?.trim()) && !maGemini(),
+      volaj: async (nahrada) => {
+        const { geminiObrazky } = await import("./gemini.server");
+        return zmeraj(
+          {
+            poskytovatel: "gemini",
+            model: modelGemini(),
+            ucel: nastavenie?.ucel,
+            firma: nastavenie?.firma,
+            nahrada,
+          },
+          (ohlasTokeny) => geminiObrazky(obrazky, pokyn, nastavenie, ohlasTokeny),
+        );
+      },
+      poZlyhani: umlcGemini,
+      konecna: (e) => !opravitelna(e),
+    },
+    {
+      nazov: modelOpenAi(true),
+      dostupny: maOpenAi,
+      volaj: (nahrada) =>
+        cezOpenAi(
+          pokyn,
+          [
+            { type: "text", text: "Pokračuj." },
+            ...obrazky.map((o) => ({
+              type: "image_url",
+              image_url: { url: `data:${o.mimeType};base64,${o.base64}` },
+            })),
+          ],
+          nastavenie,
+          true,
+          nahrada,
+        ),
+    },
+  ]);
+}

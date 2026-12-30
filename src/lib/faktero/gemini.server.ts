@@ -33,6 +33,23 @@ export async function geminiVision(
   );
 }
 
+/** Text s niekoľkými obrázkami (okno Faktero AI). */
+export async function geminiObrazky(
+  obrazky: { base64: string; mimeType: string }[],
+  prompt: string,
+  nastavenie?: { maxOutputTokens?: number; bezUvazovania?: boolean },
+  merac?: MeracTokenov,
+): Promise<string> {
+  return volaj(
+    [
+      { text: prompt },
+      ...obrazky.map((o) => ({ inline_data: { mime_type: o.mimeType, data: o.base64 } })),
+    ],
+    nastavenie,
+    merac,
+  );
+}
+
 /**
  * To isté, ale nad obyčajným textom.
  *

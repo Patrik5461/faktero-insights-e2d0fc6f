@@ -8,7 +8,7 @@ import { useOtvoreneOkno } from "@/hooks/useOtvoreneOkno";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MarkdownAi } from "@/components/faktero/MarkdownAi";
-import { Sparkles, X, Minus, Send, Loader2, Plus, RotateCcw } from "lucide-react";
+import { Sparkles, X, Minus, Send, Loader2, Plus, RotateCcw, ImagePlus } from "lucide-react";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import {
   listConversationsFn,
@@ -27,6 +27,14 @@ import {
   polohaOknaPriTlacidle,
   type Poloha,
 } from "@/lib/faktero/ai-okno-poloha";
+import {
+  MAX_OBRAZKOV,
+  chybaSuboru,
+  nahladyZMetadat,
+  type ObrazokPreAi,
+} from "@/lib/faktero/ai-obrazky";
+import { obrazkyZPrenosu, pripravObrazok } from "@/lib/faktero/ai-obrazky-klient";
+import { AiObrazkySpravy, AiPrilozeneObrazky } from "@/components/faktero/AiPrilozeneObrazky";
 
 const SUGGESTED = [
   "Ktoré faktúry sú po splatnosti?",
@@ -345,6 +353,36 @@ function ChatBody({
   const [activeId, setActiveId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Obrázky vložené cez Ctrl+V, pretiahnutím alebo výberom súboru — čakajú nad poľom.
+  const [obrazky, setObrazky] = useState<ObrazokPreAi[]>([]);
+  const [spracuvam, setSpracuvam] = useState(0);
+  const [chybaObrazka, setChybaObrazka] = useState<string | null>(null);
+  const [tahanie, setTahanie] = useState(false);
+  const vyberRef = useRef<HTMLInputElement>(null);
+  const pocetRef = useRef(0);
+  pocetRef.current = obrazky.length + spracuvam;
+
+  async function pridajObrazky(subory: File[]) {
+    setChybaObrazka(null);
+    for (const subor of subory) {
+      const chyba = chybaSuboru(subor, pocetRef.current);
+      if (chyba) {
+        setChybaObrazka(chyba);
+        if (pocetRef.current >= MAX_OBRAZKOV) break;
+        continue;
+      }
+      pocetRef.current += 1;
+      setSpracuvam((n) => n + 1);
+      try {
+        const o = await pripravObrazok(subor);
+        setObrazky((z) => [...z, o].slice(0, MAX_OBRAZKOV));
+      } catch (e) {
+        setChybaObrazka((e as Error).message);
+      } finally {
+        setSpracuvam((n) => n - 1);
+      }
+    }
+  }
 
   const conversations = useQuery({
     queryKey: ["ai-conv", companyId],
@@ -365,16 +403,31 @@ function ChatBody({
   });
 
   const sendMut = useMutation({
-    mutationFn: async (content: string) => {
+    mutationFn: async ({ content, prilozene }: { content: string; prilozene: ObrazokPreAi[] }) => {
       let convId = activeId;
       if (!convId) {
-        const conv = await createFn({ data: { companyId, title: content.slice(0, 60) } });
+        const conv = await createFn({
+          data: { companyId, title: (content || t("Obrázok")).slice(0, 60) },
+        });
         convId = conv.id;
         setActiveId(convId);
       }
-      return sendFn({ data: { conversationId: convId!, companyId, content } });
+      return sendFn({
+        data: {
+          conversationId: convId!,
+          companyId,
+          content,
+          ...(prilozene.length > 0 ? { obrazky: prilozene } : {}),
+        },
+      });
     },
-    onMutate: () => setInput(""),
+    onMutate: () => {
+      setInput("");
+      setObrazky([]);
+      setChybaObrazka(null);
+    },
+    // Pri chybe sa obrázky vrátia nad pole, aby sa nemuseli vkladať znova.
+    onError: (_e, { prilozene }) => setObrazky((z) => (z.length === 0 ? prilozene : z)),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ai-msgs", activeId] });
       qc.invalidateQueries({ queryKey: ["ai-conv", companyId] });
@@ -385,20 +438,48 @@ function ChatBody({
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages.data, sendMut.isPending]);
 
-  function send(text: string) {
+  function send(text: string, prilozene: ObrazokPreAi[] = []) {
     const v = text.trim();
-    if (!v || sendMut.isPending) return;
-    sendMut.mutate(v);
+    if ((!v && prilozene.length === 0) || sendMut.isPending || spracuvam > 0) return;
+    sendMut.mutate({ content: v, prilozene });
   }
 
   function newChat() {
     setActiveId(null);
   }
 
-  const msgs = (messages.data ?? []) as Array<{ id: string; role: string; content: string }>;
+  const msgs = (messages.data ?? []) as Array<{
+    id: string;
+    role: string;
+    content: string;
+    metadata?: unknown;
+  }>;
 
   return (
-    <>
+    <div
+      className="relative flex min-h-0 flex-1 flex-col"
+      onDragOver={(e) => {
+        if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+        setTahanie(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setTahanie(false);
+      }}
+      onDrop={(e) => {
+        const subory = obrazkyZPrenosu(e.dataTransfer);
+        setTahanie(false);
+        if (subory.length === 0) return;
+        e.preventDefault();
+        void pridajObrazky(subory);
+      }}
+    >
+      {tahanie && (
+        <div className="pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-xl border-2 border-dashed border-primary bg-card/90 text-sm font-medium text-primary">
+          {t("Pustite obrázok sem")}
+        </div>
+      )}
       <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
         {msgs.length === 0 && !sendMut.isPending && (
           <div className="space-y-2">
@@ -438,7 +519,10 @@ function ChatBody({
                   <MarkdownAi onNavigate={onNavigate}>{m.content}</MarkdownAi>
                 </div>
               ) : (
-                <p className="whitespace-pre-wrap">{m.content}</p>
+                <>
+                  <AiObrazkySpravy nahlady={nahladyZMetadat(m.metadata)} />
+                  <p className="whitespace-pre-wrap">{m.content}</p>
+                </>
               )}
             </div>
           </div>
@@ -459,47 +543,88 @@ function ChatBody({
         )}
       </div>
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          send(input);
-        }}
-        className="flex items-end gap-2 border-t border-border bg-muted/40 p-2"
-      >
-        <button
-          type="button"
-          onClick={newChat}
-          title={t("Nová konverzácia")}
-          aria-label={t("Nová konverzácia")}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-input bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
-        >
-          <Plus className="h-4 w-4" />
-        </button>
-        <textarea
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              send(input);
-            }
-          }}
-          placeholder={t("Napíšte správu pre Faktero AI…")}
-          rows={1}
-          className="max-h-24 min-w-0 flex-1 resize-none rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/20"
+      <div className="border-t border-border bg-muted/40">
+        <AiPrilozeneObrazky
+          nahlady={obrazky.map((o) => o.nahlad)}
+          spracuvam={spracuvam > 0}
+          onOdober={(i) => setObrazky((z) => z.filter((_, j) => j !== i))}
         />
-        <button
-          type="submit"
-          disabled={sendMut.isPending || !input.trim()}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50"
-          aria-label={t("Odoslať")}
+        {chybaObrazka && (
+          <div role="alert" className="px-3 pt-1.5 text-xs text-destructive">
+            {t(chybaObrazka)}
+          </div>
+        )}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            send(input, obrazky);
+          }}
+          className="flex items-end gap-2 p-2"
         >
-          <Send className="h-4 w-4" />
-        </button>
-      </form>
+          <button
+            type="button"
+            onClick={newChat}
+            title={t("Nová konverzácia")}
+            aria-label={t("Nová konverzácia")}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-input bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => vyberRef.current?.click()}
+            disabled={obrazky.length + spracuvam >= MAX_OBRAZKOV}
+            title={t("Vložiť obrázok (aj Ctrl+V alebo pretiahnutím)")}
+            aria-label={t("Vložiť obrázok")}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-input bg-card text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+          >
+            <ImagePlus className="h-4 w-4" />
+          </button>
+          <input
+            ref={vyberRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif"
+            multiple
+            hidden
+            onChange={(e) => {
+              const subory = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              if (subory.length > 0) void pridajObrazky(subory);
+            }}
+          />
+          <textarea
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onPaste={(e) => {
+              const subory = obrazkyZPrenosu(e.clipboardData);
+              if (subory.length === 0) return;
+              // Obrázok sa vloží nad pole; text zo schránky (ak je) ide do poľa ako vždy.
+              if (!e.clipboardData.getData("text/plain")) e.preventDefault();
+              void pridajObrazky(subory);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                send(input, obrazky);
+              }
+            }}
+            placeholder={t("Napíšte správu pre Faktero AI…")}
+            rows={1}
+            className="max-h-24 min-w-0 flex-1 resize-none rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/20"
+          />
+          <button
+            type="submit"
+            disabled={sendMut.isPending || spracuvam > 0 || (!input.trim() && obrazky.length === 0)}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50"
+            aria-label={t("Odoslať")}
+          >
+            <Send className="h-4 w-4" />
+          </button>
+        </form>
+      </div>
       <div className="border-t border-border bg-muted/40 px-3 py-1.5 text-center text-[11px] text-muted-foreground">
         {t("Faktero AI · firemné dáta · neposkytuje právne ani daňové poradenstvo")}
       </div>
-    </>
+    </div>
   );
 }
