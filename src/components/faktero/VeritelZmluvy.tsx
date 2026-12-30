@@ -56,12 +56,13 @@ export function PoliaVeritela({
         {t("Údaje leasingovej spoločnosti alebo banky, nie vašej firmy. Do Pohody idú ako partner záväzku; IČ DPH potrebuje kontrolný výkaz (B.2).")}
       </p>
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="min-w-0">
+        {/* IČO s tlačidlom na celom riadku (min. 14 rem), DIČ a IČ DPH pod ním (Tony 30. 12. 2026). */}
+        <div className="col-span-full min-w-0">
           <label className={popis}>{t("IČO veriteľa")}</label>
-          <div className="flex min-w-0">
+          <div className="flex min-w-0 max-w-xl flex-wrap -space-x-px items-start">
             <input
               aria-label={t("IČO veriteľa")}
-              className={`${pole} min-w-0 rounded-r-none`}
+              className={`${pole} min-w-[min(14rem,100%)] flex-1 rounded-r-none`}
               inputMode="numeric"
               value={v("provider_ico")}
               onChange={nastav("provider_ico")}
@@ -95,7 +96,7 @@ export function PoliaVeritela({
           <label className={popis}>{t("DIČ veriteľa")}</label>
           <input aria-label={t("DIČ veriteľa")} className={pole} value={v("provider_dic")} onChange={nastav("provider_dic")} />
         </div>
-        <div>
+        <div className="sm:col-span-2">
           <label className={popis}>{t("IČ DPH veriteľa")}</label>
           <input
             aria-label={t("IČ DPH veriteľa")}

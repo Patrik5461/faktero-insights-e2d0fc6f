@@ -62,7 +62,7 @@ describe("IcoLookupButton", () => {
 
 import { readFileSync as citaj } from "node:fs";
 import { join as spoj } from "node:path";
-describe("políčko IČO sa vedľa tlačidla nestlačí (Tony 29. 12. 2026)", () => {
+describe("políčko IČO je široké a vedľa tlačidla sa nestlačí (Tony 29.–30. 12. 2026)", () => {
   const koren = spoj(__dirname, "..", "..");
   it.each([
     "components/faktero/CreateCompanyDialog.tsx",
@@ -70,12 +70,20 @@ describe("políčko IČO sa vedľa tlačidla nestlačí (Tony 29. 12. 2026)", ()
     "routes/_authenticated/firma.tsx",
     "components/faktero/NewCustomerModal.tsx",
     "components/faktero/KontaktyStranka.tsx",
+    "components/faktero/PrijataFakturaForm.tsx",
+    "components/faktero/VeritelZmluvy.tsx",
   ])("%s", (f) => {
     const zdroj = citaj(spoj(koren, f), "utf8");
     const pred = zdroj.slice(0, zdroj.indexOf("<IcoLookupButton"));
+    // Riadok s políčkom a tlačidlom: tlačidlo na úzkom displeji prejde pod políčko.
     const riadok = pred.slice(pred.lastIndexOf("<div"));
     expect(riadok).toMatch(/flex-wrap/);
-    expect(riadok).toMatch(/min-w-\[7\.5rem\]/);
+    // Políčko najmenej 14 rem (na užšom stĺpci celá šírka, nikdy nepretečie).
+    expect(riadok).toMatch(/min-w-\[min\(14rem,100%\)\]/);
+    expect(riadok).not.toMatch(/min-w-\[7\.5rem\]/);
+    // Pole IČO zaberá celý riadok mriežky, DIČ a IČ DPH sú pod ním.
+    const obal = pred.slice(0, pred.lastIndexOf("<div"));
+    expect(obal.slice(-500)).toMatch(/col-span-full/);
   });
 });
 

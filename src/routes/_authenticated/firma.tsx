@@ -177,15 +177,17 @@ function CompanyPage() {
               />
             </PoleSKopirovanim>
           </label>
-          <label className="block min-w-0">
+          {/* IČO s tlačidlom na celom riadku, DIČ a IČ DPH pod ním; políčko
+              najmenej 14 rem (Tony 30. 12. 2026). */}
+          <label className="col-span-full block min-w-0">
             <span className="text-sm font-semibold">{t(popisky.ico)}</span>
-            {/* Políčko sa zmenší (min-w-0), tlačidlo nie — česky je jeho text dlhší. */}
-            <div className="mt-1 flex min-w-0 flex-wrap -space-x-px items-start">
+            {/* Tlačidlo sa nezmenší — česky je jeho text dlhší; keď sa nezmestí, prejde pod políčko. */}
+            <div className="mt-1 flex min-w-0 max-w-xl flex-wrap -space-x-px items-start">
               {/* Ikona kopírovania je vnútri políčka, tlačidlo ARES ostáva vedľa neho. */}
               <PoleSKopirovanim
                 hodnota={c.ico}
                 popis={t(popisky.ico)}
-                className="min-w-[7.5rem] flex-1 focus-within:z-10"
+                className="min-w-[min(14rem,100%)] flex-1 focus-within:z-10"
               >
                 <input
                   value={c.ico ?? ""}

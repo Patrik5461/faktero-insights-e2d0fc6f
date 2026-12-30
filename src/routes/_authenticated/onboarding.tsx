@@ -259,15 +259,16 @@ function Onboarding() {
             />
           </div>
         </label>
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]">
-          <label className="block min-w-0">
+        {/* IČO s tlačidlom na celom riadku, DIČ a IČ DPH pod ním (Tony 30. 12. 2026). */}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="col-span-full block min-w-0">
             <span className="text-sm font-semibold">{t(popisky.ico)}</span>
-            <div className="mt-1 flex flex-wrap -space-x-px items-start">
+            <div className="mt-1 flex max-w-xl flex-wrap -space-x-px items-start">
               <input
                 value={form.ico}
                 onChange={(e) => set("ico", e.target.value)}
                 inputMode={jeDe ? undefined : "numeric"}
-                className={`min-w-[7.5rem] flex-1 basis-24 border border-input bg-background px-3 py-2 text-sm outline-none focus:z-10 focus:ring-2 focus:ring-ring ${jeDe ? "rounded-md" : "rounded-l-md"}`}
+                className={`min-w-[min(14rem,100%)] flex-1 basis-24 border border-input bg-background px-3 py-2 text-sm outline-none focus:z-10 focus:ring-2 focus:ring-ring ${jeDe ? "rounded-md" : "rounded-l-md"}`}
               />
               {!jeDe && (
                 <IcoLookupButton

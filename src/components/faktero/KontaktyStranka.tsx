@@ -1223,13 +1223,14 @@ function CustomerDialog({
             </div>
           )}
           {!jeFyzicka(c) && (
-            <label className="block">
+            // IČO s tlačidlom na celom riadku, DIČ a IČ DPH pod ním (Tony 30. 12. 2026).
+            <label className="col-span-full block">
               <span className="text-sm font-semibold">{tr("IČO")}</span>
-              <div className="mt-1 flex flex-wrap -space-x-px items-start">
+              <div className="mt-1 flex max-w-xl flex-wrap -space-x-px items-start">
                 <input
                   value={c.ico ?? ""}
                   onChange={(e) => f("ico", e.target.value)}
-                  className="min-w-[7.5rem] flex-1 rounded-l-md border border-input bg-background px-3 py-2 text-sm focus:z-10"
+                  className="min-w-[min(14rem,100%)] flex-1 rounded-l-md border border-input bg-background px-3 py-2 text-sm focus:z-10"
                 />
                 <IcoLookupButton
                   ico={c.ico ?? ""}

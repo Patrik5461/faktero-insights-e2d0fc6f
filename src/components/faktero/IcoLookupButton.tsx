@@ -212,7 +212,8 @@ export function IcoLookupButton({ ico, onResult, className, autoLookup = true, k
     29. 12. 2026 — dlhá hláška „FinStat nevrátil…“ ho stlačila na pár pixelov).
     Obal sa nesmie zmenšiť (shrink-0) a text sa nesmie lámať — česky je
     „Načíst / podle IČO“ dlhšie a tlačidlo sa vedľa políčka IČO stláčalo
-    do dvoch-troch riadkov. Zmenšuje sa radšej políčko (min-w-0 u volajúceho).
+    do dvoch-troch riadkov. Políčko u volajúceho má min. 14 rem a celý riadok
+    mriežky (Tony 30. 12. 2026); keď sa vedľa nezmestí, tlačidlo prejde pod neho.
   */
   return (
     <div ref={obalRef} className="flex max-w-[60%] shrink-0 flex-col items-start gap-1">

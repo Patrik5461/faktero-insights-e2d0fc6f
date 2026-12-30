@@ -188,7 +188,7 @@ export function NewCustomerModal({ defaultName, onClose, onCreated }: Props) {
           </div>
           <StavDohladaniaPartnera s={dohladanie} className="-mt-1 mb-1" />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={fyzicka ? "Meno a priezvisko *" : "Názov firmy *"}>
+            <Field label={fyzicka ? "Meno a priezvisko *" : "Názov firmy *"} className="col-span-full">
               {fyzicka ? (
                 <input
                   autoFocus
@@ -212,12 +212,13 @@ export function NewCustomerModal({ defaultName, onClose, onCreated }: Props) {
               )}
             </Field>
             {!fyzicka && (
-              <Field label="IČO">
-                <div className="flex flex-wrap -space-x-px items-start">
+              // IČO s tlačidlom na celom riadku, DIČ a IČ DPH pod ním (Tony 30. 12. 2026).
+              <Field label="IČO" className="col-span-full">
+                <div className="flex max-w-xl flex-wrap -space-x-px items-start">
                   <input
                     value={f.ico}
                     onChange={(e) => setF({ ...f, ico: e.target.value })}
-                    className={`${input} min-w-[7.5rem] flex-1 rounded-l-md focus:z-10`}
+                    className={`${input} min-w-[min(14rem,100%)] flex-1 rounded-l-md focus:z-10`}
                   />
                   <IcoLookupButton
                     ico={f.ico}

@@ -1041,7 +1041,8 @@ export function PrijataFakturaForm({
           />
         </Field>
       )}
-      <Field label="Názov *">
+      {/* Bez výberu z adresára je názov sám na riadku — IČO pod ním má celý riadok. */}
+      <Field label="Názov *" className={dodavatelia.length > 0 ? undefined : "col-span-full"}>
         <input
           required
           value={form.supplier_name}
@@ -1049,13 +1050,14 @@ export function PrijataFakturaForm({
           className="input"
         />
       </Field>
-      <Field label="IČO" ramcek>
-        {/* Úzky stĺpec (Kompaktné rozloženie): tlačidlo radšej pod pole, než aby sa IČO orezalo. */}
-        <div className="flex flex-wrap -space-x-px items-start">
+      {/* IČO s tlačidlom na celom riadku (min. 14 rem), DIČ a IČ DPH pod ním (Tony 30. 12. 2026).
+          Úzky stĺpec (Kompaktné rozloženie, mobil): tlačidlo radšej pod pole, než aby sa IČO orezalo. */}
+      <Field label="IČO" ramcek className="col-span-full">
+        <div className="flex max-w-xl flex-wrap -space-x-px items-start">
           <input
             value={form.supplier_ico}
             onChange={(e) => set("supplier_ico", e.target.value)}
-            className="input min-w-[7.5rem] flex-1 rounded-l-md focus:z-10"
+            className="input min-w-[min(14rem,100%)] flex-1 rounded-l-md focus:z-10"
           />
           <IcoLookupButton
             ico={form.supplier_ico}
@@ -1729,9 +1731,12 @@ function Field({
   label,
   ramcek,
   napoveda,
+  className,
   children,
 }: {
   label: string;
+  /** Napr. `col-span-full` — pole na celý riadok mriežky. */
+  className?: string;
   /** Ikona „?“ za popisom poľa (napr. `DatumPrijatiaOtaznik`). */
   napoveda?: React.ReactNode;
   /**
@@ -1746,7 +1751,7 @@ function Field({
   const { t } = useT();
   if (ramcek)
     return (
-      <label className="pole-dokladu block">
+      <label className={`pole-dokladu block ${className ?? ""}`}>
         <div className="pole-dokladu-hlavicka mb-1 text-xs font-medium text-muted-foreground">
           <span className="pole-dokladu-popis">{t(label)}</span>
           {napoveda}
@@ -1755,7 +1760,7 @@ function Field({
       </label>
     );
   return (
-    <label className="block">
+    <label className={`block ${className ?? ""}`}>
       <div className="mb-1 text-xs font-medium text-muted-foreground">
         {t(label)}
         {napoveda}
