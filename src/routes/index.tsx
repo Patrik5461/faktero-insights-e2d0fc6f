@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { nacitajMotiv, nasadMotiv } from "@/lib/faktero/motiv";
 import { PublicSupportWidget } from "@/components/faktero/PublicSupportWidget";
 import { zoznamPartnerovPublic } from "@/lib/partneri.functions";
+import { verejneCislaPublic } from "@/lib/verejne-cisla.functions";
 import { preloz } from "@/lib/i18n/jazyk";
 import { kanonicka } from "@/lib/faktero/kanonicka";
 import { LandingNav } from "@/components/landing/Nav";
@@ -32,11 +33,13 @@ export const Route = createFileRoute("/")({
     kvôli zoznamu partnerov nemá padnúť celá stránka.
   */
   loader: async () => {
-    try {
-      return { partneri: await zoznamPartnerovPublic() };
-    } catch {
-      return { partneri: [] };
-    }
+    // Partneri aj živé čísla súbežne; zlyhanie jedného neskryje druhé ani stránku.
+    const [partneri, cisla] = await Promise.all([
+      zoznamPartnerovPublic().catch(() => []),
+      // Pri chybe null → pás s číslami sa nevykreslí (radšej nič než nuly).
+      verejneCislaPublic().catch(() => null),
+    ]);
+    return { partneri, cisla };
   },
   head: ({ match }) => {
     const j = match.context.jazyk;
@@ -89,7 +92,7 @@ export const Route = createFileRoute("/")({
 
 function Landing() {
   // Partneri idú z loadera (vykreslené už na serveri, pás neposkakuje).
-  const { partneri } = Route.useLoaderData();
+  const { partneri, cisla } = Route.useLoaderData();
   /*
     Úvod je bez výslovnej voľby tmavý (motivStranky). Pri príchode z inej
     stránky bez reloadu treba motív nasadiť znova, a pri odchode vrátiť ten,
@@ -108,7 +111,7 @@ function Landing() {
 
         <main id="obsah" tabIndex={-1} className="outline-none">
           <Hero />
-          <Partneri partneri={partneri} />
+          <Partneri partneri={partneri} cisla={cisla} />
           <HowItWorks />
           <Produkt />
           <Funkcie />

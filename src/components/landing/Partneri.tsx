@@ -9,6 +9,13 @@
 import type { Partner } from "@/lib/partneri.functions";
 import { TRUST, TRUST_NADPIS } from "@/content/landing";
 import { useT } from "@/lib/i18n/useT";
+import {
+  formatDokladov,
+  formatFiriem,
+  formatObjemu,
+  suCislaPlatne,
+  type VerejneCisla,
+} from "@/lib/faktero/verejne-cisla";
 
 /** Koľko sekúnd trvá jeden prechod na jedného partnera. */
 const SEKUND_NA_PARTNERA = 5;
@@ -55,9 +62,36 @@ function Polozka({ partner, kopia = false }: { partner: Partner; kopia?: boolean
 export interface PartneriProps {
   /** Partneri z loadera úvodnej stránky (`zoznamPartnerovPublic()`). */
   partneri: Partner[];
+  /** Živé čísla (`verejneCislaPublic()`); null = načítanie zlyhalo a pás s číslami sa skryje. */
+  cisla?: VerejneCisla | null;
 }
 
-export function Partneri({ partneri }: PartneriProps) {
+/** „Faktero už používa N firiem · spracovaných D+ dokladov · M mil. € vo faktúrach“. */
+function ZiveCisla({ cisla }: { cisla: VerejneCisla }) {
+  const { t, jazyk } = useT();
+  const objem = formatObjemu(cisla.objemEur, jazyk);
+  const casti = [
+    t("Faktero už používa {n} firiem", { n: formatFiriem(cisla.firmy, jazyk) }),
+    t("spracovaných {d} dokladov", { d: formatDokladov(cisla.doklady, jazyk) }),
+    ...(objem ? [t("{m} vo faktúrach", { m: objem })] : []),
+  ];
+  return (
+    <ul className="lm-mono flex flex-wrap justify-center gap-x-3 gap-y-1.5 text-center text-[12px] tracking-[0.02em] text-lm-muted-2 md:text-[13px]">
+      {casti.map((c, i) => (
+        <li key={i} className="inline-flex items-center gap-3">
+          {i > 0 && (
+            <span aria-hidden="true" className="text-lm-faint">
+              ·
+            </span>
+          )}
+          <span>{c}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function Partneri({ partneri, cisla }: PartneriProps) {
   const { t } = useT();
 
   // Pri pár partneroch sa zoznam najprv zopakuje, inak by posun odhalil prázdno.
@@ -80,6 +114,8 @@ export function Partneri({ partneri }: PartneriProps) {
             </li>
           ))}
         </ul>
+
+        {suCislaPlatne(cisla) && <ZiveCisla cisla={cisla} />}
 
         {partneri.length > 0 && (
           <>
