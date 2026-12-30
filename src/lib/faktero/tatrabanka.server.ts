@@ -523,6 +523,12 @@ export function suggestMatch(
  * IBAN, kým `accountId` je viazané na súhlas a po jeho obnove sa môže zmeniť.
  * Keby sa páralo podľa neho, po obnove súhlasu by vznikli druhé kópie účtov
  * a transakcie aj výpisy by ostali visieť na tých starých.
+ *
+ * Účet, ktorý banka v zozname vydala, banka pozná — prípadná značka
+ * `unavailable_since` (NO_ACCOUNT, „nie je v súhlase“) sa tým maže. Bez toho
+ * ostal účet po obnove súhlasu odpojený navždy, lebo nočný beh účty so
+ * značkou preskakuje (bager expres 12.–30. 12. 2026: VÚB aj ČSOB banka
+ * vydávala, pohyby sa ale nesťahovali).
  */
 export async function upsertBankAccounts(
   companyId: string,
@@ -546,9 +552,7 @@ export async function upsertBankAccounts(
   let inserted = 0;
   let skipped = 0;
   for (const a of accounts) {
-    const match =
-      (a.iban && known?.find((k: any) => k.iban && k.iban === a.iban)) ||
-      known?.find((k: any) => k.external_account_id === a.external_account_id);
+    const match = najdiUlozenyUcet(known ?? [], a);
     const values = {
       external_account_id: a.external_account_id,
       iban: a.iban,
@@ -561,7 +565,7 @@ export async function upsertBankAccounts(
     if (match) {
       await supabaseAdmin
         .from("bank_accounts")
-        .update(values)
+        .update({ ...values, unavailable_since: null, unavailable_reason: null })
         .eq("id", (match as any).id);
       updated++;
     } else {
@@ -585,6 +589,88 @@ export async function upsertBankAccounts(
     }
   }
   return { updated, inserted, skipped };
+}
+
+/** IBAN bez medzier a veľkými písmenami — tak ho porovnávame všade. */
+export function normIban(iban: string | null | undefined): string {
+  return String(iban ?? "").replace(/\s+/g, "").toUpperCase();
+}
+
+/**
+ * Uložený účet pripojenia, ktorý zodpovedá účtu z banky: najprv podľa IBAN
+ * (bez medzier, veľkými), až potom podľa `external_account_id` (karta bez
+ * IBAN-u). Podľa IBAN preto, že `accountId` sa po obnove súhlasu môže zmeniť.
+ */
+export function najdiUlozenyUcet<T extends { iban: string | null; external_account_id: string | null }>(
+  known: T[],
+  a: { iban: string | null; external_account_id: string },
+): T | undefined {
+  const iban = normIban(a.iban);
+  return (
+    (iban ? known.find((k) => normIban(k.iban) === iban) : undefined) ??
+    known.find((k) => k.external_account_id === a.external_account_id)
+  );
+}
+
+/**
+ * Dôvod pri účte, ktorý súhlas banky nevydal. Ukazuje sa pri účte a ide do
+ * e-mailovej pripomienky — tá ho spozná podľa slova „nepozná“.
+ */
+export const DOVOD_MIMO_SUHLASU =
+  "Banka účet nepozná — nie je v súhlase. Kliknite na Obnoviť súhlas a pri prihlásení do Tatra banky tento účet zaškrtnite.";
+
+/**
+ * Uložené účty pripojenia, ktoré banka v zozname účtov nevydala. Keď banka
+ * nevydala nič (prázdny zoznam — súhlas je preč alebo banka zakopla), nevraciame
+ * nič: radšej neoznačiť, než označiť všetko naraz.
+ */
+export function uctyMimoSuhlasu<T extends { iban: string | null; external_account_id: string | null }>(
+  nase: T[],
+  vydane: { iban: string | null; external_account_id: string }[],
+): T[] {
+  if (!vydane.length) return [];
+  const iban = new Set(vydane.map((a) => normIban(a.iban)).filter(Boolean));
+  const idcka = new Set(vydane.map((a) => a.external_account_id).filter(Boolean));
+  return nase.filter((u) =>
+    normIban(u.iban) ? !iban.has(normIban(u.iban)) : !idcka.has(String(u.external_account_id ?? "")),
+  );
+}
+
+/**
+ * Účty pripojenia, ktoré súhlas banky nevydal, označí ako nedostupné s jasným
+ * dôvodom (pôvodný dátum značky ostáva). Vracia posledné 4 číslice IBAN pre
+ * hlášku na obrazovke.
+ */
+export async function oznacUctyMimoSuhlasu(
+  db: any,
+  connectionId: string,
+  vydane: { iban: string | null; external_account_id: string }[],
+): Promise<string[]> {
+  const { data: nase } = await db
+    .from("bank_accounts")
+    .select("id, iban, external_account_id, unavailable_since, unavailable_reason")
+    .eq("bank_connection_id", connectionId);
+  const mimo = uctyMimoSuhlasu(
+    (nase ?? []) as {
+      id: string;
+      iban: string | null;
+      external_account_id: string | null;
+      unavailable_since: string | null;
+      unavailable_reason: string | null;
+    }[],
+    vydane,
+  );
+  for (const u of mimo) {
+    if (u.unavailable_since && u.unavailable_reason === DOVOD_MIMO_SUHLASU) continue;
+    await db
+      .from("bank_accounts")
+      .update({
+        unavailable_since: u.unavailable_since ?? new Date().toISOString(),
+        unavailable_reason: DOVOD_MIMO_SUHLASU,
+      })
+      .eq("id", u.id);
+  }
+  return mimo.map((u) => normIban(u.iban).slice(-4)).filter(Boolean);
 }
 
 /**

@@ -1,0 +1,97 @@
+/**
+ * Účty po obnove súhlasu Tatra banky (bager expres 12.–30. 12. 2026).
+ *
+ * Značka `unavailable_since` (NO_ACCOUNT) sa po obnove súhlasu nikdy nezmazala
+ * a nočný beh účty so značkou preskakoval — VÚB aj ČSOB banka v súhlase
+ * vydávala (pohyby fungovali), vo Fakteri boli dva týždne „odpojené“.
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  DOVOD_MIMO_SUHLASU,
+  najdiUlozenyUcet,
+  normIban,
+  oznacUctyMimoSuhlasu,
+  uctyMimoSuhlasu,
+} from "./tatrabanka.server";
+
+const nase = [
+  { id: "tb", iban: "SK5811000000002946309470", external_account_id: "8e64b4f6" },
+  { id: "vub", iban: "SK6802000000007311308151", external_account_id: "18283" },
+  { id: "karta", iban: null, external_account_id: "k1" },
+];
+
+describe("párovanie účtu z banky s uloženým", () => {
+  it("podľa IBAN aj pri novom accountId a medzerách", () => {
+    expect(
+      najdiUlozenyUcet(nase, { iban: "sk68 0200 0000 0073 1130 8151", external_account_id: "99999" })?.id,
+    ).toBe("vub");
+  });
+  it("bez IBAN-u podľa external_account_id", () => {
+    expect(najdiUlozenyUcet(nase, { iban: null, external_account_id: "k1" })?.id).toBe("karta");
+  });
+  it("nový účet → nič", () => {
+    expect(najdiUlozenyUcet(nase, { iban: "SK27", external_account_id: "18588" })).toBeUndefined();
+  });
+  it("normIban", () => expect(normIban(" sk58 1100 ")).toBe("SK581100"));
+});
+
+describe("účty mimo súhlasu", () => {
+  it("TB účet, ktorý súhlas nevydal (bager 28. 12.), je mimo; vydané nie", () => {
+    const mimo = uctyMimoSuhlasu(nase, [
+      { iban: "SK6802000000007311308151", external_account_id: "18283" },
+      { iban: null, external_account_id: "k1" },
+    ]);
+    expect(mimo.map((u) => u.id)).toEqual(["tb"]);
+  });
+  it("prázdny zoznam z banky neoznačí nič", () => {
+    expect(uctyMimoSuhlasu(nase, [])).toEqual([]);
+  });
+  it("dôvod obsahuje „nepozná“ — podľa neho ho spozná e-mailová pripomienka", () => {
+    expect(DOVOD_MIMO_SUHLASU).toMatch(/nepozná/);
+  });
+
+  it("označí len chýbajúce, pôvodný dátum značky ponechá, hotové nepreznačuje", async () => {
+    const zapisy: { id: unknown; data: any }[] = [];
+    const riadky = [
+      { id: "tb", iban: "SK5811000000002946309470", external_account_id: "x", unavailable_since: "2026-12-12T06:30:20Z", unavailable_reason: "Banka účet nepozná (NO_ACCOUNT)." },
+      { id: "csob", iban: "SK2775002000020009163447", external_account_id: "y", unavailable_since: null, unavailable_reason: null },
+      { id: "hotovy", iban: "SK0000000000000000000001", external_account_id: "z", unavailable_since: "2026-12-01T00:00:00Z", unavailable_reason: DOVOD_MIMO_SUHLASU },
+      { id: "vub", iban: "SK6802000000007311308151", external_account_id: "18283", unavailable_since: null, unavailable_reason: null },
+    ];
+    const db: any = {
+      from: () => ({
+        select: () => ({ eq: async () => ({ data: riadky }) }),
+        update: (data: any) => ({ eq: async (_k: string, id: unknown) => void zapisy.push({ id, data }) }),
+      }),
+    };
+    const konce = await oznacUctyMimoSuhlasu(db, "c1", [
+      { iban: "SK6802000000007311308151", external_account_id: "18283" },
+    ]);
+    expect(konce).toEqual(["9470", "3447", "0001"]);
+    expect(zapisy.map((z) => z.id)).toEqual(["tb", "csob"]);
+    expect(zapisy[0].data).toEqual({ unavailable_since: "2026-12-12T06:30:20Z", unavailable_reason: DOVOD_MIMO_SUHLASU });
+    expect(zapisy[1].data.unavailable_since).toBeTruthy();
+  });
+});
+
+describe("napojenie v kóde (statická kontrola)", () => {
+  const src = (p: string) => readFileSync(join(__dirname, p), "utf8");
+
+  it("vydaný účet stratí značku nedostupnosti", () => {
+    expect(src("tatrabanka.server.ts")).toMatch(
+      /update\(\{\s*\.\.\.values,\s*unavailable_since:\s*null,\s*unavailable_reason:\s*null\s*\}\)/,
+    );
+  });
+  it("nočný beh ide cez upsertBankAccounts + oznacUctyMimoSuhlasu a pri NO_ACCOUNT účet natrvalo neoznačí", () => {
+    const s = src("bank-sync.server.ts");
+    expect(s).toMatch(/await upsertBankAccounts\(conn\.company_id, conn\.id, list\)/);
+    expect(s).toMatch(/await oznacUctyMimoSuhlasu\(supabaseAdmin, conn\.id, list\)/);
+    expect(s).not.toMatch(/oznacNedostupny/);
+  });
+  it("návrat z banky aj ručné načítanie účtov označia účty mimo súhlasu", () => {
+    expect(src("../../routes/api/public/tatrabanka/callback.ts")).toMatch(/oznacUctyMimoSuhlasu\(/);
+    expect(src("tatrabanka.functions.ts")).toMatch(/oznacUctyMimoSuhlasu\(/);
+  });
+});

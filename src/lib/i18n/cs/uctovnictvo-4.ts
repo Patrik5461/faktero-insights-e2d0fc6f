@@ -88,6 +88,8 @@ export default {
   Účet: "Účet",
   "Nový súhlas nezahŕňa účet {ucty}. Pohyby z neho sa nenačítajú — obnovte súhlas a v banke ho zaškrtnite.":
     "Nový souhlas nezahrnuje účet {ucty}. Pohyby z něj se nenačtou — obnovte souhlas a v bance ho zaškrtněte.",
+  "Účet nie je v súhlase banky — kliknite na Obnoviť súhlas a v Tatra banke ho zaškrtnite":
+    "Účet není v souhlasu banky — klikněte na Obnovit souhlas a v Tatra bance ho zaškrtněte",
   "Banka ho nepozná — obnovte súhlas": "Banka ho nezná — obnovte souhlas",
   "Suma, ktorú má banka zaúčtovanú. Líši sa o blokácie a nezaúčtované platby.":
     "Částka, kterou má banka zaúčtovanou. Liší se o blokace a nezaúčtované platby.",

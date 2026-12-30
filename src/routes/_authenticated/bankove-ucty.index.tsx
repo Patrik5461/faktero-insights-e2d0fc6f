@@ -638,7 +638,7 @@ function BankAccountsPage() {
                               className={cn(triedaStavu("pozor", true), "mt-1 h-auto min-h-[1.125rem] whitespace-normal py-0.5")}
                               title={a.unavailable_reason ?? undefined}
                             >
-                              {t("Banka ho nepozná — obnovte súhlas")}
+                              {t("Účet nie je v súhlase banky — kliknite na Obnoviť súhlas a v Tatra banke ho zaškrtnite")}
                             </div>
                           )}
                           {/* Zostatok banka vydá aj bez súhlasu na pohyby — inak by účet vyzeral živý. */}

@@ -282,10 +282,13 @@ export const syncBankAccounts = createServerFn({ method: "POST" })
       }
     }
 
-    const { fetchAccounts, upsertBankAccounts } = await import("./tatrabanka.server");
+    const { fetchAccounts, upsertBankAccounts, oznacUctyMimoSuhlasu } = await import(
+      "./tatrabanka.server"
+    );
     // TB Premium API: consent is granted via OAuth access_token; no separate consent flow.
     const list = await fetchAccounts(bankToken(conn.access_token)!, conn.consent_id ?? null);
     await upsertBankAccounts(data.company_id, conn.id, list);
+    await oznacUctyMimoSuhlasu(supabaseAdmin, conn.id, list);
     await supabaseAdmin
       .from("bank_connections")
       .update({ last_synced_at: new Date().toISOString() })

@@ -14,6 +14,9 @@ vi.mock("./tatrabanka.server", () => ({
     { external_account_id: "ext-2", iban: "SK22", currency: "EUR", balance: 2 },
   ],
   fetchTransactions: (...a: unknown[]) => fetchTransactions(...a),
+  // Zápis účtov a značky „mimo súhlasu“ testuje bank-ucty-suhlas.test.ts.
+  upsertBankAccounts: async () => ({ updated: 2, inserted: 0, skipped: 0 }),
+  oznacUctyMimoSuhlasu: async () => [],
 }));
 vi.mock("./bank-tokens.server", () => ({
   bankToken: (x: string) => x,

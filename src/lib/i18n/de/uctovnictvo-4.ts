@@ -90,6 +90,8 @@ export default {
   Účet: "Konto",
   "Nový súhlas nezahŕňa účet {ucty}. Pohyby z neho sa nenačítajú — obnovte súhlas a v banke ho zaškrtnite.":
     "Die neue Zustimmung umfasst das Konto {ucty} nicht. Umsätze werden nicht geladen — Zustimmung erneuern und das Konto in der Bank auswählen.",
+  "Účet nie je v súhlase banky — kliknite na Obnoviť súhlas a v Tatra banke ho zaškrtnite":
+    "Konto ist nicht in der Zustimmung der Bank — auf „Zustimmung erneuern“ klicken und das Konto in der Tatra banka auswählen",
   "Banka ho nepozná — obnovte súhlas": "Der Bank unbekannt — Zustimmung erneuern",
   "Suma, ktorú má banka zaúčtovanú. Líši sa o blokácie a nezaúčtované platby.":
     "Von der Bank gebuchter Betrag. Er unterscheidet sich um Vormerkungen und nicht gebuchte Zahlungen.",

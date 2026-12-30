@@ -48,38 +48,21 @@ async function ensureFreshToken(supabaseAdmin: any, conn: any): Promise<string> 
   return tokens.access_token;
 }
 
-/** Uloží účty pripojenia (vrátane zostatkov) a vráti ich DB riadky. */
+/**
+ * Uloží účty pripojenia (vrátane zostatkov) a vráti ich DB riadky.
+ *
+ * Ide cez `upsertBankAccounts` — tú istú cestu ako návrat z banky: páruje
+ * podľa IBAN (po obnove súhlasu sa `accountId` mení), účet inej firmy
+ * nepridá a účtu, ktorý banka vydala, zmaže značku nedostupnosti. Účty, ktoré
+ * banka nevydala, sa označia ako „nie je v súhlase“ — tie nočný beh preskočí.
+ */
 async function syncAccounts(supabaseAdmin: any, conn: any, accessToken: string) {
-  const { fetchAccounts } = await import("./tatrabanka.server");
+  const { fetchAccounts, upsertBankAccounts, oznacUctyMimoSuhlasu } = await import(
+    "./tatrabanka.server"
+  );
   const list = await fetchAccounts(accessToken, conn.consent_id ?? null);
-  const now = new Date().toISOString();
-
-  for (const a of list) {
-    const { data: existing } = await supabaseAdmin
-      .from("bank_accounts")
-      .select("id")
-      .eq("bank_connection_id", conn.id)
-      .eq("external_account_id", a.external_account_id)
-      .maybeSingle();
-    const row = {
-      iban: a.iban,
-      account_name: a.account_name,
-      currency: a.currency,
-      balance: a.balance,
-      booked_balance: a.booked_balance ?? null,
-      last_synced_at: now,
-    };
-    if (existing) {
-      await supabaseAdmin.from("bank_accounts").update(row).eq("id", existing.id);
-    } else {
-      await supabaseAdmin.from("bank_accounts").insert({
-        company_id: conn.company_id,
-        bank_connection_id: conn.id,
-        external_account_id: a.external_account_id,
-        ...row,
-      });
-    }
-  }
+  await upsertBankAccounts(conn.company_id, conn.id, list);
+  await oznacUctyMimoSuhlasu(supabaseAdmin, conn.id, list);
 
   const { data: accounts } = await supabaseAdmin
     .from("bank_accounts")
@@ -411,17 +394,14 @@ function spustitDogenerovanie(companyId: string, bankAccountIds: string[], dovod
 }
 
 /**
- * Banka pozná účet, ktorý u nás máme? Keď odpovie `NO_ACCOUNT`, nemá zmysel
- * pýtať sa každú noc znova — účet buď zanikol, alebo ho nekryje súhlas.
- * Zapíšeme si to k účtu a nočný beh ho odvtedy preskočí; ručné stiahnutie
- * z prehľadu ho skúsi vždy a pri prvom úspechu značku zmaže.
+ * `NO_ACCOUNT` pri sťahovaní pohybov. Účet, ktorý by banka nepoznala, by sem
+ * vôbec nedošiel — `syncAccounts` ho tesne predtým nenašla v zozname účtov
+ * súhlasu a označila. Banka ho teda v súhlase uvádza a odmieta len pohyby
+ * (bager expres 15. 12. 2026 hneď po obnove súhlasu). Natrvalo ho preto
+ * neoznačíme, len zapíšeme dôvod a skúsi sa znova pri ďalšom behu.
  */
-async function oznacNedostupny(supabaseAdmin: any, accountId: string, dovod: string) {
-  await supabaseAdmin
-    .from("bank_accounts")
-    .update({ unavailable_since: new Date().toISOString(), unavailable_reason: dovod })
-    .eq("id", accountId);
-}
+export const DOVOD_NO_ACCOUNT_V_SUHLASE =
+  "Banka účet v súhlase uvádza, ale pohyby zatiaľ nevydala (NO_ACCOUNT). Skúsime to znova pri ďalšom sťahovaní; ak to trvá viac dní, obnovte súhlas.";
 
 function bankaUcetNepozna(chyba: any): boolean {
   const t = String(chyba?.message ?? chyba ?? "");
@@ -509,9 +489,12 @@ export async function syncPripojenie(
       } catch (e: any) {
         chybneUcty.push(acc.iban ?? acc.id);
         if (bankaUcetNepozna(e)) {
-          await oznacNedostupny(supabaseAdmin, acc.id, "Banka účet nepozná (NO_ACCOUNT).");
+          await supabaseAdmin
+            .from("bank_accounts")
+            .update({ pohyby_chyba: DOVOD_NO_ACCOUNT_V_SUHLASE })
+            .eq("id", acc.id);
           console.error(
-            `[bank-sync] účet ${acc.iban ?? acc.id}: banka ho nepozná, ďalej ho neskúšam`,
+            `[bank-sync] účet ${acc.iban ?? acc.id}: NO_ACCOUNT, hoci ho banka v súhlase uvádza — skúsim znova nabudúce`,
           );
         } else {
           console.error(`[bank-sync] účet ${acc.iban ?? acc.id} zlyhal:`, e?.message ?? e);
