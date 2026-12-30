@@ -72,6 +72,7 @@ import { useListFilters, zoznamSearch } from "@/hooks/useListFilters";
 import { useStrankovanie } from "@/hooks/useStrankovanie";
 import { useKontextHlasu } from "@/lib/faktero/hlas-kontext";
 import { StavOdznak } from "@/components/faktero/web/Stav";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { NastaveniaZoznamu } from "@/components/faktero/NastaveniaZoznamu";
 import { useNastaveniaZoznamu } from "@/hooks/useNastaveniaZoznamu";
 import { STLPCE_NESPRACOVANYCH, sumyRiadkuNespracovanych } from "@/lib/faktero/nespracovane-stlpce";
@@ -110,8 +111,8 @@ const TRIEDENIE_NESPRACOVANYCH: MapaTriedenia = {
   datumDph: {},
   suma: { hodnota: (r) => cisloAleboNic(r.suma) },
   // Voliteľné stĺpce: bloček nesie základ v `netto` (pozri `sumyRiadkuNespracovanych`).
-  zaklad: { hodnota: (r) => cisloAleboNic(r.typ === "blocek" ? r.netto : r.zaklad) },
-  dph: { hodnota: (r) => cisloAleboNic(r.dph) },
+  zaklad: { hodnota: (r) => sumyRiadkuNespracovanych(r).bezDph },
+  dph: { hodnota: (r) => sumyRiadkuNespracovanych(r).dph },
   // Stav čítania (`stav` v databáze): bločky zo skenu sú už vyťažené.
   stav: {},
   vytvorene: {},
@@ -182,6 +183,7 @@ function Stranka() {
   const zobrazenie = useNastaveniaZoznamu("nespracovane", STLPCE_NESPRACOVANYCH);
   const je = zobrazenie.je;
   const pocetStlpcov = 1 + zobrazenie.viditelne.length;
+  const jeMobil = useIsMobile();
   // Mená kolegov pre stĺpec „Nahral“ (profily číta server po overení členstva).
   const nacitajMena = useServerFn(menaClenovFirmy);
   const [mena, setMena] = useState<Record<string, string>>({});
@@ -189,6 +191,13 @@ function Stranka() {
     pageSizeKey: "nespracovane",
     defaultSort: { column: "vytvorene", ascending: false },
   });
+  // Triedenie podľa stĺpca, ktorý si človek skryl, sa vráti na predvolené (na mobile sú karty, tam ostáva).
+  const triedenyStlpec = lf.sortZAdresy?.column;
+  useEffect(() => {
+    if (jeMobil || !zobrazenie.nacitane || !triedenyStlpec) return;
+    if (STLPCE_NESPRACOVANYCH.some((s) => s.kluc === triedenyStlpec) && !je(triedenyStlpec)) lf.setSort(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jeMobil, zobrazenie.nacitane, zobrazenie.viditelne.join(","), triedenyStlpec]);
   // „Odstrániť duplicity“ — najprv zoznam v okne, po potvrdení do koša.
   const najdiDuplicity = useServerFn(duplicityNespracovanychFn);
   const odstranDuplicity = useServerFn(odstranDuplicityNespracovanychFn);
@@ -672,11 +681,9 @@ function Stranka() {
       ) : null}
     </>
   );
-  // Dobropis kladne ako všade inde; základ a DPH so znamienkom sumy (`sumyRiadkuNespracovanych`).
+  const sumaText = (r: any) => (r.suma != null ? formatujMenu(r.suma, r.mena) : "—");
+  // Voliteľné stĺpce Suma bez DPH a DPH — uložené hodnoty (`sumyRiadkuNespracovanych`).
   const sumaZobraz = (v: number | null, r: any) => (v != null ? formatujMenu(v, r.mena) : "—");
-  const sumaText = (r: any) => sumaZobraz(sumyRiadkuNespracovanych(r).sDph, r);
-  const zakladText = (r: any) => sumaZobraz(sumyRiadkuNespracovanych(r).bezDph, r);
-  const dphText = (r: any) => sumaZobraz(sumyRiadkuNespracovanych(r).dph, r);
   const datumText = (r: any) => (r.datum ? datumNaDoklade(r.datum) : "—");
   // Dátum daňovej povinnosti — výslovný, inak z DUZP; bloček, zálohová a iný doklad ho nemajú.
   const datumDphText = (r: any) => (r.datumDph ? datumNaDoklade(r.datumDph) : "—");
@@ -768,7 +775,7 @@ function Stranka() {
           lf={lf}
           searchPlaceholder="Dodávateľ, číslo, suma…"
           sortOptions={PREDVOLENE_TRIEDENIE_NESPRACOVANYCH}
-          sortColumns={STLPCE_TRIEDENIA_NESPRACOVANYCH.filter((c) => je(c.column))}
+          sortColumns={jeMobil ? STLPCE_TRIEDENIA_NESPRACOVANYCH : STLPCE_TRIEDENIA_NESPRACOVANYCH.filter((c) => je(c.column))}
           extra={
             // Na mobile sú karty — stĺpce sa tam nevyberajú.
             <div className="hidden md:block">
@@ -984,7 +991,9 @@ function Stranka() {
                   </td>
                 </tr>
               )}
-              {strankovanie.viditelne.map((r) => (
+              {strankovanie.viditelne.map((r) => {
+                const sumy = sumyRiadkuNespracovanych(r);
+                return (
                 <tr
                   key={r.kluc}
                   {...posledny.riadok(r.id)}
@@ -1018,13 +1027,14 @@ function Stranka() {
                   {je("cislo") && <td className="whitespace-nowrap p-3"><span className="cislo-dokladu">{r.cislo ?? "—"}</span></td>}
                   {je("datum") && <td className="p-3 whitespace-nowrap">{datumText(r)}</td>}
                   {je("datumDph") && <td className="p-3 whitespace-nowrap" data-testid="nespracovany-datum-dph">{datumDphText(r)}</td>}
-                  {je("zaklad") && <td className="suma p-3 text-right">{zakladText(r)}</td>}
-                  {je("dph") && <td className="suma p-3 text-right">{dphText(r)}</td>}
+                  {je("zaklad") && <td className="suma p-3 text-right">{sumaZobraz(sumy.bezDph, r)}</td>}
+                  {je("dph") && <td className="suma p-3 text-right">{sumaZobraz(sumy.dph, r)}</td>}
                   {je("suma") && <td className="suma p-3 text-right">{sumaText(r)}</td>}
                   {je("nahral") && <td className="min-w-[9rem] whitespace-normal p-3 text-xs text-muted-foreground">{zdrojText(r)}</td>}
                   <td className="min-w-[9rem] whitespace-normal p-3 text-xs">{stavText(r)}</td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </TabulkaZoznamu>

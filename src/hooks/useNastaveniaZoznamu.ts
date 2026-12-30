@@ -16,6 +16,8 @@ import {
  */
 export function useNastaveniaZoznamu(zoznam: string, stlpce: StlpecZoznamu[]) {
   const [riadky, setRiadky] = useState<RiadokNastaveni[]>([]);
+  /** Uložený výber už prišiel zo servera (dovtedy platia predvolené stĺpce). */
+  const [nacitane, setNacitane] = useState(false);
   const cid = getActiveCompanyId();
 
   const nacitaj = useCallback(async () => {
@@ -26,6 +28,7 @@ export function useNastaveniaZoznamu(zoznam: string, stlpce: StlpecZoznamu[]) {
       .eq("zoznam", zoznam)
       .or(`company_id.is.null,company_id.eq.${cid}`);
     setRiadky((data ?? []) as RiadokNastaveni[]);
+    setNacitane(true);
   }, [cid, zoznam]);
 
   useEffect(() => {
@@ -74,6 +77,7 @@ export function useNastaveniaZoznamu(zoznam: string, stlpce: StlpecZoznamu[]) {
 
   return {
     viditelne: zlucene.viditelne,
+    nacitane,
     je: (kluc: string) => zlucene.viditelne.includes(kluc),
     filtre: zlucene.filtre,
     stlpcePreVsetky: zlucene.stlpcePreVsetky,

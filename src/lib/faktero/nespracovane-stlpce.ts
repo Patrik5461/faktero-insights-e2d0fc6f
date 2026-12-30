@@ -4,10 +4,9 @@
   na zobrazenie — bez DPH, DPH a s DPH.
 */
 import type { StlpecZoznamu } from "./nastavenia-zoznamov";
-import { sumaNaZobrazenie } from "./dobropis-zobrazenie";
 
 export const STLPCE_NESPRACOVANYCH: StlpecZoznamu[] = [
-  { kluc: "druh", nazov: "Druh" },
+  { kluc: "druh", nazov: "Druh", povinny: true },
   { kluc: "dodavatel", nazov: "Dodávateľ", povinny: true },
   { kluc: "cislo", nazov: "Číslo" },
   { kluc: "datum", nazov: "Dátum" },
@@ -26,18 +25,17 @@ function cislo(v: unknown): number | null {
 }
 
 /**
- * Sumy riadku tak, ako ich má vidieť človek. Nespracovaný doklad nesie
- * základ a DPH z rozpisu (`zaklad`, `dph`), bloček zo skenu `netto` a `dph`.
+ * Sumy riadku do voliteľných stĺpcov — uložené hodnoty, bez otáčania
+ * znamienka dobropisu (tak ako doterajší stĺpec Suma). Nespracovaný doklad
+ * nesie základ a DPH z rozpisu (`zaklad`, `dph`), bloček zo skenu `netto`
+ * a `dph`.
  *
- * Znamienko: starší dobropis mal zápornú sumu pri kladnom rozpise — základ
- * a DPH sa vtedy zarovnajú so sumou, aby riadok sedel. Dobropis sa potom
- * ukazuje kladne ako všade inde (`sumaNaZobrazenie`); že ide o zníženie,
- * hovorí druh „Prijatý dobropis“. Do súčtov ani triedenia sa nič z toho
- * nepremieta — tie berú uložené hodnoty.
+ * Výnimka: starší dobropis má zápornú sumu pri kladnom rozpise. Základ
+ * a DPH sa otočia len vtedy, keď bez otočenia nesedia so sumou a s otočením
+ * áno — inak sa ukazujú presne, ako sú uložené.
  */
 export function sumyRiadkuNespracovanych(r: {
   typ?: string | null;
-  druh?: string | null;
   suma?: unknown;
   zaklad?: unknown;
   netto?: unknown;
@@ -46,11 +44,13 @@ export function sumyRiadkuNespracovanych(r: {
   const sDph = cislo(r.suma);
   let bezDph = cislo(r.typ === "blocek" ? r.netto : r.zaklad);
   let dph = cislo(r.dph);
-  if (sDph != null && sDph < 0 && (bezDph ?? 0) >= 0 && (dph ?? 0) >= 0 && ((bezDph ?? 0) > 0 || (dph ?? 0) > 0)) {
-    bezDph = bezDph == null ? null : -bezDph;
-    dph = dph == null ? null : -dph;
+  if (sDph != null && (bezDph != null || dph != null)) {
+    const spolu = (bezDph ?? 0) + (dph ?? 0);
+    const sedi = (x: number) => Math.abs(x - sDph) < 0.015;
+    if (spolu !== 0 && !sedi(spolu) && sedi(-spolu)) {
+      bezDph = bezDph == null ? null : -bezDph || 0;
+      dph = dph == null ? null : -dph || 0;
+    }
   }
-  const doklad = { type: r.druh === "dobropis" ? "credit_note" : null, total: sDph };
-  const zobraz = (v: number | null) => (v == null ? null : sumaNaZobrazenie(doklad, v));
-  return { bezDph: zobraz(bezDph), dph: zobraz(dph), sDph: zobraz(sDph) };
+  return { bezDph, dph, sDph };
 }
