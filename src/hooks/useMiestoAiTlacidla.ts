@@ -56,7 +56,8 @@ export function useMiestoAiTlacidla(
       const prekazky: Prekazka[] = [];
       for (const [x, y] of body) {
         for (const el of document.elementsFromPoint(x, y)) {
-          if (el.closest("[data-plavajuce]")) continue;
+          // Vlastné okno AI a oznámenia (toasty) nie sú lišta — tlačidlo kvôli nim neskáče.
+          if (el.closest("[data-plavajuce], [data-sonner-toaster]")) continue;
           for (
             let a: Element | null = el;
             a && a !== document.body && a !== html;

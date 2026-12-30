@@ -125,6 +125,8 @@ function TxPage() {
     defaultSort: PREDVOLENE_ZORADENIE_POHYBOV,
   });
   const [accounts, setAccounts] = useState<any[]>([]);
+  /** Účty sa načítali úspešne — až potom má zmysel nápoveda „najprv pripojte účet“. */
+  const [uctyNacitane, setUctyNacitane] = useState(false);
   const [providers, setProviders] = useState<string[] | null>(null);
   const [selected, setSelected] = useState<string | undefined>(search.account);
   const [busy, setBusy] = useState(false);
@@ -187,6 +189,7 @@ function TxPage() {
     // vyzeral, akoby polovica platieb chýbala.
     fetchData({ data: { company_id: cid } }).then((d) => {
       setAccounts(d.accounts);
+      setUctyNacitane(true);
       setProviders(d.connections.map((c: { provider: string }) => c.provider));
     });
   }, []);
@@ -378,7 +381,7 @@ function TxPage() {
                 onClick={onSync}
                 disabled={accounts.length === 0 || busy}
                 title={
-                  accounts.length === 0
+                  uctyNacitane && accounts.length === 0
                     ? t("Najprv pripojte bankový účet — potom sa dajú pohyby synchronizovať.")
                     : undefined
                 }

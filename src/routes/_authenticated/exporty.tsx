@@ -769,6 +769,8 @@ function OdovzdanieZaMesiac() {
     const cid = getActiveCompanyId();
     if (!cid) return;
     let platne = true;
+    // Staré čísla iného mesiaca nesmú zostať (nápoveda by opisovala predošlý mesiac).
+    setPrehlad(null);
     nacitajPrehlad({ data: { companyId: cid, mesiac } })
       .then((p) => platne && setPrehlad(p))
       .catch(() => platne && setPrehlad(null));

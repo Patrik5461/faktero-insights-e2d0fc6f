@@ -203,7 +203,7 @@ function ParovaniePage() {
               onClick={spustAutomat}
               disabled={busy || loading || (data?.auto.length ?? 0) === 0}
               title={
-                !busy && !loading && (data?.auto.length ?? 0) === 0
+                !busy && !loading && data && data.auto.length === 0
                   ? t("Žiadny pohyb nemá istú zhodu s faktúrou — spárujte ich ručne nižšie alebo najprv stiahnite nové pohyby.")
                   : undefined
               }
