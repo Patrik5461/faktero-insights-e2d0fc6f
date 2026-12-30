@@ -34,9 +34,9 @@ async function nacitaj(): Promise<VerejneCisla> {
         .order("id")
         .range(od, po),
   );
-  const demo = firmy.filter((f) => jeNeskutocnaFirma(f)).map((f) => f.id);
-  const skutocne = firmy.filter((f) => !jeNeskutocnaFirma(f));
-  const pocetFiriem = skutocne.filter((f) => !f.suspended_at).length;
+  // Demo/QA aj pozastavené firmy sa vylúčia zo všetkých troch čísel, nech opisujú tú istú množinu.
+  const demo = firmy.filter((f) => jeNeskutocnaFirma(f) || f.suspended_at).map((f) => f.id);
+  const pocetFiriem = firmy.length - demo.length;
 
   /** Riadky skutočných firiem: inner join na firmu bez testovacej kópie, bez demo firiem. */
   const lenSkutocne = (q: any) => {
@@ -55,7 +55,7 @@ async function nacitaj(): Promise<VerejneCisla> {
   const [vydane, prijate, blocky, pohyby, faktury] = await Promise.all([
     pocet("invoices", (q) => q.is("deleted_at", null).not("status", "in", "(draft,cancelled)")),
     pocet("purchase_invoices", (q) => q.is("deleted_at", null).neq("status", "draft")),
-    pocet("expense_documents", (q) => q),
+    pocet("expense_documents", (q) => q.neq("status", "new")),
     pocet("bank_transactions", (q) => q),
     vsetkyRiadky<any>((od, po) =>
       lenSkutocne(
@@ -73,7 +73,7 @@ async function nacitaj(): Promise<VerejneCisla> {
 
   // Rovnaké pravidlá ako obrat na prehľade: zálohové a daňové doklady k platbe nie, dobropis odpočítať.
   const objemEur = faktury.reduce(
-    (s: number, f: any) => (jeZapocitatelny(f) ? s + znamienkoDokladu(f.type, f.total) * sumaVEur(f) : s),
+    (s: number, f: any) => (jeZapocitatelny(f) ? s + znamienkoDokladu(f.type, f.total_eur ?? f.total) * sumaVEur(f) : s),
     0,
   );
 
@@ -81,6 +81,9 @@ async function nacitaj(): Promise<VerejneCisla> {
 }
 
 /** Čísla z pamäte (do hodiny), inak čerstvé. Pri chybe vyhodí — volajúci pás skryje. */
+/** Najdlhšie, čo úvodná stránka čaká na prvé načítanie; potom sa pás skryje a čísla dobehnú na pozadí. */
+const MAX_CAKANIE_MS = 2000;
+
 export async function verejneCisla(): Promise<VerejneCisla> {
   const teraz = Date.now();
   if (pamat && teraz - pamat.at < PLATNOST_MS) return pamat.cisla;
@@ -89,6 +92,25 @@ export async function verejneCisla(): Promise<VerejneCisla> {
     if (pamat) return pamat.cisla;
     throw new Error("verejne-cisla: pauza po chybe");
   }
+  const obnova = obnov();
+  // Staršie čísla hneď, nové sa načítajú na pozadí — stránka na DB nečaká.
+  if (pamat) {
+    obnova.catch(() => {});
+    return pamat.cisla;
+  }
+  let casovac: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, odmietni) => {
+    casovac = setTimeout(() => odmietni(new Error("verejne-cisla: načítanie trvá dlho")), MAX_CAKANIE_MS);
+  });
+  obnova.catch(() => {});
+  try {
+    return await Promise.race([obnova, limit]);
+  } finally {
+    clearTimeout(casovac);
+  }
+}
+
+function obnov(): Promise<VerejneCisla> {
   // Súbežné požiadavky čakajú na jedno načítanie, nespúšťajú päť dotazov naraz každá.
   beziace ??= nacitaj()
     .then((cisla) => {
@@ -103,10 +125,5 @@ export async function verejneCisla(): Promise<VerejneCisla> {
     .finally(() => {
       beziace = null;
     });
-  try {
-    return await beziace;
-  } catch (e) {
-    if (pamat) return pamat.cisla;
-    throw e;
-  }
+  return beziace;
 }
