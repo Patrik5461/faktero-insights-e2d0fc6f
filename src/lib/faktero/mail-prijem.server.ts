@@ -29,6 +29,7 @@ import { POKYN_CISLA_BLOCKU_TELO } from "./cislo-blocku";
 import { pokynDatumov, opravDatumyVAi, POLIA_DATUMOV_DOKLADU } from "./datum-dokladu";
 
 import { dnesBratislava } from "@/lib/faktero/datum-vystavenia";
+import { MAIL_LIMIT, naplanujPrilohy, pridajVelkuPoStiahnuti, velkostMb, zaznamLimitu } from "./mail-limit";
 /**
  * `%` a `_` sú v adrese povolené znaky, ale v `ilike` zastupujú čokoľvek —
  * mail na „%sro%@…“ by trafil cudziu tajnú adresu. Porovnávame doslovne.
@@ -38,13 +39,11 @@ function bezZastupnychZnakov(v: string): string {
 }
 
 /**
- * Koľko príloh z jedného mailu spracujeme a aká veľká smie byť. Od
- * 2026-09-23 pätnásť namiesto piatich — dodávatelia posielajú aj celý mesiac
- * faktúr v jednom maile a zvyšok sa predtým ticho zahodil (poznámka o tom
- * ostáva v zázname prijatého mailu).
+ * Koľko príloh z jedného mailu spracujeme a aká veľká smie byť: od
+ * 2026-12-30 30 príloh, 20 MB na prílohu a 22 MB spolu (`mail-limit.ts`,
+ * predtým 15 a 15 MB). Čo sa nezmestí, oznámi odpoveď odosielateľovi.
  */
-const MAX_PRILOH = 15;
-const MAX_BAJTOV = 15 * 1024 * 1024;
+const MAX_BAJTOV = MAIL_LIMIT.MAX_PRILOHA_BAJTOV;
 /** Tolerancia veku podpisu — chráni pred prehratím zachytenej požiadavky. */
 const TOLERANCIA_SEKUND = 300;
 
@@ -726,9 +725,13 @@ export async function spracujPrijatyMail(
     */
     let textPreUlozenie: string | null = null;
     let komuPreUlozenie: string | null = null;
+    /** Hlavičky pre rozhodnutie, či smieme odpovedať (automat, overený odosielateľ). */
+    let hlavickyMailu: Record<string, unknown> | null = null;
     if (zaznam?.id) {
       try {
         const obsah = await obsahMailu(mail.email_id, apiKey);
+        hlavickyMailu =
+          obsah.headers && typeof obsah.headers === "object" ? (obsah.headers as Record<string, unknown>) : null;
         const { textMailu } = await import("./zdrojovy-mail");
         textPreUlozenie = textMailu(rozbalTelo(obsah.text), rozbalTelo(obsah.html));
         komuPreUlozenie =
@@ -860,24 +863,58 @@ export async function spracujPrijatyMail(
       return dokladZXml(s.bajty.toString("utf8"));
     }
 
-    for (const priloha of doklady.slice(0, MAX_PRILOH)) {
-      if ((priloha.size ?? 0) > MAX_BAJTOV) {
-        poznamky.push(`${priloha.filename ?? "príloha"}: väčšia než 15 MB, preskočená`);
+    /*
+      Limit mailu (30 príloh, 20 MB na prílohu, 22 MB spolu): spracuje sa, čo
+      sa zmestí, v poradí príloh. Všetko sa najprv stiahne a až potom číta —
+      odkaz Resendu platí hodinu a 30 čítaní vyšším modelom môže trvať dlhšie.
+    */
+    const menoPrilohy = (p: ResendPrilohaMeta) => p.filename ?? "príloha";
+    let plan = naplanujPrilohy(
+      doklady.map((p) => ({ id: p.id, meno: menoPrilohy(p), velkost: p.size ?? null })),
+    );
+    const stiahnute = new Map<string, Buffer>();
+    for (const priloha of doklady) {
+      if (!plan.spracovat.includes(priloha.id) || smer?.predcitane?.has(priloha.id)) continue;
+      const s = await stiahniPrilohu(priloha);
+      if ("chyba" in s) {
+        poznamky.push(`${menoPrilohy(priloha)}: ${s.chyba}`);
+        // V odpovedi o limite sa nesmie tváriť ako spracovaná.
+        plan = { ...plan, spracovat: plan.spracovat.filter((id) => id !== priloha.id) };
         continue;
       }
+      if (s.bajty.length > MAX_BAJTOV) {
+        plan = pridajVelkuPoStiahnuti(plan, {
+          id: priloha.id,
+          meno: menoPrilohy(priloha),
+          velkost: s.bajty.length,
+        });
+        continue;
+      }
+      stiahnute.set(priloha.id, s.bajty);
+    }
+    for (const p of plan.preskocene) {
+      const dovod =
+        p.dovod === "velka"
+          ? `väčšia než 20 MB (${velkostMb(p.velkost ?? 0)}), preskočená`
+          : p.dovod === "pocet"
+            ? `nad limit ${MAIL_LIMIT.MAX_PRILOH} príloh, preskočená`
+            : "nad limit 22 MB na e-mail, preskočená";
+      poznamky.push(`${p.meno}: ${dovod}`);
+    }
+
+    for (const priloha of doklady) {
+      if (!plan.spracovat.includes(priloha.id)) continue;
       const uz = smer?.predcitane?.get(priloha.id);
       let bajty: Buffer;
       if (uz) bajty = uz.bajty;
       else {
-        const s = await stiahniPrilohu(priloha);
-        if ("chyba" in s) {
-          poznamky.push(`${priloha.filename ?? "príloha"}: ${s.chyba}`);
-          continue;
-        }
-        bajty = s.bajty;
+        const b = stiahnute.get(priloha.id);
+        if (!b) continue; // nestiahla sa — dôvod už je v poznámkach
+        bajty = b;
+        stiahnute.delete(priloha.id);
       }
       if (bajty.length > MAX_BAJTOV) {
-        poznamky.push(`${priloha.filename ?? "príloha"}: väčšia než 15 MB, preskočená`);
+        poznamky.push(`${priloha.filename ?? "príloha"}: väčšia než 20 MB, preskočená`);
         continue;
       }
 
@@ -978,9 +1015,6 @@ export async function spracujPrijatyMail(
       }
     }
 
-    const preskocene = doklady.length - Math.min(doklady.length, MAX_PRILOH);
-    if (preskocene > 0) poznamky.push(`${preskocene} príloh nad rámec limitu ${MAX_PRILOH}`);
-
     if (podpisy > 0) {
       // Slovenčina má tri tvary — „1 príloh" vyzerá ako chyba.
       const tvar =
@@ -1010,6 +1044,30 @@ export async function spracujPrijatyMail(
       [],
       vytvorene,
     );
+    /*
+      Mail nad limit: odosielateľ dostane jednu odpoveď, čo sa spracovalo a čo
+      má poslať znova (a po 20 h pripomienku — `mail-limit.server.ts`). Len pri
+      priamej adrese firmy; rozdeľovač a ručné priradenie volajú túto funkciu
+      za každú firmu zvlášť a odpovedali by viackrát.
+    */
+    const zaznamL = zaznamLimitu(plan, odosielatel, (id) => {
+      const p = doklady.find((x) => x.id === id);
+      return p ? menoPrilohy(p) : "príloha";
+    });
+    if (zaznamL && !smer && zaznam?.id) {
+      const { odpovedzNaLimit } = await import("./mail-limit.server");
+      await odpovedzNaLimit({
+        supabaseAdmin,
+        zaznamId: zaznam.id,
+        companyId: adresaFirmy.company_id,
+        providerEmailId: mail.email_id,
+        odosielatel,
+        predmet,
+        hlavicky: hlavickyMailu,
+        adresaPrijmu: celaAdresa(localPart, podomenaDokladov(process.env.MAIL_PRIJEM_DOMENA)),
+        zaznam: zaznamL,
+      });
+    }
     return {
       stav: stavMailu,
       vytvorenych: spolu,

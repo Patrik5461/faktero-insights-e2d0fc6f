@@ -359,6 +359,7 @@ import { Route as ApiPublicHooksFsZoznamyRouteImport } from './routes/api/public
 import { Route as ApiPublicHooksGpsSyncRouteImport } from './routes/api/public/hooks/gps-sync'
 import { Route as ApiPublicHooksJazdyDoplnenieRouteImport } from './routes/api/public/hooks/jazdy-doplnenie'
 import { Route as ApiPublicHooksKurzyEcbRouteImport } from './routes/api/public/hooks/kurzy-ecb'
+import { Route as ApiPublicHooksMailLimitPripomienkyRouteImport } from './routes/api/public/hooks/mail-limit-pripomienky'
 import { Route as ApiPublicHooksOdovzdanieMesacneRouteImport } from './routes/api/public/hooks/odovzdanie-mesacne'
 import { Route as ApiPublicHooksOdstavkyRouteImport } from './routes/api/public/hooks/odstavky'
 import { Route as ApiPublicHooksPalivoveKartySyncRouteImport } from './routes/api/public/hooks/palivove-karty-sync'
@@ -2331,6 +2332,12 @@ const ApiPublicHooksKurzyEcbRoute = ApiPublicHooksKurzyEcbRouteImport.update({
   path: '/api/public/hooks/kurzy-ecb',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksMailLimitPripomienkyRoute =
+  ApiPublicHooksMailLimitPripomienkyRouteImport.update({
+    id: '/api/public/hooks/mail-limit-pripomienky',
+    path: '/api/public/hooks/mail-limit-pripomienky',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksOdovzdanieMesacneRoute =
   ApiPublicHooksOdovzdanieMesacneRouteImport.update({
     id: '/api/public/hooks/odovzdanie-mesacne',
@@ -3035,6 +3042,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/gps-sync': typeof ApiPublicHooksGpsSyncRoute
   '/api/public/hooks/jazdy-doplnenie': typeof ApiPublicHooksJazdyDoplnenieRoute
   '/api/public/hooks/kurzy-ecb': typeof ApiPublicHooksKurzyEcbRoute
+  '/api/public/hooks/mail-limit-pripomienky': typeof ApiPublicHooksMailLimitPripomienkyRoute
   '/api/public/hooks/odovzdanie-mesacne': typeof ApiPublicHooksOdovzdanieMesacneRoute
   '/api/public/hooks/odstavky': typeof ApiPublicHooksOdstavkyRoute
   '/api/public/hooks/palivove-karty-sync': typeof ApiPublicHooksPalivoveKartySyncRoute
@@ -3442,6 +3450,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/gps-sync': typeof ApiPublicHooksGpsSyncRoute
   '/api/public/hooks/jazdy-doplnenie': typeof ApiPublicHooksJazdyDoplnenieRoute
   '/api/public/hooks/kurzy-ecb': typeof ApiPublicHooksKurzyEcbRoute
+  '/api/public/hooks/mail-limit-pripomienky': typeof ApiPublicHooksMailLimitPripomienkyRoute
   '/api/public/hooks/odovzdanie-mesacne': typeof ApiPublicHooksOdovzdanieMesacneRoute
   '/api/public/hooks/odstavky': typeof ApiPublicHooksOdstavkyRoute
   '/api/public/hooks/palivove-karty-sync': typeof ApiPublicHooksPalivoveKartySyncRoute
@@ -3860,6 +3869,7 @@ export interface FileRoutesById {
   '/api/public/hooks/gps-sync': typeof ApiPublicHooksGpsSyncRoute
   '/api/public/hooks/jazdy-doplnenie': typeof ApiPublicHooksJazdyDoplnenieRoute
   '/api/public/hooks/kurzy-ecb': typeof ApiPublicHooksKurzyEcbRoute
+  '/api/public/hooks/mail-limit-pripomienky': typeof ApiPublicHooksMailLimitPripomienkyRoute
   '/api/public/hooks/odovzdanie-mesacne': typeof ApiPublicHooksOdovzdanieMesacneRoute
   '/api/public/hooks/odstavky': typeof ApiPublicHooksOdstavkyRoute
   '/api/public/hooks/palivove-karty-sync': typeof ApiPublicHooksPalivoveKartySyncRoute
@@ -4278,6 +4288,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/gps-sync'
     | '/api/public/hooks/jazdy-doplnenie'
     | '/api/public/hooks/kurzy-ecb'
+    | '/api/public/hooks/mail-limit-pripomienky'
     | '/api/public/hooks/odovzdanie-mesacne'
     | '/api/public/hooks/odstavky'
     | '/api/public/hooks/palivove-karty-sync'
@@ -4685,6 +4696,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/gps-sync'
     | '/api/public/hooks/jazdy-doplnenie'
     | '/api/public/hooks/kurzy-ecb'
+    | '/api/public/hooks/mail-limit-pripomienky'
     | '/api/public/hooks/odovzdanie-mesacne'
     | '/api/public/hooks/odstavky'
     | '/api/public/hooks/palivove-karty-sync'
@@ -5102,6 +5114,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/gps-sync'
     | '/api/public/hooks/jazdy-doplnenie'
     | '/api/public/hooks/kurzy-ecb'
+    | '/api/public/hooks/mail-limit-pripomienky'
     | '/api/public/hooks/odovzdanie-mesacne'
     | '/api/public/hooks/odstavky'
     | '/api/public/hooks/palivove-karty-sync'
@@ -5326,6 +5339,7 @@ export interface RootRouteChildren {
   ApiPublicHooksGpsSyncRoute: typeof ApiPublicHooksGpsSyncRoute
   ApiPublicHooksJazdyDoplnenieRoute: typeof ApiPublicHooksJazdyDoplnenieRoute
   ApiPublicHooksKurzyEcbRoute: typeof ApiPublicHooksKurzyEcbRoute
+  ApiPublicHooksMailLimitPripomienkyRoute: typeof ApiPublicHooksMailLimitPripomienkyRoute
   ApiPublicHooksOdovzdanieMesacneRoute: typeof ApiPublicHooksOdovzdanieMesacneRoute
   ApiPublicHooksOdstavkyRoute: typeof ApiPublicHooksOdstavkyRoute
   ApiPublicHooksPalivoveKartySyncRoute: typeof ApiPublicHooksPalivoveKartySyncRoute
@@ -7818,6 +7832,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksKurzyEcbRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/mail-limit-pripomienky': {
+      id: '/api/public/hooks/mail-limit-pripomienky'
+      path: '/api/public/hooks/mail-limit-pripomienky'
+      fullPath: '/api/public/hooks/mail-limit-pripomienky'
+      preLoaderRoute: typeof ApiPublicHooksMailLimitPripomienkyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/odovzdanie-mesacne': {
       id: '/api/public/hooks/odovzdanie-mesacne'
       path: '/api/public/hooks/odovzdanie-mesacne'
@@ -9247,6 +9268,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksGpsSyncRoute: ApiPublicHooksGpsSyncRoute,
   ApiPublicHooksJazdyDoplnenieRoute: ApiPublicHooksJazdyDoplnenieRoute,
   ApiPublicHooksKurzyEcbRoute: ApiPublicHooksKurzyEcbRoute,
+  ApiPublicHooksMailLimitPripomienkyRoute:
+    ApiPublicHooksMailLimitPripomienkyRoute,
   ApiPublicHooksOdovzdanieMesacneRoute: ApiPublicHooksOdovzdanieMesacneRoute,
   ApiPublicHooksOdstavkyRoute: ApiPublicHooksOdstavkyRoute,
   ApiPublicHooksPalivoveKartySyncRoute: ApiPublicHooksPalivoveKartySyncRoute,

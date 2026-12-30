@@ -87,7 +87,9 @@ export type DruhMailu =
   /** Potvrdenie prijatej objednávky odberateľovi. */
   | "objednavka_prijata"
   /** Objednávka dodávateľovi. */
-  | "objednavka_vydana";
+  | "objednavka_vydana"
+  /** Odpoveď odosielateľovi dokladov e-mailom, že mail prekročil limit (mail-limit.ts). */
+  | "prijem_limit";
 
 /** Mail neodišiel kvôli strážcovi — správa je určená človeku. */
 export class OdosielanieZastavene extends Error {

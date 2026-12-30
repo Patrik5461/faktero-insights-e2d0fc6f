@@ -56,6 +56,7 @@ export const DRUHY_MAILOV: { druh: string; nazov: string }[] = [
   { druh: "schvalenie", nazov: "Žiadosti o schválenie" },
   { druh: "pozvanka", nazov: "Pozvánky" },
   { druh: "efaktura_prijata", nazov: "Upozornenia na eFaktúru" },
+  { druh: "prijem_limit", nazov: "Odpovede na doklady nad limit" },
   { druh: "test_sablony", nazov: "Skúšobné e-maily" },
 ];
 

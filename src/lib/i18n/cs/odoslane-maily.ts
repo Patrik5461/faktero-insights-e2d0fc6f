@@ -49,6 +49,7 @@ export default {
   "Žiadosti o schválenie": "Žádosti o schválení",
   Pozvánky: "Pozvánky",
   "Upozornenia na eFaktúru": "Upozornění na eFakturu",
+  "Odpovede na doklady nad limit": "Odpovědi na doklady nad limit",
   "Skúšobné e-maily": "Zkušební e-maily",
   // stavy
   "Odosiela sa": "Odesílá se",

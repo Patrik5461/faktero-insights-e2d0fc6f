@@ -12,8 +12,8 @@ export default {
     ". Doklad ve vyúčtování jde do Pohody jako interní doklad (ne z firemní pokladny) a přijatá faktura se už nenabídne v hromadném příkazu k úhradě.",
   ". Doklad zaplatený kartou alebo prevodom hotovosť neuberá.":
     ". Doklad zaplacený kartou nebo převodem hotovost neubírá.",
-  ". Keby ich bolo viac než 15, zvyšok sa nespracuje — napíšeme to v denníku nižšie a stačí ho poslať druhým e-mailom.":
-    ". Kdyby jich bylo víc než 15, zbytek se nezpracuje — napíšeme to v deníku níže a stačí ho poslat druhým e-mailem.",
+  ", spolu najviac 22 MB na e-mail. Čo sa nezmestí, nespracuje sa — odosielateľovi pošleme e-mail, čo má poslať znova, a napíšeme to v denníku nižšie.":
+    ", celkem nejvýše 22 MB na e-mail. Co se nevejde, nezpracuje se — odesílateli pošleme e-mail, co má poslat znovu, a napíšeme to v deníku níže.",
   ". Keď máte firiem viac, prepnite sa hore v lište a vezmite si tú správnu.":
     ". Když máte firem víc, přepněte se nahoře v liště a vezměte si tu správnou.",
   "1 bloček čaká na kontrolu v Nespracovaných dokladoch — sem sa presunie, keď ho spracujete.":
@@ -36,7 +36,7 @@ export default {
   "Aspoň jedna faktúra vystavená": "Alespoň jedna faktura vystavena",
   Aug: "Srp",
   "automaticky (B3 — bloček)": "automaticky (B3 — účtenka)",
-  "až 15 príloh": "až 15 příloh",
+  "až 30 príloh": "až 30 příloh",
   "B.1 — prijaté, daň platí odberateľ (prenesenie, EÚ)":
     "B.1 — přijaté, daň platí odběratel (přenesení, EU)",
   "B.2 — prijaté faktúry s odpočtom": "B.2 — přijaté faktury s odpočtem",
@@ -235,8 +235,8 @@ export default {
     "Faktura nemá IBAN dodavatele. Doplňte ho a zkuste to znovu.",
   "Faktúra prijatá": "Faktura přijata",
   "Faktúra vymazaná": "Faktura smazána",
-  "Faktúru od dodávateľa prepošlete na svoju adresu nižšie. V jednom maile spracujeme až 15 príloh, takže ich pokojne pošlite viac naraz.":
-    "Fakturu od dodavatele přepošlete na svou adresu níže. V jednom e-mailu zpracujeme až 15 příloh, takže jich klidně pošlete víc najednou.",
+  "Faktúru od dodávateľa prepošlete na svoju adresu nižšie. V jednom maile spracujeme až 30 príloh, takže ich pokojne pošlite viac naraz.":
+    "Fakturu od dodavatele přepošlete na svou adresu níže. V jednom e-mailu zpracujeme až 30 příloh, takže jich klidně pošlete víc najednou.",
   "Faktúru za dodávateľa vyhotovíte vy, on ju odsúhlasí (§ 72 ods. 4 zákona o DPH)":
     "Fakturu za dodavatele vyhotovíte vy, on ji odsouhlasí (§ 72 odst. 4 zákona o DPH SR)",
   Feb: "Úno",

@@ -49,6 +49,7 @@ export default {
   "Žiadosti o schválenie": "Genehmigungsanfragen",
   Pozvánky: "Einladungen",
   "Upozornenia na eFaktúru": "Hinweise auf E-Rechnungen",
+  "Odpovede na doklady nad limit": "Antworten auf Belege über dem Limit",
   "Skúšobné e-maily": "Test-E-Mails",
   // stavy
   "Odosiela sa": "Wird gesendet",

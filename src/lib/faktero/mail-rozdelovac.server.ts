@@ -29,9 +29,10 @@ import {
   vyberFirmuPodlaOdberatela,
   type FirmaNaRozdelenie,
 } from "./mail-rozdelovac";
+import { MAIL_LIMIT, naplanujPrilohy } from "./mail-limit";
 
-const MAX_PRILOH = 15;
-const MAX_BAJTOV = 15 * 1024 * 1024;
+/* Rovnaké limity ako adresa firmy (`mail-limit.ts`): 30 príloh, 20 MB na prílohu, 22 MB spolu. */
+const MAX_BAJTOV = MAIL_LIMIT.MAX_PRILOHA_BAJTOV;
 /** Kôš pre súbory nahraté do rozdeľovača — bez politík, len servisná rola. */
 export const KOS_ROZDELOVACA = "rozdelovac";
 
@@ -180,11 +181,19 @@ export async function rozdelMail(mail: PrijatyMail, userId: string): Promise<Vys
     }
 
     const vsetky = await prilohyMailu(mail.email_id, apiKey);
-    const doklady = vsetky
-      .filter((p) => jePrilohaDoklad(p.content_type, p.filename, p.size))
-      .slice(0, MAX_PRILOH);
+    const vsetkyDoklady = vsetky.filter((p) => jePrilohaDoklad(p.content_type, p.filename, p.size));
+    const plan = naplanujPrilohy(
+      vsetkyDoklady.map((p) => ({ id: p.id, meno: p.filename ?? "príloha", velkost: p.size ?? null })),
+    );
+    const doklady = vsetkyDoklady.filter((p) => plan.spracovat.includes(p.id));
     if (!doklady.length) {
-      await nepriradene([], "Mail neobsahoval PDF ani fotku dokladu.", "chyba");
+      await nepriradene(
+        [],
+        vsetkyDoklady.length
+          ? "Prílohy prekročili limit (najviac 20 MB na prílohu a 22 MB na e-mail)."
+          : "Mail neobsahoval PDF ani fotku dokladu.",
+        "chyba",
+      );
       return { stav: "bez_prilohy", vytvorenych: 0 };
     }
 

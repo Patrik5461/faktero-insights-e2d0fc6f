@@ -12,8 +12,8 @@ export default {
     ". Ein Beleg in einer Abrechnung geht als interner Beleg an Pohoda (nicht aus der Firmenkasse), und die Eingangsrechnung wird im Sammelzahlungsauftrag nicht mehr angeboten.",
   ". Doklad zaplatený kartou alebo prevodom hotovosť neuberá.":
     ". Ein per Karte oder Überweisung bezahlter Beleg verringert den Bargeldbestand nicht.",
-  ". Keby ich bolo viac než 15, zvyšok sa nespracuje — napíšeme to v denníku nižšie a stačí ho poslať druhým e-mailom.":
-    " groß sein. Sind es mehr als 15, wird der Rest nicht verarbeitet — wir vermerken das im Protokoll unten und Sie senden ihn einfach mit einer zweiten E-Mail.",
+  ", spolu najviac 22 MB na e-mail. Čo sa nezmestí, nespracuje sa — odosielateľovi pošleme e-mail, čo má poslať znova, a napíšeme to v denníku nižšie.":
+    " groß sein, zusammen höchstens 22 MB pro E-Mail. Was nicht passt, wird nicht verarbeitet — der Absender erhält eine E-Mail, was er erneut senden soll, und wir vermerken es im Protokoll unten.",
   ". Keď máte firiem viac, prepnite sa hore v lište a vezmite si tú správnu.":
     ". Wenn Sie mehrere Unternehmen haben, wechseln Sie oben in der Leiste und nehmen Sie die richtige.",
   "1 bloček čaká na kontrolu v Nespracovaných dokladoch — sem sa presunie, keď ho spracujete.":
@@ -37,7 +37,7 @@ export default {
   "Aspoň jedna faktúra vystavená": "Mindestens eine Rechnung ausgestellt",
   Aug: "Aug",
   "automaticky (B3 — bloček)": "automatisch (B3 — Kassenbon)",
-  "až 15 príloh": "bis zu 15 Anhänge",
+  "až 30 príloh": "bis zu 30 Anhänge",
   "B.1 — prijaté, daň platí odberateľ (prenesenie, EÚ)":
     "B.1 — Eingangsrechnungen, Steuer schuldet der Empfänger (Reverse-Charge, EU)",
   "B.2 — prijaté faktúry s odpočtom": "B.2 — Eingangsrechnungen mit Vorsteuerabzug",
@@ -239,8 +239,8 @@ export default {
     "Die Rechnung hat keine IBAN des Lieferanten. Ergänzen Sie sie und versuchen Sie es erneut.",
   "Faktúra prijatá": "Rechnung als erhalten markiert",
   "Faktúra vymazaná": "Rechnung gelöscht",
-  "Faktúru od dodávateľa prepošlete na svoju adresu nižšie. V jednom maile spracujeme až 15 príloh, takže ich pokojne pošlite viac naraz.":
-    "Leiten Sie die Rechnung des Lieferanten an Ihre Adresse unten weiter. Pro E-Mail verarbeiten wir bis zu 15 Anhänge, Sie können also gern mehrere auf einmal senden.",
+  "Faktúru od dodávateľa prepošlete na svoju adresu nižšie. V jednom maile spracujeme až 30 príloh, takže ich pokojne pošlite viac naraz.":
+    "Leiten Sie die Rechnung des Lieferanten an Ihre Adresse unten weiter. Pro E-Mail verarbeiten wir bis zu 30 Anhänge, Sie können also gern mehrere auf einmal senden.",
   "Faktúru za dodávateľa vyhotovíte vy, on ju odsúhlasí (§ 72 ods. 4 zákona o DPH)":
     "Sie erstellen die Rechnung für den Lieferanten, er stimmt ihr zu (§ 72 Abs. 4 slowak. MwSt.-Gesetz)",
   Feb: "Feb",

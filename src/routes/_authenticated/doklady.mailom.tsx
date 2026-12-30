@@ -23,7 +23,7 @@ const KROKY = [
   {
     icon: Forward,
     nadpis: "Prepošlete mail",
-    text: "Faktúru od dodávateľa prepošlete na svoju adresu nižšie. V jednom maile spracujeme až 15 príloh, takže ich pokojne pošlite viac naraz.",
+    text: "Faktúru od dodávateľa prepošlete na svoju adresu nižšie. V jednom maile spracujeme až 30 príloh, takže ich pokojne pošlite viac naraz.",
   },
   {
     icon: ScanLine,
@@ -85,10 +85,10 @@ function Stranka() {
               {t("— každá sa spracuje zvlášť.")}
             </li>
             <li>
-              {t("Z jedného e-mailu spracujeme")} <strong>{t("až 15 príloh")}</strong>
+              {t("Z jedného e-mailu spracujeme")} <strong>{t("až 30 príloh")}</strong>
               {t(", takže pokojne pošlite aj celý mesiac faktúr naraz. Jedna príloha môže mať najviac")}{" "}
-              <strong>15 MB</strong>
-              {t(". Keby ich bolo viac než 15, zvyšok sa nespracuje — napíšeme to v denníku nižšie a stačí ho poslať druhým e-mailom.")}
+              <strong>20 MB</strong>
+              {t(", spolu najviac 22 MB na e-mail. Čo sa nezmestí, nespracuje sa — odosielateľovi pošleme e-mail, čo má poslať znova, a napíšeme to v denníku nižšie.")}
             </li>
             <li>
               {t("Doklady čakajú v")}{" "}

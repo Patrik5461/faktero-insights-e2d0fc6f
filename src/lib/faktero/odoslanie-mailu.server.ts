@@ -36,6 +36,13 @@ export type MailFirmy = {
   html?: string;
   reply_to?: string | null;
   attachments?: PrilohaMailu[];
+  /**
+   * Vlastné hlavičky (napr. `Auto-Submitted: auto-replied` pri automatickej
+   * odpovedi, RFC 3834). Idú len cez Resend.
+   */
+  headers?: Record<string, string>;
+  /** Systémová správa Faktera — vždy cez Resend, nie cez SMTP firmy. */
+  bezSmtp?: boolean;
   ochrana: OchranaMailu;
 };
 
@@ -199,6 +206,7 @@ async function posliCezResend(m: Omit<MailFirmy, "ochrana">): Promise<string | n
       text: m.text,
       html: m.html,
       attachments: m.attachments?.length ? m.attachments : undefined,
+      headers: m.headers && Object.keys(m.headers).length ? m.headers : undefined,
     }),
   });
   const text = await res.text();
@@ -238,6 +246,7 @@ export async function posliMailFirmy(companyId: string, mail: MailFirmy): Promis
 }
 
 async function posliMailFirmyBezStraze(companyId: string, m: MailFirmy): Promise<VysledokMailu> {
+  if (m.bezSmtp) return { id: await posliCezResend(m), cez: "resend" };
   const n = await nastavenieSmtp(companyId).catch(() => null);
   if (n?.aktivne) {
     try {
