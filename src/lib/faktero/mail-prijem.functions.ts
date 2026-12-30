@@ -19,6 +19,8 @@ export type StavPrijmuMailom = {
   local_part: string;
   active: boolean;
   last_received_at: string | null;
+  /** Kedy adresu Faktero založilo (samo, pri prvom otvorení stránky týmto používateľom). */
+  created_at: string | null;
   podomena: string;
   spravy: Array<{
     id: string;
@@ -48,7 +50,7 @@ export const stavPrijmuMailom = createServerFn({ method: "POST" })
 
     let { data: adresa } = await supabaseAdmin
       .from("inbox_addresses")
-      .select("id, local_part, active, last_received_at")
+      .select("id, local_part, active, last_received_at, created_at")
       .eq("company_id", data.company_id)
       .eq("user_id", userId)
       .maybeSingle();
@@ -67,7 +69,7 @@ export const stavPrijmuMailom = createServerFn({ method: "POST" })
         const { data: nova, error } = await supabaseAdmin
           .from("inbox_addresses")
           .insert({ company_id: data.company_id, user_id: userId, local_part: local })
-          .select("id, local_part, active, last_received_at")
+          .select("id, local_part, active, last_received_at, created_at")
           .single();
         if (!error) adresa = nova;
         else posledna = error;
@@ -90,6 +92,7 @@ export const stavPrijmuMailom = createServerFn({ method: "POST" })
       local_part: adresa.local_part,
       active: adresa.active,
       last_received_at: adresa.last_received_at,
+      created_at: adresa.created_at ?? null,
       podomena,
       spravy: (spravy ?? []) as any,
     };

@@ -145,6 +145,14 @@ export function PrijemMailom({
                   {t("s vyplneným dodávateľom, číslom a sumami. Tam ho zaradíte a zaúčtujete.")}
                 </p>
 
+                {stav.created_at && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {t("Adresu automaticky vytvoril Faktero")}{" "}
+                    {new Date(stav.created_at).toLocaleDateString("sk-SK", { timeZone: "Europe/Bratislava" })}{" "}
+                    {t("pri prvom otvorení tejto stránky. Každý používateľ firmy má vlastnú adresu, doklady z nej idú do firmy a vidia ich všetci.")}
+                  </p>
+                )}
+
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <code className="rounded-md border border-border bg-muted px-3 py-2 text-sm font-semibold">
                     {stav.adresa}
