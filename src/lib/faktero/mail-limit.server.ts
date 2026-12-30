@@ -148,14 +148,39 @@ export async function odpovedzNaLimit(args: {
       return;
     }
 
-    // Zabratie: len prvý, kto nastaví čas odpovede, smie poslať (najviac 1 odpoveď na mail).
+    /*
+      Zabratie: len prvý, kto nastaví čas odpovede, smie poslať (najviac 1
+      odpoveď na mail). Súbežné doručenie toho istého mailu (Resend webhook
+      zopakuje) má vlastný riadok — tam stráži jedinečný čiastočný index
+      `inbox_messages_limit_odpoved_mail_key` (provider_email_id kde
+      limit_odpoved_at nie je null): druhé zabratie skončí chybou 23505.
+    */
     const { data: zabrate, error: e1 } = await db
       .from("inbox_messages")
       .update({ limit_odpoved_at: new Date().toISOString() })
       .eq("id", zaznamId)
       .is("limit_odpoved_at", null)
       .select("id");
-    if (e1 || !zabrate?.length) return;
+    if (e1 || !zabrate?.length) {
+      if (e1?.code === "23505")
+        await dopisZaznam(db, zaznamId, { ...zaznam, odpoved_stav: "neodoslana", odpoved_dovod: "uz_odpovedane" });
+      else if (e1) console.warn("[mail-limit] zabratie odpovede:", e1.message);
+      return;
+    }
+    // Poistka aj bez indexu: keď ten istý mail zabral skôr iný riadok, ustúpi sa.
+    const { data: zabrateMaily } = await db
+      .from("inbox_messages")
+      .select("id, limit_odpoved_at")
+      .eq("provider_email_id", args.providerEmailId)
+      .not("limit_odpoved_at", "is", null)
+      .order("limit_odpoved_at", { ascending: true })
+      .order("id", { ascending: true })
+      .limit(1);
+    if (zabrateMaily?.[0] && zabrateMaily[0].id !== zaznamId) {
+      await db.from("inbox_messages").update({ limit_odpoved_at: null }).eq("id", zaznamId);
+      await dopisZaznam(db, zaznamId, { ...zaznam, odpoved_stav: "neodoslana", odpoved_dovod: "uz_odpovedane" });
+      return;
+    }
 
     const firma = await firmaPreOdpoved(db, args.companyId);
     const { predmet, text } = textOdpovedeLimitu({
@@ -183,6 +208,7 @@ export async function odpovedzNaLimit(args: {
 
 type RiadokPripomienky = {
   id: string;
+  provider_email_id: string | null;
   company_id: string;
   address_id: string;
   from_email: string | null;
@@ -209,7 +235,7 @@ export async function posliPripomienkyLimitu(opts: { dokedy: number }): Promise<
   const { data, error } = await (db as any)
     .from("inbox_messages")
     .select(
-      "id, company_id, address_id, from_email, subject, received_at, limit_prekroceny, limit_odpoved_at, limit_pripomienka_at",
+      "id, provider_email_id, company_id, address_id, from_email, subject, received_at, limit_prekroceny, limit_odpoved_at, limit_pripomienka_at",
     )
     .eq("limit_prekroceny->>odpoved_stav", "odoslana")
     .is("limit_pripomienka_at", null)
@@ -229,7 +255,7 @@ export async function posliPripomienkyLimitu(opts: { dokedy: number }): Promise<
     try {
       const { data: dalsie } = await (db as any)
         .from("inbox_messages")
-        .select("from_email, received_at, attachment_count")
+        .select("from_email, received_at, attachment_count, provider_email_id")
         .eq("address_id", r.address_id)
         .gt("received_at", r.received_at)
         .gt("attachment_count", 0)
@@ -239,8 +265,9 @@ export async function posliPripomienkyLimitu(opts: { dokedy: number }): Promise<
         .select("local_part, active")
         .eq("id", r.address_id)
         .maybeSingle();
+      // Opakovaný webhook toho istého mailu (rovnaké provider_email_id) nie je doplnenie.
       const doplnene = doplnilOdosielatel(
-        { odosielatel: r.from_email, prijate: r.received_at },
+        { odosielatel: r.from_email, prijate: r.received_at, providerEmailId: r.provider_email_id },
         (dalsie ?? []) as any[],
       );
       const stav = stavPripomienky({

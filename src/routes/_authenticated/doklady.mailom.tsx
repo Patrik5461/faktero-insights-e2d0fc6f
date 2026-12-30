@@ -88,7 +88,7 @@ function Stranka() {
               {t("Z jedného e-mailu spracujeme")} <strong>{t("až 30 príloh")}</strong>
               {t(", takže pokojne pošlite aj celý mesiac faktúr naraz. Jedna príloha môže mať najviac")}{" "}
               <strong>20 MB</strong>
-              {t(", spolu najviac 22 MB na e-mail. Čo sa nezmestí, nespracuje sa — odosielateľovi pošleme e-mail, čo má poslať znova, a napíšeme to v denníku nižšie.")}
+              {t(", spolu najviac 22 MB na e-mail. Čo sa nezmestí, nespracuje sa — napíšeme to v denníku nižšie a odosielateľovi pošleme e-mail, čo má poslať znova (pri spoločnej adrese pre všetky firmy len do nepriradených dokladov, bez e-mailu).")}
             </li>
             <li>
               {t("Doklady čakajú v")}{" "}

@@ -29,7 +29,17 @@ import { POKYN_CISLA_BLOCKU_TELO } from "./cislo-blocku";
 import { pokynDatumov, opravDatumyVAi, POLIA_DATUMOV_DOKLADU } from "./datum-dokladu";
 
 import { dnesBratislava } from "@/lib/faktero/datum-vystavenia";
-import { MAIL_LIMIT, naplanujPrilohy, pridajVelkuPoStiahnuti, velkostMb, zaznamLimitu } from "./mail-limit";
+import {
+  MAIL_LIMIT,
+  dovodPretecenia,
+  limitStiahnutia,
+  naplanujPrilohy,
+  nastavVelkost,
+  preskocPrilohu,
+  velkostMb,
+  zaznamLimitu,
+  type VysledokPrilohy,
+} from "./mail-limit";
 /**
  * `%` a `_` sú v adrese povolené znaky, ale v `ilike` zastupujú čokoľvek —
  * mail na „%sro%@…“ by trafil cudziu tajnú adresu. Porovnávame doslovne.
@@ -356,6 +366,40 @@ export async function stiahniPrilohu(
   const r = await fetch(priloha.download_url);
   if (!r.ok) return { chyba: `stiahnutie zlyhalo (${r.status})` };
   return { bajty: Buffer.from(await r.arrayBuffer()) };
+}
+
+/**
+ * Stiahne prílohu, ale nikdy nie viac než `maxBajtov` do pamäte — keď telo
+ * limit pretečie, sťahovanie sa preruší (`prilisVelka`). Metadátam Resendu o
+ * veľkosti sa slepo neverí.
+ */
+export async function stiahniPrilohuSLimitom(
+  priloha: ResendPrilohaMeta,
+  maxBajtov: number,
+): Promise<{ bajty: Buffer } | { chyba: string } | { prilisVelka: true; nacitane: number }> {
+  if (!priloha.download_url) return { chyba: "chýba odkaz na stiahnutie" };
+  const r = await fetch(priloha.download_url);
+  if (!r.ok) return { chyba: `stiahnutie zlyhalo (${r.status})` };
+  const dlzka = Number(r.headers.get("content-length"));
+  if (Number.isFinite(dlzka) && dlzka > maxBajtov) {
+    await r.body?.cancel().catch(() => {});
+    return { prilisVelka: true, nacitane: dlzka };
+  }
+  if (!r.body) return { bajty: Buffer.from(await r.arrayBuffer()) };
+  const casti: Buffer[] = [];
+  let spolu = 0;
+  const citac = r.body.getReader();
+  for (;;) {
+    const { done, value } = await citac.read();
+    if (done) break;
+    spolu += value.byteLength;
+    if (spolu > maxBajtov) {
+      await citac.cancel().catch(() => {});
+      return { prilisVelka: true, nacitane: spolu };
+    }
+    casti.push(Buffer.from(value));
+  }
+  return { bajty: Buffer.concat(casti) };
 }
 
 export async function prilohyMailu(emailId: string, apiKey: string): Promise<ResendPrilohaMeta[]> {
@@ -857,11 +901,25 @@ export async function spracujPrijatyMail(
           ? xmlPrilohy[0]
           : null);
       if (!par) return null;
-      const s = await stiahniPrilohu(par);
-      if ("chyba" in s) return null;
+      // Stiahnuté vopred (odkaz Resendu platí hodinu); inak ešte skúsiť.
+      let bajtyXml = stiahnuteXml.get(par.id);
+      if (!bajtyXml) {
+        const s = await stiahniPrilohuSLimitom(par, 5_000_000);
+        if (!("bajty" in s)) return null;
+        bajtyXml = s.bajty;
+      }
       const { dokladZXml } = await import("./doklad-xml");
-      return dokladZXml(s.bajty.toString("utf8"));
+      return dokladZXml(bajtyXml.toString("utf8"));
     }
+    function parXml(priloha: ResendPrilohaMeta): ResendPrilohaMeta | null {
+      return (
+        xmlPrilohy.find((x) => kmen(x.filename) === kmen(priloha.filename)) ??
+        (xmlPrilohy.length === 1 && pdfPrilohy.length === 1 && pdfPrilohy[0]!.id === priloha.id
+          ? xmlPrilohy[0]!
+          : null)
+      );
+    }
+    const stiahnuteXml = new Map<string, Buffer>();
 
     /*
       Limit mailu (30 príloh, 20 MB na prílohu, 22 MB spolu): spracuje sa, čo
@@ -873,24 +931,41 @@ export async function spracujPrijatyMail(
       doklady.map((p) => ({ id: p.id, meno: menoPrilohy(p), velkost: p.size ?? null })),
     );
     const stiahnute = new Map<string, Buffer>();
+    /** Výsledok každej prílohy pre odpoveď o limite: doklad vznikol, alebo prečo nie. */
+    const vysledky = new Map<string, VysledokPrilohy>();
+    /*
+      22 MB spolu sa stráži aj podľa skutočných bajtov: priebežný súčet, každá
+      ďalšia príloha smie mať najviac zvyšok do limitu a viac sa do pamäte
+      nestiahne. Čo pretečie, je preskočené (nad 20 MB / nad 22 MB spolu).
+    */
+    let stiahnuteSpolu = 0;
     for (const priloha of doklady) {
-      if (!plan.spracovat.includes(priloha.id) || smer?.predcitane?.has(priloha.id)) continue;
-      const s = await stiahniPrilohu(priloha);
+      if (!plan.spracovat.includes(priloha.id)) continue;
+      const uz = smer?.predcitane?.get(priloha.id);
+      if (uz) {
+        stiahnuteSpolu += uz.bajty.length;
+        continue;
+      }
+      const limit = limitStiahnutia(stiahnuteSpolu);
+      const s = await stiahniPrilohuSLimitom(priloha, limit);
       if ("chyba" in s) {
         poznamky.push(`${menoPrilohy(priloha)}: ${s.chyba}`);
-        // V odpovedi o limite sa nesmie tváriť ako spracovaná.
-        plan = { ...plan, spracovat: plan.spracovat.filter((id) => id !== priloha.id) };
+        vysledky.set(priloha.id, "stiahnutie");
         continue;
       }
-      if (s.bajty.length > MAX_BAJTOV) {
-        plan = pridajVelkuPoStiahnuti(plan, {
-          id: priloha.id,
-          meno: menoPrilohy(priloha),
-          velkost: s.bajty.length,
-        });
+      if ("prilisVelka" in s) {
+        plan = preskocPrilohu(plan, { id: priloha.id, velkost: s.nacitane, dovod: dovodPretecenia(limit) });
         continue;
       }
+      stiahnuteSpolu += s.bajty.length;
+      plan = nastavVelkost(plan, priloha.id, s.bajty.length);
       stiahnute.set(priloha.id, s.bajty);
+      // Sprievodné ISDOC/XML k PDF tiež hneď — o hodinu by odkaz neplatil.
+      const par = parXml(priloha);
+      if (par && !stiahnuteXml.has(par.id)) {
+        const x = await stiahniPrilohuSLimitom(par, 5_000_000);
+        if ("bajty" in x) stiahnuteXml.set(par.id, x.bajty);
+      }
     }
     for (const p of plan.preskocene) {
       const dovod =
@@ -915,6 +990,7 @@ export async function spracujPrijatyMail(
       }
       if (bajty.length > MAX_BAJTOV) {
         poznamky.push(`${priloha.filename ?? "príloha"}: väčšia než 20 MB, preskočená`);
+        vysledky.set(priloha.id, "chyba");
         continue;
       }
 
@@ -932,6 +1008,7 @@ export async function spracujPrijatyMail(
         if (duplicita) {
           poznamky.push(`${priloha.filename ?? "príloha"}: ${dupl.textDuplicity(duplicita)}, preskočené`);
           duplicitnych++;
+          vysledky.set(priloha.id, "duplicita");
           continue;
         }
       }
@@ -970,6 +1047,7 @@ export async function spracujPrijatyMail(
       */
       if (!zaheslovanaPriloha && !maPouzitelneUdaje(ai)) {
         poznamky.push(`${priloha.filename ?? "príloha"}: nevyzerá ako doklad, preskočené`);
+        vysledky.set(priloha.id, "nie_doklad");
         continue;
       }
       if (zaheslovanaPriloha) poznamky.push(`${priloha.filename ?? "príloha"}: PDF je chránené heslom, čaká na heslo`);
@@ -1007,11 +1085,16 @@ export async function spracujPrijatyMail(
           hash,
         });
         vytvorene.push(n.id);
+        vysledky.set(priloha.id, "vytvoreny");
       } catch (e: any) {
         if (dupl.jeDuplicitnySubor(e)) {
           poznamky.push(`${meno}: ${dupl.textDuplicity(e.duplicita)}, preskočené`);
           duplicitnych++;
-        } else poznamky.push(`${meno}: zápis zlyhal (${String(e?.message ?? e).slice(0, 120)})`);
+          vysledky.set(priloha.id, "duplicita");
+        } else {
+          poznamky.push(`${meno}: zápis zlyhal (${String(e?.message ?? e).slice(0, 120)})`);
+          vysledky.set(priloha.id, "chyba");
+        }
       }
     }
 
@@ -1050,10 +1133,7 @@ export async function spracujPrijatyMail(
       priamej adrese firmy; rozdeľovač a ručné priradenie volajú túto funkciu
       za každú firmu zvlášť a odpovedali by viackrát.
     */
-    const zaznamL = zaznamLimitu(plan, odosielatel, (id) => {
-      const p = doklady.find((x) => x.id === id);
-      return p ? menoPrilohy(p) : "príloha";
-    });
+    const zaznamL = zaznamLimitu(plan, odosielatel, vysledky);
     if (zaznamL && !smer && zaznam?.id) {
       const { odpovedzNaLimit } = await import("./mail-limit.server");
       await odpovedzNaLimit({

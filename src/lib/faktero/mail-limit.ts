@@ -34,7 +34,10 @@ export const MAIL_LIMIT = {
 
 export type PrilohaNaPosudenie = { id: string; meno: string; velkost: number | null };
 
+/** Prečo príloha nešla pre limit. */
 export type DovodPreskocenia = "velka" | "pocet" | "celkom";
+/** Prečo z prílohy nevznikol doklad — limit alebo niečo iné (do odpovede). */
+export type DovodNespracovania = DovodPreskocenia | "stiahnutie" | "duplicita" | "nie_doklad" | "chyba";
 
 export type PreskocenaPriloha = {
   id: string;
@@ -43,70 +46,106 @@ export type PreskocenaPriloha = {
   dovod: DovodPreskocenia;
 };
 
-/** Čo presne mail prekročil; `null` = nič. */
+/** Čo presne mail prekročil; `null` = nič. Hlási sa len limit, ktorý niečo naozaj vylúčil. */
 export type PrekrocenyLimit = {
-  /** Počet príloh s dokladmi, keď ich je viac než 30. */
+  /** Počet príloh s dokladmi (bez príloh nad 20 MB), keď kvôli nemu niečo vypadlo. */
   pocet: number | null;
   /** Prílohy väčšie než 20 MB. */
   velke: { meno: string; velkost: number }[];
-  /** Súčet veľkostí príloh, keď je nad 22 MB. */
+  /** Súčet veľkostí príloh (bez príloh nad 20 MB), keď kvôli nemu niečo vypadlo. */
   celkom: number | null;
 };
 
 export type PlanPriloh = {
+  /** Všetky posudzované prílohy v pôvodnom poradí (veľkosť po stiahnutí skutočná). */
+  prilohy: PrilohaNaPosudenie[];
   /** Id príloh, ktoré sa spracujú (v pôvodnom poradí). */
   spracovat: string[];
   preskocene: PreskocenaPriloha[];
   prekroceny: PrekrocenyLimit | null;
 };
 
+function velkostPrilohy(p: { velkost: number | null }): number {
+  return Math.max(0, Number(p.velkost) || 0);
+}
+
+/** Prekročené limity z toho, čo sa naozaj preskočilo. */
+export function prekrocenyPlanu(
+  prilohy: PrilohaNaPosudenie[],
+  preskocene: PreskocenaPriloha[],
+): PrekrocenyLimit | null {
+  const velke = preskocene.filter((p) => p.dovod === "velka");
+  const ostatne = prilohy.filter((p) => !velke.some((v) => v.id === p.id));
+  const pocet = preskocene.some((p) => p.dovod === "pocet") ? ostatne.length : null;
+  const celkom = preskocene.some((p) => p.dovod === "celkom")
+    ? ostatne.reduce((s, p) => s + velkostPrilohy(p), 0)
+    : null;
+  if (pocet == null && !velke.length && celkom == null) return null;
+  return { pocet, velke: velke.map((p) => ({ meno: p.meno, velkost: velkostPrilohy(p) })), celkom };
+}
+
 /**
  * Rozhodne, ktoré prílohy sa spracujú. Ide v poradí: príloha nad 20 MB sa
  * preskočí vždy, po 30 spracovaných sa ďalšie preskočia a príloha, ktorá by
  * súčet posunula nad 22 MB, tiež (menšia za ňou sa ešte zmestiť môže).
- * Neznáma veľkosť (`null`) sa ráta ako 0 — skutočnú overí stiahnutie.
+ * Neznáma veľkosť (`null`) sa ráta ako 0 — skutočnú stráži stiahnutie
+ * (`limitStiahnutia`, `preskocPrilohu`).
  */
 export function naplanujPrilohy(prilohy: PrilohaNaPosudenie[]): PlanPriloh {
   const spracovat: string[] = [];
   const preskocene: PreskocenaPriloha[] = [];
   let sucet = 0;
-  let celkom = 0;
-  const velke: { meno: string; velkost: number }[] = [];
   for (const p of prilohy) {
-    const v = Math.max(0, Number(p.velkost) || 0);
-    celkom += v;
-    if (v > MAIL_LIMIT.MAX_PRILOHA_BAJTOV) {
-      velke.push({ meno: p.meno, velkost: v });
-      preskocene.push({ ...p, dovod: "velka" });
-    } else if (spracovat.length >= MAIL_LIMIT.MAX_PRILOH) {
-      preskocene.push({ ...p, dovod: "pocet" });
-    } else if (sucet + v > MAIL_LIMIT.MAX_MAIL_BAJTOV) {
-      preskocene.push({ ...p, dovod: "celkom" });
-    } else {
+    const v = velkostPrilohy(p);
+    if (v > MAIL_LIMIT.MAX_PRILOHA_BAJTOV) preskocene.push({ ...p, dovod: "velka" });
+    else if (spracovat.length >= MAIL_LIMIT.MAX_PRILOH) preskocene.push({ ...p, dovod: "pocet" });
+    else if (sucet + v > MAIL_LIMIT.MAX_MAIL_BAJTOV) preskocene.push({ ...p, dovod: "celkom" });
+    else {
       spracovat.push(p.id);
       sucet += v;
     }
   }
-  const pocetNad = prilohy.length > MAIL_LIMIT.MAX_PRILOH ? prilohy.length : null;
-  const celkomNad = celkom > MAIL_LIMIT.MAX_MAIL_BAJTOV ? celkom : null;
-  const prekroceny =
-    pocetNad != null || velke.length || celkomNad != null
-      ? { pocet: pocetNad, velke, celkom: celkomNad }
-      : null;
-  return { spracovat, preskocene, prekroceny };
+  return { prilohy, spracovat, preskocene, prekroceny: prekrocenyPlanu(prilohy, preskocene) };
 }
 
-/** Príloha, ktorá sa pri stiahnutí ukázala väčšia než 20 MB (metadáta klamali). */
-export function pridajVelkuPoStiahnuti(
+/**
+ * Najviac koľko bajtov smie mať ďalšia sťahovaná príloha, keď sa už stiahlo
+ * `stiahnute` bajtov: menej z 20 MB a zvyšku do 22 MB.
+ */
+export function limitStiahnutia(stiahnute: number): number {
+  return Math.max(0, Math.min(MAIL_LIMIT.MAX_PRILOHA_BAJTOV, MAIL_LIMIT.MAX_MAIL_BAJTOV - stiahnute));
+}
+
+/** Prečo príloha pretiekla limit pri sťahovaní (`limit` z `limitStiahnutia`). */
+export function dovodPretecenia(limit: number): DovodPreskocenia {
+  return limit >= MAIL_LIMIT.MAX_PRILOHA_BAJTOV ? "velka" : "celkom";
+}
+
+/** Príloha, ktorá pri stiahnutí pretiekla limit — presunie sa medzi preskočené. */
+export function preskocPrilohu(
   plan: PlanPriloh,
-  p: { id: string; meno: string; velkost: number },
+  p: { id: string; velkost: number; dovod: DovodPreskocenia },
 ): PlanPriloh {
-  const prekroceny = plan.prekroceny ?? { pocet: null, velke: [], celkom: null };
+  const prilohy = plan.prilohy.map((x) =>
+    x.id === p.id ? { ...x, velkost: Math.max(velkostPrilohy(x), p.velkost) } : x,
+  );
+  const meno = prilohy.find((x) => x.id === p.id)?.meno ?? "príloha";
+  const preskocene = [
+    ...plan.preskocene.filter((x) => x.id !== p.id),
+    { id: p.id, meno, velkost: prilohy.find((x) => x.id === p.id)?.velkost ?? p.velkost, dovod: p.dovod },
+  ];
   return {
+    prilohy,
     spracovat: plan.spracovat.filter((id) => id !== p.id),
-    preskocene: [...plan.preskocene, { ...p, dovod: "velka" }],
-    prekroceny: { ...prekroceny, velke: [...prekroceny.velke, { meno: p.meno, velkost: p.velkost }] },
+    preskocene,
+    prekroceny: prekrocenyPlanu(prilohy, preskocene),
   };
+}
+
+/** Skutočná veľkosť stiahnutej prílohy (aby súčet v odpovedi sedel s bajtmi). */
+export function nastavVelkost(plan: PlanPriloh, id: string, velkost: number): PlanPriloh {
+  const prilohy = plan.prilohy.map((x) => (x.id === id ? { ...x, velkost } : x));
+  return { ...plan, prilohy, prekroceny: prekrocenyPlanu(prilohy, plan.preskocene) };
 }
 
 /* ---------------------------------------------------------------- adresy */
@@ -240,14 +279,21 @@ export function smieOdpovedat(v: {
 
 /** Poslal odosielateľ po odpovedi ďalší mail s prílohami na tú istú adresu? */
 export function doplnilOdosielatel(
-  povodny: { odosielatel: string | null; prijate: string },
-  dalsie: { from_email: string | null; received_at: string | null; attachment_count: number | null }[],
+  povodny: { odosielatel: string | null; prijate: string; providerEmailId?: string | null },
+  dalsie: {
+    from_email: string | null;
+    received_at: string | null;
+    attachment_count: number | null;
+    provider_email_id?: string | null;
+  }[],
 ): boolean {
   const kto = adresaOdosielatela(povodny.odosielatel);
   if (!kto) return false;
   const od = Date.parse(povodny.prijate);
   return dalsie.some(
     (m) =>
+      // Ten istý mail doručený znova (opakovaný webhook) nie je doplnenie.
+      !(povodny.providerEmailId && m.provider_email_id === povodny.providerEmailId) &&
       (m.attachment_count ?? 0) > 0 &&
       adresaOdosielatela(m.from_email) === kto &&
       Date.parse(String(m.received_at ?? "")) > od,
@@ -293,7 +339,7 @@ type Texty = {
   spracovane: string;
   nespracovane: string;
   ziadne: string;
-  dovod: Record<DovodPreskocenia, string>;
+  dovod: Record<DovodNespracovania, string>;
   vyzva: (adresa: string) => string;
   paticka: string;
 };
@@ -312,9 +358,17 @@ const TEXTY: Record<JazykOdpovede, Texty> = {
     spracovane: "Spracovali sme",
     nespracovane: "Nespracovali sme",
     ziadne: "žiadnu prílohu",
-    dovod: { velka: "nad 20 MB", pocet: `nad ${MAIL_LIMIT.MAX_PRILOH} príloh`, celkom: "nad 22 MB spolu" },
+    dovod: {
+      velka: "nad 20 MB",
+      pocet: `nad ${MAIL_LIMIT.MAX_PRILOH} príloh`,
+      celkom: "nad 22 MB spolu",
+      stiahnutie: "nepodarilo sa ju stiahnuť",
+      duplicita: "už je vo Fakteri",
+      nie_doklad: "nevyzerá ako doklad",
+      chyba: "chyba pri spracovaní",
+    },
     vyzva: (a) =>
-      `Pošlite, prosím, nespracované prílohy znova na ${a} — najviac ${MAIL_LIMIT.MAX_PRILOH} príloh a 22 MB v jednom e-maile (prílohu nad 20 MB zmenšite alebo rozdeľte).`,
+      `Prílohy nespracované pre limit pošlite, prosím, znova na ${a} — najviac ${MAIL_LIMIT.MAX_PRILOH} príloh a 22 MB v jednom e-maile (prílohu nad 20 MB zmenšite alebo rozdeľte).`,
     paticka: "Táto správa bola odoslaná automaticky systémom Faktero, neodpovedajte na ňu.",
   },
   cs: {
@@ -330,9 +384,17 @@ const TEXTY: Record<JazykOdpovede, Texty> = {
     spracovane: "Zpracovali jsme",
     nespracovane: "Nezpracovali jsme",
     ziadne: "žádnou přílohu",
-    dovod: { velka: "nad 20 MB", pocet: `nad ${MAIL_LIMIT.MAX_PRILOH} příloh`, celkom: "nad 22 MB celkem" },
+    dovod: {
+      velka: "nad 20 MB",
+      pocet: `nad ${MAIL_LIMIT.MAX_PRILOH} příloh`,
+      celkom: "nad 22 MB celkem",
+      stiahnutie: "nepodařilo se ji stáhnout",
+      duplicita: "už je ve Fakteru",
+      nie_doklad: "nevypadá jako doklad",
+      chyba: "chyba při zpracování",
+    },
     vyzva: (a) =>
-      `Pošlete prosím nezpracované přílohy znovu na ${a} — nejvýše ${MAIL_LIMIT.MAX_PRILOH} příloh a 22 MB v jednom e-mailu (přílohu nad 20 MB zmenšete nebo rozdělte).`,
+      `Přílohy nezpracované kvůli limitu pošlete prosím znovu na ${a} — nejvýše ${MAIL_LIMIT.MAX_PRILOH} příloh a 22 MB v jednom e-mailu (přílohu nad 20 MB zmenšete nebo rozdělte).`,
     paticka: "Tato zpráva byla odeslána automaticky systémem Faktero, neodpovídejte na ni.",
   },
   de: {
@@ -348,9 +410,17 @@ const TEXTY: Record<JazykOdpovede, Texty> = {
     spracovane: "Verarbeitet",
     nespracovane: "Nicht verarbeitet",
     ziadne: "kein Anhang",
-    dovod: { velka: "über 20 MB", pocet: `über ${MAIL_LIMIT.MAX_PRILOH} Anhänge`, celkom: "über 22 MB gesamt" },
+    dovod: {
+      velka: "über 20 MB",
+      pocet: `über ${MAIL_LIMIT.MAX_PRILOH} Anhänge`,
+      celkom: "über 22 MB gesamt",
+      stiahnutie: "konnte nicht heruntergeladen werden",
+      duplicita: "bereits in Faktero",
+      nie_doklad: "sieht nicht wie ein Beleg aus",
+      chyba: "Fehler bei der Verarbeitung",
+    },
     vyzva: (a) =>
-      `Bitte senden Sie die nicht verarbeiteten Anhänge erneut an ${a} — höchstens ${MAIL_LIMIT.MAX_PRILOH} Anhänge und 22 MB pro E-Mail (einen Anhang über 20 MB bitte verkleinern oder aufteilen).`,
+      `Bitte senden Sie die wegen des Limits nicht verarbeiteten Anhänge erneut an ${a} — höchstens ${MAIL_LIMIT.MAX_PRILOH} Anhänge und 22 MB pro E-Mail (einen Anhang über 20 MB bitte verkleinern oder aufteilen).`,
     paticka: "Diese Nachricht wurde automatisch von Faktero gesendet, bitte nicht antworten.",
   },
   en: {
@@ -366,9 +436,17 @@ const TEXTY: Record<JazykOdpovede, Texty> = {
     spracovane: "Processed",
     nespracovane: "Not processed",
     ziadne: "no attachment",
-    dovod: { velka: "over 20 MB", pocet: `over ${MAIL_LIMIT.MAX_PRILOH} attachments`, celkom: "over 22 MB in total" },
+    dovod: {
+      velka: "over 20 MB",
+      pocet: `over ${MAIL_LIMIT.MAX_PRILOH} attachments`,
+      celkom: "over 22 MB in total",
+      stiahnutie: "could not be downloaded",
+      duplicita: "already in Faktero",
+      nie_doklad: "does not look like a document",
+      chyba: "processing error",
+    },
     vyzva: (a) =>
-      `Please send the unprocessed attachments again to ${a} — at most ${MAIL_LIMIT.MAX_PRILOH} attachments and 22 MB per e-mail (shrink or split an attachment over 20 MB).`,
+      `Please send the attachments not processed because of the limit again to ${a} — at most ${MAIL_LIMIT.MAX_PRILOH} attachments and 22 MB per e-mail (shrink or split an attachment over 20 MB).`,
     paticka: "This message was sent automatically by Faktero, please do not reply.",
   },
 };
@@ -392,26 +470,34 @@ function bezpecnyText(s: string | null | undefined, max: number): string {
 export type ZaznamLimitu = {
   odosielatel: string | null;
   prekroceny: PrekrocenyLimit;
+  /** Prílohy, z ktorých naozaj vznikol doklad. */
   spracovane: string[];
-  nespracovane: { meno: string; velkost: number | null; dovod: DovodPreskocenia }[];
+  nespracovane: { meno: string; velkost: number | null; dovod: DovodNespracovania }[];
   odpoved_stav?: "odoslana" | "neodoslana" | "zlyhala";
   odpoved_dovod?: string | null;
   pripomienka_stav?: "odoslana" | "nepotrebna" | "zlyhala" | "neodoslana";
   pripomienka_dovod?: string | null;
 };
 
+/** Výsledok jednej prílohy zo spracovania: vznikol doklad, alebo prečo nie. */
+export type VysledokPrilohy = "vytvoreny" | Exclude<DovodNespracovania, DovodPreskocenia>;
+
 export function zaznamLimitu(
   plan: PlanPriloh,
   odosielatel: string | null | undefined,
-  menoPodlaId: (id: string) => string,
+  vysledky: Map<string, VysledokPrilohy>,
 ): ZaznamLimitu | null {
   if (!plan.prekroceny) return null;
-  return {
-    odosielatel: adresaOdosielatela(odosielatel),
-    prekroceny: plan.prekroceny,
-    spracovane: plan.spracovat.map(menoPodlaId),
-    nespracovane: plan.preskocene.map((p) => ({ meno: p.meno, velkost: p.velkost, dovod: p.dovod })),
-  };
+  const spracovane: string[] = [];
+  const nespracovane: ZaznamLimitu["nespracovane"] = [];
+  for (const p of plan.prilohy) {
+    const preskocena = plan.preskocene.find((x) => x.id === p.id);
+    const v = vysledky.get(p.id);
+    if (preskocena) nespracovane.push({ meno: p.meno, velkost: p.velkost, dovod: preskocena.dovod });
+    else if (v === "vytvoreny") spracovane.push(p.meno);
+    else nespracovane.push({ meno: p.meno, velkost: p.velkost, dovod: v ?? "chyba" });
+  }
+  return { odosielatel: adresaOdosielatela(odosielatel), prekroceny: plan.prekroceny, spracovane, nespracovane };
 }
 
 /** Odpoveď (alebo pripomienka) odosielateľovi — predmet a čistý text. */

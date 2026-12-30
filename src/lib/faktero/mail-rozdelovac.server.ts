@@ -17,7 +17,7 @@ import {
   precitajDoklad,
   prilohyMailu,
   spracujPrijatyMail,
-  stiahniPrilohu,
+  stiahniPrilohuSLimitom,
   type PredcitanaPriloha,
   type PrijatyMail,
   type VysledokPrijmu,
@@ -29,10 +29,15 @@ import {
   vyberFirmuPodlaOdberatela,
   type FirmaNaRozdelenie,
 } from "./mail-rozdelovac";
-import { MAIL_LIMIT, naplanujPrilohy } from "./mail-limit";
+import {
+  MAIL_LIMIT,
+  dovodPretecenia,
+  limitStiahnutia,
+  naplanujPrilohy,
+  preskocPrilohu,
+} from "./mail-limit";
 
 /* Rovnaké limity ako adresa firmy (`mail-limit.ts`): 30 príloh, 20 MB na prílohu, 22 MB spolu. */
-const MAX_BAJTOV = MAIL_LIMIT.MAX_PRILOHA_BAJTOV;
 /** Kôš pre súbory nahraté do rozdeľovača — bez politík, len servisná rola. */
 export const KOS_ROZDELOVACA = "rozdelovac";
 
@@ -182,32 +187,58 @@ export async function rozdelMail(mail: PrijatyMail, userId: string): Promise<Vys
 
     const vsetky = await prilohyMailu(mail.email_id, apiKey);
     const vsetkyDoklady = vsetky.filter((p) => jePrilohaDoklad(p.content_type, p.filename, p.size));
-    const plan = naplanujPrilohy(
-      vsetkyDoklady.map((p) => ({ id: p.id, meno: p.filename ?? "príloha", velkost: p.size ?? null })),
-    );
-    const doklady = vsetkyDoklady.filter((p) => plan.spracovat.includes(p.id));
-    if (!doklady.length) {
-      await nepriradene(
-        [],
-        vsetkyDoklady.length
-          ? "Prílohy prekročili limit (najviac 20 MB na prílohu a 22 MB na e-mail)."
-          : "Mail neobsahoval PDF ani fotku dokladu.",
-        "chyba",
-      );
+    if (!vsetkyDoklady.length) {
+      await nepriradene([], "Mail neobsahoval PDF ani fotku dokladu.", "chyba");
       return { stav: "bez_prilohy", vytvorenych: 0 };
     }
+    let plan = naplanujPrilohy(
+      vsetkyDoklady.map((p) => ({ id: p.id, meno: p.filename ?? "príloha", velkost: p.size ?? null })),
+    );
+
+    /*
+      Najprv všetko stiahnuť (odkaz Resendu platí hodinu, čítanie 30 príloh
+      trvá dlhšie) a s limitom 20 MB / 22 MB spolu aj podľa skutočných bajtov.
+    */
+    const stiahnute: { p: (typeof vsetkyDoklady)[number]; bajty: Buffer }[] = [];
+    let spolu = 0;
+    for (const p of vsetkyDoklady) {
+      if (!plan.spracovat.includes(p.id)) continue;
+      const limit = limitStiahnutia(spolu);
+      const s = await stiahniPrilohuSLimitom(p, limit);
+      if ("prilisVelka" in s) {
+        plan = preskocPrilohu(plan, { id: p.id, velkost: s.nacitane, dovod: dovodPretecenia(limit) });
+        continue;
+      }
+      if ("chyba" in s) continue;
+      spolu += s.bajty.length;
+      stiahnute.push({ p, bajty: s.bajty });
+    }
+
+    /*
+      Čo pre limit nešlo, nesmie zmiznúť bez stopy: rozdeľovač nemá komu
+      odpovedať (mail nepatrí jednej firme), tak to ostane v nepriradených.
+    */
+    if (plan.preskocene.length) {
+      const dovod = { velka: "nad 20 MB", pocet: `nad ${MAIL_LIMIT.MAX_PRILOH} príloh`, celkom: "nad 22 MB spolu" };
+      await nepriradene(
+        [],
+        `Nad limit (30 príloh, 20 MB na prílohu, 22 MB na e-mail) sa nespracovalo: ${plan.preskocene
+          .map((x) => `${x.meno} (${dovod[x.dovod]})`)
+          .join(", ")
+          .slice(0, 900)}. Pošlite ich znova ďalším e-mailom.`,
+        "chyba",
+      );
+    }
+    if (!stiahnute.length) return { stav: "bez_prilohy", vytvorenych: 0 };
 
     const predcitane = new Map<string, PredcitanaPriloha>();
     const podlaFirmy = new Map<string, { prilohy: string[]; poznamka: string }>();
     const nesediace: Array<Record<string, unknown>> = [];
 
-    for (const p of doklady) {
-      if ((p.size ?? 0) > MAX_BAJTOV) continue;
-      const s = await stiahniPrilohu(p);
-      if ("chyba" in s || s.bajty.length > MAX_BAJTOV) continue;
+    for (const { p, bajty } of stiahnute) {
       const mime = (p.content_type ?? "application/pdf").split(";")[0]!.trim();
-      const ai = await precitajDoklad(s.bajty.toString("base64"), mime);
-      predcitane.set(p.id, { bajty: s.bajty, ai });
+      const ai = await precitajDoklad(bajty.toString("base64"), mime);
+      predcitane.set(p.id, { bajty, ai });
       // Logo či podpis nikomu nepatrí — nech ho zahodí bežné spracovanie, nie zoznam nepriradených.
       if (!maPouzitelneUdaje(ai)) continue;
       const v = vyberFirmuPodlaOdberatela(ai, firmy);

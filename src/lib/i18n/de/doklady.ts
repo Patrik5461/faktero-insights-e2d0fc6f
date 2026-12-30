@@ -12,8 +12,8 @@ export default {
     ". Ein Beleg in einer Abrechnung geht als interner Beleg an Pohoda (nicht aus der Firmenkasse), und die Eingangsrechnung wird im Sammelzahlungsauftrag nicht mehr angeboten.",
   ". Doklad zaplatený kartou alebo prevodom hotovosť neuberá.":
     ". Ein per Karte oder Überweisung bezahlter Beleg verringert den Bargeldbestand nicht.",
-  ", spolu najviac 22 MB na e-mail. Čo sa nezmestí, nespracuje sa — odosielateľovi pošleme e-mail, čo má poslať znova, a napíšeme to v denníku nižšie.":
-    " groß sein, zusammen höchstens 22 MB pro E-Mail. Was nicht passt, wird nicht verarbeitet — der Absender erhält eine E-Mail, was er erneut senden soll, und wir vermerken es im Protokoll unten.",
+  ", spolu najviac 22 MB na e-mail. Čo sa nezmestí, nespracuje sa — napíšeme to v denníku nižšie a odosielateľovi pošleme e-mail, čo má poslať znova (pri spoločnej adrese pre všetky firmy len do nepriradených dokladov, bez e-mailu).":
+    " groß sein, zusammen höchstens 22 MB pro E-Mail. Was nicht passt, wird nicht verarbeitet — wir vermerken es im Protokoll unten und der Absender erhält eine E-Mail, was er erneut senden soll (bei der gemeinsamen Adresse für alle Firmen nur bei den nicht zugeordneten Belegen, ohne E-Mail).",
   ". Keď máte firiem viac, prepnite sa hore v lište a vezmite si tú správnu.":
     ". Wenn Sie mehrere Unternehmen haben, wechseln Sie oben in der Leiste und nehmen Sie die richtige.",
   "1 bloček čaká na kontrolu v Nespracovaných dokladoch — sem sa presunie, keď ho spracujete.":

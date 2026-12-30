@@ -12,8 +12,8 @@ export default {
     ". Doklad ve vyúčtování jde do Pohody jako interní doklad (ne z firemní pokladny) a přijatá faktura se už nenabídne v hromadném příkazu k úhradě.",
   ". Doklad zaplatený kartou alebo prevodom hotovosť neuberá.":
     ". Doklad zaplacený kartou nebo převodem hotovost neubírá.",
-  ", spolu najviac 22 MB na e-mail. Čo sa nezmestí, nespracuje sa — odosielateľovi pošleme e-mail, čo má poslať znova, a napíšeme to v denníku nižšie.":
-    ", celkem nejvýše 22 MB na e-mail. Co se nevejde, nezpracuje se — odesílateli pošleme e-mail, co má poslat znovu, a napíšeme to v deníku níže.",
+  ", spolu najviac 22 MB na e-mail. Čo sa nezmestí, nespracuje sa — napíšeme to v denníku nižšie a odosielateľovi pošleme e-mail, čo má poslať znova (pri spoločnej adrese pre všetky firmy len do nepriradených dokladov, bez e-mailu).":
+    ", celkem nejvýše 22 MB na e-mail. Co se nevejde, nezpracuje se — napíšeme to v deníku níže a odesílateli pošleme e-mail, co má poslat znovu (u společné adresy pro všechny firmy jen do nepřiřazených dokladů, bez e-mailu).",
   ". Keď máte firiem viac, prepnite sa hore v lište a vezmite si tú správnu.":
     ". Když máte firem víc, přepněte se nahoře v liště a vezměte si tu správnou.",
   "1 bloček čaká na kontrolu v Nespracovaných dokladoch — sem sa presunie, keď ho spracujete.":

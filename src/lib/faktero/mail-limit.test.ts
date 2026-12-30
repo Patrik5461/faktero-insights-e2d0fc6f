@@ -6,7 +6,9 @@ import {
   jeAutomatickyMail,
   naplanujPrilohy,
   odosielatelOvereny,
-  pridajVelkuPoStiahnuti,
+  dovodPretecenia,
+  limitStiahnutia,
+  preskocPrilohu,
   smieOdpovedat,
   stavPripomienky,
   textOdpovedeLimitu,
@@ -41,7 +43,16 @@ describe("naplanujPrilohy", () => {
     expect(plan.spracovat).toEqual(["a", "b"]);
     expect(plan.preskocene[0]).toMatchObject({ id: "velka", dovod: "velka" });
     expect(plan.prekroceny?.velke).toEqual([{ meno: "velka.pdf", velkost: 20.5 * MB }]);
-    expect(plan.prekroceny?.celkom).toBe(22.5 * MB);
+    // Súčet 22,5 MB je len vďaka veľkej prílohe — limit 22 MB nič nevylúčil, nehlási sa.
+    expect(plan.prekroceny?.celkom).toBeNull();
+    expect(plan.prekroceny?.pocet).toBeNull();
+  });
+
+  it("počet a súčet sa rátajú bez príloh nad 20 MB", () => {
+    const plan = naplanujPrilohy([...Array.from({ length: 31 }, (_, i) => p(`p${i}`, 0.1)), p("velka", 21)]);
+    expect(plan.prekroceny?.pocet).toBe(31);
+    const tridsat = naplanujPrilohy([...Array.from({ length: 30 }, (_, i) => p(`p${i}`, 0.1)), p("velka", 21)]);
+    expect(tridsat.prekroceny).toEqual({ pocet: null, velke: [{ meno: "velka.pdf", velkost: 21 * MB }], celkom: null });
   });
 
   it("nad 22 MB spolu: preskočí, čo by súčet prekročilo, menšia za ňou sa zmestí", () => {
@@ -52,13 +63,27 @@ describe("naplanujPrilohy", () => {
   });
 
   it("príloha väčšia po stiahnutí sa presunie medzi nespracované", () => {
-    const plan = pridajVelkuPoStiahnuti(naplanujPrilohy([p("a", null), p("b", 1)]), {
+    const plan = preskocPrilohu(naplanujPrilohy([p("a", null), p("b", 1)]), {
       id: "a",
-      meno: "a.pdf",
       velkost: 21 * MB,
+      dovod: "velka",
     });
     expect(plan.spracovat).toEqual(["b"]);
     expect(plan.prekroceny?.velke).toEqual([{ meno: "a.pdf", velkost: 21 * MB }]);
+  });
+
+  it("22 MB spolu podľa skutočných bajtov: zvyšok limitu a dôvod pretečenia", () => {
+    expect(limitStiahnutia(0)).toBe(20 * MB);
+    expect(limitStiahnutia(15 * MB)).toBe(7 * MB);
+    expect(limitStiahnutia(23 * MB)).toBe(0);
+    expect(dovodPretecenia(20 * MB)).toBe("velka");
+    expect(dovodPretecenia(7 * MB)).toBe("celkom");
+    // Metadáta tvrdili neznámu veľkosť, po 15 MB pretiekla druhá príloha zvyšok 7 MB.
+    let plan = naplanujPrilohy([p("a", null), p("b", null), p("c", null)]);
+    plan = preskocPrilohu(plan, { id: "b", velkost: 7 * MB + 1, dovod: "celkom" });
+    expect(plan.spracovat).toEqual(["a", "c"]);
+    expect(plan.preskocene).toEqual([{ id: "b", meno: "b.pdf", velkost: 7 * MB + 1, dovod: "celkom" }]);
+    expect(plan.prekroceny?.celkom).toBe(7 * MB + 1);
   });
 });
 
@@ -184,6 +209,17 @@ describe("pripomienka", () => {
     expect(
       doplnilOdosielatel(povodny, [{ from_email: "fa@dodavatel.sk", received_at: "2026-12-30T09:00:00Z", attachment_count: 3 }]),
     ).toBe(false);
+    // Opakovaný webhook toho istého mailu nie je doplnenie.
+    expect(
+      doplnilOdosielatel({ ...povodny, providerEmailId: "e1" }, [
+        { from_email: "fa@dodavatel.sk", received_at: neskor, attachment_count: 3, provider_email_id: "e1" },
+      ]),
+    ).toBe(false);
+    expect(
+      doplnilOdosielatel({ ...povodny, providerEmailId: "e1" }, [
+        { from_email: "fa@dodavatel.sk", received_at: neskor, attachment_count: 3, provider_email_id: "e2" },
+      ]),
+    ).toBe(true);
   });
 });
 
@@ -192,13 +228,34 @@ describe("textOdpovedeLimitu", () => {
     ...Array.from({ length: 31 }, (_, i) => p(`f${i}`, 0.1)),
     p("velka", 25),
   ]);
-  const zaznam = zaznamLimitu(plan, "Dodávateľ <fa@dodavatel.sk>", (id) => `${id}.pdf`)!;
+  const vysledky = new Map(plan.spracovat.map((id) => [id, "vytvoreny" as const]));
+  const zaznam = zaznamLimitu(plan, "Dodávateľ <fa@dodavatel.sk>", vysledky)!;
 
   it("záznam drží holú adresu, spracované a nespracované", () => {
     expect(zaznam.odosielatel).toBe("fa@dodavatel.sk");
     expect(zaznam.spracovane).toHaveLength(30);
     expect(zaznam.nespracovane.map((x) => x.dovod).sort()).toEqual(["pocet", "velka"]);
-    expect(zaznamLimitu(naplanujPrilohy([p("a", 1)]), "x@y.sk", (id) => id)).toBeNull();
+    expect(zaznamLimitu(naplanujPrilohy([p("a", 1)]), "x@y.sk", new Map())).toBeNull();
+  });
+
+  it("spracované sú len prílohy, z ktorých vznikol doklad; ostatné s dôvodom", () => {
+    const v = new Map<string, any>([
+      ["f0", "vytvoreny"],
+      ["f1", "duplicita"],
+      ["f2", "stiahnutie"],
+      ["f3", "nie_doklad"],
+    ]);
+    const z = zaznamLimitu(plan, "fa@dodavatel.sk", v)!;
+    expect(z.spracovane).toEqual(["f0.pdf"]);
+    const dovod = (m: string) => z.nespracovane.find((x) => x.meno === m)?.dovod;
+    expect(dovod("f1.pdf")).toBe("duplicita");
+    expect(dovod("f2.pdf")).toBe("stiahnutie");
+    expect(dovod("f3.pdf")).toBe("nie_doklad");
+    expect(dovod("f4.pdf")).toBe("chyba"); // bez výsledku = nevieme, nespracované
+    const t = textOdpovedeLimitu({ jazyk: "sk", firma: "F", predmetMailu: null, adresaPrijmu: "a@b.sk", zaznam: z, pripomienka: false });
+    expect(t.text).toContain("f1.pdf (už je vo Fakteri)");
+    expect(t.text).toContain("f2.pdf (nepodarilo sa ju stiahnuť)");
+    expect(t.text).toContain("Spracovali sme (1):");
   });
 
   it("slovensky: firma, pôvodný predmet, čo prekročil, výzva na zvyšok", () => {
@@ -213,12 +270,12 @@ describe("textOdpovedeLimitu", () => {
     expect(t.predmet).toBe("Prílohy nad limit – PALIERA s.r.o.");
     expect(t.text).toContain("pre PALIERA s.r.o.");
     expect(t.text).toContain("„Faktúry 12/2026“");
-    expect(t.text).toContain("mal 32 príloh, najviac sa spracuje 30");
+    expect(t.text).toContain("mal 31 príloh, najviac sa spracuje 30");
     expect(t.text).toContain("príloha velka.pdf má 25,0 MB");
     expect(t.text).toContain("Spracovali sme (30):");
     expect(t.text).toContain("Nespracovali sme (2):");
     expect(t.text).toContain("f30.pdf (nad 30 príloh)");
-    expect(t.text).toContain("paliera-abc123@doklady.faktero.sk — najviac 30 príloh a 22 MB");
+    expect(t.text).toContain("Prílohy nespracované pre limit pošlite, prosím, znova na paliera-abc123@doklady.faktero.sk — najviac 30 príloh a 22 MB");
   });
 
   it("pripomienka a ďalšie jazyky", () => {

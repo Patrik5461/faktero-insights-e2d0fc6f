@@ -21,3 +21,11 @@ comment on column public.inbox_messages.limit_pripomienka_at is
 create index if not exists inbox_messages_limit_odpoved_idx
   on public.inbox_messages (limit_odpoved_at)
   where limit_odpoved_at is not null;
+
+-- Najviac jedna odpoveď o limite na jeden prijatý mail, aj keď Resend webhook
+-- doručí ten istý mail dvakrát súbežne (dva riadky): druhé zabratie
+-- (update limit_odpoved_at) skončí chybou 23505 a odpoveď neodíde.
+-- Existujúce riadky majú limit_odpoved_at null, takže index nič nezablokuje.
+create unique index if not exists inbox_messages_limit_odpoved_mail_key
+  on public.inbox_messages (provider_email_id)
+  where limit_odpoved_at is not null;
