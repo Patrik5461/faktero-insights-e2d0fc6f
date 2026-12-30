@@ -1,7 +1,5 @@
 /**
- * Kam s plávajúcim tlačidlom AI, aby nič neprekrývalo. Na širokej obrazovke
- * platí to isté (zdvih nad lepiacu lištu, rezerva na spodku `main`), len
- * s rozmermi `DESKTOP` a bez rezervy vpravo a bez skrývania pri písaní.
+ * Kam s plávajúcim tlačidlom AI na úzkej obrazovke, aby nič neprekrývalo.
  *
  * Tlačidlo je na telefóne úzka záložka prilepená k pravému okraju (`SIRKA` × `VYSKA`,
  * `ODSTUP` od spodku). Na okraj stránky (16 px) a vnútorný okraj karty sa spoliehať
@@ -39,19 +37,6 @@ export function pravyOkrajObsahu(sirka: number, okrajStranky = OKRAJ_STRANKY): n
 
 export type Prekazka = { top: number; bottom: number; left: number; right: number };
 
-/** Rozmery a odstupy tlačidla v px: od spodku (`odstup`) a od pravého okraja (`vpravo`). */
-export type RozmeryTlacidla = { sirka: number; vyska: number; odstup: number; vpravo: number };
-
-/** Telefón: úzka záložka pri pravom okraji. */
-export const TELEFON: RozmeryTlacidla = { sirka: SIRKA, vyska: VYSKA, odstup: ODSTUP, vpravo: 0 };
-
-/**
- * Široká obrazovka: okrúhla ikona 40 px, 24 px od spodku a pravého okraja
- * (`h-10 w-10`, `sm:bottom-6 sm:right-6` vo FloatingAIButton). Predtým bolo
- * 69 × 46 px s nápisom „AI“ a dotýkalo sa „Vystaviť faktúru“ na lepiacej lište.
- */
-export const DESKTOP: RozmeryTlacidla = { sirka: 40, vyska: 40, odstup: 24, vpravo: 24 };
-
 /**
  * O koľko pixelov zdvihnúť tlačidlo (0 = ostáva dole), keď sa jeho pôvodné
  * miesto kryje s pevnými/prilepenými lištami `prekazky` (súradnice okna).
@@ -61,14 +46,12 @@ export const DESKTOP: RozmeryTlacidla = { sirka: 40, vyska: 40, odstup: 24, vpra
 export function zdvihTlacidla(
   prekazky: Prekazka[],
   okno: { sirka: number; vyska: number },
-  rozmery: RozmeryTlacidla = TELEFON,
 ): number {
-  const { sirka, vyska, odstup, vpravo } = rozmery;
   const tlacidlo = {
-    left: okno.sirka - vpravo - sirka,
-    right: okno.sirka - vpravo,
-    top: okno.vyska - odstup - vyska,
-    bottom: okno.vyska - odstup,
+    left: okno.sirka - SIRKA,
+    right: okno.sirka,
+    top: okno.vyska - ODSTUP - VYSKA,
+    bottom: okno.vyska - ODSTUP,
   };
   let najvyssie = Infinity;
   for (const p of prekazky) {
@@ -79,7 +62,7 @@ export function zdvihTlacidla(
   }
   if (najvyssie === Infinity) return 0;
   const zdvih = tlacidlo.bottom - najvyssie + MEDZERA;
-  return Math.max(0, Math.min(zdvih, okno.vyska - vyska - 2 * odstup - 56));
+  return Math.max(0, Math.min(zdvih, okno.vyska - VYSKA - 2 * ODSTUP - 56));
 }
 
 /** Je fokus v poli, nad ktorým sa na telefóne otvára klávesnica? */

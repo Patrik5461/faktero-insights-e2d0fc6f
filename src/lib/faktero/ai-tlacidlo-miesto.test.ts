@@ -7,8 +7,6 @@ import {
   SIRKA,
   VYSKA,
   pravyOkrajObsahu,
-  DESKTOP,
-  TELEFON,
   zdvihTlacidla,
 } from "./ai-tlacidlo-miesto";
 
@@ -66,29 +64,5 @@ describe("rezerva vpravo pre záložku", () => {
 
   it("rezerva nie je zbytočne veľká (obsah nestráca viac než šírku záložky)", () => {
     expect(REZERVA_VPRAVO + OKRAJ_STRANKY).toBeLessThanOrEqual(SIRKA + 8);
-  });
-});
-
-describe("široká obrazovka (DESKTOP)", () => {
-  const pc = { sirka: 1440, vyska: 900 };
-  it("je to okrúhla ikona okolo 40 px", () => {
-    expect(DESKTOP.sirka).toBe(40);
-    expect(DESKTOP.vyska).toBe(40);
-  });
-  it("lepiaca lišta novej faktúry (sticky bottom-4, po pravý okraj karty) tlačidlo zdvihne nad seba", () => {
-    // Snímka auditu: lišta 248–1398 px, 809–884 px; tlačidlo 1376–1416 px.
-    const lista = { top: 809, bottom: 884, left: 248, right: 1398 };
-    const zdvih = zdvihTlacidla([lista], pc, DESKTOP);
-    expect(zdvih).toBe(900 - DESKTOP.odstup - 809 + MEDZERA);
-    // Spodok zdvihnutého tlačidla je nad lištou.
-    expect(900 - DESKTOP.odstup - zdvih).toBeLessThan(lista.top);
-  });
-  it("lišta končiaca pred tlačidlom ho nezdvihne", () => {
-    const lista = { top: 809, bottom: 884, left: 248, right: 1370 };
-    expect(zdvihTlacidla([lista], pc, DESKTOP)).toBe(0);
-  });
-  it("telefónne rozmery ostávajú predvolené", () => {
-    const lista = { top: 760, bottom: 844, left: 0, right: 390 };
-    expect(zdvihTlacidla([lista], okno)).toBe(zdvihTlacidla([lista], okno, TELEFON));
   });
 });
