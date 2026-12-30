@@ -33,7 +33,7 @@ import {
   nahladyZMetadat,
   type ObrazokPreAi,
 } from "@/lib/faktero/ai-obrazky";
-import { obrazkyZPrenosu, pripravObrazok } from "@/lib/faktero/ai-obrazky-klient";
+import { obrazkyZPrenosu, pripravObrazok, schrankaMaText } from "@/lib/faktero/ai-obrazky-klient";
 import { AiObrazkySpravy, AiPrilozeneObrazky } from "@/components/faktero/AiPrilozeneObrazky";
 
 const SUGGESTED = [
@@ -343,7 +343,7 @@ function ChatBody({
   /** Klik na odkaz aplikácie v odpovedi. */
   onNavigate?: () => void;
 }) {
-  const { t } = useT();
+  const { t, jazyk } = useT();
   const qc = useQueryClient();
   const listFn = useServerFn(listConversationsFn);
   const createFn = useServerFn(createConversationFn);
@@ -358,6 +358,8 @@ function ChatBody({
   const [spracuvam, setSpracuvam] = useState(0);
   const [chybaObrazka, setChybaObrazka] = useState<string | null>(null);
   const [tahanie, setTahanie] = useState(false);
+  // dragenter/dragleave chodia aj z vnorených prvkov — počítadlo, aby rámček neblikal (Safari).
+  const tahanieRef = useRef(0);
   const vyberRef = useRef<HTMLInputElement>(null);
   const pocetRef = useRef(0);
   pocetRef.current = obrazky.length + spracuvam;
@@ -417,7 +419,8 @@ function ChatBody({
           conversationId: convId!,
           companyId,
           content,
-          ...(prilozene.length > 0 ? { obrazky: prilozene } : {}),
+          // Jazyk ide len s obrázkami (predvolená otázka pri obrázku bez textu).
+          ...(prilozene.length > 0 ? { obrazky: prilozene, jazyk } : {}),
         },
       });
     },
@@ -446,6 +449,8 @@ function ChatBody({
 
   function newChat() {
     setActiveId(null);
+    setObrazky([]);
+    setChybaObrazka(null);
   }
 
   const msgs = (messages.data ?? []) as Array<{
@@ -458,18 +463,25 @@ function ChatBody({
   return (
     <div
       className="relative flex min-h-0 flex-1 flex-col"
+      onDragEnter={(e) => {
+        if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+        tahanieRef.current += 1;
+        if (!tahanie) setTahanie(true);
+      }}
       onDragOver={(e) => {
         if (!Array.from(e.dataTransfer.types).includes("Files")) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = "copy";
-        setTahanie(true);
       }}
       onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setTahanie(false);
+        if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+        tahanieRef.current = Math.max(0, tahanieRef.current - 1);
+        if (tahanieRef.current === 0 && tahanie) setTahanie(false);
       }}
       onDrop={(e) => {
         const subory = obrazkyZPrenosu(e.dataTransfer);
-        setTahanie(false);
+        tahanieRef.current = 0;
+        if (tahanie) setTahanie(false);
         if (subory.length === 0) return;
         e.preventDefault();
         void pridajObrazky(subory);
@@ -596,10 +608,11 @@ function ChatBody({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onPaste={(e) => {
+              // Excel a Word dávajú do schránky k textu aj bitmapu — vtedy sa vloží len text.
+              if (schrankaMaText(e.clipboardData)) return;
               const subory = obrazkyZPrenosu(e.clipboardData);
               if (subory.length === 0) return;
-              // Obrázok sa vloží nad pole; text zo schránky (ak je) ide do poľa ako vždy.
-              if (!e.clipboardData.getData("text/plain")) e.preventDefault();
+              e.preventDefault();
               void pridajObrazky(subory);
             }}
             onKeyDown={(e) => {

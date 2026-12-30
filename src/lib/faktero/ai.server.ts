@@ -571,17 +571,28 @@ export async function aiText(pokyn: string, nastavenie?: AiNastavenie): Promise<
  * Text s obrázkami, ktoré používateľ vložil do okna Faktero AI (najviac 5).
  * Poradie ako pri `aiText`: Claude (bežný model) → Gemini → OpenAI s modelom,
  * ktorý vidí. `aiText` ani `aiVision` sa tým nemenia.
+ *
+ * Celé to musí stihnúť nginx (30 s): Claude 15 s, Gemini 10 s, OpenAI zvyšok
+ * do `LIMIT_OBRAZKY_CELKOM_MS`. Keď nestihne nikto, chyba „nestihla odpovedať“.
  */
 export async function aiObrazky(
   obrazky: { base64: string; mimeType: string }[],
   pokyn: string,
   nastavenie?: AiNastavenie,
 ): Promise<string> {
+  const {
+    LIMIT_OBRAZKY_CELKOM_MS,
+    LIMIT_OBRAZKY_CLAUDE_MS,
+    LIMIT_OBRAZKY_GEMINI_MS,
+    zvysokLimitu,
+  } = await import("./ai-obrazky");
+  const koniec = Date.now() + LIMIT_OBRAZKY_CELKOM_MS;
+  const maCas = () => koniec - Date.now() > 1000;
   const claudeModel = modelClaude();
   return poradie([
     {
       nazov: claudeModel,
-      dostupny: () => maClaude() && obrazky.every((o) => claudeVidi(o.mimeType)),
+      dostupny: () => maCas() && maClaude() && obrazky.every((o) => claudeVidi(o.mimeType)),
       vypnuty: claudeUmlcany,
       volaj: (nahrada) =>
         zmeraj(
@@ -600,7 +611,7 @@ export async function aiObrazky(
               {
                 model: claudeModel,
                 maxOutputTokens: nastavenie?.maxOutputTokens,
-                limitMs: LIMIT_CLAUDE_MS,
+                limitMs: zvysokLimitu(koniec, LIMIT_OBRAZKY_CLAUDE_MS),
               },
               ohlasTokeny,
             );
@@ -611,7 +622,7 @@ export async function aiObrazky(
     },
     {
       nazov: modelGemini(),
-      dostupny: maGemini,
+      dostupny: () => maCas() && maGemini(),
       vypnuty: () => Boolean(process.env.GEMINI_API_KEY?.trim()) && !maGemini(),
       volaj: async (nahrada) => {
         const { geminiObrazky } = await import("./gemini.server");
@@ -623,7 +634,13 @@ export async function aiObrazky(
             firma: nastavenie?.firma,
             nahrada,
           },
-          (ohlasTokeny) => geminiObrazky(obrazky, pokyn, nastavenie, ohlasTokeny),
+          (ohlasTokeny) =>
+            geminiObrazky(
+              obrazky,
+              pokyn,
+              { ...nastavenie, limitMs: zvysokLimitu(koniec, LIMIT_OBRAZKY_GEMINI_MS) },
+              ohlasTokeny,
+            ),
         );
       },
       poZlyhani: umlcGemini,
@@ -631,21 +648,41 @@ export async function aiObrazky(
     },
     {
       nazov: modelOpenAi(true),
-      dostupny: maOpenAi,
+      dostupny: () => maCas() && maOpenAi(),
       volaj: (nahrada) =>
-        cezOpenAi(
-          pokyn,
-          [
-            { type: "text", text: "Pokračuj." },
-            ...obrazky.map((o) => ({
-              type: "image_url",
-              image_url: { url: `data:${o.mimeType};base64,${o.base64}` },
-            })),
-          ],
-          nastavenie,
-          true,
-          nahrada,
+        doKonca(
+          koniec,
+          modelOpenAi(true),
+          cezOpenAi(
+            pokyn,
+            [
+              { type: "text", text: "Pokračuj." },
+              ...obrazky.map((o) => ({
+                type: "image_url",
+                image_url: { url: `data:${o.mimeType};base64,${o.base64}` },
+              })),
+            ],
+            nastavenie,
+            true,
+            nahrada,
+          ),
         ),
     },
   ]);
+}
+
+/**
+ * OpenAI cesta nemá vlastný časový limit (a pri 429 čaká a opakuje) — po
+ * `koniec` sa odpoveď už nečaká. Volanie dobehne na pozadí a zaplatí sa.
+ */
+function doKonca<T>(koniec: number, model: string, p: Promise<T>): Promise<T> {
+  const ms = Math.max(0, koniec - Date.now());
+  let casovac: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    casovac = setTimeout(
+      () => reject(new Error(`OpenAI ${model}: časový limit ${Math.round(ms / 1000)} s`)),
+      ms,
+    );
+  });
+  return Promise.race([p, limit]).finally(() => clearTimeout(casovac));
 }

@@ -88,3 +88,24 @@ export function nahladyZMetadat(metadata: unknown): string[] {
     (x): x is string => typeof x === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(x),
   );
 }
+
+/** Otázka, keď používateľ pošle obrázok bez textu — v jazyku aplikácie. */
+export function predvolenaOtazka(jazyk?: string | null): string {
+  const j = String(jazyk ?? "").toLowerCase();
+  if (j === "cs") return "Co je na obrázku?";
+  if (j === "de") return "Was ist auf dem Bild?";
+  return "Čo je na obrázku?";
+}
+
+/**
+ * Celý reťazec poskytovateľov pri otázke s obrázkami musí stihnúť nginx (30 s,
+ * potom požiadavku pretne). Claude 15 s, Gemini 10 s, OpenAI zvyšok — spolu < 27 s.
+ */
+export const LIMIT_OBRAZKY_CELKOM_MS = 25_000;
+export const LIMIT_OBRAZKY_CLAUDE_MS = 15_000;
+export const LIMIT_OBRAZKY_GEMINI_MS = 10_000;
+
+/** Koľko času dostane ďalší krok: svoj limit, najviac však zvyšok do konca. */
+export function zvysokLimitu(koniec: number, limitKroku: number, teraz = Date.now()): number {
+  return Math.max(0, Math.min(limitKroku, koniec - teraz));
+}

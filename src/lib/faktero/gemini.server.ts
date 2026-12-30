@@ -37,7 +37,7 @@ export async function geminiVision(
 export async function geminiObrazky(
   obrazky: { base64: string; mimeType: string }[],
   prompt: string,
-  nastavenie?: { maxOutputTokens?: number; bezUvazovania?: boolean },
+  nastavenie?: { maxOutputTokens?: number; bezUvazovania?: boolean; limitMs?: number },
   merac?: MeracTokenov,
 ): Promise<string> {
   return volaj(

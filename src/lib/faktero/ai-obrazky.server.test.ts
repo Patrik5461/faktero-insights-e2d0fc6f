@@ -54,4 +54,33 @@ describe("aiObrazky", () => {
     expect(obsah.filter((c: any) => c.type === "image_url")).toHaveLength(2);
     expect(obsah[1].image_url.url).toBe("data:image/jpeg;base64,AAAA");
   });
+
+  it("limity krokov sa zmestia pred nginx (Claude 15 s, Gemini 10 s, spolu < 27 s)", async () => {
+    claudeObrazky.mockRejectedValueOnce(new Error("Claude claude-haiku-5-5: časový limit 15 s"));
+    geminiObrazky.mockResolvedValueOnce("gemini");
+    const { aiObrazky } = await import("./ai.server");
+    expect(await aiObrazky(OBR, "pokyn")).toBe("gemini");
+    expect((claudeObrazky.mock.calls[0][2] as { limitMs: number }).limitMs).toBeLessThanOrEqual(
+      15_000,
+    );
+    expect((geminiObrazky.mock.calls[0][2] as { limitMs: number }).limitMs).toBeLessThanOrEqual(
+      10_000,
+    );
+  });
+
+  it("OpenAI sa po konci limitu nečaká", async () => {
+    vi.useFakeTimers();
+    try {
+      delete process.env.ANTHROPIC_API_KEY;
+      delete process.env.GEMINI_API_KEY;
+      fetchMock.mockImplementationOnce(() => new Promise(() => {}) as any);
+      const { aiObrazky } = await import("./ai.server");
+      const p = aiObrazky(OBR, "pokyn");
+      const ocakavanie = expect(p).rejects.toThrow(/časový limit/);
+      await vi.advanceTimersByTimeAsync(26_000);
+      await ocakavanie;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

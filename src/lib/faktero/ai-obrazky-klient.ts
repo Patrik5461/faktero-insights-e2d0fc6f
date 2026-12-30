@@ -65,3 +65,22 @@ export function obrazkyZPrenosu(dt: DataTransfer | null): File[] {
     .map((i) => i.getAsFile())
     .filter((f): f is File => Boolean(f));
 }
+
+/**
+ * Má schránka text? Excel a Word k textu pridávajú aj bitmapu — vtedy sa vloží
+ * len text. HTML sa počíta, len keď v ňom po odstránení značiek ostane text:
+ * „Kopírovať obrázok“ v Chrome dáva k obrázku HTML s jedinou značkou `<img>`.
+ */
+export function schrankaMaText(dt: Pick<DataTransfer, "getData"> | null): boolean {
+  if (!dt) return false;
+  if (dt.getData("text/plain").trim()) return true;
+  return textZHtml(dt.getData("text/html")) !== "";
+}
+
+export function textZHtml(html: string): string {
+  return html
+    .replace(/<(style|script)[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;|&#160;/g, " ")
+    .trim();
+}

@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useT } from "@/lib/i18n/useT";
+import { AiObrazkySpravy } from "@/components/faktero/AiPrilozeneObrazky";
+import { nahladyZMetadat } from "@/lib/faktero/ai-obrazky";
 import { preloz } from "@/lib/i18n/jazyk";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -263,7 +265,7 @@ function ChatView({ companyId }: { companyId: string }) {
           ) : (
             <div className="mx-auto flex max-w-3xl flex-col gap-4">
               {msgs.map((m: any) => (
-                <MessageBubble key={m.id} role={m.role} content={m.content} />
+                <MessageBubble key={m.id} role={m.role} content={m.content} metadata={m.metadata} />
               ))}
               {sendMut.isPending && (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -335,7 +337,16 @@ function EmptyState({ onPick }: { onPick: (s: string) => void }) {
   );
 }
 
-function MessageBubble({ role, content }: { role: string; content: string }) {
+function MessageBubble({
+  role,
+  content,
+  metadata,
+}: {
+  role: string;
+  content: string;
+  /** Miniatúry vložených obrázkov (`ai_messages.metadata.obrazky`). */
+  metadata?: unknown;
+}) {
   const { t } = useT();
   const [copied, setCopied] = useState(false);
   const isUser = role === "user";
@@ -353,7 +364,10 @@ function MessageBubble({ role, content }: { role: string; content: string }) {
         }`}
       >
         {isUser ? (
-          <p className="whitespace-pre-wrap">{content}</p>
+          <>
+            <AiObrazkySpravy nahlady={nahladyZMetadat(metadata)} />
+            <p className="whitespace-pre-wrap">{content}</p>
+          </>
         ) : (
           <div className="prose prose-sm max-w-none dark:prose-invert prose-p:my-2 prose-ul:my-2 prose-headings:mt-3 prose-headings:mb-1">
             <MarkdownAi>{content}</MarkdownAi>
