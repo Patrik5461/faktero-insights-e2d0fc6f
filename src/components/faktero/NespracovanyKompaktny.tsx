@@ -21,9 +21,13 @@ import {
 } from "./KompaktnyDetail";
 import { Link } from "@tanstack/react-router";
 import { Loader2, Plus } from "lucide-react";
-import { useHoverPola, type ZvyraznenieNahladu } from "./ZvyraznenieVytazenych";
+import {
+  udajZPrvku,
+  useHoverPola,
+  usePokynPosunu,
+  type ZvyraznenieNahladu,
+} from "./ZvyraznenieVytazenych";
 import { poleZPrvku } from "./NahladSVyberom";
-import type { KlucPola } from "@/lib/faktero/vyber-z-dokladu";
 import { kvAutoNespracovaneho } from "@/lib/faktero/kv-auto";
 import { PoliaZauctovania, type Navrhy } from "./ZauctovaniePanel";
 import { NauceneZDodavatela } from "./NauceneZDodavatela";
@@ -144,7 +148,16 @@ export function NespracovanyKompaktny({
 }) {
   const { t } = useT();
   // Pole s kurzorom — jeho miesto sa v náhľade zvýrazní a náhľad sa naň posunie (len keď ho nie je vidno).
-  const [aktivnePole, setAktivnePole] = useState<KlucPola | null>(null);
+  // Aj riadky rozpisu DPH a položky (`data-vytazene`), nie len polia s popisom.
+  const [aktivnePole, setAktivnePole] = useState<string | null>(null);
+  const pokynPosunu = usePokynPosunu();
+  // Fokus mimo poľa zvýraznenie zruší; klik mimo poľa (tlačidlo, prázdne miesto) ho nechá.
+  const klikDoPola = (cielEl: EventTarget | null, klik = false) => {
+    const k = udajZPrvku(cielEl as Element | null, poleZPrvku);
+    if (klik && !k) return;
+    setAktivnePole(k);
+    pokynPosunu.nastav(k);
+  };
   // Pole pod myšou má prednosť pred poľom s kurzorom — len pri zvýraznení, náhľad nehýbe.
   const hoverPola = useHoverPola(poleZPrvku);
   const zvyraznenePole = hoverPola.pole ?? aktivnePole;
@@ -238,7 +251,7 @@ export function NespracovanyKompaktny({
       subor={subor}
       zvyraznenie={zvyraznenie}
       aktivnePole={zvyraznenePole}
-      posunNaPole={aktivnePole}
+      posunNaPole={pokynPosunu.posun}
       onPrepniZvyraznenie={onPrepniZvyraznenie}
       onZmaz={onZmaz}
       busy={busy}
@@ -284,7 +297,7 @@ export function NespracovanyKompaktny({
           subor={subor}
           zvyraznenie={zvyraznenie}
           aktivnePole={zvyraznenePole}
-          posunNaPole={aktivnePole}
+          posunNaPole={pokynPosunu.posun}
           onPrepniZvyraznenie={onPrepniZvyraznenie}
           onZmaz={onZmaz}
           busy={busy}
@@ -293,7 +306,8 @@ export function NespracovanyKompaktny({
     >
       {/* Panel s údajmi */}
       <PanelKompaktny
-        onFocusCapture={(e) => setAktivnePole(poleZPrvku(e.target))}
+        onFocusCapture={(e) => klikDoPola(e.target)}
+        onClickCapture={(e) => klikDoPola(e.target, true)}
         onMouseOver={hoverPola.onMouseOver}
         onMouseLeave={hoverPola.onMouseLeave}
         pata={pata}

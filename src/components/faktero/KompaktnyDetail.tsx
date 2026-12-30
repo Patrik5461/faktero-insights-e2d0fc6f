@@ -21,6 +21,7 @@ import {
   PrepinacZvyraznenia,
   useAktivnePoleDetailu,
   useZvyraznenieDokladu,
+  type PosunNa,
   type ZvyraznenieNahladu,
 } from "./ZvyraznenieVytazenych";
 import type { UdajeNespracovaneho } from "@/lib/faktero/nespracovane";
@@ -207,7 +208,7 @@ export function NahladKompaktny({
   /** Pole pod myšou alebo s kurzorom — len silnejší rámček v náhľade. */
   aktivnePole?: string | null;
   /** Pole, do ktorého človek klikol — náhľad sa naň posunie, keď ho nie je vidno. */
-  posunNaPole?: string | null;
+  posunNaPole?: PosunNa | null;
   onPrepniZvyraznenie?: () => void;
   /** „Zmazať do koša“ v nástrojoch (nespracovaný doklad). */
   onZmaz?: () => void;

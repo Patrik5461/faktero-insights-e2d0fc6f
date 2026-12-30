@@ -90,7 +90,12 @@ import {
   PrijataPodlaIbanPoznamka,
   VlastnaFakturaUpozornenie,
 } from "@/components/faktero/VlastnaFakturaUpozornenie";
-import { useHoverPola, useZobrazitZvyraznenie } from "@/components/faktero/ZvyraznenieVytazenych";
+import {
+  udajZPrvku,
+  useHoverPola,
+  usePokynPosunu,
+  useZobrazitZvyraznenie,
+} from "@/components/faktero/ZvyraznenieVytazenych";
 import { NavrhVydanejUpozornenie, VydanaFakturaPanel } from "@/components/faktero/VydanaFakturaPanel";
 import { NavrhUhradyUpozornenie, UhradaDokladPanel, type VysledokUhradyUi } from "@/components/faktero/UhradaDokladPanel";
 import { udajePreUhradu } from "@/lib/faktero/nespracovane-uhrada";
@@ -144,6 +149,8 @@ function Detail() {
   const [zobrazitZvyraznenie, prepniZvyraznenie] = useZobrazitZvyraznenie();
   // Pole pod myšou — jeho miesto sa v náhľade zvýrazní aj bez kliknutia.
   const hoverPola = useHoverPola(poleZPrvku);
+  // Posun náhľadu len po kliknutí do poľa — aj do riadku rozpisu DPH či položky (`data-vytazene`).
+  const pokynPosunu = usePokynPosunu();
 
   async function obnov() {
     try {
@@ -904,14 +911,17 @@ function Detail() {
                   subor={d.subor}
                   pole={vyberPole}
                   polia={poliaPreDruh(druh)}
-                  onVyberPola={setVyberPole}
+                  onVyberPola={(k) => {
+                    setVyberPole(k);
+                    pokynPosunu.nastav(k);
+                  }}
                   onZrus={() => setVyberPole(null)}
                   onHodnota={(kluc, h) => {
                     setU((p) => (p ? zapisDoUdajov(p, kluc, h) : p));
                     setVyberPole(null);
                     zablikajPole(udajeRef.current, kluc);
                   }}
-                  zvyraznenie={{ ...zvyraznenie, aktivne: hoverPola.pole ?? vyberPole, posunNa: vyberPole }}
+                  zvyraznenie={{ ...zvyraznenie, aktivne: hoverPola.pole ?? vyberPole, posunNa: pokynPosunu.posun }}
                   onPrepniZvyraznenie={prepniZvyraznenie}
                 />
             ) : (
@@ -923,7 +933,11 @@ function Detail() {
           {/* Údaje — kliknutie do poľa zapne výber z náhľadu */}
           <div
             ref={udajeRef}
-            onFocusCapture={(e) => setVyberPole(poleZPrvku(e.target))}
+            onFocusCapture={(e) => {
+              setVyberPole(poleZPrvku(e.target));
+              pokynPosunu.nastav(udajZPrvku(e.target as Element, poleZPrvku));
+            }}
+            onClickCapture={(e) => pokynPosunu.nastav(udajZPrvku(e.target as Element, poleZPrvku))}
             onMouseOver={hoverPola.onMouseOver}
             onMouseLeave={hoverPola.onMouseLeave}
             className="min-w-0 space-y-4"

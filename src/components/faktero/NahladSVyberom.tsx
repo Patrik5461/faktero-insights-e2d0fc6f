@@ -286,8 +286,14 @@ function Vyber({
   const zvyraznenia = useZvyraznenia(slovaStran, zvyraznenie);
   const zobrazitZvyraznenie = Boolean(zvyraznenie?.zobrazit);
   const aktivne = zvyraznenie?.aktivne ?? pole;
-  // Posun len na kliknuté pole (výber z dokladu), nie na pole pod myšou.
-  usePosunNaAktivne(obal, zvyraznenie?.posunNa ?? pole, zvyraznenia, zobrazitZvyraznenie);
+  // Posun len na kliknuté pole, nie na pole pod myšou. Bez pokynov zvonka — pri zmene výberu.
+  const posunPola = useMemo(() => (pole ? { kluc: pole, n: 0 } : null), [pole]);
+  usePosunNaAktivne(
+    obal,
+    zvyraznenie?.posunNa !== undefined ? zvyraznenie.posunNa : posunPola,
+    zvyraznenia,
+    zobrazitZvyraznenie,
+  );
 
   // Vykreslenie PDF aj s textovou vrstvou.
   useEffect(() => {

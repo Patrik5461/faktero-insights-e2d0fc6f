@@ -37,6 +37,12 @@ import { SlovaSkenu, useNapovedaSkenu } from "./TextovaVrstvaPdf";
   formulár vedľa, náhľad mu nesmie odskočiť).
 */
 
+/**
+ * Pokyn na posun náhľadu: kľúč údaja a poradové číslo kliknutia — každý nový
+ * klik (aj do toho istého poľa) je nový pokyn, nič iné náhľad neposúva.
+ */
+export type PosunNa = { kluc: string; n: number };
+
 /** Čo náhľad potrebuje na zvýraznenie. */
 export type ZvyraznenieNahladu = {
   udaje: UdajeNespracovaneho;
@@ -51,7 +57,7 @@ export type ZvyraznenieNahladu = {
    * nie je vidno. Myš (hover) sem nepatrí: náhľad by odskakoval pri prechode
    * cez formulár.
    */
-  posunNa?: string | null;
+  posunNa?: PosunNa | null;
   /** Polohy údajov od AI (prázdne = len textová vrstva PDF). */
   polohy?: PolohaAi[];
   /** Údaje z AI, ktoré formulár nemá (odberateľ, SWIFT, záloha…). */
@@ -145,42 +151,66 @@ function posuvniPredkovia(el: HTMLElement): HTMLElement[] {
   return out;
 }
 
-/** Je rámček celý vidno v ráme `r`? */
-export function jeVidnoVRame(a: DOMRect, b: DOMRect): boolean {
-  return a.top >= b.top && a.bottom <= b.bottom && a.left >= b.left && a.right <= b.right;
+/**
+ * O koľko posunúť rám `b`, aby bol rámček `a` vidno — zvlášť pre každú os.
+ * Na osi, kde rámček vidno celý, je posun 0 (pri priblížení náhľad
+ * neskáče zvislo len preto, že hodnota presahuje do strany).
+ */
+export function posunDoVyrezu(a: DOMRect, b: DOMRect): { top: number; left: number } {
+  const vidnoY = a.top >= b.top && a.bottom <= b.bottom;
+  const vidnoX = a.left >= b.left && a.right <= b.right;
+  return {
+    top: vidnoY ? 0 : a.top + a.height / 2 - (b.top + b.height / 2),
+    left: vidnoX ? 0 : a.left + a.width / 2 - (b.left + b.width / 2),
+  };
 }
 
 /**
  * Posunie náhľad na zvýraznenie poľa, do ktorého človek klikol (`posunNa`,
- * nie pole pod myšou). Posúva len rámy náhľadu, nie celú stránku — pole
- * formulára musí ostať na mieste — a len rám, v ktorom miesto nie je vidno.
+ * nie pole pod myšou). Reaguje len na nový pokyn — prepnutie zvýraznenia,
+ * načítanie údajov ani prekreslenie náhľad nehýbu. Posúva len rámy náhľadu,
+ * nie celú stránku, a len na osi, kde miesto nie je vidno.
  */
 export function usePosunNaAktivne(
   kontajner: RefObject<HTMLElement | null>,
-  posunNa: string | null | undefined,
+  posunNa: PosunNa | null | undefined,
   zvyraznenia: Zvyraznenie[],
   zobrazit: boolean,
 ) {
-  const ciel = zobrazit && posunNa ? zvyraznenia.find((z) => jeAktivne(z, posunNa)) : undefined;
-  const kluc = ciel?.kluc ?? null;
+  const aktualne = useRef({ zvyraznenia, zobrazit });
+  aktualne.current = { zvyraznenia, zobrazit };
   useEffect(() => {
-    if (!kluc) return;
+    if (!posunNa) return;
+    const { zvyraznenia: zv, zobrazit: zap } = aktualne.current;
+    const ciel = zap ? zv.find((z) => jeAktivne(z, posunNa.kluc)) : undefined;
+    if (!ciel) return;
     const el = kontajner.current?.querySelector<HTMLElement>(
-      `[data-zvyraznenie="${CSS.escape(kluc)}"]`,
+      `[data-zvyraznenie="${CSS.escape(ciel.kluc)}"]`,
     );
     if (!el) return;
     for (const r of posuvniPredkovia(el)) {
-      const a = el.getBoundingClientRect();
-      const b = r.getBoundingClientRect();
-      if (jeVidnoVRame(a, b)) continue;
-      r.scrollBy({
-        top: a.top + a.height / 2 - (b.top + b.height / 2),
-        left:
-          a.left < b.left || a.right > b.right ? a.left + a.width / 2 - (b.left + b.width / 2) : 0,
-        behavior: "smooth",
-      });
+      const { top, left } = posunDoVyrezu(el.getBoundingClientRect(), r.getBoundingClientRect());
+      if (top || left) r.scrollBy({ top, left, behavior: "smooth" });
     }
-  }, [kluc, kontajner]);
+  }, [posunNa, kontajner]);
+}
+
+/**
+ * Pokyny na posun náhľadu z kliknutí do formulára. Fokus aj klik toho istého
+ * kliknutia dajú jeden pokyn; opätovný klik do toho istého poľa nový.
+ */
+export function usePokynPosunu() {
+  const [posun, setPosun] = useState<PosunNa | null>(null);
+  const posledny = useRef<{ kluc: string; cas: number } | null>(null);
+  const nastav = useCallback((kluc: string | null) => {
+    if (!kluc) return;
+    const teraz = Date.now();
+    const p = posledny.current;
+    posledny.current = { kluc, cas: teraz };
+    if (p && p.kluc === kluc && teraz - p.cas < 400) return;
+    setPosun((s) => ({ kluc, n: (s?.n ?? 0) + 1 }));
+  }, []);
+  return { posun, nastav };
 }
 
 /** Kam vo formulári patrí údaj — veta do bubliny. */
@@ -469,7 +499,7 @@ export function PrepinacZvyraznenia({
 }
 
 /** Údaj, ktorý prvok formulára predstavuje: `data-vytazene` (rozpis, položky), inak pole podľa popisu. */
-function udajZPrvku(
+export function udajZPrvku(
   el: Element | null,
   poleZ: (el: EventTarget | null) => KlucPola | null,
 ): string | null {
@@ -521,9 +551,11 @@ export function useHoverPola(poleZ: (el: EventTarget | null) => KlucPola | null)
  */
 export function useAktivnePoleDetailu(zapnute: boolean): {
   aktivne: string | null;
-  posunNa: string | null;
+  posunNa: PosunNa | null;
 } {
   const [klik, setKlik] = useState<string | null>(null);
+  const pokyn = usePokynPosunu();
+  const nastavPosun = pokyn.nastav;
   const [hover, setHover] = useState<string | null>(null);
   useEffect(() => {
     if (!zapnute) return;
@@ -545,7 +577,10 @@ export function useAktivnePoleDetailu(zapnute: boolean): {
     };
     const vyber = (e: Event) => {
       const k = poleZ(e.target);
-      if (k) setKlik(k);
+      if (k) {
+        setKlik(k);
+        nastavPosun(k);
+      }
     };
     document.addEventListener("mouseover", nad);
     document.addEventListener("focusin", vyber);
@@ -556,8 +591,8 @@ export function useAktivnePoleDetailu(zapnute: boolean): {
       document.removeEventListener("focusin", vyber);
       document.removeEventListener("click", vyber);
     };
-  }, [zapnute]);
-  return { aktivne: hover ?? klik, posunNa: klik };
+  }, [zapnute, nastavPosun]);
+  return { aktivne: hover ?? klik, posunNa: pokyn.posun };
 }
 
 /**
