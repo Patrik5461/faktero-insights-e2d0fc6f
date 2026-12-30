@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { sparujDoklady, type Pohyb, type Vydavok } from "./doklad-parovanie";
-import { mapaMienUctov, menoUctu, nacitajMenaUctov } from "./meno-uctu";
+import { menoUctu, nacitajMenaUctov } from "./meno-uctu";
 
 /**
  * Návrhy a potvrdzovanie párovania naskenovaných dokladov s pohybmi na účte.
@@ -124,12 +124,12 @@ async function nazvyUctov(
   companyId: string,
 ): Promise<Map<string, string>> {
   const [{ data }, mena] = await Promise.all([
-    supabase.from("bank_accounts").select("id, account_name, iban").eq("company_id", companyId),
+    supabase.from("bank_accounts").select("id, account_name, iban, currency").eq("company_id", companyId),
     // Meno účtu z Firma → Bankové účty má prednosť pred menom z banky.
-    nacitajMenaUctov(supabase, companyId).then(mapaMienUctov),
+    nacitajMenaUctov(supabase, companyId),
   ]);
   return new Map(
-    ((data as { id: string; account_name: string | null; iban: string | null }[]) ?? []).map(
+    ((data as { id: string; account_name: string | null; iban: string | null; currency: string | null }[]) ?? []).map(
       (u) => [u.id, menoUctu(u, mena) || u.iban || ""],
     ),
   );

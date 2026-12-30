@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { stavPohybu } from "./pohyb-vybavenie";
-import { mapaMienUctov, menoUctu, nacitajMenaUctov } from "./meno-uctu";
+import { menoUctu, nacitajMenaUctov } from "./meno-uctu";
 
 /**
  * Bankové pohyby pre mobilnú aplikáciu.
@@ -50,13 +50,13 @@ export const bankaPrehladFn = createServerFn({ method: "POST" })
       dotazPohyby,
     ]);
     // Meno účtu z Firma → Bankové účty má prednosť pred menom z banky.
-    const menaUctov = mapaMienUctov(await nacitajMenaUctov(supabase, data.company_id));
+    const menaUctov = await nacitajMenaUctov(supabase, data.company_id);
 
     return {
       ucty: (ucty.data ?? []).map((u) => ({
         id: u.id as string,
         iban: (u.iban as string | null) ?? null,
-        nazov: menoUctu(u as { iban: string | null; account_name: string | null }, menaUctov),
+        nazov: menoUctu(u as { iban: string | null; account_name: string | null; currency: string | null }, menaUctov),
         mena: (u.currency as string | null) ?? "EUR",
         zostatok: u.balance === null || u.balance === undefined ? null : Number(u.balance),
         synchronizovane: (u.last_synced_at as string | null) ?? null,

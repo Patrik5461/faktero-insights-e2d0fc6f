@@ -60,7 +60,7 @@ export function UpozornenieBanka() {
       const { data, error } = await supabase
         .from("bank_accounts")
         .select(
-          "id, iban, account_name, bank_connection_id, last_synced_at, unavailable_since, pohyby_ok_at, pohyby_chyba, bank_connections(id, provider, status, last_synced_at)",
+          "id, iban, account_name, currency, bank_connection_id, last_synced_at, unavailable_since, pohyby_ok_at, pohyby_chyba, bank_connections(id, provider, status, last_synced_at)",
         )
         .eq("company_id", firma!);
       if (error) throw error;

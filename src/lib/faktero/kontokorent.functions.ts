@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { mapaMienUctov, menoUctu, nacitajMenaUctov } from "./meno-uctu";
+import { menoUctu, nacitajMenaUctov, podlaMena } from "./meno-uctu";
 
 /**
  * Kontokorentný úver — volania zo stránky.
@@ -34,15 +34,14 @@ export const uctyPreKontokorentFn = createServerFn({ method: "POST" })
       .eq("company_id", data.company_id)
       .order("account_name");
     // Meno účtu z Firma → Bankové účty má prednosť pred menom z banky.
-    const mena = mapaMienUctov(await nacitajMenaUctov(context.supabase, data.company_id));
-    return {
-      ucty: ((ucty ?? []) as any[]).map((u) => ({
-        id: u.id as string,
-        account_name: menoUctu(u, mena),
-        iban: (u.iban as string | null) ?? null,
-        currency: (u.currency as string) || "EUR",
-      })),
-    };
+    const mena = await nacitajMenaUctov(context.supabase, data.company_id);
+    const zoznam = ((ucty ?? []) as any[]).map((u) => ({
+      id: u.id as string,
+      account_name: menoUctu(u, mena),
+      iban: (u.iban as string | null) ?? null,
+      currency: (u.currency as string) || "EUR",
+    }));
+    return { ucty: podlaMena(zoznam, (u) => u.account_name) };
   });
 
 export const detailKontokorentuFn = createServerFn({ method: "POST" })
@@ -106,7 +105,7 @@ export const detailKontokorentuFn = createServerFn({ method: "POST" })
       : null;
     return {
       ucet: ucetSMenom,
-      stav: stavRamca(Number(zmluva.credit_limit) || 0, ucet as any),
+      stav: stavRamca(Number(zmluva.credit_limit) || 0, ucetSMenom as any),
       poplatky: riadky,
       sucty: suctyPoplatkov(riadky),
       navrhy: tieto.map((n) => ({

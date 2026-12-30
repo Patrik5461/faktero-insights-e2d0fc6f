@@ -45,11 +45,14 @@ export async function firmaPreVydanu(supabase: Klient, companyId: string): Promi
   if (nastavenia?.typPodlaIban) {
     const [{ data: a }, { data: b }] = await Promise.all([
       supabase.from("company_bank_accounts").select("iban, name").eq("company_id", companyId),
-      supabase.from("bank_accounts").select("iban, account_name").eq("company_id", companyId),
+      supabase.from("bank_accounts").select("iban, account_name, currency").eq("company_id", companyId),
     ]);
+    const { mapaMienUctov, menoUctu } = await import("./meno-uctu");
+    // Meno pripojeného účtu: vlastné z Firma → Bankové účty, inak z banky.
+    const menaUctov = mapaMienUctov((a ?? []) as any[], (b ?? []) as any[]);
     ucty = uctyFirmy(
       ((a ?? []) as any[]).map((x) => ({ iban: x.iban ?? "", nazov: x.name ?? null })),
-      ((b ?? []) as any[]).map((x) => ({ iban: x.iban ?? "", nazov: x.account_name ?? null })),
+      ((b ?? []) as any[]).map((x) => ({ iban: x.iban ?? "", nazov: menoUctu(x, menaUctov) })),
       c.iban ? [{ iban: c.iban, nazov: null }] : [],
     );
   }

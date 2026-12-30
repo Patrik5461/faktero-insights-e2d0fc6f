@@ -335,17 +335,22 @@ export const detailNespracovanehoFn = createServerFn({ method: "POST" })
       const { uctyFirmy } = await import("./nespracovane-iban");
       const [{ data: ucty }, { data: banky }] = await Promise.all([
         supabase.from("company_bank_accounts").select("iban, name").eq("company_id", r.company_id),
-        supabase.from("bank_accounts").select("iban, account_name").eq("company_id", r.company_id),
+        supabase.from("bank_accounts").select("iban, account_name, currency").eq("company_id", r.company_id),
       ]);
+      const { mapaMienUctov, menoUctu } = await import("./meno-uctu");
+      // Meno pripojeného účtu: vlastné z Firma → Bankové účty, inak z banky.
+      const menaUctov = mapaMienUctov(
+        (ucty ?? []) as { iban: string | null; name: string | null }[],
+        (banky ?? []) as { iban: string | null }[],
+      );
       vlastneUcty = uctyFirmy(
         ((ucty ?? []) as { iban: string | null; name: string | null }[]).map((x) => ({
           iban: x.iban ?? "",
           nazov: x.name,
         })),
-        ((banky ?? []) as { iban: string | null; account_name: string | null }[]).map((x) => ({
-          iban: x.iban ?? "",
-          nazov: x.account_name,
-        })),
+        ((banky ?? []) as { iban: string | null; account_name: string | null; currency: string | null }[]).map(
+          (x) => ({ iban: x.iban ?? "", nazov: menoUctu(x, menaUctov) }),
+        ),
         firma?.iban ? [{ iban: firma.iban, nazov: null }] : [],
       ) as { iban: string; nazov: string | null }[];
     }

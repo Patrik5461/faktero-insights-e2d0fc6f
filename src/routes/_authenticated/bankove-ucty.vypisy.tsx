@@ -435,6 +435,11 @@ function BankStatementsPage() {
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
+                          {/*
+                            Meno účtu tu je vlastné z Firma → Bankové účty (listBankData → menoUctu).
+                            Vo vygenerovanom PDF/camt výpise (bank-statements-own.server.ts) ostáva
+                            zámerne meno z banky — majiteľ účtu, tak ho číta aj Pohoda.
+                          */}
                           <Kopirovatelne
                             hodnota={ucet?.account_name}
                             popis={t("Účet")}

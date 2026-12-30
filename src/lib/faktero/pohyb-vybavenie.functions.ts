@@ -42,7 +42,7 @@ export const detailPohybuFn = createServerFn({ method: "POST" })
         p.bank_account_id
           ? sb
               .from("bank_accounts")
-              .select("iban, account_name")
+              .select("iban, account_name, currency")
               .eq("id", p.bank_account_id)
               .maybeSingle()
           : { data: null },
@@ -168,7 +168,7 @@ export const detailPohybuFn = createServerFn({ method: "POST" })
       });
 
     // Meno účtu z Firma → Bankové účty má prednosť pred menom z banky.
-    const ucetRiadok = (ucet.data ?? null) as { iban: string | null; account_name: string | null } | null;
+    const ucetRiadok = (ucet.data ?? null) as { iban: string | null; account_name: string | null; currency: string | null } | null;
     const ucetSMenom = ucetRiadok
       ? sMenamiUctov([ucetRiadok], await nacitajMenaUctov(sb, data.company_id))[0]
       : null;

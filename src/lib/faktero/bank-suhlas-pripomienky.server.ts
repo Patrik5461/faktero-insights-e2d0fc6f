@@ -40,6 +40,7 @@ type Ucet = {
   company_id: string;
   iban: string | null;
   account_name: string | null;
+  currency?: string | null;
   pohyby_ok_at: string | null;
   pohyby_chyba: string | null;
   unavailable_since: string | null;
@@ -246,7 +247,7 @@ export async function runBankConsentReminders(teraz: Date = new Date()) {
     supabaseAdmin
       .from("bank_accounts")
       .select(
-        "id, company_id, iban, account_name, pohyby_ok_at, pohyby_chyba, unavailable_since, unavailable_reason",
+        "id, company_id, iban, account_name, currency, pohyby_ok_at, pohyby_chyba, unavailable_since, unavailable_reason",
       )
       .or("and(pohyby_chyba.not.is.null,unavailable_since.is.null),unavailable_since.not.is.null"),
   ]);

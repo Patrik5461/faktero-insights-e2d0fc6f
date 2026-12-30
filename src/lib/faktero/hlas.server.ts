@@ -31,7 +31,7 @@ import {
   navigaciaPolozky,
 } from "./hlas";
 import { katalogPreModel, navigaciaPreStranku, type StrankaHlasu } from "./hlas-stranky";
-import { mapaMienUctov, menoUctu, nacitajMenaUctov } from "./meno-uctu";
+import { menoUctu, nacitajMenaUctov, podlaMena } from "./meno-uctu";
 import {
   najdiFirmu,
   obdobiaPreModel,
@@ -1038,11 +1038,15 @@ async function bankaPrehlad(
       .order("account_name");
     if (error) throw new Error(error.message);
     // Meno účtu z Firma → Bankové účty má prednosť pred menom z banky.
-    const mena = mapaMienUctov(await nacitajMenaUctov(sb, companyId));
+    const mena = await nacitajMenaUctov(sb, companyId);
+    const zobrazene = ((data ?? []) as Record<string, unknown>[]).map((u) => ({
+      u,
+      meno: menoUctu(u as { iban: string | null; account_name: string | null; currency: string | null }, mena),
+    }));
     return {
       suhrn: {
-        ucty: (data ?? []).map((u: Record<string, unknown>) => ({
-          ucet: menoUctu(u as { iban: string | null; account_name: string | null }, mena) ?? u.iban,
+        ucty: podlaMena(zobrazene, (x) => x.meno).map(({ u, meno }) => ({
+          ucet: meno ?? u.iban,
           mena: u.currency,
           disponibilny: u.balance,
           uctovny: u.booked_balance,

@@ -125,10 +125,11 @@ export const rozberVypisFn = createServerFn({ method: "POST" })
     if (r.pohyby.length === 0) throw new Error("Vo výpise nie je ani jeden pohyb.");
 
     // Účet, ktorý výpisu zodpovedá — nech si ho človek nemusí hľadať sám.
-    const { data: ucty } = await supabase
-      .from("bank_accounts")
-      .select("id, iban, currency, account_name")
-      .eq("company_id", data.company_id);
+    // Meno účtu z Firma → Bankové účty má prednosť pred menom z banky.
+    const [{ data: ucty }, menaUctov] = await Promise.all([
+      supabase.from("bank_accounts").select("id, iban, currency, account_name").eq("company_id", data.company_id),
+      nacitajMenaUctov(supabase, data.company_id),
+    ]);
     const sediaci = (ucty ?? []).find((u: any) => rovnakyUcet(r.ucet, u.iban)) ?? null;
 
     return {
@@ -142,10 +143,7 @@ export const rozberVypisFn = createServerFn({ method: "POST" })
       vydaj: r.pohyby.filter((p) => p.amount < 0).reduce((s, p) => s + p.amount, 0),
       konecnyZostatok: r.konecnyZostatok,
       navrhnutyUcetId: sediaci?.id ?? null,
-      // Meno účtu z Firma → Bankové účty má prednosť pred menom z banky.
-      navrhnutyUcetNazov: sediaci
-        ? (menoUctu(sediaci, await nacitajMenaUctov(supabase, data.company_id)) ?? sediaci.iban)
-        : null,
+      navrhnutyUcetNazov: sediaci ? (menoUctu(sediaci, menaUctov) ?? sediaci.iban) : null,
       varovanie: r.varovanie,
     };
   });

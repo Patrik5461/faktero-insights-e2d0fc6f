@@ -100,7 +100,7 @@ async function zozbierajSignaly(companyId: string): Promise<NotificationInput> {
     // Účty s chybou sťahovania pohybov — či trvá dosť dlho, rozhodne `buildNotifications`.
     supabaseAdmin
       .from("bank_accounts")
-      .select("id, iban, account_name, pohyby_ok_at, pohyby_chyba")
+      .select("id, iban, account_name, currency, pohyby_ok_at, pohyby_chyba")
       .eq("company_id", companyId)
       .is("unavailable_since", null)
       .not("pohyby_chyba", "is", null)
@@ -126,7 +126,7 @@ async function zozbierajSignaly(companyId: string): Promise<NotificationInput> {
     // Meno účtu z Firma → Bankové účty má prednosť pred menom z banky.
     bankAccountsStale: sMenamiUctov(
       (ucty.data as any[]) ?? [],
-      (ucty.data as any[])?.length ? await nacitajMenaUctov(supabaseAdmin, companyId) : [],
+      (ucty.data as any[])?.length ? await nacitajMenaUctov(supabaseAdmin, companyId) : null,
     ),
     bankConsents: (suhlasy.data as any[]) ?? [],
   };

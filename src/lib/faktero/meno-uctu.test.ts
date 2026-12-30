@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   mapaMienUctov,
   menoUctu,
   nacitajMenaUctov,
   nacitajMenaUctovPodlaFirmy,
+  podlaMena,
   sMenamiUctov,
 } from "./meno-uctu";
 
@@ -58,40 +59,101 @@ describe("sMenamiUctov", () => {
   });
 });
 
-describe("nacitajMenaUctov", () => {
-  const klient = (vysledok: unknown) => ({
-    from: (t: string) => ({
-      select: () => ({
-        in: (_s: string, ids: string[]) => {
-          expect(t).toBe("company_bank_accounts");
-          return Promise.resolve(typeof vysledok === "function" ? (vysledok as (i: string[]) => unknown)(ids) : vysledok);
-        },
-      }),
-    }),
+describe("menové podúčty", () => {
+  it("pri jedinom riadku s IBAN ostáva vlastné meno bez meny", () => {
+    const m = mapaMienUctov([{ iban: "LT123", name: "Hlavný účet" }], [{ iban: "LT123" }]);
+    expect(menoUctu({ iban: "LT123", account_name: "Wise", currency: "EUR" }, m)).toBe("Hlavný účet");
   });
 
-  it("vráti riadky a pri chybe prázdny zoznam", async () => {
-    expect(await nacitajMenaUctov(klient({ data: [{ iban: "X", name: "Y" }], error: null }), "f1")).toEqual([
-      { iban: "X", name: "Y" },
+  it("pri viacerých riadkoch s tým istým IBAN pridá menu", () => {
+    const m = mapaMienUctov([{ iban: "LT123", name: "Hlavný účet" }], [{ iban: "LT123" }, { iban: "lt 123" }]);
+    expect(menoUctu({ iban: "LT123", account_name: "Wise USD", currency: "usd" }, m)).toBe("Hlavný účet (USD)");
+    expect(menoUctu({ iban: "LT123", account_name: "Wise", currency: null }, m)).toBe("Hlavný účet");
+  });
+});
+
+describe("podlaMena", () => {
+  it("zoradí podľa zobrazeného mena", () => {
+    expect(podlaMena([{ m: "Účet" }, { m: "Banka" }, { m: null }], (x) => x.m).map((x) => x.m)).toEqual([
+      null,
+      "Banka",
+      "Účet",
     ]);
-    expect(await nacitajMenaUctov(klient({ data: null, error: { message: "x" } }), "f1")).toEqual([]);
-    expect(await nacitajMenaUctov({ from: () => { throw new Error("x"); } }, "f1")).toEqual([]);
-    expect(await nacitajMenaUctov(klient({ data: [], error: null }), [])).toEqual([]);
+  });
+});
+
+describe("nacitajMenaUctov", () => {
+  /** Falošný klient: tabuľka → riadky; filtre eq/in sa vyhodnotia nad company_id. */
+  const klient = (tabulky: Record<string, unknown[] | { chyba: string }>) => ({
+    from: (t: string) => {
+      const zdroj = tabulky[t] ?? [];
+      let filter: (r: any) => boolean = () => true;
+      let rozsah: [number, number] | null = null;
+      const vysledok = () => {
+        if (!Array.isArray(zdroj)) return { data: null, error: { message: zdroj.chyba } };
+        const r = zdroj.filter(filter);
+        return { data: rozsah ? r.slice(rozsah[0], rozsah[1] + 1) : r, error: null };
+      };
+      const q: any = {
+        select: () => q,
+        eq: (_s: string, v: string) => ((filter = (r) => r.company_id === v), q),
+        in: (_s: string, v: string[]) => ((filter = (r) => v.includes(r.company_id)), q),
+        order: () => q,
+        range: (od: number, po: number) => ((rozsah = [od, po]), q),
+        then: (ok: (x: unknown) => unknown, zle?: (e: unknown) => unknown) => Promise.resolve(vysledok()).then(ok, zle),
+      };
+      return q;
+    },
+  });
+
+  it("načíta mená aj počty podúčtov firmy", async () => {
+    const m = await nacitajMenaUctov(
+      klient({
+        company_bank_accounts: [{ company_id: "f1", iban: "LT123", name: "Hlavný" }],
+        bank_accounts: [
+          { company_id: "f1", iban: "LT123" },
+          { company_id: "f1", iban: "LT123" },
+          { company_id: "f2", iban: "LT123" },
+        ],
+      }),
+      "f1",
+    );
+    expect(m.get("LT123")).toEqual({ meno: "Hlavný", pocet: 2 });
+  });
+
+  it("pri chybe vráti prázdnu mapu a zaloguje", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await nacitajMenaUctov(klient({ company_bank_accounts: { chyba: "x" } }), "f1")).size).toBe(0);
+    expect(
+      (
+        await nacitajMenaUctov(
+          {
+            from: () => {
+              throw new Error("x");
+            },
+          },
+          "f1",
+        )
+      ).size,
+    ).toBe(0);
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
   });
 
   it("rozdelí mená podľa firmy — rovnaký IBAN v inej firme sa nemieša", async () => {
     const m = await nacitajMenaUctovPodlaFirmy(
       klient({
-        data: [
+        company_bank_accounts: [
           { company_id: "f1", iban: "SK1411000000002942307072", name: "TB prvej" },
           { company_id: "f2", iban: "SK1411000000002942307072", name: "TB druhej" },
         ],
-        error: null,
+        bank_accounts: [],
       }),
       ["f1", "f2"],
     );
     expect(menoUctu({ iban: "SK1411000000002942307072", account_name: "z banky" }, m.get("f1"))).toBe("TB prvej");
     expect(menoUctu({ iban: "SK1411000000002942307072", account_name: "z banky" }, m.get("f2"))).toBe("TB druhej");
     expect(menoUctu({ iban: "SK1411000000002942307072", account_name: "z banky" }, m.get("f3"))).toBe("z banky");
+    expect((await nacitajMenaUctovPodlaFirmy(klient({}), [])).size).toBe(0);
   });
 });
