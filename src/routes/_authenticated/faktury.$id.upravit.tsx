@@ -3,7 +3,19 @@ import { KontaktNaFaktureSekcia, useKontaktNaFakture } from "@/components/fakter
 import { normalizuj } from "@/lib/faktero/hladanie-text";
 import { ConstantSymbolCombobox } from "@/components/faktero/ConstantSymbolCombobox";
 import { VyberUctu } from "@/components/faktero/banka/VyberUctu";
-import { vsNaUlozenie } from "@/lib/faktero/variabilny-symbol";
+import {
+  datumPrehladu,
+  jePosunSLehotou,
+  ponukaPosunuSplatnosti,
+  ponukaVs,
+  predlzeniePoPosune,
+  prehladZmien,
+  splatnostPoZmeneVystavenia,
+  textPotvrdenia,
+  vsNaUlozenieOpravy,
+} from "@/lib/faktero/oprava-faktury";
+import { potvrd } from "@/lib/potvrdenie";
+import { domacaMena } from "@/lib/faktero/kurzy";
 import { MriezkaDokladu, PoleDokladu, SplatnostPole, VSTUP_DOKLADU, bunka } from "@/components/faktero/PoleDokladu";
 import { POPIS_DATUM_DPH, DatumDphOtaznik, DatumDphRozdiel } from "@/components/faktero/DatumDphInfo";
 import { normalizujDatumDph, predvolenyDatumDph } from "@/lib/faktero/datum-dph";
@@ -36,7 +48,6 @@ import {
 } from "@/components/faktero/OdovzdanieDokladu";
 import { useCiselnikyDokladov } from "@/hooks/useCiselnikyDokladov";
 import { JAZYKY_DOKLADU, jazykDokladu, predvolenyJazykFirmy } from "@/lib/faktero/faktura-jazyk";
-import { datumPoDnoch, dniMedzi } from "@/lib/faktero/splatnost-dni";
 import { toast } from "sonner";
 import { DEFAULT_VAT_RATE } from "@/lib/faktero/vat-rates";
 import { JobPicker } from "@/components/faktero/JobPicker";
@@ -134,6 +145,8 @@ function EditInvoice() {
   const [saving, setSaving] = useState(false);
   /* Zaškrtnuté = ďalšie doklady majú pokračovať v tvare ručne zadaného čísla. */
   const [pokracovatVRade, setPokracovatVRade] = useState(false);
+  /* Pri zmene čísla zmeniť aj vyplnený VS — len na výslovnú voľbu (Patrik 31. 12. 2026). */
+  const [zmenitVs, setZmenitVs] = useState(false);
   const [inv, setInv] = useState<any>(null);
   /* „Vystavil“, telefón a e-mail v pätičke — mení len správca firmy. */
   const kontaktNaFakture = useKontaktNaFakture(inv?.company_id ?? null, id);
@@ -222,6 +235,19 @@ function EditInvoice() {
         "vystavena",
       );
   const datumDph = bezDatumuDph ? "" : (datumDphRucne ?? predvolenyDph ?? "");
+  /* Vystavená faktúra: ponuka posunu splatnosti a kontrola „vystavená po splatnosti“. */
+  const posunSplatnosti = ponukaPosunuSplatnosti({
+    stav: inv?.status,
+    povodnyVystavenia: inv?.issue_date,
+    povodnaSplatnost: inv?.due_date,
+    vystavenia: form.issue_date,
+    splatnost: form.due_date,
+  });
+  const vsPonuka = ponukaVs({
+    vs: form.variable_symbol,
+    povodneCislo: inv?.invoice_number,
+    noveCislo: form.invoice_number,
+  });
 
   useEffect(() => {
     (async () => {
@@ -506,6 +532,27 @@ function EditInvoice() {
       if (datumy.chyba) return toast.error(t(datumy.chyba));
       if (datumy.upozornenie) toast.warning(t(datumy.kluc ?? datumy.upozornenie, datumy.parametre));
     }
+    /*
+      Vystavená faktúra: splatnosť sa so zmenou dátumu vystavenia neposúva
+      sama. Dátum vystavenia po splatnosti sa neuloží — ponúkne sa posun.
+    */
+    if (posunSplatnosti.poSplatnosti) {
+      const nova = posunSplatnosti.ponuka?.nova;
+      return toast.error(
+        t("Dátum vystavenia {vystavenia} je po splatnosti {splatnost}. Posuňte splatnosť alebo ju zmeňte ručne.", {
+          vystavenia: datumPrehladu(form.issue_date),
+          splatnost: datumPrehladu(form.due_date),
+        }),
+        nova
+          ? {
+              action: {
+                label: t("Posunúť na {datum}", { datum: datumPrehladu(nova) }),
+                onClick: () => setForm((f) => ({ ...f, due_date: nova })),
+              },
+            }
+          : undefined,
+      );
+    }
     // Lock: stock-linked lines cannot be removed or modified after sent/paid
     if ((inv?.status as string) === "sent") {
       const violation = originalLocked.some((orig) => {
@@ -521,6 +568,81 @@ function EditInvoice() {
         toast.error(t("Položky ovplyvňujúce sklad nie je možné meniť po odoslaní faktúry."));
         return;
       }
+    }
+    /* Posun splatnosti o rovnakú lehotu ako dátum vystavenia nie je predĺženie. */
+    const posunSLehotou = jePosunSLehotou({
+      stav: inv?.status,
+      povodnyVystavenia: inv?.issue_date,
+      povodnaSplatnost: inv?.due_date,
+      vystavenia: form.issue_date,
+      splatnost: form.due_date,
+    });
+    const vsNaZapis = vsNaUlozenieOpravy({
+      vs: form.variable_symbol,
+      povodneCislo: inv?.invoice_number,
+      noveCislo: form.invoice_number,
+      zmenitVs,
+    });
+    /*
+      Prehľad zmien pred uložením vystavenej faktúry — čo sa mení a čo sa
+      prepočíta (kurz, PDF, členenie). Bez zmeny sledovaných polí bez okna.
+    */
+    if (inv?.status !== "draft") {
+      const predvolenyPovodny = predvolenyDatumDph({ ...(inv as any), datum_dph: null }, "vystavena");
+      const zaokr = (n: unknown) => Number(Number(n ?? 0).toFixed(2));
+      const prehlad = prehladZmien({
+        povodne: {
+          cislo: inv?.invoice_number ?? "",
+          vystavenia: inv?.issue_date ?? "",
+          dodania: inv?.delivery_date ?? "",
+          datumDph: bezDatumuDph ? "" : (normalizujDatumDph(inv?.datum_dph) || predvolenyPovodny || ""),
+          splatnost: inv?.due_date ?? "",
+          vs: inv?.variable_symbol ?? "",
+          mena: inv?.currency ?? "",
+          odberatel: povodnyOdberatel?.customer_name ?? inv?.customer_name ?? "",
+          odberatelIco: povodnyOdberatel?.customer_ico ?? inv?.customer_ico ?? "",
+          zaklad: sumaFormulara(zaokr(inv?.subtotal), znForm),
+          dph: sumaFormulara(zaokr(inv?.vat_total), znForm),
+          spolu: sumaFormulara(zaokr(inv?.total), znForm),
+        },
+        nove: {
+          cislo: form.invoice_number.trim(),
+          vystavenia: form.issue_date,
+          dodania: datumDodania,
+          datumDph,
+          splatnost: form.due_date,
+          vs: vsNaZapis ?? "",
+          mena: form.currency,
+          odberatel: odberatel?.customer_name ?? "",
+          odberatelIco: odberatel?.customer_ico ?? "",
+          zaklad: sumaFormulara(zaokr(totals.subtotal), znForm),
+          dph: sumaFormulara(zaokr(totals.vat_total), znForm),
+          spolu: sumaFormulara(zaokr(totals.total), znForm),
+        },
+        odberatelZmeneny: Boolean(odberatel && povodnyOdberatel && zmenilSaOdberatel(povodnyOdberatel, odberatel)),
+        posunSLehotou,
+        domacaMena: domacaMena(rezim.krajina || firma?.country),
+        upozorneniaOdberatela:
+          odberatel && povodnyOdberatel
+            ? upozorneniaZmeny({
+                povodny: povodnyOdberatel,
+                novy: odberatel,
+                stav: String(inv?.status ?? ""),
+                reverseCharge: Boolean(inv?.reverse_charge),
+                efakturaOdoslana,
+              })
+            : [],
+        efakturaOdoslana,
+      });
+      if (
+        prehlad.zmeny.length &&
+        !(await potvrd(textPotvrdenia(prehlad, inv?.invoice_number ?? "", t), {
+          potvrdit: t("Uložiť zmeny"),
+          zrusit: t("Späť k úprave"),
+          nebezpecne: false,
+        }))
+      )
+        return;
     }
     setSaving(true);
     try {
@@ -547,8 +669,9 @@ function EditInvoice() {
           return novy !== ulozeny ? { datum_dph: novy } : {};
         })(),
         due_date: form.due_date,
-        // Prázdny VS sa doplní z čísla faktúry, rovnako ako pri vystavení.
-        variable_symbol: vsNaUlozenie(form.variable_symbol, form.invoice_number),
+        // Prázdny VS sa doplní z čísla faktúry, rovnako ako pri vystavení; vyplnený
+        // sa so zmenou čísla mení len na zaškrtnutú voľbu „Zmeniť aj VS“.
+        variable_symbol: vsNaZapis,
         constant_symbol: form.constant_symbol.trim() || null,
         specific_symbol: form.specific_symbol.trim() || null,
         order_number: form.order_number.trim() || null,
@@ -583,6 +706,12 @@ function EditInvoice() {
         vat_total: Number(totals.vat_total.toFixed(2)),
         total: Number(totals.total.toFixed(2)),
         pdf_url: null,
+        /*
+          Príznak pre RPC: splatnosť sa posunula o rovnakú lehotu ako dátum
+          vystavenia — spúšťač `zapamataj_povodnu_splatnost` to nezapíše ako
+          predĺženie (migrácia 20261231120000). Nie je to stĺpec, do tabuľky nejde.
+        */
+        ...(posunSLehotou ? { _posun_splatnosti: true } : {}),
       };
       const rows = riadkyZapis.map((it, idx) => {
         const s = zakladRiadku(it.quantity, it.unit_price, it.discount_percent);
@@ -629,9 +758,10 @@ function EditInvoice() {
       }
       if (rpcErr) {
         // Databáza bez funkcie (pred migráciou) — pôvodné ukladanie po krokoch.
+        const { _posun_splatnosti: _, ...hlavickaTabulky } = hlavicka as Record<string, unknown>;
         const { error: upErr } = await supabase
           .from("invoices")
-          .update(hlavicka as any)
+          .update(hlavickaTabulky as any)
           .eq("id", id);
         if (upErr) throw upErr;
         const { error: delErr } = await supabase.from("invoice_items").delete().eq("invoice_id", id);
@@ -639,6 +769,28 @@ function EditInvoice() {
         if (rows.length) {
           const { error: insErr } = await supabase.from("invoice_items").insert(rows);
           if (insErr) throw insErr;
+        }
+      }
+
+      /*
+        Databáza bez príznaku (pred migráciou 20261231120000): spúšťač zapísal
+        posun ako predĺženie splatnosti — vráti sa ako pri zmene dátumu pri
+        odoslaní (`zmenDatumNaDnes`). S migráciou je `predlzene_at` nezmenené
+        a nič sa nezapisuje.
+      */
+      if (posunSLehotou && inv) {
+        const { data: po } = await supabase
+          .from("invoices")
+          .select("predlzene_at")
+          .eq("id", id)
+          .maybeSingle();
+        if (po && ((po as any).predlzene_at ?? null) !== (inv.predlzene_at ?? null)) {
+          const { error: chybaPredlzenia } = await supabase
+            .from("invoices")
+            .update(predlzeniePoPosune(inv, String(inv.issue_date).slice(0, 10), form.issue_date) as any)
+            .eq("id", id);
+          if (chybaPredlzenia)
+            toast.warning(t("Splatnosť sa posunula, ale faktúra ostala označená ako predĺžená."));
         }
       }
 
@@ -835,7 +987,7 @@ function EditInvoice() {
                   )}
                   {form.invoice_number.trim() !== (inv?.invoice_number ?? "") && (
                     <p className="fk-oznam fk-oznam-pozor mt-1 rounded-md px-3 py-2 text-xs">
-                      {t("Číslo sa mení z {stare} na {nove}. Odberateľ mohol starý doklad dostať, tak mu pošlite nové PDF. Variabilný symbol sa nemení sám — keď má sedieť s číslom, prepíšte ho tiež.", { stare: inv?.invoice_number ?? "", nove: form.invoice_number.trim() || "—" })}
+                      {t("Číslo sa mení z {stare} na {nove}. Odberateľ mohol starý doklad dostať, tak mu pošlite nové PDF.", { stare: inv?.invoice_number ?? "", nove: form.invoice_number.trim() || "—" })}
                     </p>
                   )}
                 </div>
@@ -851,15 +1003,21 @@ function EditInvoice() {
                     value={form.issue_date}
                     onChange={(e) => {
                       const novy = e.target.value;
-                      // Splatnosť „o 14 dní“ ostáva o 14 dní aj od nového dátumu vystavenia.
-                      setForm((f) => {
-                        const dni = dniMedzi(f.issue_date, f.due_date);
-                        return {
-                          ...f,
-                          issue_date: novy,
-                          due_date: novy && dni != null && dni >= 0 ? datumPoDnoch(novy, dni) : f.due_date,
-                        };
-                      });
+                      /*
+                        Koncept: splatnosť „o 14 dní“ ostáva o 14 dní aj od nového
+                        dátumu. Vystavená faktúra: splatnosť sa sama nemení — posun
+                        ponúkne riadok pod dátumami (Patrik 31. 12. 2026).
+                      */
+                      setForm((f) => ({
+                        ...f,
+                        issue_date: novy,
+                        due_date: splatnostPoZmeneVystavenia({
+                          stav: inv?.status,
+                          staryVystavenia: f.issue_date,
+                          novyVystavenia: novy,
+                          splatnost: f.due_date,
+                        }),
+                      }));
                     }}
                     className={VSTUP_DOKLADU}
                   />
@@ -901,6 +1059,34 @@ function EditInvoice() {
                     />
                     <DatumDphRozdiel datumDph={datumDph} dodanie={form.delivery_date || form.issue_date} />
                   </PoleDokladu>
+                )}
+                {posunSplatnosti.ponuka && (
+                  <div
+                    className={`${bunka.cela} fk-oznam ${posunSplatnosti.poSplatnosti ? "fk-oznam-chyba" : "fk-oznam-pozor"} flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-3 py-2 text-xs`}
+                    data-ponuka-posunu-splatnosti
+                  >
+                    <span className="min-w-0 flex-1">
+                      {posunSplatnosti.poSplatnosti && (
+                        <strong className="block">
+                          {t("Dátum vystavenia je po splatnosti — takto sa faktúra uložiť nedá.")}
+                        </strong>
+                      )}
+                      {t("Splatnosť ostáva {stara}. Posunúť o rovnakú lehotu na {nova}?", {
+                        stara: datumPrehladu(posunSplatnosti.ponuka.stara),
+                        nova: datumPrehladu(posunSplatnosti.ponuka.nova),
+                      })}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nova = posunSplatnosti.ponuka?.nova;
+                        if (nova) setForm((f) => ({ ...f, due_date: nova }));
+                      }}
+                      className="shrink-0 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-secondary"
+                    >
+                      {t("Posunúť na {datum}", { datum: datumPrehladu(posunSplatnosti.ponuka.nova) })}
+                    </button>
+                  </div>
                 )}
                 <SplatnostPole
                   required
@@ -971,6 +1157,28 @@ function EditInvoice() {
                     onChange={(v) => setForm({ ...form, constant_symbol: v })}
                   />
                 </PoleDokladu>
+                {/* VS sa nemení sám: pri zmene čísla len na voľbu, prázdny sa doplní z čísla. */}
+                {vsPonuka.zmenaNa && (
+                  <label className={`${bunka.cela} flex items-start gap-2 text-sm`} data-zmenit-vs>
+                    <input
+                      type="checkbox"
+                      checked={zmenitVs}
+                      onChange={(e) => setZmenitVs(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-input"
+                    />
+                    <span>
+                      {t("Zmeniť aj VS na {nove}?", { nove: vsPonuka.zmenaNa })}
+                      <span className="block text-xs text-muted-foreground">
+                        {t("Nezaškrtnuté = variabilný symbol ostáva {vs}.", { vs: form.variable_symbol.trim() })}
+                      </span>
+                    </span>
+                  </label>
+                )}
+                {vsPonuka.doplniSa && (
+                  <p className={`${bunka.cela} text-xs text-muted-foreground`} data-vs-z-cisla>
+                    {t("Variabilný symbol je prázdny — pri uložení sa doplní z čísla faktúry: {vs}.", { vs: vsPonuka.doplniSa })}
+                  </p>
+                )}
                 <PoleDokladu label={t("Špecifický symbol")} htmlFor="ss-dokladu" className={bunka.polovica}>
                   <input
                     id="ss-dokladu"
