@@ -16,4 +16,6 @@ export default {
   "Maily na túto adresu sa prestanú prijímať. Vypnúť?":
     "E-maily na tuto adresu se přestanou přijímat. Vypnout?",
   "na adresu": "na adresu",
+  "Príjem dokladov e-mailom je v tejto firme vypnutý — zapne ho majiteľ, admin alebo účtovník v Doklady → Doklady e-mailom.":
+    "Příjem dokladů e-mailem je v této firmě vypnutý — zapne ho majitel, admin nebo účetní v Doklady → Doklady e-mailem.",
 };

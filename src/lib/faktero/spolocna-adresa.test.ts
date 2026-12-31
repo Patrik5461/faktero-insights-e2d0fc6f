@@ -63,6 +63,24 @@ describe("vyberSpolocnuAdresu", () => {
     expect(vyberSpolocnuAdresu([y, x]).spolocna?.id).toBe("a");
   });
 
+  it("uložený príznak je_spolocna má prednosť pred výpočtom", () => {
+    const r = vyberSpolocnuAdresu([
+      { ...a("stara", "2026-08-01T00:00:00Z", "2026-12-30T00:00:00Z"), je_spolocna: false },
+      { ...a("zvolena", "2026-12-30T00:00:00Z"), je_spolocna: true },
+      a("dalsia", "2026-11-01T00:00:00Z"),
+    ]);
+    expect(r.spolocna?.id).toBe("zvolena");
+    expect(r.dalsie.map((x) => x.id)).toEqual(["stara", "dalsia"]);
+  });
+
+  it("bez príznaku (pred migráciou) platí výpočet", () => {
+    const r = vyberSpolocnuAdresu([
+      { ...a("nova", "2026-12-01T00:00:00Z"), je_spolocna: false },
+      { ...a("stara", "2026-10-01T00:00:00Z"), je_spolocna: null },
+    ]);
+    expect(r.spolocna?.id).toBe("stara");
+  });
+
   it("vstup nemení", () => {
     const vstup = [a("n", "2026-12-01T00:00:00Z"), a("s", "2026-01-01T00:00:00Z")];
     vyberSpolocnuAdresu(vstup);

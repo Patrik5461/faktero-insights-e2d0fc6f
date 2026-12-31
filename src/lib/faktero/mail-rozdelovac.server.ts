@@ -41,12 +41,16 @@ import {
 /** Kôš pre súbory nahraté do rozdeľovača — bez politík, len servisná rola. */
 export const KOS_ROZDELOVACA = "rozdelovac";
 
+/** Dôvod pri doklade, ktorý rozdeľovač nezaložil, lebo firma má príjem mailom vypnutý. */
+export const PRIJEM_VYPNUTY = "Príjem dokladov e-mailom je v tejto firme vypnutý — zapne ho majiteľ, admin alebo účtovník v Doklady → Doklady e-mailom.";
+
 /**
  * Adresa, pod ktorou sa mail z rozdeľovača zapíše do firmy: spoločná adresa
  * firmy (od 31. 12. 2026 už nie vlastná adresa používateľa — tie vznikali
  * „samy“ a každý videl iný zoznam mailov). Keď firma ešte žiadnu nemá,
  * založí sa. Autorom dokladu ostáva používateľ rozdeľovača — `user_id`
- * sa preto prepíše na neho.
+ * sa preto prepíše na neho. `active` je stav spoločnej adresy: keď ju
+ * správca firmy vypol, rozdeľovač do firmy doklady nezakladá.
  */
 export async function adresaFirmyPouzivatela(
   supabaseAdmin: any,
@@ -239,9 +243,21 @@ export async function rozdelMail(mail: PrijatyMail, userId: string): Promise<Vys
     const detaily: string[] = [];
     for (const [companyId, { prilohy: lenPrilohy, poznamka }] of podlaFirmy) {
       const adresa = await adresaFirmyPouzivatela(supabaseAdmin, companyId, userId);
+      const menoFirmy = firmy.find((f) => f.id === companyId)?.name ?? "firma";
+      if (!adresa.active) {
+        // Firma príjem mailom vypla — doklad počká v nepriradených s dôvodom.
+        for (const id of lenPrilohy) {
+          const p = stiahnute.find((x) => x.p.id === id)?.p;
+          nesediace.push({
+            ...opisPrilohy(id, p?.filename ?? null, predcitane.get(id)?.ai ?? null, firmy),
+            dovod: `${menoFirmy}: ${PRIJEM_VYPNUTY}`,
+          });
+        }
+        continue;
+      }
       // Rovnaké pravidlá ako pri adrese firmy (povolení odosielatelia, typy, veľkosť).
       const v = await spracujPrijatyMail(mail, {
-        adresa: { ...adresa, active: true },
+        adresa,
         lenPrilohy,
         predcitane,
         rozdelovac: { poznamka },

@@ -101,14 +101,16 @@ export const stavPrijmuMailom = createServerFn({ method: "POST" })
     const menoAdresy = new Map(
       [adresa, ...dalsie].map((a) => [a.id, celaAdresa(a.local_part, podomena)] as const),
     );
+    // Rovnaké pravidlo ako `assertSpravcaAdresy`, ale bez výnimky: rola
+    // správcu a právo upravovať doklady. Chyba dotazu nie je „nesmie“.
     let smieSpravovat = false;
     if (jeAdminRola(rola)) {
-      try {
-        await assertSpravcaAdresy(supabase, userId, data.company_id);
-        smieSpravovat = true;
-      } catch {
-        /* len čítanie */
-      }
+      const { data: firmy, error } = await supabase.rpc("firmy_s_pravom", {
+        _oblast: "doklady",
+        _zapis: true,
+      });
+      if (error) throw new Error(error.message);
+      smieSpravovat = ((firmy ?? []) as string[]).includes(data.company_id);
     }
     return {
       adresa: celaAdresa(adresa.local_part, podomena),
@@ -508,9 +510,8 @@ export const priradNepriradenyFn = createServerFn({ method: "POST" })
     // Oprávnenie cez reláciu používateľa (RLS, vlastný prístup) aj cez členstvo
     // — obe pred tým, než sa čokoľvek zapíše servisným kľúčom.
     await assertMember(supabase, userId, data.company_id, true);
-    const { overFirmuRozdelovaca, priradNahraty, adresaFirmyPouzivatela } = await import(
-      "./mail-rozdelovac.server"
-    );
+    const { overFirmuRozdelovaca, priradNahraty, adresaFirmyPouzivatela, PRIJEM_VYPNUTY } =
+      await import("./mail-rozdelovac.server");
     await overFirmuRozdelovaca(supabaseAdmin, userId, data.company_id);
     const { assertCompanyActive } = await import("./active-check.server");
     await assertCompanyActive(data.company_id);
@@ -523,22 +524,23 @@ export const priradNepriradenyFn = createServerFn({ method: "POST" })
     const lenPrilohy = ((m.prilohy as any[]) ?? []).map((p) => String(p.id)).filter(Boolean);
     if (!lenPrilohy.length || !m.provider_email_id)
       throw new Error("V maile nie je doklad na priradenie.");
+    // Mail ide pod spoločnú adresu firmy — keď ju správca vypol, nezakladá sa.
+    const adresa = await adresaFirmyPouzivatela(supabaseAdmin, data.company_id, userId);
+    if (!adresa.active) throw new Error(PRIJEM_VYPNUTY);
     await supabaseAdmin
       .from("mail_nepriradene")
       .update({ status: "spracuva", company_id: data.company_id, detail: null })
       .eq("id", m.id);
 
-    const companyId = data.company_id;
     const emailId = m.provider_email_id;
     void (async () => {
       try {
         const { spracujPrijatyMail } = await import("./mail-prijem.server");
         const { poznamkaRozdelovaca } = await import("./mail-rozdelovac");
-        const adresa = await adresaFirmyPouzivatela(supabaseAdmin, companyId, userId);
         const v = await spracujPrijatyMail(
           { email_id: emailId, from: m.from_email, subject: m.subject },
           {
-            adresa: { ...adresa, active: true },
+            adresa,
             lenPrilohy,
             rozdelovac: { poznamka: poznamkaRozdelovaca(null) },
           },

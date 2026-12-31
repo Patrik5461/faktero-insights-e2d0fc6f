@@ -18,6 +18,11 @@
   výber zostáva stabilný. Dnes (31. 12. 2026) sú aktívne všetky adresy, takže
   výsledok je rovnaký ako pri pravidle „najstaršia aktívna“.
 
+  Od migrácie `20261231140000_spolocna_adresa_dokladov` je spoločná adresa
+  uložená natrvalo (`je_spolocna`, najviac jedna na firmu). Príznak má
+  prednosť pred výpočtom; výpočet platí, kým migrácia nie je aplikovaná
+  (alebo firma príznak ešte nemá), a podľa neho migrácia príznak rozdala.
+
   Ostatné adresy firmy ostávajú v platnosti („ďalšie adresy“) — dodávatelia
   ich môžu mať uložené a maily z nich idú ďalej do tej istej firmy.
 */
@@ -28,6 +33,8 @@ export type AdresaFirmyRiadok = {
   active: boolean;
   last_received_at: string | null;
   created_at: string | null;
+  /** Uložený príznak spoločnej adresy (po migrácii); pred ňou chýba. */
+  je_spolocna?: boolean | null;
 };
 
 function cas(s: string | null | undefined): number {
@@ -54,5 +61,7 @@ export function vyberSpolocnuAdresu<T extends AdresaFirmyRiadok>(
   adresy: readonly T[],
 ): { spolocna: T | null; dalsie: T[] } {
   const zoradene = [...adresy].sort(porovnaj);
+  const ulozena = zoradene.find((a) => a.je_spolocna === true);
+  if (ulozena) return { spolocna: ulozena, dalsie: zoradene.filter((a) => a !== ulozena) };
   return { spolocna: zoradene[0] ?? null, dalsie: zoradene.slice(1) };
 }

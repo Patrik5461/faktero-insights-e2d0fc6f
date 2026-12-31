@@ -540,7 +540,8 @@ export type PredcitanaPriloha = { bajty: Buffer; ai: Record<string, unknown> | n
  * patria tejto firme (jeden mail môže niesť doklady viacerých firiem).
  */
 export type SmerovanieMailu = {
-  adresa: { id: string; company_id: string; user_id: string; active: boolean };
+  /** `user_id` = autor dokladov (pri rozdeľovači jeho používateľ). */
+  adresa: { id: string; company_id: string; user_id: string | null; active: boolean };
   lenPrilohy?: string[];
   predcitane?: Map<string, PredcitanaPriloha>;
   /** Mail prišiel na rozdeľovač; veta do poznámky, prečo doklad skončil v tejto firme. */
@@ -553,7 +554,7 @@ export async function spracujPrijatyMail(
 ): Promise<VysledokPrijmu> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-  let adresa: { id: string; company_id: string; user_id: string; active: boolean } | null =
+  let adresa: { id: string; company_id: string; user_id: string | null; active: boolean } | null =
     smer?.adresa ?? null;
   let localPart = "";
   if (!adresa) {
@@ -636,6 +637,14 @@ export async function spracujPrijatyMail(
 
   if (!adresa || !adresa.active) return { stav: "neznama_adresa", vytvorenych: 0 };
   const adresaFirmy = adresa;
+  /*
+    Autor dokladov: rozdeľovač ho určil sám (jeho používateľ). Mail priamo na
+    adresu firmy — spoločná adresa nemá autora (nie je to doklad toho, kto ju
+    kedysi založil), staršia osobná adresa jej vlastníka, kým je členom firmy.
+  */
+  const autorId: string | null = smer
+    ? adresa.user_id
+    : await (await import("./spolocna-adresa.server")).autorDokladuZAdresy(supabaseAdmin, adresa);
 
   const odosielatel = (mail.from ?? "").trim() || null;
   const predmet = (mail.subject ?? "").trim() || null;
@@ -722,10 +731,13 @@ export async function spracujPrijatyMail(
         })
         .eq("id", zaznam.id);
     }
-    await supabaseAdmin
-      .from("inbox_addresses")
-      .update({ last_received_at: new Date().toISOString() })
-      .eq("id", adresaFirmy.id);
+    // Mail z rozdeľovača na adresu firmy neprišiel — jej „posledný mail“ sa nemení
+    // (podľa neho sa vyberá spoločná adresa).
+    if (!smer?.rozdelovac)
+      await supabaseAdmin
+        .from("inbox_addresses")
+        .update({ last_received_at: new Date().toISOString() })
+        .eq("id", adresaFirmy.id);
   }
 
   try {
@@ -835,7 +847,7 @@ export async function spracujPrijatyMail(
           const { zalozNespracovany } = await import("./nespracovane.server");
           const n = await zalozNespracovany(supabaseAdmin, {
             companyId: adresaFirmy.company_id,
-            userId: adresaFirmy.user_id,
+            userId: autorId,
             zdroj: "mail",
             bajty: Buffer.from(pdf),
             nazov: `${
@@ -1072,7 +1084,7 @@ export async function spracujPrijatyMail(
         const { zalozNespracovany } = await import("./nespracovane.server");
         const n = await zalozNespracovany(supabaseAdmin, {
           companyId: adresaFirmy.company_id,
-          userId: adresaFirmy.user_id,
+          userId: autorId,
           zdroj: "mail",
           bajty,
           nazov: meno,

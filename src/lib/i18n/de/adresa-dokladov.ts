@@ -16,4 +16,6 @@ export default {
   "Maily na túto adresu sa prestanú prijímať. Vypnúť?":
     "E-Mails an diese Adresse werden nicht mehr angenommen. Deaktivieren?",
   "na adresu": "an",
+  "Príjem dokladov e-mailom je v tejto firme vypnutý — zapne ho majiteľ, admin alebo účtovník v Doklady → Doklady e-mailom.":
+    "Der Belegempfang per E-Mail ist in dieser Firma deaktiviert — aktivieren kann ihn der Inhaber, ein Admin oder der Buchhalter unter Belege → Belege per E-Mail.",
 };

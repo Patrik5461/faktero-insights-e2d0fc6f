@@ -24,6 +24,9 @@ import { lokalJazyka } from "@/lib/i18n/jazyk";
 import { StavOdznak, type TonStavu } from "./web/Stav";
 import { NacitavanieStav } from "./web/StavyObsahu";
 
+/** Dátumy na karte vždy v slovenskom čase, formát podľa jazyka používateľa. */
+const TZ = "Europe/Bratislava";
+
 const STAVY: Record<string, { text: string; ton: TonStavu }> = {
   hotovo: { text: "Založené", ton: "uspech" },
   prijate: { text: "Spracúva sa", ton: "priebeh" },
@@ -152,7 +155,7 @@ export function PrijemMailom({
                     <>
                       {" "}
                       {t("Adresu automaticky vytvoril Faktero")}{" "}
-                      {new Date(stav.created_at).toLocaleDateString("sk-SK", { timeZone: "Europe/Bratislava" })}{" "}
+                      {new Date(stav.created_at).toLocaleDateString(lokalJazyka(jazyk), { timeZone: TZ })}{" "}
                       {t("pri prvom otvorení tejto stránky.")}
                     </>
                   )}
@@ -273,7 +276,7 @@ export function PrijemMailom({
                               <code className="min-w-0 break-all font-medium">{d.adresa}</code>
                               <span className="text-xs text-muted-foreground">
                                 {d.last_received_at
-                                  ? `${t("posledný mail")} ${new Date(d.last_received_at).toLocaleDateString(lokalJazyka(jazyk))}`
+                                  ? `${t("posledný mail")} ${new Date(d.last_received_at).toLocaleDateString(lokalJazyka(jazyk), { timeZone: TZ })}`
                                   : t("zatiaľ bez mailu")}
                               </span>
                               <label className="ml-auto inline-flex items-center gap-2 text-xs">
@@ -488,7 +491,7 @@ export function PrijemMailom({
                             <div className="flex items-baseline gap-2">
                               <span className="min-w-0 flex-1 truncate">
                                 <span className="text-muted-foreground">
-                                  {new Date(s.received_at).toLocaleString(lokalJazyka(jazyk))}
+                                  {new Date(s.received_at).toLocaleString(lokalJazyka(jazyk), { timeZone: TZ })}
                                 </span>{" "}
                                 <span className="font-medium">{s.from_email ?? t("neznámy")}</span>
                               </span>
