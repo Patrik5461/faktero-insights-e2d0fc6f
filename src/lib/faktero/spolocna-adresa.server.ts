@@ -73,7 +73,9 @@ export async function adresyFirmy(
       .update({ je_spolocna: true })
       .eq("id", vyber.spolocna.id);
     if (!error) vyber.spolocna = { ...vyber.spolocna, je_spolocna: true };
-    else return vyberSpolocnuAdresu(await nacitaj(supabaseAdmin, companyId));
+    // Súbeh: inú adresu medzitým označil niekto iný (unikátny index) — načítať znova.
+    else if (String(error.code) === "23505") return vyberSpolocnuAdresu(await nacitaj(supabaseAdmin, companyId));
+    else throw new Error(error.message);
   }
   return vyber;
 }
@@ -135,11 +137,12 @@ export async function spolocnaAdresaFirmy(
     Prehratú (moju, ak nie je spoločná) zmažem, pokiaľ na ňu ešte nič neprišlo.
   */
   if (mojeId && druhe.spolocna.id !== mojeId) {
-    const { count } = await supabaseAdmin
+    const { count, error } = await supabaseAdmin
       .from("inbox_messages")
       .select("id", { count: "exact", head: true })
       .eq("address_id", mojeId);
-    if (!count) {
+    // Pri chybe dotazu radšej nemazať — dve fungujúce adresy nič nepokazia.
+    if (!error && count === 0) {
       await supabaseAdmin.from("inbox_addresses").delete().eq("id", mojeId).is("last_received_at", null);
       druhe = await adresyFirmy(supabaseAdmin, companyId);
     }
