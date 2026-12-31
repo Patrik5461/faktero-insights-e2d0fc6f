@@ -135,6 +135,10 @@ export function overVlastnyLocalPart(vstup: string): OverenieAdresy {
   // „banka-…" patrí e-mailovým notifikáciám banky (banka-notifikacie.ts).
   if (upravene.startsWith("banka-"))
     return { ok: false, chyba: "Toto meno je vyhradené, zvoľte si iné." };
+  // „rozdelovac-…" patrí adresám rozdeľovača — príjem hľadá najprv inbox_addresses,
+  // takže vlastná adresa s týmto menom by zachytila cudzie maily rozdeľovača.
+  if (upravene.startsWith("rozdelovac-"))
+    return { ok: false, chyba: "Toto meno je vyhradené, zvoľte si iné." };
 
   return { ok: true, hodnota: upravene };
 }
