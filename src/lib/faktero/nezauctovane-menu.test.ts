@@ -121,6 +121,17 @@ describe("počty nezaúčtovaných pri záložkách Fakturácie", () => {
     expect(poctyPolozky({ to: "/efaktura/prijate" }, p)).toBe(6);
   });
 
+  it("poctyPolozky: Doklady → Iné doklady ukazujú nespracované iné doklady", () => {
+    const dokl = NAV.find((g) => g.key === "doklady")!;
+    const ine = dokl.children.find((c) => c.label === "Iné doklady")!;
+    expect(ine.to).toBe("/ostatne-doklady");
+    expect(poctyPolozky(ine, { nespracovane: 3, blocky: 4, ostatne: 7 })).toBe(7);
+    // Bez počtu (napr. starší server) odznak nie je; nespracované a bločky sa nemiešajú.
+    expect(poctyPolozky(ine, { nespracovane: 3, blocky: 4 })).toBeUndefined();
+    expect(poctyPolozky({ to: "/nespracovane" }, { nespracovane: 3, ostatne: 7 })).toBe(3);
+    expect(poctyPolozky({ to: "/doklady" }, { blocky: 4, ostatne: 7 })).toBe(4);
+  });
+
   it("poctyPolozky: vo firme s účtovníkom majú Prijaté bločky nezaúčtované účtovníkom", () => {
     const nez = { vydane: 5, vydane_danove: 0, dobropisy: 2, prijate: 9, prijate_danove: 1, blocky: 8, preUctovnika: true };
     const p = { nespracovane: 3, blocky: 4, efaktury: 6, nezauctovane: nez };

@@ -9,6 +9,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
 import { TabulkaZoznamu } from "@/components/faktero/TabulkaZoznamu";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
+import { obnovPoctyMenu } from "@/lib/faktero/pocty-menu";
 import {
   exportOstatnychZipFn,
   nastavStavOstatnychFn,
@@ -418,6 +419,8 @@ function OstatneDokladyPage() {
               : t("Spracovaných dokladov: {n}.", { n: v.zmenene })
             : t("Vrátené medzi nespracované."),
         );
+      // Odznak Iné doklady v menu.
+      if (v.zmenene) obnovPoctyMenu();
       refresh();
     } catch (e: any) {
       toast.error(e?.message ?? t("Zmena stavu sa nepodarila."));
@@ -447,6 +450,7 @@ function OstatneDokladyPage() {
     try {
       await zmazFn({ data: { id: r.id } });
       toast.success(t("Doklad zmazaný."));
+      obnovPoctyMenu();
       refresh();
     } catch (e: any) {
       toast.error(e?.message ?? t("Zmazanie zlyhalo."));
@@ -483,7 +487,10 @@ function OstatneDokladyPage() {
       a.click();
       URL.revokeObjectURL(url);
       toast.success(t("Počet dokladov v balíku: {n}.", { n: res.count }));
-      if (oznacit) refresh();
+      if (oznacit) {
+        obnovPoctyMenu();
+        refresh();
+      }
     } catch (e: any) {
       toast.error(e?.message ?? t("Export zlyhal."));
     } finally {

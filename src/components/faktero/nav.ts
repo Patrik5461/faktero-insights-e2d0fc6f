@@ -463,7 +463,8 @@ export function activeChildKey(
 /**
  * Číslo v odznaku pri položke menu. Záložky Fakturácie s `nezauctovane`
  * ukazujú nezaúčtované doklady; Nespracované, Bločky (aj Prijaté bločky —
- * tá istá cesta) a Prijaté eFaktúry svoje počty ako doteraz.
+ * tá istá cesta) a Prijaté eFaktúry svoje počty ako doteraz. Iné doklady
+ * ukazujú nespracované (`other_documents.status = 'new'`).
  */
 export function poctyPolozky(
   c: Pick<NavChild, "to" | "nezauctovane">,
@@ -471,6 +472,7 @@ export function poctyPolozky(
     nespracovane?: number;
     blocky?: number;
     efaktury?: number;
+    ostatne?: number;
     nezauctovane?: PoctyNezauctovanych;
   },
 ): number | undefined {
@@ -479,6 +481,7 @@ export function poctyPolozky(
     return p.nezauctovane?.[c.nezauctovane] || undefined;
   if (c.to === "/nespracovane") return p.nespracovane;
   if (c.to === "/doklady") return p.blocky;
+  if (c.to === "/ostatne-doklady") return p.ostatne;
   if (c.to === CESTA_PRIJATYCH_EFAKTUR) return p.efaktury;
   return undefined;
 }

@@ -189,6 +189,7 @@ export const pocetMojichUlohFn = createServerFn({ method: "POST" })
         efaktury: 0,
         doklady: 0,
         blocky: 0,
+        ostatne: 0,
         spolu: 0,
         nezauctovane: { ...ZIADNE_NEZAUCTOVANE },
         bezPristupu: true as boolean,
@@ -198,7 +199,7 @@ export const pocetMojichUlohFn = createServerFn({ method: "POST" })
     const { nastavenieFirmy } = await import("./schvalovanie.server");
 
     const { dotazNezaevidovanych } = await import("./efaktura/upozornenie-prijatej");
-    const [kom, nesp, bloc, n, efak, nezauctovane] = await Promise.all([
+    const [kom, nesp, bloc, ost, n, efak, nezauctovane] = await Promise.all([
       dotazKomentarov(supabase, data.company_id, uid, "id", true),
       supabase
         .from("nespracovane_doklady")
@@ -206,6 +207,12 @@ export const pocetMojichUlohFn = createServerFn({ method: "POST" })
         .eq("company_id", data.company_id),
       supabase
         .from("expense_documents")
+        .select("id", { count: "exact", head: true })
+        .eq("company_id", data.company_id)
+        .eq("status", "new"),
+      // Doklady → Iné doklady: nespracované (ten istý počet ako záložka na stránke).
+      supabase
+        .from("other_documents")
         .select("id", { count: "exact", head: true })
         .eq("company_id", data.company_id)
         .eq("status", "new"),
@@ -243,6 +250,8 @@ export const pocetMojichUlohFn = createServerFn({ method: "POST" })
       // Odznaky v menu zvlášť: Nespracované ukazujú len doklady, Bločky svoje nespracované.
       doklady: nesp.count ?? 0,
       blocky: bloc.count ?? 0,
+      // Do Moje úlohy (spolu) sa nepočítajú — len odznak pri Iných dokladoch.
+      ostatne: ost.error ? 0 : (ost.count ?? 0),
       spolu: spoluUloh(pocty),
       nezauctovane,
       bezPristupu: false as boolean,

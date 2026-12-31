@@ -278,7 +278,7 @@ export function AppShell({
 
   /*
     Počty pri položkách menu — Nespracované (doklady a neskontrolované
-    bločky), Prijaté eFaktúry (nezaevidované) a Moje úlohy (schválenie,
+    bločky), Iné doklady (nespracované), Prijaté eFaktúry (nezaevidované) a Moje úlohy (schválenie,
     komentáre, nespracované, eFaktúry). Všetko dá jedna serverová funkcia
     prihláseným klientom, takže vlastný prístup bez oblasti Doklady dostane
     pri eFaktúrach 0, tak ako na stránke.
@@ -293,6 +293,7 @@ export function AppShell({
     nespracovane: 0,
     blocky: 0,
     efaktury: 0,
+    ostatne: 0,
     spolu: 0,
     nezauctovane: ZIADNE_NEZAUCTOVANE as PoctyNezauctovanych,
   });
@@ -315,6 +316,7 @@ export function AppShell({
         nespracovane: r.doklady,
         blocky: r.blocky,
         efaktury: r.efaktury,
+        ostatne: r.ostatne ?? 0,
         spolu: r.spolu,
         nezauctovane: r.nezauctovane ?? ZIADNE_NEZAUCTOVANE,
       });
@@ -369,6 +371,7 @@ export function AppShell({
       nespracovane: pocetNespracovanych,
       blocky: pocetBlockov,
       efaktury: pocetEfaktur,
+      ostatne: pocty.ostatne,
       nezauctovane: pocty.nezauctovane,
     });
 
@@ -497,6 +500,7 @@ export function AppShell({
                   pocetNespracovanych={pocetNespracovanych}
                   pocetBlockov={pocetBlockov}
                   pocetEfaktur={pocetEfaktur}
+                  pocetOstatnych={pocty.ostatne}
                   pocetUloh={pocetUloh}
                   nezauctovane={pocty.nezauctovane}
                   pathname={pathname}
@@ -961,6 +965,7 @@ function MobileNav({
   pocetNespracovanych,
   pocetBlockov,
   pocetEfaktur,
+  pocetOstatnych,
   pocetUloh,
   nezauctovane,
 }: {
@@ -979,6 +984,7 @@ function MobileNav({
   pocetNespracovanych?: number;
   pocetBlockov?: number;
   pocetEfaktur?: number;
+  pocetOstatnych?: number;
   pocetUloh?: number;
   nezauctovane?: PoctyNezauctovanych;
 }) {
@@ -999,6 +1005,7 @@ function MobileNav({
         nespracovane: pocetNespracovanych,
         blocky: pocetBlockov,
         efaktury: pocetEfaktur,
+        ostatne: pocetOstatnych,
         nezauctovane,
       }),
       nezauctovane: filterOdznaku(c.nezauctovane, nezauctovane),
