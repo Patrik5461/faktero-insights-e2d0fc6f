@@ -827,8 +827,6 @@ export function AppShell({
                           data-aktivny-tab={je ? "" : undefined}
                           aria-current={je ? "page" : undefined}
                           className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm ${
-                            odkazOdznaku ? "pr-10" : ""
-                          } ${
                             je
                               ? "bg-emerald-50 font-medium text-emerald-900 ring-1 ring-inset ring-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-100 dark:ring-emerald-700"
                               : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -850,6 +848,16 @@ export function AppShell({
                               {pocet > 99 ? "99+" : pocet}
                             </span>
                           ) : null}
+                          {/* Miesto pre číslo-odkaz (ten leží nad ním): rovnaká šírka pri 1 aj 99+. */}
+                          {odkazOdznaku ? (
+                            <span
+                              aria-hidden="true"
+                              data-w-pocet
+                              className="invisible rounded-full px-1.5 py-px text-[11px] font-semibold leading-4 tabular-nums"
+                            >
+                              {pocet! > 99 ? "99+" : pocet}
+                            </span>
+                          ) : null}
                         </Link>
                         {odkazOdznaku && odznak ? (
                           <Link
@@ -859,7 +867,7 @@ export function AppShell({
                             data-w-odznak-filtra
                             title={t(popisOdkazuOdznakuKluc(odznak))}
                             aria-label={`${t(popisOdkazuOdznakuKluc(odznak))} — ${t(popisOdznakuKluc(odznak), { n: pocet })}`}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold leading-4 text-primary-foreground tabular-nums hover:ring-2 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold leading-4 text-primary-foreground tabular-nums hover:ring-2 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             {pocet! > 99 ? "99+" : pocet}
                           </Link>

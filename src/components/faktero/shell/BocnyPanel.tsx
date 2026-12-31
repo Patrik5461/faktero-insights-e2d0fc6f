@@ -263,8 +263,6 @@ export function SekcieNavigacie({
                           data-w-polozka-menu
                           data-w-aktivna={je ? "" : undefined}
                           className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] ${
-                            odkazOdznaku ? "pr-11" : ""
-                          } ${
                             je
                               ? "bg-primary/10 font-semibold text-primary-hover"
                               : "text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -280,6 +278,16 @@ export function SekcieNavigacie({
                               aria-label={t("{n} čaká", { n: p.pocet })}
                             >
                               {p.pocet > 99 ? "99+" : p.pocet}
+                            </span>
+                          ) : null}
+                          {/* Miesto pre číslo-odkaz (ten leží nad ním): rovnaká šírka pri 1 aj 99+. */}
+                          {odkazOdznaku ? (
+                            <span
+                              aria-hidden="true"
+                              data-w-pocet
+                              className="invisible shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold leading-4 tabular-nums"
+                            >
+                              {p.pocet! > 99 ? "99+" : p.pocet}
                             </span>
                           ) : null}
                         </Link>
