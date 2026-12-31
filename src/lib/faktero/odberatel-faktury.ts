@@ -113,8 +113,16 @@ export function kodyUpozorneni(args: VstupZmeny): UpozornenieZmeny[] {
 }
 
 export function upozorneniaZmeny(args: VstupZmeny): string[] {
-  return kodyUpozorneni(args).map((u) => {
-    switch (u.kod) {
+  return upozorneniaZmenySKodom(args).map((u) => u.text);
+}
+
+/** Upozornenia s kódom aj textom naraz — kód a text pochádzajú z jedného upozornenia. */
+export function upozorneniaZmenySKodom(args: VstupZmeny): { kod: UpozornenieZmeny["kod"]; text: string }[] {
+  return kodyUpozorneni(args).map((u) => ({ kod: u.kod, text: textUpozornenia(u) }));
+}
+
+function textUpozornenia(u: UpozornenieZmeny): string {
+  switch (u.kod) {
       case "efaktura":
         return "Faktúra už odišla cez eFaktúru pôvodnému odberateľovi — v jeho systéme ostane. Správne je vystaviť dobropis a novú faktúru.";
       case "pdf":
@@ -123,6 +131,5 @@ export function upozorneniaZmeny(args: VstupZmeny): string[] {
         return `Mení sa krajina odberateľa (${u.z} → ${u.na}) — skontrolujte sadzby DPH a prenesenie daňovej povinnosti.`;
       case "prenesenie":
         return "Faktúra je v režime prenesenia daňovej povinnosti — nový odberateľ musí mať IČ DPH.";
-    }
-  });
+  }
 }

@@ -4,6 +4,7 @@ import {
   odberatelZAdresara,
   odberatelZFaktury,
   upozorneniaZmeny,
+  upozorneniaZmenySKodom,
   zmenilSaOdberatel,
 } from "./odberatel-faktury";
 
@@ -40,6 +41,17 @@ describe("odberateľ na faktúre", () => {
     const a = odberatelZFaktury(faktura);
     expect(zmenilSaOdberatel(a, odberatelZFaktury(faktura))).toBe(false);
     expect(zmenilSaOdberatel(a, { ...a, customer_street: "Hlavná 11" })).toBe(true);
+  });
+
+  it("upozornenia s kódom: kód a text z toho istého upozornenia", () => {
+    const p = odberatelZFaktury(faktura);
+    const n = odberatelZAdresara({ id: "c2", name: "Nová", ico: "22222222", country: "CZ" });
+    const args = { povodny: p, novy: n, stav: "sent", reverseCharge: false, efakturaOdoslana: true };
+    const u = upozorneniaZmenySKodom(args);
+    expect(u.map((x) => x.kod)).toEqual(["efaktura", "krajina"]);
+    expect(u[0].text).toMatch(/eFaktúru/);
+    expect(u[1].text).toMatch(/SK → CZ/);
+    expect(u.map((x) => x.text)).toEqual(upozorneniaZmeny(args));
   });
 
   it("upozornenia: eFaktúra, poslané PDF, krajina", () => {

@@ -59,8 +59,8 @@ import {
   odberatelNaZapis,
   odberatelZAdresara,
   odberatelZFaktury,
-  kodyUpozorneni,
   upozorneniaZmeny,
+  upozorneniaZmenySKodom,
   zmenilSaOdberatel,
   type OdberatelFaktury,
 } from "@/lib/faktero/odberatel-faktury";
@@ -598,83 +598,95 @@ function EditInvoice() {
     */
     ukladamRef.current = true;
     setSaving(true);
-    if (inv?.status !== "draft") {
-      // Rovnaký tvar ako predvolený dátum formulára (úhrada vystavenej je v paid_at).
-      const predvolenyPovodny = predvolenyDatumDph(
-        {
-          type: inv?.type ?? null,
-          issue_date: inv?.issue_date ?? null,
-          delivery_date: inv?.delivery_date ?? null,
-          opravuje_fakturu_id: inv?.opravuje_fakturu_id ?? null,
-          payment_date: inv?.paid_at ?? null,
-        },
-        "vystavena",
-      );
-      const zaokr = (n: unknown) => Number(Number(n ?? 0).toFixed(2));
-      const prehlad = prehladZmien({
-        povodne: {
-          cislo: inv?.invoice_number ?? "",
-          vystavenia: inv?.issue_date ?? "",
-          dodania: inv?.delivery_date ?? "",
-          datumDph: bezDatumuDph ? "" : (normalizujDatumDph(inv?.datum_dph) || predvolenyPovodny || ""),
-          splatnost: inv?.due_date ?? "",
-          // Prázdny uložený VS = ten z čísla (tak ho uloží aj formulár) — nie je to zmena.
-          vs: vsNaUlozenie(inv?.variable_symbol, inv?.invoice_number) ?? "",
-          mena: inv?.currency ?? "",
-          odberatel: povodnyOdberatel?.customer_name ?? inv?.customer_name ?? "",
-          odberatelIco: povodnyOdberatel?.customer_ico ?? inv?.customer_ico ?? "",
-          zaklad: sumaFormulara(zaokr(inv?.subtotal), znForm),
-          dph: sumaFormulara(zaokr(inv?.vat_total), znForm),
-          spolu: sumaFormulara(zaokr(inv?.total), znForm),
-        },
-        nove: {
-          cislo: form.invoice_number.trim(),
-          vystavenia: form.issue_date,
-          dodania: datumDodania,
-          datumDph,
-          splatnost: form.due_date,
-          vs: vsNaZapis ?? "",
-          mena: form.currency,
-          odberatel: odberatel?.customer_name ?? "",
-          odberatelIco: odberatel?.customer_ico ?? "",
-          zaklad: sumaFormulara(zaokr(totals.subtotal), znForm),
-          dph: sumaFormulara(zaokr(totals.vat_total), znForm),
-          spolu: sumaFormulara(zaokr(totals.total), znForm),
-        },
-        odberatelZmeneny: Boolean(odberatel && povodnyOdberatel && zmenilSaOdberatel(povodnyOdberatel, odberatel)),
-        posunSLehotou,
-        domacaMena: domacaMena(rezim.krajina || firma?.country),
-        // Kurz k novému dňu prepočíta databáza len pri kurze ECB/ČNB, nie pri nemeckej firme.
-        kurzAutomaticky:
-          String(rezim.krajina ?? "").toUpperCase() !== "DE" &&
-          ["", "ecb", "cnb"].includes(String(inv?.exchange_rate_source ?? "")),
-        upozorneniaOdberatela: (() => {
-          if (!odberatel || !povodnyOdberatel) return [];
-          const vstup = {
-            povodny: povodnyOdberatel,
-            novy: odberatel,
-            stav: String(inv?.status ?? ""),
-            reverseCharge: Boolean(inv?.reverse_charge),
-            efakturaOdoslana,
-          };
-          const texty = upozorneniaZmeny(vstup);
-          return kodyUpozorneni(vstup).map((u, i) => ({ kod: u.kod, text: texty[i] }));
-        })(),
-        efakturaOdoslana,
-      });
-      if (
-        prehlad.zmeny.length &&
-        !(await potvrd(textPotvrdenia(prehlad, inv?.invoice_number ?? "", t), {
-          potvrdit: t("Uložiť zmeny"),
-          zrusit: t("Späť k úprave"),
-          nebezpecne: false,
-        }))
-      ) {
+    /*
+      Prehľad zmien: pri zrušení aj pri výnimke sa zámok uloženia uvoľní,
+      inak by ostali tlačidlá vypnuté.
+    */
+    let pokracovat = false;
+    try {
+      if (inv?.status !== "draft") {
+        // Rovnaký tvar ako predvolený dátum formulára (úhrada vystavenej je v paid_at).
+        const predvolenyPovodny = predvolenyDatumDph(
+          {
+            type: inv?.type ?? null,
+            issue_date: inv?.issue_date ?? null,
+            delivery_date: inv?.delivery_date ?? null,
+            opravuje_fakturu_id: inv?.opravuje_fakturu_id ?? null,
+            payment_date: inv?.paid_at ?? null,
+          },
+          "vystavena",
+        );
+        const zaokr = (n: unknown) => Number(Number(n ?? 0).toFixed(2));
+        const prehlad = prehladZmien({
+          povodne: {
+            cislo: inv?.invoice_number ?? "",
+            vystavenia: inv?.issue_date ?? "",
+            dodania: inv?.delivery_date ?? "",
+            datumDph: bezDatumuDph ? "" : (normalizujDatumDph(inv?.datum_dph) || predvolenyPovodny || ""),
+            splatnost: inv?.due_date ?? "",
+            // Prázdny uložený VS = ten z čísla (tak ho uloží aj formulár) — nie je to zmena.
+            vs: vsNaUlozenie(inv?.variable_symbol, inv?.invoice_number) ?? "",
+            mena: inv?.currency ?? "",
+            odberatel: povodnyOdberatel?.customer_name ?? inv?.customer_name ?? "",
+            odberatelIco: povodnyOdberatel?.customer_ico ?? inv?.customer_ico ?? "",
+            zaklad: sumaFormulara(zaokr(inv?.subtotal), znForm),
+            dph: sumaFormulara(zaokr(inv?.vat_total), znForm),
+            spolu: sumaFormulara(zaokr(inv?.total), znForm),
+          },
+          nove: {
+            cislo: form.invoice_number.trim(),
+            vystavenia: form.issue_date,
+            dodania: datumDodania,
+            datumDph,
+            splatnost: form.due_date,
+            vs: vsNaZapis ?? "",
+            mena: form.currency,
+            odberatel: odberatel?.customer_name ?? "",
+            odberatelIco: odberatel?.customer_ico ?? "",
+            zaklad: sumaFormulara(zaokr(totals.subtotal), znForm),
+            dph: sumaFormulara(zaokr(totals.vat_total), znForm),
+            spolu: sumaFormulara(zaokr(totals.total), znForm),
+          },
+          odberatelZmeneny: Boolean(odberatel && povodnyOdberatel && zmenilSaOdberatel(povodnyOdberatel, odberatel)),
+          posunSLehotou,
+          domacaMena: domacaMena(rezim.krajina || firma?.country),
+          // Kurz k novému dňu prepočíta databáza len pri kurze ECB/ČNB, nie pri nemeckej firme.
+          kurzAutomaticky:
+            String(rezim.krajina ?? "").toUpperCase() !== "DE" &&
+            ["", "ecb", "cnb"].includes(String(inv?.exchange_rate_source ?? "")),
+          upozorneniaOdberatela:
+            odberatel && povodnyOdberatel
+              ? upozorneniaZmenySKodom({
+                  povodny: povodnyOdberatel,
+                  novy: odberatel,
+                  stav: String(inv?.status ?? ""),
+                  reverseCharge: Boolean(inv?.reverse_charge),
+                  efakturaOdoslana,
+                })
+              : [],
+          efakturaOdoslana,
+        });
+        if (
+          prehlad.zmeny.length &&
+          !(await potvrd(textPotvrdenia(prehlad, inv?.invoice_number ?? "", t), {
+            potvrdit: t("Uložiť zmeny"),
+            zrusit: t("Späť k úprave"),
+            nebezpecne: false,
+          }))
+        ) {
+          return;
+        }
+      }
+      pokracovat = true;
+    } catch (err: any) {
+      toast.error(t(zrozumitelnaChyba(err?.message)));
+    } finally {
+      if (!pokracovat) {
         ukladamRef.current = false;
         setSaving(false);
-        return;
       }
     }
+    if (!pokracovat) return;
     try {
       const hlavicka = {
         // Meno a kontakt v pätičke — len od správcu; inak sa kľúče neposielajú.
