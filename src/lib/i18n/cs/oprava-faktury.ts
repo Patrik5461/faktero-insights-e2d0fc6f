@@ -28,8 +28,6 @@ export default {
   "DPH: {stara} → {nova}": "DPH: {stara} → {nova}",
   "Kurz {mena} sa načíta nanovo a prepočítajú sa sumy v {domaca}.":
     "Kurz {mena} se načte znovu a přepočítají se částky v {domaca}.",
-  "Kurz {mena} sa podľa zákona prepočíta k novému dňu dodania {den} a s ním aj sumy v {domaca}.":
-    "Kurz {mena} se podle zákona přepočítá k novému DUZP {den} a s ním i částky v {domaca}.",
   "Sumy v {domaca} sa prepočítajú pôvodným kurzom.": "Částky v {domaca} se přepočítají původním kurzem.",
   "PDF faktúry sa vytvorí znova — odberateľovi pošlite nové.": "PDF faktury se vytvoří znovu — odběrateli pošlete nové.",
   "Automatické členenie DPH, KV a predkontácia sa prepočítajú (ručne zadané ostanú).":
@@ -39,4 +37,12 @@ export default {
   "Uložiť zmeny faktúry {cislo}?": "Uložit změny faktury {cislo}?",
   "Mení sa:": "Mění se:",
   "Pri uložení sa tiež:": "Při uložení se také:",
+  "Kurz {mena} sa prepočíta k novému dňu dodania {den} (kurz ECB/ČNB) a s ním aj sumy v {domaca}.":
+    "Kurz {mena} se přepočítá k novému DUZP {den} (kurz ECB/ČNB) a s ním i částky v {domaca}.",
+  "Skontrolujte kurz {mena} k novému dňu dodania {den} — sumy v {domaca} sa prepočítajú.":
+    "Zkontrolujte kurz {mena} k novému DUZP {den} — částky v {domaca} se přepočítají.",
+  "Zmeňte splatnosť alebo dátum vystavenia.":
+    "Změňte splatnost nebo datum vystavení.",
+  "Upraviť splatnosť":
+    "Upravit splatnost",
 };

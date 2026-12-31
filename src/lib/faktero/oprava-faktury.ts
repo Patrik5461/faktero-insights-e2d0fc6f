@@ -160,8 +160,13 @@ export type VstupPrehladu = {
   posunSLehotou: boolean;
   /** EUR (SK) alebo CZK (CZ). */
   domacaMena: string;
-  /** Existujúce upozornenia pri zmene odberateľa (`upozorneniaZmeny`). */
-  upozorneniaOdberatela: string[];
+  /**
+   * Kurz k novému dňu dodania dopočíta databáza (`uloz_upravu_faktury`) —
+   * len pri kurze ECB/ČNB (alebo bez zdroja) a nie pri nemeckej firme.
+   */
+  kurzAutomaticky: boolean;
+  /** Existujúce upozornenia pri zmene odberateľa: kód z `kodyUpozorneni` a text z `upozorneniaZmeny`. */
+  upozorneniaOdberatela: { kod: string; text: string }[];
   efakturaOdoslana: boolean;
 };
 
@@ -236,18 +241,25 @@ export function prehladZmien(v: VstupPrehladu): PrehladZmien {
     if (inaMena) {
       odvodene.push({ kluc: "Kurz {mena} sa načíta nanovo a prepočítajú sa sumy v {domaca}.", parametre: { mena, domaca } });
     } else if (staryDen !== novyDen) {
-      odvodene.push({
-        kluc: "Kurz {mena} sa podľa zákona prepočíta k novému dňu dodania {den} a s ním aj sumy v {domaca}.",
-        parametre: { mena, den: datumPrehladu(novyDen), domaca },
-      });
+      odvodene.push(
+        v.kurzAutomaticky
+          ? {
+              kluc: "Kurz {mena} sa prepočíta k novému dňu dodania {den} (kurz ECB/ČNB) a s ním aj sumy v {domaca}.",
+              parametre: { mena, den: datumPrehladu(novyDen), domaca },
+            }
+          : {
+              kluc: "Skontrolujte kurz {mena} k novému dňu dodania {den} — sumy v {domaca} sa prepočítajú.",
+              parametre: { mena, den: datumPrehladu(novyDen), domaca },
+            },
+      );
     } else if (ineSumy) {
       odvodene.push({ kluc: "Sumy v {domaca} sa prepočítajú pôvodným kurzom.", parametre: { domaca } });
     }
   }
   odvodene.push({ kluc: "PDF faktúry sa vytvorí znova — odberateľovi pošlite nové." });
   odvodene.push({ kluc: "Automatické členenie DPH, KV a predkontácia sa prepočítajú (ručne zadané ostanú)." });
-  for (const u of v.upozorneniaOdberatela) odvodene.push({ kluc: u });
-  if (v.efakturaOdoslana && !v.upozorneniaOdberatela.some((u) => u.includes("eFaktúr")))
+  for (const u of v.upozorneniaOdberatela) odvodene.push({ kluc: u.text });
+  if (v.efakturaOdoslana && !v.upozorneniaOdberatela.some((u) => u.kod === "efaktura"))
     odvodene.push({ kluc: "Faktúra už odišla ako eFaktúra — u odberateľa ostane pôvodná verzia, oprava sa k nemu sama nedostane." });
   return { zmeny, odvodene };
 }

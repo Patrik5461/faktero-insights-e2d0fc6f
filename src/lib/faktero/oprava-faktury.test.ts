@@ -145,6 +145,7 @@ describe("prehladZmien", () => {
     odberatelZmeneny: false,
     posunSLehotou: false,
     domacaMena: "EUR",
+    kurzAutomaticky: true,
     upozorneniaOdberatela: [],
     efakturaOdoslana: false,
     ...x,
@@ -176,9 +177,14 @@ describe("prehladZmien", () => {
     const r = prehladZmien({ ...vstup({}), povodne: pp, nove: { ...pp, dodania: "2026-12-10" } });
     expect(r.zmeny[0].kluc).toBe("Dátum dodania: {stary} → {novy}");
     expect(r.odvodene[0]).toEqual({
-      kluc: "Kurz {mena} sa podľa zákona prepočíta k novému dňu dodania {den} a s ním aj sumy v {domaca}.",
+      kluc: "Kurz {mena} sa prepočíta k novému dňu dodania {den} (kurz ECB/ČNB) a s ním aj sumy v {domaca}.",
       parametre: { mena: "USD", den: "10. 12. 2026", domaca: "EUR" },
     });
+  });
+  it("kurz z importu alebo nemecká firma: len výzva skontrolovať kurz", () => {
+    const pp = { ...p, mena: "USD" };
+    const r = prehladZmien({ ...vstup({}, { kurzAutomaticky: false }), povodne: pp, nove: { ...pp, dodania: "2026-12-10" } });
+    expect(r.odvodene[0].kluc).toBe("Skontrolujte kurz {mena} k novému dňu dodania {den} — sumy v {domaca} sa prepočítajú.");
   });
   it("cudzia mena a iné sumy pri rovnakom dni: prepočet pôvodným kurzom", () => {
     const pp = { ...p, mena: "USD" };
@@ -199,7 +205,10 @@ describe("prehladZmien", () => {
   it("iný odberateľ a jeho upozornenia; eFaktúra sa neopakuje", () => {
     const ef = "Faktúra už odišla cez eFaktúru pôvodnému odberateľovi — v jeho systéme ostane. Správne je vystaviť dobropis a novú faktúru.";
     const r = prehladZmien(
-      vstup({ odberatel: "Beta a.s.", odberatelIco: "" }, { odberatelZmeneny: true, upozorneniaOdberatela: [ef], efakturaOdoslana: true }),
+      vstup(
+        { odberatel: "Beta a.s.", odberatelIco: "" },
+        { odberatelZmeneny: true, upozorneniaOdberatela: [{ kod: "efaktura", text: ef }], efakturaOdoslana: true },
+      ),
     );
     expect(r.zmeny).toEqual([
       { kluc: "Odberateľ: {stary} → {novy}", parametre: { stary: "Alfa s.r.o. (IČO 12345678)", novy: "Beta a.s." } },

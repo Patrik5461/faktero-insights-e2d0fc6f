@@ -15,6 +15,7 @@ import {
   vsNaUlozenieOpravy,
 } from "@/lib/faktero/oprava-faktury";
 import { potvrd } from "@/lib/potvrdenie";
+import { vsNaUlozenie } from "@/lib/faktero/variabilny-symbol";
 import { domacaMena } from "@/lib/faktero/kurzy";
 import { MriezkaDokladu, PoleDokladu, SplatnostPole, VSTUP_DOKLADU, bunka } from "@/components/faktero/PoleDokladu";
 import { POPIS_DATUM_DPH, DatumDphOtaznik, DatumDphRozdiel } from "@/components/faktero/DatumDphInfo";
@@ -58,6 +59,7 @@ import {
   odberatelNaZapis,
   odberatelZAdresara,
   odberatelZFaktury,
+  kodyUpozorneni,
   upozorneniaZmeny,
   zmenilSaOdberatel,
   type OdberatelFaktury,
@@ -147,6 +149,8 @@ function EditInvoice() {
   const [pokracovatVRade, setPokracovatVRade] = useState(false);
   /* Pri zmene čísla zmeniť aj vyplnený VS — len na výslovnú voľbu (Patrik 31. 12. 2026). */
   const [zmenitVs, setZmenitVs] = useState(false);
+  /* Uloženie práve beží (aj počas otvoreného prehľadu zmien) — druhý klik nič nespustí. */
+  const ukladamRef = useRef(false);
   const [inv, setInv] = useState<any>(null);
   /* „Vystavil“, telefón a e-mail v pätičke — mení len správca firmy. */
   const kontaktNaFakture = useKontaktNaFakture(inv?.company_id ?? null, id);
@@ -248,6 +252,10 @@ function EditInvoice() {
     povodneCislo: inv?.invoice_number,
     noveCislo: form.invoice_number,
   });
+  /* Ponuka zmeny VS zmizla alebo sa zmenila (iné číslo, ručne prepísaný VS) — voľba sa zruší. */
+  useEffect(() => {
+    setZmenitVs(false);
+  }, [vsPonuka.zmenaNa]);
 
   useEffect(() => {
     (async () => {
@@ -496,7 +504,7 @@ function EditInvoice() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (saving) return;
+    if (saving || ukladamRef.current) return;
     if (!form.invoice_number.trim()) return toast.error(t("Číslo faktúry nesmie byť prázdne."));
     /* Povinný je text nad položkami, samotné položky nie. */
     if (!form.intro_note.trim()) {
@@ -538,6 +546,7 @@ function EditInvoice() {
     */
     if (posunSplatnosti.poSplatnosti) {
       const nova = posunSplatnosti.ponuka?.nova;
+      const upravSplatnost = () => document.getElementById("splatnost-dokladu")?.focus();
       return toast.error(
         t("Dátum vystavenia {vystavenia} je po splatnosti {splatnost}. Posuňte splatnosť alebo ju zmeňte ručne.", {
           vystavenia: datumPrehladu(form.issue_date),
@@ -550,7 +559,7 @@ function EditInvoice() {
                 onClick: () => setForm((f) => ({ ...f, due_date: nova })),
               },
             }
-          : undefined,
+          : { action: { label: t("Upraviť splatnosť"), onClick: upravSplatnost } },
       );
     }
     // Lock: stock-linked lines cannot be removed or modified after sent/paid
@@ -587,8 +596,20 @@ function EditInvoice() {
       Prehľad zmien pred uložením vystavenej faktúry — čo sa mení a čo sa
       prepočíta (kurz, PDF, členenie). Bez zmeny sledovaných polí bez okna.
     */
+    ukladamRef.current = true;
+    setSaving(true);
     if (inv?.status !== "draft") {
-      const predvolenyPovodny = predvolenyDatumDph({ ...(inv as any), datum_dph: null }, "vystavena");
+      // Rovnaký tvar ako predvolený dátum formulára (úhrada vystavenej je v paid_at).
+      const predvolenyPovodny = predvolenyDatumDph(
+        {
+          type: inv?.type ?? null,
+          issue_date: inv?.issue_date ?? null,
+          delivery_date: inv?.delivery_date ?? null,
+          opravuje_fakturu_id: inv?.opravuje_fakturu_id ?? null,
+          payment_date: inv?.paid_at ?? null,
+        },
+        "vystavena",
+      );
       const zaokr = (n: unknown) => Number(Number(n ?? 0).toFixed(2));
       const prehlad = prehladZmien({
         povodne: {
@@ -597,7 +618,8 @@ function EditInvoice() {
           dodania: inv?.delivery_date ?? "",
           datumDph: bezDatumuDph ? "" : (normalizujDatumDph(inv?.datum_dph) || predvolenyPovodny || ""),
           splatnost: inv?.due_date ?? "",
-          vs: inv?.variable_symbol ?? "",
+          // Prázdny uložený VS = ten z čísla (tak ho uloží aj formulár) — nie je to zmena.
+          vs: vsNaUlozenie(inv?.variable_symbol, inv?.invoice_number) ?? "",
           mena: inv?.currency ?? "",
           odberatel: povodnyOdberatel?.customer_name ?? inv?.customer_name ?? "",
           odberatelIco: povodnyOdberatel?.customer_ico ?? inv?.customer_ico ?? "",
@@ -622,16 +644,22 @@ function EditInvoice() {
         odberatelZmeneny: Boolean(odberatel && povodnyOdberatel && zmenilSaOdberatel(povodnyOdberatel, odberatel)),
         posunSLehotou,
         domacaMena: domacaMena(rezim.krajina || firma?.country),
-        upozorneniaOdberatela:
-          odberatel && povodnyOdberatel
-            ? upozorneniaZmeny({
-                povodny: povodnyOdberatel,
-                novy: odberatel,
-                stav: String(inv?.status ?? ""),
-                reverseCharge: Boolean(inv?.reverse_charge),
-                efakturaOdoslana,
-              })
-            : [],
+        // Kurz k novému dňu prepočíta databáza len pri kurze ECB/ČNB, nie pri nemeckej firme.
+        kurzAutomaticky:
+          String(rezim.krajina ?? "").toUpperCase() !== "DE" &&
+          ["", "ecb", "cnb"].includes(String(inv?.exchange_rate_source ?? "")),
+        upozorneniaOdberatela: (() => {
+          if (!odberatel || !povodnyOdberatel) return [];
+          const vstup = {
+            povodny: povodnyOdberatel,
+            novy: odberatel,
+            stav: String(inv?.status ?? ""),
+            reverseCharge: Boolean(inv?.reverse_charge),
+            efakturaOdoslana,
+          };
+          const texty = upozorneniaZmeny(vstup);
+          return kodyUpozorneni(vstup).map((u, i) => ({ kod: u.kod, text: texty[i] }));
+        })(),
         efakturaOdoslana,
       });
       if (
@@ -641,10 +669,12 @@ function EditInvoice() {
           zrusit: t("Späť k úprave"),
           nebezpecne: false,
         }))
-      )
+      ) {
+        ukladamRef.current = false;
+        setSaving(false);
         return;
+      }
     }
-    setSaving(true);
     try {
       const hlavicka = {
         // Meno a kontakt v pätičke — len od správcu; inak sa kľúče neposielajú.
@@ -847,6 +877,7 @@ function EditInvoice() {
     } catch (err: any) {
       toast.error(t(zrozumitelnaChyba(err?.message)));
     } finally {
+      ukladamRef.current = false;
       setSaving(false);
     }
   }
@@ -960,7 +991,10 @@ function EditInvoice() {
                       id="cislo-faktury"
                       required
                       value={form.invoice_number}
-                      onChange={(e) => setForm({ ...form, invoice_number: e.target.value })}
+                      onChange={(e) => {
+                        setForm({ ...form, invoice_number: e.target.value });
+                        setZmenitVs(false);
+                      }}
                       className={VSTUP_DOKLADU}
                     />
                   </PoleDokladu>
@@ -1060,7 +1094,7 @@ function EditInvoice() {
                     <DatumDphRozdiel datumDph={datumDph} dodanie={form.delivery_date || form.issue_date} />
                   </PoleDokladu>
                 )}
-                {posunSplatnosti.ponuka && (
+                {(posunSplatnosti.ponuka || posunSplatnosti.poSplatnosti) && (
                   <div
                     className={`${bunka.cela} fk-oznam ${posunSplatnosti.poSplatnosti ? "fk-oznam-chyba" : "fk-oznam-pozor"} flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-3 py-2 text-xs`}
                     data-ponuka-posunu-splatnosti
@@ -1071,21 +1105,34 @@ function EditInvoice() {
                           {t("Dátum vystavenia je po splatnosti — takto sa faktúra uložiť nedá.")}
                         </strong>
                       )}
-                      {t("Splatnosť ostáva {stara}. Posunúť o rovnakú lehotu na {nova}?", {
-                        stara: datumPrehladu(posunSplatnosti.ponuka.stara),
-                        nova: datumPrehladu(posunSplatnosti.ponuka.nova),
-                      })}
+                      {posunSplatnosti.ponuka
+                        ? t("Splatnosť ostáva {stara}. Posunúť o rovnakú lehotu na {nova}?", {
+                            stara: datumPrehladu(posunSplatnosti.ponuka.stara),
+                            nova: datumPrehladu(posunSplatnosti.ponuka.nova),
+                          })
+                        : t("Zmeňte splatnosť alebo dátum vystavenia.")}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const nova = posunSplatnosti.ponuka?.nova;
-                        if (nova) setForm((f) => ({ ...f, due_date: nova }));
-                      }}
-                      className="shrink-0 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-secondary"
-                    >
-                      {t("Posunúť na {datum}", { datum: datumPrehladu(posunSplatnosti.ponuka.nova) })}
-                    </button>
+                    {posunSplatnosti.ponuka && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nova = posunSplatnosti.ponuka?.nova;
+                          if (nova) setForm((f) => ({ ...f, due_date: nova }));
+                        }}
+                        className="shrink-0 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-secondary"
+                      >
+                        {t("Posunúť na {datum}", { datum: datumPrehladu(posunSplatnosti.ponuka.nova) })}
+                      </button>
+                    )}
+                    {posunSplatnosti.poSplatnosti && (
+                      <button
+                        type="button"
+                        onClick={() => document.getElementById("splatnost-dokladu")?.focus()}
+                        className="shrink-0 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-secondary"
+                      >
+                        {t("Upraviť splatnosť")}
+                      </button>
+                    )}
                   </div>
                 )}
                 <SplatnostPole
@@ -1146,7 +1193,10 @@ function EditInvoice() {
                   <input
                     id="vs-dokladu"
                     value={form.variable_symbol}
-                    onChange={(e) => setForm({ ...form, variable_symbol: e.target.value })}
+                    onChange={(e) => {
+                      setForm({ ...form, variable_symbol: e.target.value });
+                      setZmenitVs(false);
+                    }}
                     className={VSTUP_DOKLADU}
                   />
                 </PoleDokladu>

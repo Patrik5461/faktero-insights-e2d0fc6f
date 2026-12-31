@@ -28,8 +28,6 @@ export default {
   "DPH: {stara} → {nova}": "USt.: {stara} → {nova}",
   "Kurz {mena} sa načíta nanovo a prepočítajú sa sumy v {domaca}.":
     "Der Kurs für {mena} wird neu geladen und die Beträge in {domaca} werden neu berechnet.",
-  "Kurz {mena} sa podľa zákona prepočíta k novému dňu dodania {den} a s ním aj sumy v {domaca}.":
-    "Der Kurs für {mena} wird gesetzlich zum neuen Lieferdatum {den} neu berechnet, ebenso die Beträge in {domaca}.",
   "Sumy v {domaca} sa prepočítajú pôvodným kurzom.": "Die Beträge in {domaca} werden mit dem ursprünglichen Kurs neu berechnet.",
   "PDF faktúry sa vytvorí znova — odberateľovi pošlite nové.": "Das PDF der Rechnung wird neu erstellt — senden Sie dem Kunden das neue.",
   "Automatické členenie DPH, KV a predkontácia sa prepočítajú (ručne zadané ostanú).":
@@ -39,4 +37,12 @@ export default {
   "Uložiť zmeny faktúry {cislo}?": "Änderungen der Rechnung {cislo} speichern?",
   "Mení sa:": "Es ändert sich:",
   "Pri uložení sa tiež:": "Beim Speichern außerdem:",
+  "Kurz {mena} sa prepočíta k novému dňu dodania {den} (kurz ECB/ČNB) a s ním aj sumy v {domaca}.":
+    "Der Kurs für {mena} wird zum neuen Lieferdatum {den} neu berechnet (EZB/ČNB-Kurs), ebenso die Beträge in {domaca}.",
+  "Skontrolujte kurz {mena} k novému dňu dodania {den} — sumy v {domaca} sa prepočítajú.":
+    "Prüfen Sie den Kurs für {mena} zum neuen Lieferdatum {den} — die Beträge in {domaca} werden neu berechnet.",
+  "Zmeňte splatnosť alebo dátum vystavenia.":
+    "Ändern Sie die Fälligkeit oder das Rechnungsdatum.",
+  "Upraviť splatnosť":
+    "Fälligkeit bearbeiten",
 };
