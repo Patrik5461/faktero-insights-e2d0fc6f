@@ -62,7 +62,8 @@ type NavChild = {
   smer?: "vydane" | "prijate";
   /**
    * Záložka ukazuje odznak s počtom nezaúčtovaných dokladov (nezauctovane-menu.ts)
-   * a s odznakom otvára zoznam rovno s filtrom Nezaúčtované. Zálohové nie — neúčtujú sa.
+   * — klik na číslo otvorí zoznam s filtrom Nezaúčtované, klik na názov celý zoznam
+   * bez filtra (Patrik 31. 12. 2026). Zálohové nie — neúčtujú sa.
    */
   nezauctovane?: DruhNezauctovanych;
 };

@@ -78,13 +78,13 @@ describe("počty nezaúčtovaných pri záložkách Fakturácie", () => {
     expect(ok.prijate).toBe(7);
   });
 
-  it("odkaz s odznakom otvorí filter Nezaúčtované, bez odznaku nie", () => {
+  it("odkaz čísla v odznaku otvorí filter Nezaúčtované, bez počtu nie", () => {
     expect(searchSOdznakom({ type: "vydane" }, 4)).toEqual({ type: "vydane", f: { zauct: "nie" } });
     expect(searchSOdznakom(undefined, 2)).toEqual({ f: { zauct: "nie" } });
     expect(searchSOdznakom({ type: "vydane" }, 0)).toEqual({ type: "vydane" });
   });
 
-  it("odkaz s odznakom vo firme s účtovníkom otvorí filter uctovnik", () => {
+  it("odkaz čísla vo firme s účtovníkom otvorí filter uctovnik", () => {
     expect(searchSOdznakom({ stav: "spracovane" }, 3, "uctovnik")).toEqual({
       stav: "spracovane",
       f: { zauct: "uctovnik" },

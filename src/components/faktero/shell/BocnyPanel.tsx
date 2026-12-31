@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Logo } from "@/components/faktero/Logo";
 import { useT } from "@/lib/i18n/useT";
-import { popisOdznakuKluc, searchSOdznakom, type FilterOdznaku } from "@/lib/faktero/nezauctovane-menu";
+import { popisOdkazuOdznakuKluc, popisOdznakuKluc, searchSOdznakom, type FilterOdznaku } from "@/lib/faktero/nezauctovane-menu";
 
 /**
  * Bočná navigácia.
@@ -28,8 +28,9 @@ export type PolozkaPanela = {
   /** Počet, ktorý čaká na vybavenie (napr. nespracované doklady). */
   pocet?: number;
   /**
-   * Počet sú nezaúčtované doklady — odkaz s odznakom ide rovno na tento filter
-   * Zaúčtovanie („nie“, vo firme s účtovníkom „uctovnik“); `null` = obyčajný počet.
+   * Počet sú nezaúčtované doklady — samotné číslo je odkaz na tento filter
+   * Zaúčtovanie („nie“, vo firme s účtovníkom „uctovnik“), názov položky otvára
+   * celý zoznam bez filtra (Patrik 31. 12. 2026); `null` = obyčajný počet.
    */
   nezauctovane?: FilterOdznaku | null;
   /** Podsekcia (nadpis nad skupinou položiek) — pozri `NavChild.skupina`. */
@@ -248,16 +249,22 @@ export function SekcieNavigacie({
                   const maPodsekcie = s.polozky.some((p) => p.skupina);
                   const polozky = g.polozky.map((p) => {
                     const je = aktivnaPolozka === p.to + p.label;
+                    /* Číslo nezaúčtovaných je samostatný odkaz na filter; názov položky
+                       otvára celý zoznam bez filtra (Patrik 31. 12. 2026 — po zrušení
+                       filtra sa pri ďalšom otvorení z menu nemá vracať). */
+                    const odkazOdznaku = !!(p.pocet && p.nezauctovane);
                     return (
-                      <li key={p.to + p.label}>
+                      <li key={p.to + p.label} className={odkazOdznaku ? "relative" : undefined}>
                         <Link
                           to={p.to as any}
-                          search={(p.nezauctovane ? searchSOdznakom(p.search, p.pocet, p.nezauctovane) : p.search) as any}
+                          search={p.search as any}
                           onClick={onPrejdi}
                           aria-current={je ? "page" : undefined}
                           data-w-polozka-menu
                           data-w-aktivna={je ? "" : undefined}
                           className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] ${
+                            odkazOdznaku ? "pr-11" : ""
+                          } ${
                             je
                               ? "bg-primary/10 font-semibold text-primary-hover"
                               : "text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -266,21 +273,30 @@ export function SekcieNavigacie({
                           <span className="min-w-0 flex-1 leading-snug" title={t(p.label)}>
                             {t(p.label)}
                           </span>
-                          {p.pocet ? (
+                          {p.pocet && !odkazOdznaku ? (
                             <span
                               data-w-pocet
                               className="shrink-0 rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold leading-4 text-primary-foreground tabular-nums"
-                              title={p.nezauctovane ? t(popisOdznakuKluc(p.nezauctovane), { n: p.pocet }) : undefined}
-                              aria-label={
-                                p.nezauctovane
-                                  ? t(popisOdznakuKluc(p.nezauctovane), { n: p.pocet })
-                                  : t("{n} čaká", { n: p.pocet })
-                              }
+                              aria-label={t("{n} čaká", { n: p.pocet })}
                             >
                               {p.pocet > 99 ? "99+" : p.pocet}
                             </span>
                           ) : null}
                         </Link>
+                        {odkazOdznaku && p.nezauctovane ? (
+                          <Link
+                            to={p.to as any}
+                            search={searchSOdznakom(p.search, p.pocet, p.nezauctovane) as any}
+                            onClick={onPrejdi}
+                            data-w-pocet
+                            data-w-odznak-filtra
+                            title={t(popisOdkazuOdznakuKluc(p.nezauctovane))}
+                            aria-label={`${t(popisOdkazuOdznakuKluc(p.nezauctovane))} — ${t(popisOdznakuKluc(p.nezauctovane), { n: p.pocet ?? 0 })}`}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold leading-4 text-primary-foreground tabular-nums hover:ring-2 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            {p.pocet! > 99 ? "99+" : p.pocet}
+                          </Link>
+                        ) : null}
                       </li>
                     );
                   });

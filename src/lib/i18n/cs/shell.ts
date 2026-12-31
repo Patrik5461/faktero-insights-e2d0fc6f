@@ -28,6 +28,8 @@ export default {
   "Otvoriť manuál v novom okne": "Otevřít manuál v novém okně",
   "{n} čaká": "{n} čeká",
   "Nezaúčtované: {n}": "Nezaúčtováno: {n}",
+  "Zobraziť nezaúčtované": "Zobrazit nezaúčtované",
+  "Zobraziť nové pre účtovníka": "Zobrazit nové pro účetního",
   "Zbaliť panel": "Sbalit panel",
   "Rozbaliť panel": "Rozbalit panel",
   Majiteľ: "Vlastník",

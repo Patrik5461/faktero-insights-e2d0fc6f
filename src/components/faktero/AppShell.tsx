@@ -118,6 +118,7 @@ import { useLepiveHlavickyTabuliek } from "@/hooks/useLepiveHlavickyTabuliek";
 import {
   ZIADNE_NEZAUCTOVANE,
   filterOdznaku,
+  popisOdkazuOdznakuKluc,
   searchSOdznakom,
   type PoctyNezauctovanych,
   popisOdznakuKluc,
@@ -815,14 +816,19 @@ export function AppShell({
                     const Ikona = c.smer === "vydane" ? ArrowUpRight : c.smer === "prijate" ? ArrowDownLeft : null;
                     const pocet = pocetPriPolozke(c);
                     const odznak = filterOdznaku(c.nezauctovane, pocty.nezauctovane);
+                    /* Číslo nezaúčtovaných je samostatný odkaz na filter; názov záložky
+                       otvára celý zoznam bez filtra (Patrik 31. 12. 2026). */
+                    const odkazOdznaku = !!(pocet && odznak);
                     return (
-                      <li key={c.to + c.label} className="shrink-0">
+                      <li key={c.to + c.label} className={`shrink-0 ${odkazOdznaku ? "relative" : ""}`}>
                         <Link
                           to={c.to as any}
-                          search={(odznak ? searchSOdznakom(c.search, pocet, odznak) : c.search) as any}
+                          search={c.search as any}
                           data-aktivny-tab={je ? "" : undefined}
                           aria-current={je ? "page" : undefined}
                           className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm ${
+                            odkazOdznaku ? "pr-10" : ""
+                          } ${
                             je
                               ? "bg-emerald-50 font-medium text-emerald-900 ring-1 ring-inset ring-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-100 dark:ring-emerald-700"
                               : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -835,19 +841,29 @@ export function AppShell({
                             />
                           ) : null}
                           {t(c.label)}
-                          {pocet ? (
+                          {pocet && !odkazOdznaku ? (
                             <span
                               data-w-pocet
                               className="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold leading-4 text-primary-foreground tabular-nums"
-                              title={odznak ? t(popisOdznakuKluc(odznak), { n: pocet }) : undefined}
-                              aria-label={
-                                odznak ? t(popisOdznakuKluc(odznak), { n: pocet }) : t("{n} čaká", { n: pocet })
-                              }
+                              aria-label={t("{n} čaká", { n: pocet })}
                             >
                               {pocet > 99 ? "99+" : pocet}
                             </span>
                           ) : null}
                         </Link>
+                        {odkazOdznaku && odznak ? (
+                          <Link
+                            to={c.to as any}
+                            search={searchSOdznakom(c.search, pocet, odznak) as any}
+                            data-w-pocet
+                            data-w-odznak-filtra
+                            title={t(popisOdkazuOdznakuKluc(odznak))}
+                            aria-label={`${t(popisOdkazuOdznakuKluc(odznak))} — ${t(popisOdznakuKluc(odznak), { n: pocet })}`}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold leading-4 text-primary-foreground tabular-nums hover:ring-2 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            {pocet! > 99 ? "99+" : pocet}
+                          </Link>
+                        ) : null}
                       </li>
                     );
                   };

@@ -31,6 +31,8 @@ export default {
   // Bočný panel
   "{n} čaká": "{n} ausstehend",
   "Nezaúčtované: {n}": "Nicht verbucht: {n}",
+  "Zobraziť nezaúčtované": "Nicht verbuchte anzeigen",
+  "Zobraziť nové pre účtovníka": "Neue für den Buchhalter anzeigen",
   "Zbaliť panel": "Seitenleiste einklappen",
   "Rozbaliť panel": "Seitenleiste ausklappen",
 

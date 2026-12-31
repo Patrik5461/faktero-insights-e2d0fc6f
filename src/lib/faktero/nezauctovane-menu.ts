@@ -23,6 +23,9 @@
   spracované bločky, ktoré účtovník ešte nezaúčtoval (záložka Spracované);
   bez účtovníka ostáva všetko ako doteraz. Odkaz z čísla otvorí filter
   `?f[zauct]=uctovnik` (FILTER_PRE_UCTOVNIKA) — ukáže presne tie isté doklady.
+
+  Klik na názov záložky otvára celý zoznam bez filtra; filter použije len klik
+  priamo na číslo v odznaku (samostatný odkaz) — Patrik 31. 12. 2026.
 */
 import { typZoznamuPrijatych, FILTER_PRIJATYCH_DANOVYCH } from "./prijaty-danovy-doklad";
 
@@ -188,6 +191,11 @@ export function popisOdznakuKluc(f: FilterOdznaku): "Nové pre účtovníka: {n}
   return f === FILTER_PRE_UCTOVNIKA ? "Nové pre účtovníka: {n}" : "Nezaúčtované: {n}";
 }
 
+/** Bublina čísla v menu — číslo je odkaz na filter (Patrik 31. 12. 2026). */
+export function popisOdkazuOdznakuKluc(f: FilterOdznaku): "Zobraziť nové pre účtovníka" | "Zobraziť nezaúčtované" {
+  return f === FILTER_PRE_UCTOVNIKA ? "Zobraziť nové pre účtovníka" : "Zobraziť nezaúčtované";
+}
+
 export function filterOdznaku(
   druh: DruhNezauctovanych | undefined,
   pocty: Pick<PoctyNezauctovanych, "preUctovnika"> | undefined,
@@ -198,9 +206,10 @@ export function filterOdznaku(
 }
 
 /**
- * Parametre odkazu záložky: s odznakom rovno s filtrom Nezaúčtované (vo
- * firme s účtovníkom „nezaúčtované účtovníkom“), bez odznaku tak, ako je
- * záložka v menu (ostatné filtre z `search` ostávajú).
+ * Parametre odkazu ČÍSLA v odznaku: filter Nezaúčtované (vo firme s účtovníkom
+ * „nezaúčtované účtovníkom“), ostatné parametre z `search` ostávajú. Názov
+ * záložky otvára zoznam bez filtra — po zrušení filtra sa pri ďalšom otvorení
+ * z menu nevracal (Tony; Patrik 31. 12. 2026). Bez počtu = `search` ako je.
  */
 export function searchSOdznakom(
   search: Record<string, unknown> | undefined,
