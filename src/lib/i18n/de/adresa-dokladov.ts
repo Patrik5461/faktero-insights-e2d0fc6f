@@ -1,6 +1,19 @@
-// Belege per E-Mail — Erklärung, woher die Adresse kommt (Timotea 30. 12. 2026).
+// Belege per E-Mail — gemeinsame Adresse der Firma (Patrik 31. 12. 2026, nach Eterno 30. 12.).
 export default {
   "Adresu automaticky vytvoril Faktero": "Die Adresse hat Faktero automatisch erstellt am",
-  "pri prvom otvorení tejto stránky. Každý používateľ firmy má vlastnú adresu, doklady z nej idú do firmy a vidia ich všetci.":
-    "beim ersten Öffnen dieser Seite. Jeder Benutzer der Firma hat eine eigene Adresse; Belege daraus gehen an die Firma und alle sehen sie.",
+  "pri prvom otvorení tejto stránky.": "beim ersten Öffnen dieser Seite.",
+  "Spoločná adresa firmy — doklady z nej vidia všetci členovia firmy.":
+    "Gemeinsame Adresse der Firma — Belege daraus sehen alle Mitglieder der Firma.",
+  "Stará adresa okamžite prestane platiť pre celú firmu. Vyrobiť novú?":
+    "Die alte Adresse gilt sofort für die ganze Firma nicht mehr. Neue erstellen?",
+  "Adresu firmy môže meniť len majiteľ, admin alebo účtovník.":
+    "Die Adresse der Firma kann nur der Inhaber, ein Admin oder der Buchhalter ändern.",
+  "Ďalšie adresy tejto firmy (staršie)": "Weitere Adressen dieser Firma (ältere)",
+  "Kedysi mal každý používateľ vlastnú adresu. Stále fungujú — doklady z nich idú do tejto firmy. Novým dodávateľom dávajte spoločnú adresu vyššie.":
+    "Früher hatte jeder Benutzer eine eigene Adresse. Sie funktionieren weiterhin — Belege daraus gehen an diese Firma. Neuen Lieferanten geben Sie die gemeinsame Adresse oben.",
+  "posledný mail": "letzte E-Mail",
+  "zatiaľ bez mailu": "noch keine E-Mail",
+  "Maily na túto adresu sa prestanú prijímať. Vypnúť?":
+    "E-Mails an diese Adresse werden nicht mehr angenommen. Deaktivieren?",
+  "na adresu": "an",
 };

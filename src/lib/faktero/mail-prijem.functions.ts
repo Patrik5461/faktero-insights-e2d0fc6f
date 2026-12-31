@@ -3,6 +3,7 @@ import { overPristup } from "./over-pristup";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { zostavLocalPart, celaAdresa, podomenaDokladov, overVlastnyLocalPart } from "./mail-prijem";
+import { jeAdminRola } from "./opravnenia";
 
 const CompanyInput = z.object({ company_id: z.string().uuid() });
 
@@ -11,7 +12,24 @@ const CompanyInput = z.object({ company_id: z.string().uuid() });
  * aj zapisuje cez admin klienta, preto oblasť overujeme tu, nie v RLS.
  */
 async function assertMember(supabase: any, userId: string, companyId: string, zapis = false) {
-  await overPristup({ supabase, userId }, companyId, { oblast: "doklady", zapis });
+  return overPristup({ supabase, userId }, companyId, { oblast: "doklady", zapis });
+}
+
+/**
+ * Spoločnú adresu firmy (názov, výmena, zapnutie) a ďalšie adresy mení len
+ * majiteľ, admin alebo účtovník s právom upravovať doklady — zmena sa
+ * dotkne všetkých členov aj dodávateľov, ktorí na adresu posielajú.
+ */
+async function assertSpravcaAdresy(supabase: any, userId: string, companyId: string) {
+  await overPristup({ supabase, userId }, companyId, { oblast: "doklady", zapis: true, spravca: true });
+}
+
+/** Id spoločnej adresy firmy; keď firma žiadnu nemá, nie je čo meniť. */
+async function idSpolocnejAdresy(supabaseAdmin: any, companyId: string): Promise<string> {
+  const { adresyFirmy } = await import("./spolocna-adresa.server");
+  const { spolocna } = await adresyFirmy(supabaseAdmin, companyId);
+  if (!spolocna) throw new Error("Firma zatiaľ nemá adresu na doklady.");
+  return spolocna.id;
 }
 
 export type StavPrijmuMailom = {
@@ -19,9 +37,22 @@ export type StavPrijmuMailom = {
   local_part: string;
   active: boolean;
   last_received_at: string | null;
-  /** Kedy adresu Faktero založilo (samo, pri prvom otvorení stránky týmto používateľom). */
+  /** Kedy adresu Faktero založilo (samo, pri prvom otvorení stránky). */
   created_at: string | null;
   podomena: string;
+  /** Prihlásený smie meniť adresy firmy (majiteľ, admin, účtovník). */
+  smie_spravovat: boolean;
+  /**
+   * Staršie adresy firmy — vznikali do 31. 12. 2026 každému používateľovi
+   * zvlášť. Ostávajú v platnosti, maily z nich idú do tej istej firmy.
+   */
+  dalsie: Array<{
+    id: string;
+    adresa: string;
+    active: boolean;
+    last_received_at: string | null;
+    created_at: string | null;
+  }>;
   spravy: Array<{
     id: string;
     from_email: string | null;
@@ -32,11 +63,13 @@ export type StavPrijmuMailom = {
     created_invoice_ids: string[];
     created_other_ids: string[];
     created_nespracovane_ids?: string[];
+    /** Na ktorú adresu firmy mail prišiel. */
+    adresa: string | null;
   }>;
 };
 
 /**
- * Adresa firmy pre tohto používateľa. Zakladá sa až keď o ňu prvýkrát požiada —
+ * Spoločná adresa firmy — rovnaká pre všetkých členov. Zakladá sa až keď o ňu prvýkrát požiada —
  * nemá zmysel rozdávať adresy firmám, ktoré doklady mailom neposielajú.
  */
 export const stavPrijmuMailom = createServerFn({ method: "POST" })
@@ -44,49 +77,39 @@ export const stavPrijmuMailom = createServerFn({ method: "POST" })
   .validator((input) => CompanyInput.parse(input))
   .handler(async ({ data, context }): Promise<StavPrijmuMailom> => {
     const { supabase, userId } = context as any;
-    await assertMember(supabase, userId, data.company_id);
+    const rola = await assertMember(supabase, userId, data.company_id);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { spolocnaAdresaFirmy } = await import("./spolocna-adresa.server");
+    const { spolocna: adresa, dalsie } = await spolocnaAdresaFirmy(
+      supabaseAdmin,
+      data.company_id,
+      userId,
+    );
 
-    let { data: adresa } = await supabaseAdmin
-      .from("inbox_addresses")
-      .select("id, local_part, active, last_received_at, created_at")
-      .eq("company_id", data.company_id)
-      .eq("user_id", userId)
-      .maybeSingle();
-
-    if (!adresa) {
-      const { data: firma } = await supabaseAdmin
-        .from("companies")
-        .select("name")
-        .eq("id", data.company_id)
-        .maybeSingle();
-
-      // Chvost je náhodný, takže zhoda je nepravdepodobná — ale nie nemožná.
-      let posledna: any = null;
-      for (let pokus = 0; pokus < 5 && !adresa; pokus++) {
-        const local = zostavLocalPart(firma?.name ?? "firma");
-        const { data: nova, error } = await supabaseAdmin
-          .from("inbox_addresses")
-          .insert({ company_id: data.company_id, user_id: userId, local_part: local })
-          .select("id, local_part, active, last_received_at, created_at")
-          .single();
-        if (!error) adresa = nova;
-        else posledna = error;
-      }
-      if (!adresa) throw new Error(posledna?.message ?? "Adresu sa nepodarilo založiť.");
-    }
-
+    // Maily na všetky adresy firmy, nie len na spoločnú.
     const { data: spravy } = await supabaseAdmin
       .from("inbox_messages")
       .select(
-        "id, from_email, subject, received_at, status, detail, created_invoice_ids, created_other_ids, created_nespracovane_ids",
+        "id, address_id, from_email, subject, received_at, status, detail, created_invoice_ids, created_other_ids, created_nespracovane_ids",
       )
-      .eq("address_id", adresa.id)
+      .eq("company_id", data.company_id)
       .order("received_at", { ascending: false })
       .limit(10);
 
     const podomena = podomenaDokladov(process.env.MAIL_PRIJEM_DOMENA);
+    const menoAdresy = new Map(
+      [adresa, ...dalsie].map((a) => [a.id, celaAdresa(a.local_part, podomena)] as const),
+    );
+    let smieSpravovat = false;
+    if (jeAdminRola(rola)) {
+      try {
+        await assertSpravcaAdresy(supabase, userId, data.company_id);
+        smieSpravovat = true;
+      } catch {
+        /* len čítanie */
+      }
+    }
     return {
       adresa: celaAdresa(adresa.local_part, podomena),
       local_part: adresa.local_part,
@@ -94,24 +117,45 @@ export const stavPrijmuMailom = createServerFn({ method: "POST" })
       last_received_at: adresa.last_received_at,
       created_at: adresa.created_at ?? null,
       podomena,
-      spravy: (spravy ?? []) as any,
+      smie_spravovat: smieSpravovat,
+      dalsie: dalsie.map((a) => ({
+        id: a.id,
+        adresa: celaAdresa(a.local_part, podomena),
+        active: a.active,
+        last_received_at: a.last_received_at,
+        created_at: a.created_at ?? null,
+      })),
+      spravy: ((spravy ?? []) as any[]).map(({ address_id, ...m }) => ({
+        ...m,
+        adresa: (address_id && menoAdresy.get(address_id)) || null,
+      })),
     };
   });
 
-/** Vypnutie a zapnutie adresy — mail na vypnutú adresu sa ticho zahodí. */
+/**
+ * Vypnutie a zapnutie adresy — mail na vypnutú adresu sa ticho zahodí.
+ * Bez `address_id` platí pre spoločnú adresu firmy, s ním pre jednu z
+ * ďalších (starších) adries tej istej firmy.
+ */
 export const prepniPrijemMailom = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((input) => CompanyInput.extend({ active: z.boolean() }).parse(input))
+  .validator((input) =>
+    CompanyInput.extend({ active: z.boolean(), address_id: z.string().uuid().optional() }).parse(input),
+  )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    await assertMember(supabase, userId, data.company_id, true);
+    await assertSpravcaAdresy(supabase, userId, data.company_id);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin
+    const id = data.address_id ?? (await idSpolocnejAdresy(supabaseAdmin, data.company_id));
+    // company_id v podmienke: cudzie id z inej firmy sa nezmení.
+    const { data: zmenene, error } = await supabaseAdmin
       .from("inbox_addresses")
       .update({ active: data.active })
       .eq("company_id", data.company_id)
-      .eq("user_id", userId);
+      .eq("id", id)
+      .select("id");
     if (error) throw new Error(error.message);
+    if (!zmenene?.length) throw new Error("Adresa sa nenašla.");
     return { ok: true };
   });
 
@@ -124,8 +168,9 @@ export const obnovAdresuNaDoklady = createServerFn({ method: "POST" })
   .validator((input) => CompanyInput.parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    await assertMember(supabase, userId, data.company_id, true);
+    await assertSpravcaAdresy(supabase, userId, data.company_id);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const id = await idSpolocnejAdresy(supabaseAdmin, data.company_id);
 
     const { data: firma } = await supabaseAdmin
       .from("companies")
@@ -139,7 +184,7 @@ export const obnovAdresuNaDoklady = createServerFn({ method: "POST" })
         .from("inbox_addresses")
         .update({ local_part: local })
         .eq("company_id", data.company_id)
-        .eq("user_id", userId);
+        .eq("id", id);
       if (!error)
         return { adresa: celaAdresa(local, podomenaDokladov(process.env.MAIL_PRIJEM_DOMENA)) };
     }
@@ -161,17 +206,18 @@ export const nastavVlastnuAdresu = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    await assertMember(supabase, userId, data.company_id, true);
+    await assertSpravcaAdresy(supabase, userId, data.company_id);
 
     const overene = overVlastnyLocalPart(data.local_part);
     if (!overene.ok) throw new Error(overene.chyba);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const id = await idSpolocnejAdresy(supabaseAdmin, data.company_id);
     const { error } = await supabaseAdmin
       .from("inbox_addresses")
       .update({ local_part: overene.hodnota })
       .eq("company_id", data.company_id)
-      .eq("user_id", userId);
+      .eq("id", id);
 
     if (error) {
       // Jedinečnosť stráži index nad lower(local_part) — hlásiť to treba ľudsky.

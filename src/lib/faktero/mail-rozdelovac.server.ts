@@ -12,7 +12,7 @@
  * používateľa), preto sa firmy berú výhradne z `firmyPouzivatela` — členstvo
  * v `company_users` s právom zapisovať doklady — a nikdy z údajov dokladu.
  */
-import { jePrilohaDoklad, maPouzitelneUdaje, zostavLocalPart } from "./mail-prijem";
+import { jePrilohaDoklad, maPouzitelneUdaje } from "./mail-prijem";
 import {
   precitajDoklad,
   prilohyMailu,
@@ -41,37 +41,21 @@ import {
 /** Kôš pre súbory nahraté do rozdeľovača — bez politík, len servisná rola. */
 export const KOS_ROZDELOVACA = "rozdelovac";
 
-/** Adresa firmy pre používateľa; keď ju ešte nemá, založí sa (ako pri prvom otvorení). */
+/**
+ * Adresa, pod ktorou sa mail z rozdeľovača zapíše do firmy: spoločná adresa
+ * firmy (od 31. 12. 2026 už nie vlastná adresa používateľa — tie vznikali
+ * „samy“ a každý videl iný zoznam mailov). Keď firma ešte žiadnu nemá,
+ * založí sa. Autorom dokladu ostáva používateľ rozdeľovača — `user_id`
+ * sa preto prepíše na neho.
+ */
 export async function adresaFirmyPouzivatela(
   supabaseAdmin: any,
   companyId: string,
   userId: string,
-) {
-  const { data } = await supabaseAdmin
-    .from("inbox_addresses")
-    .select("id, company_id, user_id, active")
-    .eq("company_id", companyId)
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (data) return data as { id: string; company_id: string; user_id: string; active: boolean };
-  const { data: firma } = await supabaseAdmin
-    .from("companies")
-    .select("name")
-    .eq("id", companyId)
-    .maybeSingle();
-  for (let pokus = 0; pokus < 5; pokus++) {
-    const { data: nova, error } = await supabaseAdmin
-      .from("inbox_addresses")
-      .insert({
-        company_id: companyId,
-        user_id: userId,
-        local_part: zostavLocalPart(firma?.name ?? "firma"),
-      })
-      .select("id, company_id, user_id, active")
-      .single();
-    if (!error) return nova as { id: string; company_id: string; user_id: string; active: boolean };
-  }
-  throw new Error("Adresu firmy sa nepodarilo založiť.");
+): Promise<{ id: string; company_id: string; user_id: string; active: boolean }> {
+  const { spolocnaAdresaFirmy } = await import("./spolocna-adresa.server");
+  const { spolocna } = await spolocnaAdresaFirmy(supabaseAdmin, companyId, userId);
+  return { id: spolocna.id, company_id: spolocna.company_id, user_id: userId, active: spolocna.active };
 }
 
 /**

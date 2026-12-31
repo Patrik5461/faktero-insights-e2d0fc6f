@@ -70,6 +70,7 @@ export function PrijemMailom({
   const nastavVlastnu = useServerFn(nastavVlastnuAdresu);
 
   const [upravujem, setUpravujem] = useState(false);
+  const [dalsieOtvorene, setDalsieOtvorene] = useState(false);
   const [vlastna, setVlastna] = useState("");
 
   const [chyba, setChyba] = useState<string | null>(null);
@@ -145,13 +146,17 @@ export function PrijemMailom({
                   {t("s vyplneným dodávateľom, číslom a sumami. Tam ho zaradíte a zaúčtujete.")}
                 </p>
 
-                {stav.created_at && (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {t("Adresu automaticky vytvoril Faktero")}{" "}
-                    {new Date(stav.created_at).toLocaleDateString("sk-SK", { timeZone: "Europe/Bratislava" })}{" "}
-                    {t("pri prvom otvorení tejto stránky. Každý používateľ firmy má vlastnú adresu, doklady z nej idú do firmy a vidia ich všetci.")}
-                  </p>
-                )}
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {t("Spoločná adresa firmy — doklady z nej vidia všetci členovia firmy.")}
+                  {stav.created_at && (
+                    <>
+                      {" "}
+                      {t("Adresu automaticky vytvoril Faktero")}{" "}
+                      {new Date(stav.created_at).toLocaleDateString("sk-SK", { timeZone: "Europe/Bratislava" })}{" "}
+                      {t("pri prvom otvorení tejto stránky.")}
+                    </>
+                  )}
+                </p>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <code className="rounded-md border border-border bg-muted px-3 py-2 text-sm font-semibold">
@@ -164,13 +169,15 @@ export function PrijemMailom({
                     {skopirovane ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                     {skopirovane ? t("Skopírované") : t("Kopírovať")}
                   </button>
+                  {stav.smie_spravovat && (
+                  <>
                   <button
                     disabled={pracuje}
                     onClick={async () => {
                       const cid = getActiveCompanyId();
                       if (!cid) return;
                       if (
-                        !(await potvrd(t("Stará adresa okamžite prestane platiť. Vyrobiť novú?")))
+                        !(await potvrd(t("Stará adresa okamžite prestane platiť pre celú firmu. Vyrobiť novú?")))
                       )
                         return;
                       setPracuje(true);
@@ -199,11 +206,20 @@ export function PrijemMailom({
                   >
                     <Pencil className="h-4 w-4" /> {upravujem ? t("Zavrieť") : t("Zvoliť vlastnú")}
                   </button>
-                  <label className="ml-auto inline-flex items-center gap-2 text-sm">
+                  </>
+                  )}
+                  <label
+                    className="ml-auto inline-flex items-center gap-2 text-sm"
+                    title={
+                      stav.smie_spravovat
+                        ? undefined
+                        : t("Adresu firmy môže meniť len majiteľ, admin alebo účtovník.")
+                    }
+                  >
                     <input
                       type="checkbox"
                       checked={stav.active}
-                      disabled={pracuje}
+                      disabled={pracuje || !stav.smie_spravovat}
                       onChange={async (e) => {
                         const cid = getActiveCompanyId();
                         if (!cid) return;
@@ -221,6 +237,83 @@ export function PrijemMailom({
                     {t("Príjem zapnutý")}
                   </label>
                 </div>
+
+                {!stav.smie_spravovat && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {t("Adresu firmy môže meniť len majiteľ, admin alebo účtovník.")}
+                  </p>
+                )}
+
+                {stav.dalsie.length > 0 && (
+                  <div className="mt-3 rounded-md border border-border">
+                    <button
+                      type="button"
+                      onClick={() => setDalsieOtvorene((o) => !o)}
+                      className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm font-medium hover:bg-accent/50"
+                    >
+                      <span>
+                        {t("Ďalšie adresy tejto firmy (staršie)")} ({stav.dalsie.length})
+                      </span>
+                      {dalsieOtvorene ? (
+                        <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                      )}
+                    </button>
+                    {dalsieOtvorene && (
+                      <div className="border-t border-border px-3 py-2">
+                        <p className="text-xs text-muted-foreground">
+                          {t(
+                            "Kedysi mal každý používateľ vlastnú adresu. Stále fungujú — doklady z nich idú do tejto firmy. Novým dodávateľom dávajte spoločnú adresu vyššie.",
+                          )}
+                        </p>
+                        <ul className="mt-2 space-y-1.5">
+                          {stav.dalsie.map((d) => (
+                            <li key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                              <code className="min-w-0 break-all font-medium">{d.adresa}</code>
+                              <span className="text-xs text-muted-foreground">
+                                {d.last_received_at
+                                  ? `${t("posledný mail")} ${new Date(d.last_received_at).toLocaleDateString(lokalJazyka(jazyk))}`
+                                  : t("zatiaľ bez mailu")}
+                              </span>
+                              <label className="ml-auto inline-flex items-center gap-2 text-xs">
+                                <input
+                                  type="checkbox"
+                                  checked={d.active}
+                                  disabled={pracuje || !stav.smie_spravovat}
+                                  onChange={async (e) => {
+                                    const cid = getActiveCompanyId();
+                                    if (!cid) return;
+                                    const zapnut = e.target.checked;
+                                    if (
+                                      !zapnut &&
+                                      !(await potvrd(
+                                        t("Maily na túto adresu sa prestanú prijímať. Vypnúť?"),
+                                      ))
+                                    )
+                                      return;
+                                    setPracuje(true);
+                                    try {
+                                      await prepni({
+                                        data: { company_id: cid, active: zapnut, address_id: d.id },
+                                      });
+                                      await obnovStav();
+                                    } catch (err: any) {
+                                      toast.error(t(err?.message ?? "Nepodarilo sa"));
+                                    } finally {
+                                      setPracuje(false);
+                                    }
+                                  }}
+                                />
+                                {t("Príjem zapnutý")}
+                              </label>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {upravujem && (
                   <form
@@ -405,6 +498,11 @@ export function PrijemMailom({
                             </div>
                             {s.subject ? (
                               <div className="truncate text-muted-foreground">{s.subject}</div>
+                            ) : null}
+                            {stav.dalsie.length > 0 && s.adresa ? (
+                              <div className="truncate text-xs text-muted-foreground">
+                                {t("na adresu")} {s.adresa}
+                              </div>
                             ) : null}
                             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs">
                               {(s.created_nespracovane_ids?.length ?? 0) > 0 && (
