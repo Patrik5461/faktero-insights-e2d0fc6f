@@ -175,15 +175,12 @@ async function sRezimomDph(r: RegistryLookupResult): Promise<RegistryLookupResul
       }),
       new Promise<null>((res) => setTimeout(() => res(null), CAKANIE_NA_REZIM_MS)),
     ]);
-    // Pri vyhľadaní firmy (predvyplnenie formulára) ostáva návrh „neplatiteľ“,
-    // keď ju FS podľa IČO nepozná — človek ho vo formulári vidí a môže zmeniť.
-    const schema = v?.nenajdenePodlaIco ? "sk_neplatitel" : v?.schema;
-    if (!v || v.stav === "chyba" || !schema) return r;
+    if (!v || v.stav === "chyba" || !v.schema) return r;
     return {
       ...r,
       data: {
         ...r.data,
-        vatScheme: schema,
+        vatScheme: v.schema,
         ic_dph: r.data.ic_dph || v.icDph,
         vatStatus: v.stav === "platitel" ? "Áno" : r.data.vatStatus,
       },
