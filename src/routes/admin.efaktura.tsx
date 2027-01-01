@@ -5,8 +5,8 @@
  * služby; FS nám pošle jej údaje a ePošták ju zaregistruje do Peppolu (White
  * Label). Tu je vidieť, ako to dopadlo, a dá sa zopakovať alebo priradiť.
  */
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -21,7 +21,18 @@ import {
   Webhook,
 } from "lucide-react";
 import { potvrd } from "@/lib/potvrdenie";
-import { ListPagination, useStoredPageSize } from "@/components/faktero/ListControls";
+import { ListPagination, LogsToolbar, useStoredPageSize } from "@/components/faktero/ListControls";
+import { useListFilters, zoznamSearch } from "@/hooks/useListFilters";
+import {
+  SEKCIE_EFAKTURY,
+  filtrujOdmietnute,
+  filtrujOdosielanie,
+  filtrujWebhooky,
+  filtrujZiadosti,
+  filtrujeSa,
+  sekciaViditelna,
+  type FilterEfaktury,
+} from "@/lib/faktero/efaktura-admin-filter";
 import {
   adminEfakturaPrehladFn,
   adminEfakturaPrehladPdfFn,
@@ -39,7 +50,11 @@ import {
   type ZiadostFsAdmin,
 } from "@/lib/faktero/efaktura-admin.functions";
 
-export const Route = createFileRoute("/admin/efaktura")({ component: Page });
+export const Route = createFileRoute("/admin/efaktura")({
+  // Hľadanie a filtre sú v adrese (q, f) — odkaz sa dá poslať a prežije obnovenie.
+  validateSearch: (s: Record<string, unknown>) => zoznamSearch(s),
+  component: Page,
+});
 
 const STAVY: Record<string, { text: string; cls: string }> = {
   na_schvalenie: { text: "Čaká na schválenie", cls: "bg-amber-100 text-amber-800" },
@@ -77,14 +92,17 @@ const STAVY_PRE_MIGRACIU = new Set(["cudzi_poskytovatel", "chyba", "zamietnuta"]
 const kedy = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("sk-SK", { dateStyle: "short", timeStyle: "short" }) : "—";
 
-/** PDF so zoznamom firiem na eFaktúre a rozsahom služby (odosielanie / príjem). */
 /**
  * Stránkovanie jednej tabuľky na klientovi: predvolene 10 na stranu, na výber
  * 10/20/50/100 (Patrik 9. 11.). Každá tabuľka má vlastnú stranu aj počet.
+ * Zmena hľadania alebo filtra (`reset`) vráti tabuľku na prvú stranu.
  */
-function useStrankaTabulky(kluc: string, pocet: number) {
-  const [strana, setStrana] = useState(1);
+function useStrankaTabulky(kluc: string, pocet: number, reset = "") {
+  const [stranaStav, setStrana] = useState(1);
   const [pageSize, setPageSize] = useStoredPageSize(kluc);
+  useEffect(() => setStrana(1), [reset]);
+  // Po zúžení zoznamu neostať na strane, ktorá už neexistuje.
+  const strana = Math.min(stranaStav, Math.max(1, Math.ceil(pocet / pageSize)));
   const vysek = <T,>(riadky: T[]) => riadky.slice((strana - 1) * pageSize, strana * pageSize);
   const paticka =
     pocet > 0 ? (
@@ -102,6 +120,7 @@ function useStrankaTabulky(kluc: string, pocet: number) {
   return { vysek, paticka };
 }
 
+/** PDF so zoznamom firiem na eFaktúre a rozsahom služby (odosielanie / príjem). */
 function PrehladPdf() {
   const stiahni = useServerFn(adminEfakturaPrehladPdfFn);
   const [busy, setBusy] = useState(false);
@@ -150,12 +169,73 @@ function Page() {
     queryFn: () => nacitaj({}),
   });
   const obnov = () => qc.invalidateQueries({ queryKey: ["admin-efaktura"] });
-  const strZiadosti = useStrankaTabulky("admin-efaktura-ziadosti", data?.ziadosti.length ?? 0);
+
+  const lf = useListFilters();
+  const navigate = useNavigate();
+  const filter: FilterEfaktury = {
+    q: lf.q,
+    sekcia: lf.filter("sekcia"),
+    stav: lf.filter("stav"),
+    priradenie: lf.filter("priradenie"),
+    webhook: lf.filter("webhook"),
+    od: lf.filter("datum_od"),
+    do: lf.filter("datum_do"),
+  };
+  const resetKluc = JSON.stringify(filter);
+  // Políčko hľadania píše do adresy s krátkym oneskorením, nie pri každom písmene.
+  const [hladanie, setHladanie] = useState(lf.q);
+  const zapisane = useRef(lf.q);
+  // Adresa sa zmenila zvonka (späť, odkaz, Vyčistiť) — nie naším zápisom počas písania.
+  useEffect(() => {
+    if (lf.q !== zapisane.current) {
+      zapisane.current = lf.q;
+      setHladanie(lf.q);
+    }
+  }, [lf.q]);
+  useEffect(() => {
+    const novy = hladanie.trim() ? hladanie : "";
+    if (novy === zapisane.current) return;
+    const t = setTimeout(() => {
+      zapisane.current = novy;
+      lf.setQ(novy);
+    }, 250);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hladanie]);
+
+  const vyber = useMemo(
+    () => ({
+      ziadosti: filtrujZiadosti(data?.ziadosti ?? [], filter, (s) => STAVY[s]?.text ?? s),
+      odosielanie: filtrujOdosielanie(data?.odosielanie ?? [], filter),
+      odmietnute: filtrujOdmietnute(data?.odmietnute ?? [], filter, (d) => DOVODY[d] ?? d),
+      webhooky: filtrujWebhooky(data?.webhooky ?? [], filter),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data, resetKluc],
+  );
+  const zuzene = filtrujeSa(filter);
+  const pocetZ = (zobrazene: number, vsetky: number) =>
+    zuzene ? (
+      <span className="ml-2 text-xs font-normal text-muted-foreground tabular-nums">
+        {zobrazene} z {vsetky}
+      </span>
+    ) : null;
+
+  const strZiadosti = useStrankaTabulky(
+    "admin-efaktura-ziadosti",
+    vyber.ziadosti.length,
+    resetKluc,
+  );
   const strOdmietnute = useStrankaTabulky(
     "admin-efaktura-odmietnute",
-    data?.odmietnute.length ?? 0,
+    vyber.odmietnute.length,
+    resetKluc,
   );
-  const strWebhooky = useStrankaTabulky("admin-efaktura-webhooky", data?.webhooky.length ?? 0);
+  const strWebhooky = useStrankaTabulky(
+    "admin-efaktura-webhooky",
+    vyber.webhooky.length,
+    resetKluc,
+  );
 
   const akcia = useMutation({
     mutationFn: async (f: () => Promise<unknown>) => f(),
@@ -195,7 +275,9 @@ function Page() {
               <div className="mt-1 text-sm tabular-nums">
                 {s.sumy.length
                   ? s.sumy
-                      .map((x) => x.suma.toLocaleString("sk-SK", { style: "currency", currency: x.mena }))
+                      .map((x) =>
+                        x.suma.toLocaleString("sk-SK", { style: "currency", currency: x.mena }),
+                      )
                       .join(" · ")
                   : "—"}
               </div>
@@ -229,286 +311,384 @@ function Page() {
         </div>
       )}
 
-      <section>
-        <h2 className="mb-3 text-lg font-semibold">Žiadosti z Portálu FS</h2>
-        {isLoading ? (
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-        ) : !data?.ziadosti.length ? (
-          <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-            Zatiaľ žiadna firma si Faktero na Portáli FS nevybrala.
-          </p>
-        ) : (
-          <div className="overflow-x-auto rounded-lg border border-border">
-            <table className="w-full min-w-[56rem] text-sm">
-              <thead className="bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className="p-3">Prijaté</th>
-                  <th className="p-3">Firma z FS</th>
-                  <th className="p-3">Kontakt</th>
-                  <th className="p-3">Stav</th>
-                  <th className="p-3">Vo Fakteri</th>
-                  <th className="p-3">
-                    <span className="sr-only">Akcie</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {strZiadosti.vysek(data.ziadosti).map((z) => (
-                  <tr key={z.id} className="border-t border-border align-top">
-                    <td className="p-3 whitespace-nowrap">{kedy(z.prijate_at)}</td>
-                    <td className="p-3">
-                      <div className="font-medium">{z.nazov ?? "—"}</div>
-                      <div className="text-xs text-muted-foreground">DIČ {z.dic}</div>
-                      {z.peppol_id && (
-                        <div className="text-xs text-muted-foreground">{z.peppol_id}</div>
-                      )}
-                    </td>
-                    <td className="p-3 text-xs">
-                      <div>{z.email ?? "—"}</div>
-                      <div>{z.telefon ?? ""}</div>
-                    </td>
-                    <td className="p-3">
-                      <span
-                        className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${STAVY[z.stav]?.cls ?? ""}`}
-                      >
-                        {STAVY[z.stav]?.text ?? z.stav}
-                      </span>
-                      {z.chyba && (
-                        <div className="mt-1 max-w-xs text-xs text-rose-700">{z.chyba}</div>
-                      )}
-                      {z.cudzi_poskytovatel && (
-                        <div className="mt-1 max-w-xs text-xs font-medium">
-                          Firma je u: {z.cudzi_poskytovatel}
-                        </div>
-                      )}
-                      {z.migracia_bezi && (
-                        <div className="mt-1 max-w-xs text-xs text-amber-800">
-                          Prevzatie migračným kódom beží (spustené {kedy(z.migracia_at)})
-                        </div>
-                      )}
-                      {!z.podpis_overeny && (
-                        <div className="mt-1 max-w-xs text-xs text-muted-foreground">
-                          Podpis neoverený · {z.via ? `prišla cez ${z.via}` : "bez hlavičky Via"}
-                        </div>
-                      )}
-                      <div className="mt-1 text-xs text-muted-foreground">pokusov: {z.pokusov}</div>
-                    </td>
-                    <td className="p-3 text-xs">
-                      {z.firma ? (
-                        z.firma
-                      ) : (
-                        <div className="flex gap-1">
-                          <input
-                            placeholder="id firmy"
-                            value={priradenie[z.id] ?? ""}
-                            onChange={(e) =>
-                              setPriradenie((p) => ({ ...p, [z.id]: e.target.value }))
-                            }
-                            className="w-40 rounded border border-input bg-background px-2 py-1"
-                          />
-                          <button
-                            onClick={() =>
-                              akcia.mutate(() =>
-                                prirad({
-                                  data: { id: z.id, company_id: (priradenie[z.id] ?? "").trim() },
-                                }),
-                              )
-                            }
-                            className="rounded border border-border px-2 py-1 hover:bg-secondary"
-                          >
-                            Priradiť
-                          </button>
-                        </div>
-                      )}
-                      {z.pozvanka_odoslana_at && (
-                        <div className="mt-1 text-muted-foreground">
-                          pozvánka {kedy(z.pozvanka_odoslana_at)}
-                        </div>
-                      )}
-                    </td>
-                    <td className="p-3">
-                      {z.stav === "na_schvalenie" && (
-                        <div className="flex flex-col gap-1">
-                          <button
-                            onClick={() => akcia.mutate(() => schval({ data: { id: z.id } }))}
-                            className="rounded bg-primary px-2 py-1 text-xs font-medium text-primary-foreground hover:opacity-90"
-                          >
-                            Schváliť
-                          </button>
-                          <button
-                            onClick={() => akcia.mutate(() => zamietni({ data: { id: z.id } }))}
-                            className="rounded border border-border px-2 py-1 text-xs hover:bg-secondary"
-                          >
-                            Zamietnuť
-                          </button>
-                        </div>
-                      )}
-                      {STAVY_PRE_MIGRACIU.has(z.stav) && !z.migracia_bezi && (
-                        <Prevzatie
-                          ziadost={z}
-                          smie={Boolean(data?.smieMigrovat)}
-                          poHotove={obnov}
-                        />
-                      )}
-                      {z.stav === "cudzi_poskytovatel" && (
-                        <LenOdosielanie
-                          ziadost={z}
-                          odosielanie={
-                            data?.odosielanie.find(
-                              (o) =>
-                                o.pds_ziadost_id === z.id ||
-                                (z.company_id && o.company_id === z.company_id),
-                            ) ?? null
-                          }
-                          smie={Boolean(data?.smieMigrovat)}
-                          poHotove={obnov}
-                        />
-                      )}
-                      {z.ma_token && z.stav !== "registrovana" && z.stav !== "na_schvalenie" && (
-                        <button
-                          onClick={() => akcia.mutate(() => zopakuj({ data: { id: z.id } }))}
-                          className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs hover:bg-secondary"
-                        >
-                          <RefreshCw className="h-3.5 w-3.5" /> Zopakovať
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {strZiadosti.paticka}
-      </section>
-
-      <OdosielanieSekcia
-        riadky={data?.odosielanie ?? []}
-        webhook={data?.onboardingWebhook ?? null}
-        smie={Boolean(data?.smieMigrovat)}
-        poHotove={obnov}
-      />
-
-      <section>
-        <h2 className="mb-1 text-lg font-semibold">Odmietnuté žiadosti FS</h2>
-        <p className="mb-3 text-xs text-muted-foreground">
-          Žiadosti, ktoré Faktero neprijalo. Údaje firiem pri zlom podpise sú neoverené — FS treba
-          požiadať o opätovné zaslanie, alebo firma vyberie Faktero na portáli znova.
+      <div data-efaktura-filtre>
+        <LogsToolbar
+          search={hladanie}
+          onSearchChange={setHladanie}
+          searchPlaceholder="Hľadať firmu, IČO, DIČ, e-mail, Peppol ID, ePošták ID…"
+          selects={[
+            {
+              label: "Sekcia",
+              value: filter.sekcia,
+              onChange: (v) => lf.setFilter("sekcia", v),
+              options: [{ value: "", label: "Všetky" }, ...SEKCIE_EFAKTURY],
+            },
+            {
+              label: "Stav žiadosti FS",
+              value: filter.stav,
+              onChange: (v) => lf.setFilter("stav", v),
+              options: [
+                { value: "", label: "Všetky" },
+                ...Object.entries(STAVY).map(([value, s]) => ({ value, label: s.text })),
+              ],
+            },
+            {
+              label: "Vo Fakteri",
+              value: filter.priradenie,
+              onChange: (v) => lf.setFilter("priradenie", v),
+              options: [
+                { value: "", label: "Všetky" },
+                { value: "ano", label: "Priradená k firme" },
+                { value: "nie", label: "Nepriradená" },
+              ],
+            },
+            {
+              label: "Webhook",
+              value: filter.webhook,
+              onChange: (v) => lf.setFilter("webhook", v),
+              options: [
+                { value: "", label: "Všetky" },
+                { value: "aktivny", label: "Aktívny" },
+                { value: "chyba", label: "S chybou" },
+              ],
+            },
+          ]}
+          dateFrom={filter.od}
+          dateTo={filter.do}
+          onDateFromChange={(v) => lf.setFilter("datum_od", v)}
+          onDateToChange={(v) => lf.setFilter("datum_do", v)}
+          onReset={() => {
+            setHladanie("");
+            // Jedným krokom — dve navigácie za sebou by si prepísali adresu.
+            void navigate({ to: ".", search: {}, replace: true } as any);
+          }}
+        />
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          Obdobie: prijatie žiadosti, vytvorenie „len odosielania“, pri webhookoch posledná udalosť.
+          Stav žiadosti a „Vo Fakteri“ zužujú len žiadosti z FS, „Webhook“ len webhooky.
         </p>
-        {!data?.odmietnute.length ? (
-          <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-            Žiadna odmietnutá žiadosť.
-          </p>
-        ) : (
-          <div className="overflow-x-auto rounded-lg border border-border">
-            <table className="w-full min-w-[48rem] text-sm">
-              <thead className="bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className="p-3">Kedy</th>
-                  <th className="p-3">Dôvod</th>
-                  <th className="p-3">Firmy v žiadosti</th>
-                  <th className="p-3">IP</th>
-                </tr>
-              </thead>
-              <tbody>
-                {strOdmietnute.vysek(data.odmietnute).map((o) => (
-                  <tr key={o.id} className="border-t border-border align-top">
-                    <td className="p-3 whitespace-nowrap">{kedy(o.prijate_at)}</td>
-                    <td className="p-3">
-                      <div className="font-medium text-rose-700">{DOVODY[o.dovod] ?? o.dovod}</div>
-                      {o.chyba && (
-                        <div className="mt-1 max-w-sm text-xs text-muted-foreground">{o.chyba}</div>
-                      )}
-                    </td>
-                    <td className="p-3 text-xs">
-                      {o.firmy.length ? (
-                        o.firmy.map((f, i) => (
-                          <div key={i}>
-                            <span className="font-medium">{f.nazov ?? "—"}</span> · DIČ {f.dic}
-                            {f.email ? ` · ${f.email}` : ""}
-                            {f.telefon ? ` · ${f.telefon}` : ""}
-                          </div>
-                        ))
-                      ) : (
-                        <span className="text-muted-foreground">neznáme</span>
-                      )}
-                      {!o.overene && o.firmy.length > 0 && (
-                        <div className="mt-1 text-muted-foreground">neoverené</div>
-                      )}
-                    </td>
-                    <td className="p-3 text-xs text-muted-foreground">{o.ip ?? "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {strOdmietnute.paticka}
-      </section>
+      </div>
 
-      <section>
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Webhooky ePoštáka</h2>
-          <button
-            onClick={() => akcia.mutate(() => zapni({}))}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-secondary"
-          >
-            <Webhook className="h-4 w-4" /> Zapnúť chýbajúce
-          </button>
-        </div>
-        {!data?.webhooky.length ? (
-          <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-            Žiadna firma zatiaľ nemá odber udalostí. Doklady dorovnáva nočná úloha.
-          </p>
-        ) : (
-          <div className="overflow-x-auto rounded-lg border border-border">
-            <table className="w-full min-w-[48rem] text-sm">
-              <thead className="bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className="p-3">Firma</th>
-                  <th className="p-3">Stav</th>
-                  <th className="p-3">Posledná udalosť</th>
-                  <th className="p-3">
-                    <span className="sr-only">Akcie</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {strWebhooky.vysek(data.webhooky).map((w) => (
-                  <tr key={w.company_id} className="border-t border-border align-top">
-                    <td className="p-3">
-                      <div className="font-medium">{w.firma ?? w.company_id}</div>
-                      <div className="text-xs text-muted-foreground">
-                        ePošták {w.epostak_firm_id}
-                      </div>
-                    </td>
-                    <td className="p-3 text-xs">
-                      {w.stav === "aktivny" ? (
-                        <span className="text-emerald-700">aktívny</span>
-                      ) : (
-                        <span className="text-rose-700">{w.chyba ?? "chyba"}</span>
-                      )}
-                    </td>
-                    <td className="p-3 text-xs">{kedy(w.posledna_udalost_at)}</td>
-                    <td className="p-3">
-                      <button
-                        onClick={() =>
-                          akcia.mutate(() => zmaz({ data: { company_id: w.company_id } }))
-                        }
-                        className="rounded border border-border px-2 py-1 text-xs hover:bg-secondary"
-                      >
-                        Zmazať záznam
-                      </button>
-                    </td>
+      {sekciaViditelna(filter, "ziadosti") && (
+        <section>
+          <h2 className="mb-3 text-lg font-semibold">
+            Žiadosti z Portálu FS{pocetZ(vyber.ziadosti.length, data?.ziadosti.length ?? 0)}
+          </h2>
+          {isLoading ? (
+            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          ) : !data?.ziadosti.length ? (
+            <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+              Zatiaľ žiadna firma si Faktero na Portáli FS nevybrala.
+            </p>
+          ) : !vyber.ziadosti.length ? (
+            <NicNenaslo />
+          ) : (
+            <div className="overflow-x-auto rounded-lg border border-border">
+              <table className="w-full min-w-[56rem] text-sm">
+                <thead className="bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <tr>
+                    <th className="p-3">Prijaté</th>
+                    <th className="p-3">Firma z FS</th>
+                    <th className="p-3">Kontakt</th>
+                    <th className="p-3">Stav</th>
+                    <th className="p-3">Vo Fakteri</th>
+                    <th className="p-3">
+                      <span className="sr-only">Akcie</span>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {strZiadosti.vysek(vyber.ziadosti).map((z) => (
+                    <tr key={z.id} className="border-t border-border align-top">
+                      <td className="p-3 whitespace-nowrap">{kedy(z.prijate_at)}</td>
+                      <td className="p-3">
+                        <div className="font-medium">{z.nazov ?? "—"}</div>
+                        <div className="text-xs text-muted-foreground">
+                          DIČ {z.dic}
+                          {z.ico ? ` · IČO ${z.ico}` : ""}
+                        </div>
+                        {z.peppol_id && (
+                          <div className="text-xs text-muted-foreground">{z.peppol_id}</div>
+                        )}
+                      </td>
+                      <td className="p-3 text-xs">
+                        <div>{z.email ?? "—"}</div>
+                        <div>{z.telefon ?? ""}</div>
+                      </td>
+                      <td className="p-3">
+                        <span
+                          className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${STAVY[z.stav]?.cls ?? ""}`}
+                        >
+                          {STAVY[z.stav]?.text ?? z.stav}
+                        </span>
+                        {z.chyba && (
+                          <div className="mt-1 max-w-xs text-xs text-rose-700">{z.chyba}</div>
+                        )}
+                        {z.cudzi_poskytovatel && (
+                          <div className="mt-1 max-w-xs text-xs font-medium">
+                            Firma je u: {z.cudzi_poskytovatel}
+                          </div>
+                        )}
+                        {z.migracia_bezi && (
+                          <div className="mt-1 max-w-xs text-xs text-amber-800">
+                            Prevzatie migračným kódom beží (spustené {kedy(z.migracia_at)})
+                          </div>
+                        )}
+                        {!z.podpis_overeny && (
+                          <div className="mt-1 max-w-xs text-xs text-muted-foreground">
+                            Podpis neoverený · {z.via ? `prišla cez ${z.via}` : "bez hlavičky Via"}
+                          </div>
+                        )}
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          pokusov: {z.pokusov}
+                        </div>
+                      </td>
+                      <td className="p-3 text-xs">
+                        {z.firma ? (
+                          z.firma
+                        ) : (
+                          <div className="flex gap-1">
+                            <input
+                              placeholder="id firmy"
+                              value={priradenie[z.id] ?? ""}
+                              onChange={(e) =>
+                                setPriradenie((p) => ({ ...p, [z.id]: e.target.value }))
+                              }
+                              className="w-40 rounded border border-input bg-background px-2 py-1"
+                            />
+                            <button
+                              onClick={() =>
+                                akcia.mutate(() =>
+                                  prirad({
+                                    data: { id: z.id, company_id: (priradenie[z.id] ?? "").trim() },
+                                  }),
+                                )
+                              }
+                              className="rounded border border-border px-2 py-1 hover:bg-secondary"
+                            >
+                              Priradiť
+                            </button>
+                          </div>
+                        )}
+                        {z.pozvanka_odoslana_at && (
+                          <div className="mt-1 text-muted-foreground">
+                            pozvánka {kedy(z.pozvanka_odoslana_at)}
+                          </div>
+                        )}
+                      </td>
+                      <td className="p-3">
+                        {z.stav === "na_schvalenie" && (
+                          <div className="flex flex-col gap-1">
+                            <button
+                              onClick={() => akcia.mutate(() => schval({ data: { id: z.id } }))}
+                              className="rounded bg-primary px-2 py-1 text-xs font-medium text-primary-foreground hover:opacity-90"
+                            >
+                              Schváliť
+                            </button>
+                            <button
+                              onClick={() => akcia.mutate(() => zamietni({ data: { id: z.id } }))}
+                              className="rounded border border-border px-2 py-1 text-xs hover:bg-secondary"
+                            >
+                              Zamietnuť
+                            </button>
+                          </div>
+                        )}
+                        {STAVY_PRE_MIGRACIU.has(z.stav) && !z.migracia_bezi && (
+                          <Prevzatie
+                            ziadost={z}
+                            smie={Boolean(data?.smieMigrovat)}
+                            poHotove={obnov}
+                          />
+                        )}
+                        {z.stav === "cudzi_poskytovatel" && (
+                          <LenOdosielanie
+                            ziadost={z}
+                            odosielanie={
+                              data?.odosielanie.find(
+                                (o) =>
+                                  o.pds_ziadost_id === z.id ||
+                                  (z.company_id && o.company_id === z.company_id),
+                              ) ?? null
+                            }
+                            smie={Boolean(data?.smieMigrovat)}
+                            poHotove={obnov}
+                          />
+                        )}
+                        {z.ma_token && z.stav !== "registrovana" && z.stav !== "na_schvalenie" && (
+                          <button
+                            onClick={() => akcia.mutate(() => zopakuj({ data: { id: z.id } }))}
+                            className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs hover:bg-secondary"
+                          >
+                            <RefreshCw className="h-3.5 w-3.5" /> Zopakovať
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {strZiadosti.paticka}
+        </section>
+      )}
+
+      {sekciaViditelna(filter, "odosielanie") && (
+        <OdosielanieSekcia
+          riadky={vyber.odosielanie}
+          vsetkych={data?.odosielanie.length ?? 0}
+          pocetZ={pocetZ}
+          reset={resetKluc}
+          webhook={data?.onboardingWebhook ?? null}
+          smie={Boolean(data?.smieMigrovat)}
+          poHotove={obnov}
+        />
+      )}
+
+      {sekciaViditelna(filter, "odmietnute") && (
+        <section>
+          <h2 className="mb-1 text-lg font-semibold">
+            Odmietnuté žiadosti FS{pocetZ(vyber.odmietnute.length, data?.odmietnute.length ?? 0)}
+          </h2>
+          <p className="mb-3 text-xs text-muted-foreground">
+            Žiadosti, ktoré Faktero neprijalo. Údaje firiem pri zlom podpise sú neoverené — FS treba
+            požiadať o opätovné zaslanie, alebo firma vyberie Faktero na portáli znova.
+          </p>
+          {!data?.odmietnute.length ? (
+            <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+              Žiadna odmietnutá žiadosť.
+            </p>
+          ) : !vyber.odmietnute.length ? (
+            <NicNenaslo />
+          ) : (
+            <div className="overflow-x-auto rounded-lg border border-border">
+              <table className="w-full min-w-[48rem] text-sm">
+                <thead className="bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <tr>
+                    <th className="p-3">Kedy</th>
+                    <th className="p-3">Dôvod</th>
+                    <th className="p-3">Firmy v žiadosti</th>
+                    <th className="p-3">IP</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {strOdmietnute.vysek(vyber.odmietnute).map((o) => (
+                    <tr key={o.id} className="border-t border-border align-top">
+                      <td className="p-3 whitespace-nowrap">{kedy(o.prijate_at)}</td>
+                      <td className="p-3">
+                        <div className="font-medium text-rose-700">
+                          {DOVODY[o.dovod] ?? o.dovod}
+                        </div>
+                        {o.chyba && (
+                          <div className="mt-1 max-w-sm text-xs text-muted-foreground">
+                            {o.chyba}
+                          </div>
+                        )}
+                      </td>
+                      <td className="p-3 text-xs">
+                        {o.firmy.length ? (
+                          o.firmy.map((f, i) => (
+                            <div key={i}>
+                              <span className="font-medium">{f.nazov ?? "—"}</span> · DIČ {f.dic}
+                              {f.email ? ` · ${f.email}` : ""}
+                              {f.telefon ? ` · ${f.telefon}` : ""}
+                            </div>
+                          ))
+                        ) : (
+                          <span className="text-muted-foreground">neznáme</span>
+                        )}
+                        {!o.overene && o.firmy.length > 0 && (
+                          <div className="mt-1 text-muted-foreground">neoverené</div>
+                        )}
+                      </td>
+                      <td className="p-3 text-xs text-muted-foreground">{o.ip ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {strOdmietnute.paticka}
+        </section>
+      )}
+
+      {sekciaViditelna(filter, "webhooky") && (
+        <section>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">
+              Webhooky ePoštáka{pocetZ(vyber.webhooky.length, data?.webhooky.length ?? 0)}
+            </h2>
+            <button
+              onClick={() => akcia.mutate(() => zapni({}))}
+              className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-secondary"
+            >
+              <Webhook className="h-4 w-4" /> Zapnúť chýbajúce
+            </button>
           </div>
-        )}
-        {strWebhooky.paticka}
-      </section>
+          {!data?.webhooky.length ? (
+            <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+              Žiadna firma zatiaľ nemá odber udalostí. Doklady dorovnáva nočná úloha.
+            </p>
+          ) : !vyber.webhooky.length ? (
+            <NicNenaslo />
+          ) : (
+            <div className="overflow-x-auto rounded-lg border border-border">
+              <table className="w-full min-w-[48rem] text-sm">
+                <thead className="bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <tr>
+                    <th className="p-3">Firma</th>
+                    <th className="p-3">Stav</th>
+                    <th className="p-3">Posledná udalosť</th>
+                    <th className="p-3">
+                      <span className="sr-only">Akcie</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {strWebhooky.vysek(vyber.webhooky).map((w) => (
+                    <tr key={w.company_id} className="border-t border-border align-top">
+                      <td className="p-3">
+                        <div className="font-medium">{w.firma ?? w.company_id}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {w.ico ? `IČO ${w.ico} · ` : ""}ePošták {w.epostak_firm_id}
+                        </div>
+                      </td>
+                      <td className="p-3 text-xs">
+                        {w.stav === "aktivny" ? (
+                          <span className="text-emerald-700">aktívny</span>
+                        ) : (
+                          <span className="text-rose-700">{w.chyba ?? "chyba"}</span>
+                        )}
+                      </td>
+                      <td className="p-3 text-xs">{kedy(w.posledna_udalost_at)}</td>
+                      <td className="p-3">
+                        <button
+                          onClick={() =>
+                            akcia.mutate(() => zmaz({ data: { company_id: w.company_id } }))
+                          }
+                          className="rounded border border-border px-2 py-1 text-xs hover:bg-secondary"
+                        >
+                          Zmazať záznam
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {strWebhooky.paticka}
+        </section>
+      )}
     </div>
+  );
+}
+
+function NicNenaslo() {
+  return (
+    <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+      Hľadaniu a filtrom nezodpovedá žiadny riadok.
+    </p>
   );
 }
 
@@ -699,11 +879,19 @@ function StavOdosielania({ o }: { o: OdosielanieAdmin }) {
 
 function OdosielanieSekcia({
   riadky,
+  vsetkych,
+  pocetZ,
+  reset,
   webhook,
   smie,
   poHotove,
 }: {
+  /** Riadky po hľadaní a filtroch. */
   riadky: OdosielanieAdmin[];
+  /** Počet pred filtrovaním — prázdny stav „žiadna firma“ vs. „nič sa nenašlo“. */
+  vsetkych: number;
+  pocetZ: (zobrazene: number, vsetky: number) => ReactNode;
+  reset: string;
   webhook: { nastaveny: boolean; url: string | null; chyba: string | null } | null;
   smie: boolean;
   poHotove: () => void;
@@ -711,7 +899,7 @@ function OdosielanieSekcia({
   const obnovFn = useServerFn(adminObnovOdosielanieFn);
   const webhookFn = useServerFn(adminNastavOnboardingWebhookFn);
   const [bezi, setBezi] = useState<string | null>(null);
-  const strana = useStrankaTabulky("admin-efaktura-len-odosielanie", riadky.length);
+  const strana = useStrankaTabulky("admin-efaktura-len-odosielanie", riadky.length, reset);
 
   const spusti = async (id: string, f: () => Promise<unknown>, hotovo: string) => {
     setBezi(id);
@@ -744,7 +932,7 @@ function OdosielanieSekcia({
   return (
     <section>
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">Len odosielanie</h2>
+        <h2 className="text-lg font-semibold">Len odosielanie{pocetZ(riadky.length, vsetkych)}</h2>
         {smie && (
           <div className="flex flex-wrap gap-2">
             <button
@@ -779,10 +967,12 @@ function OdosielanieSekcia({
         )}
         {webhook?.chyba && <span className="ml-1 text-rose-700">{webhook.chyba}</span>}
       </p>
-      {!riadky.length ? (
+      {!vsetkych ? (
         <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
           Žiadna firma zatiaľ nemá len odosielanie.
         </p>
+      ) : !riadky.length ? (
+        <NicNenaslo />
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full min-w-[48rem] text-sm">
@@ -802,7 +992,10 @@ function OdosielanieSekcia({
                 <tr key={o.company_id} className="border-t border-border align-top">
                   <td className="p-3">
                     <div className="font-medium">{o.firma ?? o.company_id}</div>
-                    <div className="text-xs text-muted-foreground">DIČ {o.dic}</div>
+                    <div className="text-xs text-muted-foreground">
+                      DIČ {o.dic}
+                      {o.ico ? ` · IČO ${o.ico}` : ""}
+                    </div>
                     <div className="text-xs text-muted-foreground">{o.contact_email ?? ""}</div>
                     <div className="text-xs text-muted-foreground">
                       {o.relationship_mode === "managed_service" ? "platí Faktero" : "platí firma"}

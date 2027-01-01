@@ -35,6 +35,8 @@ export type ZiadostFsAdmin = {
   stav: string;
   company_id: string | null;
   firma: string | null;
+  /** IČO priradenej firmy vo Fakteri (na hľadanie). */
+  ico: string | null;
   peppol_id: string | null;
   chyba: string | null;
   pokusov: number;
@@ -53,6 +55,9 @@ export type ZiadostFsAdmin = {
 export type WebhookAdmin = {
   company_id: string;
   firma: string | null;
+  /** IČO a DIČ firmy vo Fakteri (na hľadanie). */
+  ico: string | null;
+  dic: string | null;
   epostak_firm_id: string;
   webhook_id: string | null;
   stav: string;
@@ -65,6 +70,8 @@ export type WebhookAdmin = {
 export type OdosielanieAdmin = {
   company_id: string;
   firma: string | null;
+  /** IČO firmy vo Fakteri (na hľadanie). */
+  ico: string | null;
   pds_ziadost_id: string | null;
   dic: string;
   stav: string;
@@ -127,14 +134,14 @@ export const adminEfakturaPrehladFn = createServerFn({ method: "POST" })
       db
         .from("efaktura_pds_ziadosti")
         .select(
-          "id, prijate_at, dic, nazov, email, telefon, stav, company_id, peppol_id, chyba, pokusov, pozvanka_odoslana_at, token_sifrovany, podpis_overeny, via, cudzi_poskytovatel, migracny_kod_sifrovany, migracia_at, companies(name)",
+          "id, prijate_at, dic, nazov, email, telefon, stav, company_id, peppol_id, chyba, pokusov, pozvanka_odoslana_at, token_sifrovany, podpis_overeny, via, cudzi_poskytovatel, migracny_kod_sifrovany, migracia_at, companies(name, ico)",
         )
         .order("prijate_at", { ascending: false })
         .limit(300),
       db
         .from("efaktura_webhooky")
         .select(
-          "company_id, epostak_firm_id, webhook_id, stav, chyba, vytvorene_at, posledna_udalost_at, companies(name)",
+          "company_id, epostak_firm_id, webhook_id, stav, chyba, vytvorene_at, posledna_udalost_at, companies(name, ico, dic)",
         )
         .order("vytvorene_at", { ascending: false })
         .limit(300),
@@ -146,7 +153,7 @@ export const adminEfakturaPrehladFn = createServerFn({ method: "POST" })
       db
         .from("efaktura_odosielanie_ziadosti")
         .select(
-          "company_id, pds_ziadost_id, dic, stav, epostak_stav, next_action, client_message_sk, relationship_mode, payer_mode, contact_email, prijem_poskytovatel, epostak_firm_id, kluc_sifrovany, kluc_chyba, chyba, pokusov, vytvorene_at, aktivovane_at, companies(name)",
+          "company_id, pds_ziadost_id, dic, stav, epostak_stav, next_action, client_message_sk, relationship_mode, payer_mode, contact_email, prijem_poskytovatel, epostak_firm_id, kluc_sifrovany, kluc_chyba, chyba, pokusov, vytvorene_at, aktivovane_at, companies(name, ico)",
         )
         .order("vytvorene_at", { ascending: false })
         .limit(300),
@@ -174,6 +181,7 @@ export const adminEfakturaPrehladFn = createServerFn({ method: "POST" })
       odosielanie: (odosielanie ?? []).map((o: any): OdosielanieAdmin => ({
         company_id: o.company_id,
         firma: o.companies?.name ?? null,
+        ico: o.companies?.ico ?? null,
         pds_ziadost_id: o.pds_ziadost_id ?? null,
         dic: o.dic,
         stav: o.stav,
@@ -203,6 +211,7 @@ export const adminEfakturaPrehladFn = createServerFn({ method: "POST" })
         stav: z.stav,
         company_id: z.company_id,
         firma: z.companies?.name ?? null,
+        ico: z.companies?.ico ?? null,
         peppol_id: z.peppol_id,
         chyba: z.chyba,
         pokusov: z.pokusov ?? 0,
@@ -219,6 +228,8 @@ export const adminEfakturaPrehladFn = createServerFn({ method: "POST" })
       webhooky: (webhooky ?? []).map((w: any): WebhookAdmin => ({
         company_id: w.company_id as string,
         firma: (w.companies?.name ?? null) as string | null,
+        ico: (w.companies?.ico ?? null) as string | null,
+        dic: (w.companies?.dic ?? null) as string | null,
         epostak_firm_id: w.epostak_firm_id as string,
         webhook_id: (w.webhook_id ?? null) as string | null,
         stav: w.stav as string,
