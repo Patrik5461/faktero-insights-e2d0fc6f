@@ -413,6 +413,7 @@ function RecurringList() {
         )}
         {!list.loading && list.total > 0 && (
           <ListPagination
+            kreslenie={list.kreslenie}
             page={list.page}
             pageSize={list.pageSize}
             total={list.total}

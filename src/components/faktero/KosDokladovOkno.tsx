@@ -52,7 +52,7 @@ export function KosDokladovOkno({
   const [naStranu, setNaStranu] = useStoredPageSize("kos-dokladov");
   const pocetStran = Math.max(1, Math.ceil((polozky?.length ?? 0) / naStranu));
   const aktStrana = Math.min(strana, pocetStran);
-  const viditelne = useStranaZoznamu(polozky ?? PRAZDNE_POLOZKY, aktStrana, naStranu);
+  const { kreslene: viditelne, kreslenie } = useStranaZoznamu(polozky ?? PRAZDNE_POLOZKY, aktStrana, naStranu);
 
   const nacitajZnova = () =>
     nacitaj({ data: { company_id: companyId } })
@@ -152,6 +152,7 @@ export function KosDokladovOkno({
         )}
         {polozky && polozky.length > 0 && (
           <ListPagination
+            kreslenie={kreslenie}
             page={aktStrana}
             pageSize={naStranu}
             total={polozky.length}

@@ -44,7 +44,7 @@ function AdminUsagePage() {
   }, [fetchUsage]);
 
   const total = rows.length;
-  const slice = useStranaZoznamu(rows, page, pageSize);
+  const { kreslene: slice, kreslenie } = useStranaZoznamu(rows, page, pageSize);
 
   return (
     <>
@@ -125,6 +125,7 @@ function AdminUsagePage() {
 
         {total > 0 && (
           <ListPagination
+            kreslenie={kreslenie}
             page={page}
             pageSize={pageSize}
             total={total}

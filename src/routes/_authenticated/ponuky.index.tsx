@@ -348,6 +348,7 @@ function QuotesPage() {
         {/* Prázdny zoznam už má hlášku v tabuľke — „Žiadne výsledky“ zo stránkovania by ju len zopakovalo. */}
         {list.total > 0 && (
           <ListPagination
+            kreslenie={list.kreslenie}
             page={list.page}
             pageSize={list.pageSize}
             total={list.total}

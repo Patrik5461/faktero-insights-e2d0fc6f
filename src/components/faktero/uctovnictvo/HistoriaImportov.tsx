@@ -37,6 +37,7 @@ export function HistoriaImportov() {
   const getUrl = useServerFn(getImportFileUrl);
   const {
     kreslene: jobs,
+    kreslenie,
     total,
     loading,
     page,
@@ -278,6 +279,7 @@ export function HistoriaImportov() {
               </table>
             </div>
             <ListFooter
+              kreslenie={kreslenie}
               page={page}
               pageSize={pageSize}
               total={total}

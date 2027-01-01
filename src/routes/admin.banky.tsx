@@ -86,7 +86,7 @@ function AdminBankyPage() {
     [riadky, filter, sTestovacimi],
   );
   useEffect(() => setPage(1), [filter, sTestovacimi, pageSize]);
-  const strana = useStranaZoznamu(vyber, page, pageSize);
+  const { kreslene: strana, kreslenie } = useStranaZoznamu(vyber, page, pageSize);
   const ciel = (r: RiadokBanky) => ({ to: "/admin/companies/$id" as const, params: { id: r.companyId } });
 
   return (
@@ -211,6 +211,7 @@ function AdminBankyPage() {
         {vyber.length > 0 && (
           <div className="mt-4">
             <ListPagination
+            kreslenie={kreslenie}
               page={page}
               pageSize={pageSize}
               total={vyber.length}

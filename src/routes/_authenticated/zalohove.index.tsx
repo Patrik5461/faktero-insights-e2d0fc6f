@@ -1005,6 +1005,7 @@ function ProformaListPage() {
           <SuctovaPatickaZoznamu suhrn={sucetFiltra.suhrn} nacitava={sucetFiltra.nacitava} />
         ) : null}
         <ListPagination
+          kreslenie={list.kreslenie}
           page={list.page}
           pageSize={list.pageSize}
           total={list.total}

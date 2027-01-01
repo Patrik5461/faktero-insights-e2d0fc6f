@@ -1,5 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { poDavkach } from "@/lib/faktero/po-davkach";
+import { usePostupneVsetky } from "@/hooks/usePostupneVsetky";
+import { VSETKY_NA_STRANU } from "@/lib/faktero/velkosti-strany";
 import { useSmiePridatPredkontaciu } from "@/components/faktero/PridatPredkontaciuOkno";
 import { sFirmouAktivnej } from "@/lib/faktero/nazov-suboru-aktivnej-firmy";
 import { textClenenia, textZauctovania } from "@/lib/faktero/clenenie-text";
@@ -545,14 +547,24 @@ function InvoicesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [list.rows, poExp.stav, exportovane],
   );
-  /** Na nakreslenie — pri „Všetky“ na stranu postupne po 50 (`usePostupneVsetky`). */
-  const kresleneRows = useMemo(
-    () =>
-      list.kreslene === list.rows
-        ? visibleRows
-        : list.kreslene.filter((r: any) => poExp.ostava(r, exportovane)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [list.kreslene, list.rows, visibleRows, poExp.stav, exportovane],
+  // Vlastné kreslenie nad tými istými (filtrovanými) riadkami, aké sa kreslia — zostatok v pätičke sedí.
+  const { kreslene: kresleneRows, kreslenie } = usePostupneVsetky(
+    visibleRows,
+    list.pageSize === VSETKY_NA_STRANU,
+    {
+      reset: [
+        list.page,
+        list.pageSize,
+        list.search,
+        list.sort.column,
+        list.sort.ascending,
+        list.showDeleted,
+        exportovane,
+        visibleRows.length,
+        visibleRows[0]?.id ?? null,
+      ],
+      pripravene: !list.loading,
+    },
   );
   /** Práve exportovanú znova vybrať nejde — v Pohode by bola dvakrát. */
   const vyberRiadok = (i: any, v: boolean) => {
@@ -1838,6 +1850,7 @@ function InvoicesPage() {
           <SuctovaPatickaZoznamu suhrn={sucetFiltra.suhrn} nacitava={sucetFiltra.nacitava} />
         ) : null}
         <ListPagination
+          kreslenie={kreslenie}
           page={list.page}
           pageSize={list.pageSize}
           total={list.total}

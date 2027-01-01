@@ -229,7 +229,7 @@ export function usePagedLogs(opts: PagedLogsOptions) {
 
   const reload = () => setNonce((n) => n + 1);
   // Pri „Všetky“ sa kreslí postupne; `rows` ostáva celá strana.
-  const { kreslene } = usePostupneVsetky(rows, pageSize === VSETKY_NA_STRANU, {
+  const { kreslene, kreslenie } = usePostupneVsetky(rows, pageSize === VSETKY_NA_STRANU, {
     reset: [
       page,
       pageSize,
@@ -241,6 +241,7 @@ export function usePagedLogs(opts: PagedLogsOptions) {
       orderBy?.column,
       orderBy?.ascending,
     ],
+    pripravene: !loading,
   });
 
   return {
@@ -248,6 +249,8 @@ export function usePagedLogs(opts: PagedLogsOptions) {
     rows,
     /** Riadky na nakreslenie — pri „Všetky“ postupne po 50. */
     kreslene,
+    /** Ovládač postupného kreslenia — podať pätičke (`ListPagination kreslenie={…}`). */
+    kreslenie,
     total,
     loading,
     page,

@@ -157,6 +157,7 @@ function TxPage() {
   const {
     rows: txs,
     kreslene: kresleneTxs,
+    kreslenie,
     total,
     loading,
     page,
@@ -714,6 +715,7 @@ function TxPage() {
           )}
           <div className="mt-2 overflow-hidden rounded-xl border border-border bg-card max-sm:[&>div]:border-t-0 sm:mt-0 sm:overflow-visible sm:rounded-none sm:border-0 sm:bg-transparent">
             <ListFooter
+              kreslenie={kreslenie}
               page={page}
               pageSize={pageSize}
               total={total}

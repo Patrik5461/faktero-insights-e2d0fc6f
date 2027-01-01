@@ -52,8 +52,9 @@ export function useStrankovanie<T extends { id?: unknown }>(
   }, [riadky, o.potrebneId]);
 
   const strana = useMemo(() => riadky.slice((page - 1) * size, page * size), [riadky, page, size]);
-  const { kreslene: viditelne } = usePostupneVsetky(strana, size === VSETKY_NA_STRANU, {
-    reset: [resetKluc, page, lf.q, lf.sort, lf.filters],
+  // Aj počet riadkov — filter v stave stránky, ktorý `reset` nepozná, zmení aspoň ten.
+  const { kreslene: viditelne, kreslenie } = usePostupneVsetky(strana, size === VSETKY_NA_STRANU, {
+    reset: [resetKluc, page, lf.q, lf.sort, lf.filters, riadky.length],
     potrebneId: o.potrebneId,
   });
 
@@ -62,6 +63,7 @@ export function useStrankovanie<T extends { id?: unknown }>(
     if (!riadky.length) return null;
     return (
       <ListPagination
+        kreslenie={kreslenie}
         page={page}
         pageSize={size}
         total={riadky.length}

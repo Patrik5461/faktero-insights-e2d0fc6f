@@ -15,7 +15,12 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useZatvorNaEscape } from "@/hooks/useZatvorNaEscape";
 import { useT } from "@/lib/i18n/useT";
-import { KROK_DOKRESLENIA, SkokZoznamu, ZarazkaDokreslenia } from "@/hooks/usePostupneVsetky";
+import {
+  KROK_DOKRESLENIA,
+  SkokZoznamu,
+  ZarazkaDokreslenia,
+  type Kreslenie,
+} from "@/hooks/usePostupneVsetky";
 import {
   PREDVOLENA_VELKOST_STRANY,
   VELKOSTI_STRANY,
@@ -83,6 +88,7 @@ export function Pagination({
   total,
   onPageChange,
   zarazka = true,
+  kreslenie,
 }: {
   page: number;
   pageSize: number;
@@ -90,6 +96,8 @@ export function Pagination({
   onPageChange: (p: number) => void;
   /** Zarážka dokresľovania pri „Všetky“ — `ListPagination` ju kreslí sám nad pätičkou. */
   zarazka?: boolean;
+  /** Postupné kreslenie tohto zoznamu pri „Všetky“ (`usePostupneVsetky`). */
+  kreslenie?: Kreslenie;
 }) {
   const { t } = useT();
   const kotva = useRef<HTMLDivElement | null>(null);
@@ -112,9 +120,9 @@ export function Pagination({
 
   return (
     <div ref={kotva} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-sm">
-      {zarazka && pageSize === VSETKY_NA_STRANU && <ZarazkaDokreslenia />}
+      {zarazka && kreslenie && <ZarazkaDokreslenia kreslenie={kreslenie} />}
       {zarazka && pageSize === VSETKY_NA_STRANU && total > KROK_DOKRESLENIA && (
-        <SkokZoznamu kotva={kotva} />
+        <SkokZoznamu kotva={kotva} kreslenie={kreslenie} />
       )}
       {zarazka && <UpozornenieVsetky pageSize={pageSize} total={total} />}
       <span className="text-muted-foreground">
@@ -509,17 +517,26 @@ export function ListFooter({
   total,
   onPageChange,
   onPageSizeChange,
+  kreslenie,
 }: {
   page: number;
   pageSize: number;
   total: number;
   onPageChange: (p: number) => void;
   onPageSizeChange: (n: number) => void;
+  /** Postupné kreslenie tohto zoznamu pri „Všetky“ (`usePostupneVsetky`). */
+  kreslenie?: Kreslenie;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-card/40 px-3 py-2">
       <PageSizeSelect value={pageSize} onChange={onPageSizeChange} />
-      <Pagination page={page} pageSize={pageSize} total={total} onPageChange={onPageChange} />
+      <Pagination
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        onPageChange={onPageChange}
+        kreslenie={kreslenie}
+      />
     </div>
   );
 }
@@ -618,12 +635,15 @@ export function ListPagination({
   onPageChange,
   onPageSizeChange,
   bezVsetkych,
+  kreslenie,
 }: {
   page: number;
   pageSize: number;
   total: number;
   onPageChange: (p: number) => void;
   onPageSizeChange: (n: number) => void;
+  /** Postupné kreslenie tohto zoznamu pri „Všetky“ (`usePostupneVsetky`). */
+  kreslenie?: Kreslenie;
   /** Bez voľby „Všetky“ — server vráti naraz najviac 200 riadkov. */
   bezVsetkych?: boolean;
 }) {
@@ -631,8 +651,10 @@ export function ListPagination({
   const kotva = useRef<HTMLDivElement | null>(null);
   return (
     <>
-      {pageSize === VSETKY_NA_STRANU && <ZarazkaDokreslenia />}
-      {pageSize === VSETKY_NA_STRANU && total > KROK_DOKRESLENIA && <SkokZoznamu kotva={kotva} />}
+      {kreslenie && <ZarazkaDokreslenia kreslenie={kreslenie} />}
+      {pageSize === VSETKY_NA_STRANU && total > KROK_DOKRESLENIA && (
+        <SkokZoznamu kotva={kotva} kreslenie={kreslenie} />
+      )}
       <div
         ref={kotva}
         className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-1.5"

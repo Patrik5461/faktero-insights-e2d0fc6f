@@ -757,6 +757,7 @@ export function KontaktyStranka({
             })}
           </ul>
           <Pagination
+            kreslenie={list.kreslenie}
             page={list.page}
             pageSize={list.pageSize}
             total={list.total}

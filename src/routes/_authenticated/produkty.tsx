@@ -405,6 +405,7 @@ function ProductsPage() {
             </tbody>
           </table>
           <Pagination
+            kreslenie={list.kreslenie}
             page={list.page}
             pageSize={list.pageSize}
             total={list.total}

@@ -52,6 +52,7 @@ function WebhookLogsPage() {
 
   const {
     kreslene: rows,
+    kreslenie,
     total,
     loading,
     page,
@@ -282,6 +283,7 @@ function WebhookLogsPage() {
             </div>
           )}
           <ListFooter
+            kreslenie={kreslenie}
             page={page}
             pageSize={pageSize}
             total={total}

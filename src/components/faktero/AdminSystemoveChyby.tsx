@@ -219,7 +219,7 @@ export function SystemoveChybyZoznam({ zdroje }: { zdroje: Zdroj[] }) {
   useEffect(() => setStrana(1), [kluc, obdobie, stav, uroven]);
   const pocetStran = Math.max(1, Math.ceil(rows.length / naStranu));
   const aktStrana = Math.min(strana, pocetStran);
-  const viditelne = useStranaZoznamu(rows, aktStrana, naStranu);
+  const { kreslene: viditelne, kreslenie } = useStranaZoznamu(rows, aktStrana, naStranu);
 
   const obnov = useCallback(async () => {
     setLoading(true);
@@ -332,6 +332,7 @@ export function SystemoveChybyZoznam({ zdroje }: { zdroje: Zdroj[] }) {
             ))}
           </ul>
           <ListPagination
+            kreslenie={kreslenie}
             page={aktStrana}
             pageSize={naStranu}
             total={rows.length}

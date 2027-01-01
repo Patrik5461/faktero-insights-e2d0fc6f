@@ -56,7 +56,7 @@ function AdminKnihaJazdPage() {
     { vozidiel: 0, aktivne: 0 },
   );
 
-  const viditelne = useStranaZoznamu(rows, strana, pageSize);
+  const { kreslene: viditelne, kreslenie } = useStranaZoznamu(rows, strana, pageSize);
 
   return (
     <>
@@ -177,6 +177,7 @@ function AdminKnihaJazdPage() {
         />
         {!loading && rows.length > 0 && (
           <ListPagination
+            kreslenie={kreslenie}
             page={strana}
             pageSize={pageSize}
             total={rows.length}

@@ -259,7 +259,7 @@ export function usePagedList({
     (výber, doťahovanie odznakov), zoznam kreslí `kreslene`. Prenačítanie po
     úprave (nonce) nekreslenie nezačína odznova.
   */
-  const { kreslene } = usePostupneVsetky(rows, pageSizeV === VSETKY_NA_STRANU, {
+  const { kreslene, kreslenie } = usePostupneVsetky(rows, pageSizeV === VSETKY_NA_STRANU, {
     reset: [
       pageV,
       pageSizeV,
@@ -271,6 +271,7 @@ export function usePagedList({
       filterKey,
       equals ?? null,
     ],
+    pripravene: !loading,
   });
   /*
     Poradie celého filtra pre šípky v detaile — len id, po tisícke, s tým
@@ -431,6 +432,8 @@ export function usePagedList({
     rows,
     /** Riadky na nakreslenie — pri „Všetky“ postupne po 50, inak celá strana. */
     kreslene,
+    /** Ovládač postupného kreslenia — podať pätičke (`ListPagination kreslenie={…}`). */
+    kreslenie,
     total,
     loading,
     page: pageV,
