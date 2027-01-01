@@ -7,6 +7,7 @@ import {
   filtrujeSa,
   sekciaViditelna,
   zhodaHladania,
+  zuzujeSekciu,
   type FilterEfaktury,
 } from "./efaktura-admin-filter";
 import type { OdmietnutaFsAdmin, WebhookAdmin, ZiadostFsAdmin } from "./efaktura-admin.functions";
@@ -153,5 +154,32 @@ describe("sekcie", () => {
     expect(sekciaViditelna({ ...PRAZDNY, sekcia: "ziadosti" }, "webhooky")).toBe(false);
     expect(filtrujeSa({ ...PRAZDNY, sekcia: "ziadosti" })).toBe(false);
     expect(filtrujeSa({ ...PRAZDNY, q: "x" })).toBe(true);
+  });
+});
+
+describe("UUID a zúženie tabuliek (kontrola d618056c)", () => {
+  const id = "6d7e0b9b-1234-4abc-9def-0123456789ab";
+  it("UUID sa nehľadá ako podreťazec, len celé alebo prefix od 8 hex znakov", () => {
+    expect(zhodaHladania("12", [], [id])).toBe(false);
+    expect(zhodaHladania("4abc", [], [id])).toBe(false);
+    expect(zhodaHladania("6d7e0b9", [], [id])).toBe(false);
+    expect(zhodaHladania("6d7e0b9b", [], [id])).toBe(true);
+    expect(zhodaHladania("6D7E0B9B-1234", [], [id])).toBe(true);
+    expect(zhodaHladania(id, [], [id])).toBe(true);
+    expect(zhodaHladania("1234-4abc", [], [id])).toBe(false);
+  });
+
+  it("„X z Y“ len tam, kde filter naozaj zužuje", () => {
+    expect(zuzujeSekciu({ ...PRAZDNY, stav: "chyba" }, "ziadosti")).toBe(true);
+    expect(zuzujeSekciu({ ...PRAZDNY, stav: "chyba" }, "webhooky")).toBe(false);
+    expect(zuzujeSekciu({ ...PRAZDNY, webhook: "chyba" }, "webhooky")).toBe(true);
+    expect(zuzujeSekciu({ ...PRAZDNY, webhook: "chyba" }, "odmietnute")).toBe(false);
+    expect(zuzujeSekciu({ ...PRAZDNY, od: "2026-01-01" }, "odosielanie")).toBe(true);
+    expect(zuzujeSekciu(PRAZDNY, "ziadosti")).toBe(false);
+  });
+
+  it("neznáma sekcia z adresy = všetky", () => {
+    expect(sekciaViditelna({ ...PRAZDNY, sekcia: "nezmysel" }, "webhooky")).toBe(true);
+    expect(sekciaViditelna({ ...PRAZDNY, sekcia: "nezmysel" }, "ziadosti")).toBe(true);
   });
 });

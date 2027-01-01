@@ -11,6 +11,17 @@ import type {
   ZiadostFsAdmin,
 } from "./efaktura-admin.functions";
 
+/**
+ * Koľko riadkov server na tabuľku najviac pošle (najnovšie). Keď ich príde
+ * toľko, staršie záznamy hľadanie v prehliadači nevidí — stránka to povie.
+ */
+export const STROP_EFAKTURY = {
+  ziadosti: 300,
+  odosielanie: 300,
+  odmietnute: 100,
+  webhooky: 300,
+} as const;
+
 export type SekciaEfaktury = "ziadosti" | "odosielanie" | "odmietnute" | "webhooky";
 
 export const SEKCIE_EFAKTURY: ReadonlyArray<{ value: SekciaEfaktury; label: string }> = [
@@ -37,21 +48,37 @@ export type FilterEfaktury = {
 
 /** Malé písmená bez diakritiky. */
 function norm(s: string): string {
-  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  return s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
 }
+
+/** Dopyt, ktorý môže byť UUID alebo jeho začiatok (aspoň 8 hex znakov). */
+const UUID_ZACIATOK = /^[0-9a-f]{8}(-?[0-9a-f]{0,4}){0,6}$/;
 
 /**
  * Zhoda hľadaného textu s ktorýmkoľvek poľom. Porovnáva sa bez diakritiky a
  * veľkosti písmen; navyše aj bez medzier, aby „SK 2020 123 456“ našlo DIČ
  * „SK2020123456“ a „0245:2020…“ Peppol ID.
+ *
+ * `idcka` (UUID) sa neporovnávajú ako podreťazec — „12“ by inak našlo takmer
+ * všetko. Zhodujú sa len s dopytom, ktorý vyzerá ako UUID alebo jeho začiatok
+ * (≥ 8 hex znakov), a to od začiatku.
  */
-export function zhodaHladania(q: string, polia: ReadonlyArray<string | null | undefined>): boolean {
+export function zhodaHladania(
+  q: string,
+  polia: ReadonlyArray<string | null | undefined>,
+  idcka: ReadonlyArray<string | null | undefined> = [],
+): boolean {
   const dotaz = norm(q.trim());
   if (!dotaz) return true;
   const text = norm(polia.filter(Boolean).join(" \u0001 "));
   if (text.includes(dotaz)) return true;
   const bezMedzier = dotaz.replace(/\s+/g, "");
-  return bezMedzier.length > 0 && text.replace(/\s+/g, "").includes(bezMedzier);
+  if (bezMedzier.length > 0 && text.replace(/\s+/g, "").includes(bezMedzier)) return true;
+  if (!UUID_ZACIATOK.test(bezMedzier)) return false;
+  return idcka.some((id) => Boolean(id) && id!.toLowerCase().startsWith(bezMedzier));
 }
 
 /** Dátum (YYYY-MM-DD) okamihu v slovenskom čase. */
@@ -71,12 +98,24 @@ function vObdobi(iso: string | null | undefined, od: string, doDna: string): boo
   return true;
 }
 
+/** Neznáma hodnota sekcie z adresy = všetky sekcie. */
 export const sekciaViditelna = (f: FilterEfaktury, s: SekciaEfaktury) =>
-  !f.sekcia || f.sekcia === s;
+  !SEKCIE_EFAKTURY.some((x) => x.value === f.sekcia) || f.sekcia === s;
 
 /** Je zapnuté čokoľvek, čo zužuje riadky (okrem výberu sekcie)? */
 export const filtrujeSa = (f: FilterEfaktury) =>
   Boolean(f.q.trim() || f.stav || f.priradenie || f.webhook || f.od || f.do);
+
+/**
+ * Zužuje zapnutý filter práve túto tabuľku? Stav žiadosti a priradenie platia
+ * len pre žiadosti z FS, stav webhooku len pre webhooky.
+ */
+export function zuzujeSekciu(f: FilterEfaktury, s: SekciaEfaktury): boolean {
+  if (f.q.trim() || f.od || f.do) return true;
+  if (s === "ziadosti") return Boolean(f.stav || f.priradenie);
+  if (s === "webhooky") return Boolean(f.webhook);
+  return false;
+}
 
 export function filtrujZiadosti(
   riadky: ZiadostFsAdmin[],
@@ -89,20 +128,22 @@ export function filtrujZiadosti(
       (f.priradenie !== "ano" || Boolean(z.company_id)) &&
       (f.priradenie !== "nie" || !z.company_id) &&
       vObdobi(z.prijate_at, f.od, f.do) &&
-      zhodaHladania(f.q, [
-        z.nazov,
-        z.firma,
-        z.ico,
-        z.dic,
-        z.email,
-        z.telefon,
-        z.peppol_id,
-        z.cudzi_poskytovatel,
-        z.chyba,
-        z.company_id,
-        z.id,
-        stavText(z.stav),
-      ]),
+      zhodaHladania(
+        f.q,
+        [
+          z.nazov,
+          z.firma,
+          z.ico,
+          z.dic,
+          z.email,
+          z.telefon,
+          z.peppol_id,
+          z.cudzi_poskytovatel,
+          z.chyba,
+          stavText(z.stav),
+        ],
+        [z.id, z.company_id],
+      ),
   );
 }
 
@@ -114,17 +155,20 @@ export function filtrujOdosielanie(
   return riadky.filter(
     (o) =>
       vObdobi(o.vytvorene_at, f.od, f.do) &&
-      zhodaHladania(f.q, [
-        o.firma,
-        o.ico,
-        o.dic,
-        o.contact_email,
-        o.prijem_poskytovatel,
-        o.epostak_firm_id,
-        o.company_id,
-        o.client_message_sk,
-        o.chyba,
-      ]),
+      zhodaHladania(
+        f.q,
+        [
+          o.firma,
+          o.ico,
+          o.dic,
+          o.contact_email,
+          o.prijem_poskytovatel,
+          o.epostak_firm_id,
+          o.client_message_sk,
+          o.chyba,
+        ],
+        [o.company_id, o.pds_ziadost_id],
+      ),
   );
 }
 
@@ -136,12 +180,16 @@ export function filtrujOdmietnute(
   return riadky.filter(
     (o) =>
       vObdobi(o.prijate_at, f.od, f.do) &&
-      zhodaHladania(f.q, [
-        ...o.firmy.flatMap((x) => [x.nazov, x.dic, x.email, x.telefon]),
-        o.ip,
-        o.chyba,
-        dovodText(o.dovod),
-      ]),
+      zhodaHladania(
+        f.q,
+        [
+          ...o.firmy.flatMap((x) => [x.nazov, x.dic, x.email, x.telefon]),
+          o.ip,
+          o.chyba,
+          dovodText(o.dovod),
+        ],
+        [o.id],
+      ),
   );
 }
 
@@ -151,14 +199,10 @@ export function filtrujWebhooky(riadky: WebhookAdmin[], f: FilterEfaktury): Webh
     (w) =>
       (!f.webhook || (f.webhook === "aktivny" ? w.stav === "aktivny" : w.stav !== "aktivny")) &&
       vObdobi(w.posledna_udalost_at ?? w.vytvorene_at, f.od, f.do) &&
-      zhodaHladania(f.q, [
-        w.firma,
-        w.ico,
-        w.dic,
-        w.epostak_firm_id,
-        w.webhook_id,
-        w.company_id,
-        w.chyba,
-      ]),
+      zhodaHladania(
+        f.q,
+        [w.firma, w.ico, w.dic, w.epostak_firm_id, w.webhook_id, w.chyba],
+        [w.company_id],
+      ),
   );
 }

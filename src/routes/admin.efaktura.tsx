@@ -29,7 +29,9 @@ import {
   filtrujOdosielanie,
   filtrujWebhooky,
   filtrujZiadosti,
-  filtrujeSa,
+  STROP_EFAKTURY,
+  zuzujeSekciu,
+  type SekciaEfaktury,
   sekciaViditelna,
   type FilterEfaktury,
 } from "@/lib/faktero/efaktura-admin-filter";
@@ -103,6 +105,10 @@ function useStrankaTabulky(kluc: string, pocet: number, reset = "") {
   useEffect(() => setStrana(1), [reset]);
   // Po zúžení zoznamu neostať na strane, ktorá už neexistuje.
   const strana = Math.min(stranaStav, Math.max(1, Math.ceil(pocet / pageSize)));
+  // …a orezanú stranu zapísať späť, aby ďalšie rozšírenie zoznamu neskočilo späť na starú.
+  useEffect(() => {
+    if (strana !== stranaStav) setStrana(strana);
+  }, [strana, stranaStav]);
   const vysek = <T,>(riadky: T[]) => riadky.slice((strana - 1) * pageSize, strana * pageSize);
   const paticka =
     pocet > 0 ? (
@@ -213,12 +219,19 @@ function Page() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data, resetKluc],
   );
-  const zuzene = filtrujeSa(filter);
-  const pocetZ = (zobrazene: number, vsetky: number) =>
-    zuzene ? (
-      <span className="ml-2 text-xs font-normal text-muted-foreground tabular-nums">
-        {zobrazene} z {vsetky}
-      </span>
+  /** „X z Y“ len pri tabuľke, ktorú zapnutý filter naozaj zužuje; pri strope servera aj upozornenie. */
+  const pocetZ = (sekcia: SekciaEfaktury, zobrazene: number, vsetky: number) =>
+    zuzujeSekciu(filter, sekcia) ? (
+      <>
+        <span className="ml-2 text-xs font-normal text-muted-foreground tabular-nums">
+          {zobrazene} z {vsetky}
+        </span>
+        {vsetky >= STROP_EFAKTURY[sekcia] && (
+          <span className="mt-0.5 block text-xs font-normal text-amber-800">
+            Zobrazuje sa len posledných {STROP_EFAKTURY[sekcia]} — staršie záznamy hľadanie nevidí.
+          </span>
+        )}
+      </>
     ) : null;
 
   const strZiadosti = useStrankaTabulky(
@@ -315,7 +328,7 @@ function Page() {
         <LogsToolbar
           search={hladanie}
           onSearchChange={setHladanie}
-          searchPlaceholder="Hľadať firmu, IČO, DIČ, e-mail, Peppol ID, ePošták ID…"
+          searchPlaceholder="Hľadať firmu, DIČ, IČO (priradené), e-mail, Peppol ID, ePošták ID…"
           selects={[
             {
               label: "Sekcia",
@@ -365,14 +378,17 @@ function Page() {
         />
         <p className="mt-1.5 text-xs text-muted-foreground">
           Obdobie: prijatie žiadosti, vytvorenie „len odosielania“, pri webhookoch posledná udalosť.
-          Stav žiadosti a „Vo Fakteri“ zužujú len žiadosti z FS, „Webhook“ len webhooky.
+          Stav žiadosti a „Vo Fakteri“ zužujú len žiadosti z FS, „Webhook“ len webhooky. IČO nájde
+          len firmy priradené vo Fakteri (FS posiela iba DIČ); ID firmy hľadaj celým UUID alebo
+          aspoň jeho prvými 8 znakmi.
         </p>
       </div>
 
       {sekciaViditelna(filter, "ziadosti") && (
         <section>
           <h2 className="mb-3 text-lg font-semibold">
-            Žiadosti z Portálu FS{pocetZ(vyber.ziadosti.length, data?.ziadosti.length ?? 0)}
+            Žiadosti z Portálu FS
+            {pocetZ("ziadosti", vyber.ziadosti.length, data?.ziadosti.length ?? 0)}
           </h2>
           {isLoading ? (
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -548,7 +564,8 @@ function Page() {
       {sekciaViditelna(filter, "odmietnute") && (
         <section>
           <h2 className="mb-1 text-lg font-semibold">
-            Odmietnuté žiadosti FS{pocetZ(vyber.odmietnute.length, data?.odmietnute.length ?? 0)}
+            Odmietnuté žiadosti FS
+            {pocetZ("odmietnute", vyber.odmietnute.length, data?.odmietnute.length ?? 0)}
           </h2>
           <p className="mb-3 text-xs text-muted-foreground">
             Žiadosti, ktoré Faktero neprijalo. Údaje firiem pri zlom podpise sú neoverené — FS treba
@@ -616,7 +633,8 @@ function Page() {
         <section>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-semibold">
-              Webhooky ePoštáka{pocetZ(vyber.webhooky.length, data?.webhooky.length ?? 0)}
+              Webhooky ePoštáka
+              {pocetZ("webhooky", vyber.webhooky.length, data?.webhooky.length ?? 0)}
             </h2>
             <button
               onClick={() => akcia.mutate(() => zapni({}))}
@@ -890,7 +908,7 @@ function OdosielanieSekcia({
   riadky: OdosielanieAdmin[];
   /** Počet pred filtrovaním — prázdny stav „žiadna firma“ vs. „nič sa nenašlo“. */
   vsetkych: number;
-  pocetZ: (zobrazene: number, vsetky: number) => ReactNode;
+  pocetZ: (sekcia: "odosielanie", zobrazene: number, vsetky: number) => ReactNode;
   reset: string;
   webhook: { nastaveny: boolean; url: string | null; chyba: string | null } | null;
   smie: boolean;
@@ -932,7 +950,9 @@ function OdosielanieSekcia({
   return (
     <section>
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">Len odosielanie{pocetZ(riadky.length, vsetkych)}</h2>
+        <h2 className="text-lg font-semibold">
+          Len odosielanie{pocetZ("odosielanie", riadky.length, vsetkych)}
+        </h2>
         {smie && (
           <div className="flex flex-wrap gap-2">
             <button

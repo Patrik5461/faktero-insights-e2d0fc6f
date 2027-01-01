@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { STROP_EFAKTURY } from "./efaktura-admin-filter";
 
 /*
   Administrácia eFaktúry: žiadosti z Portálu FS (firmy, ktoré si vybrali
@@ -137,26 +138,26 @@ export const adminEfakturaPrehladFn = createServerFn({ method: "POST" })
           "id, prijate_at, dic, nazov, email, telefon, stav, company_id, peppol_id, chyba, pokusov, pozvanka_odoslana_at, token_sifrovany, podpis_overeny, via, cudzi_poskytovatel, migracny_kod_sifrovany, migracia_at, companies(name, ico)",
         )
         .order("prijate_at", { ascending: false })
-        .limit(300),
+        .limit(STROP_EFAKTURY.ziadosti),
       db
         .from("efaktura_webhooky")
         .select(
           "company_id, epostak_firm_id, webhook_id, stav, chyba, vytvorene_at, posledna_udalost_at, companies(name, ico, dic)",
         )
         .order("vytvorene_at", { ascending: false })
-        .limit(300),
+        .limit(STROP_EFAKTURY.webhooky),
       db
         .from("efaktura_pds_odmietnute")
         .select("id, prijate_at, dovod, overene, firmy, chyba, ip")
         .order("prijate_at", { ascending: false })
-        .limit(100),
+        .limit(STROP_EFAKTURY.odmietnute),
       db
         .from("efaktura_odosielanie_ziadosti")
         .select(
           "company_id, pds_ziadost_id, dic, stav, epostak_stav, next_action, client_message_sk, relationship_mode, payer_mode, contact_email, prijem_poskytovatel, epostak_firm_id, kluc_sifrovany, kluc_chyba, chyba, pokusov, vytvorene_at, aktivovane_at, companies(name, ico)",
         )
         .order("vytvorene_at", { ascending: false })
-        .limit(300),
+        .limit(STROP_EFAKTURY.odosielanie),
       db
         .from("efaktura_epostak_nastavenie")
         .select("url, tajomstvo_sifrovane, chyba")
