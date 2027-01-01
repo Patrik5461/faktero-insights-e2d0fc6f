@@ -57,4 +57,9 @@ export default {
     "Unter der Auswahl steht die <0>Prüfung im Umsatzsteuerregister</0>: wann und was das Register zuletzt gemeldet hat, und der Verlauf der Registrierung. Ist <1>Umsatzsteuerregistrierung automatisch prüfen</1> aktiviert, wird das Unternehmen einmal täglich und nach Änderung der IČO oder USt-IdNr. geprüft. Eine leere Umsatzsteuer-Einstellung wird automatisch ergänzt, eine ausgefüllte nie überschrieben — weicht sie vom Register ab, erscheint ein Hinweis mit der Schaltfläche <2>Aus dem Register übernehmen</2> und die Glocke meldet sich. Die Glocke meldet auch eine neue Registrierung, ihre Löschung und von der Finanzverwaltung veröffentlichte Löschungsgründe.",
   "Neplatiteľovi sa v doklade ponúka len nulová sadzba a na faktúru pribudne veta, prečo na nej daň nie je. Typ registrácie Faktero overuje v zozname Finančnej správy (paragraf registrácie a dátum) a českej firme v Registri plátců DPH — pozri <0>Nastavenia firmy</0>.":
     "Einem nicht Steuerpflichtigen wird im Beleg nur der Nullsatz angeboten, und auf der Rechnung erscheint ein Satz, warum keine Steuer ausgewiesen ist. Die Art der Registrierung prüft Faktero in der Liste der slowakischen Finanzverwaltung (Paragraf und Datum der Registrierung), bei einem tschechischen Unternehmen im Register der Umsatzsteuerpflichtigen — siehe <0>Unternehmenseinstellungen</0>.",
+  // Firma bez IČ DPH, ktorú FS podľa IČO nenašla (napr. zložka zahraničnej osoby).
+  "Podľa IČO sa firma v zozname platiteľov DPH nenašla. Ak je platiteľ (napr. organizačná zložka zahraničnej osoby), doplňte IČ DPH a overte znova.":
+    "Nach der IČO wurde das Unternehmen in der Liste der Umsatzsteuerpflichtigen nicht gefunden. Ist es umsatzsteuerpflichtig (z. B. Zweigniederlassung einer ausländischen Person), ergänzen Sie die USt-IdNr. und prüfen Sie erneut.",
+  "Overené {datum}.": "Geprüft am {datum}.",
+  "nenájdená podľa IČO": "nach IČO nicht gefunden",
 };

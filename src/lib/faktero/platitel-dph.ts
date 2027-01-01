@@ -65,6 +65,14 @@ export type VysledokRegistra = {
   chyba: string | null;
   /** Firma nemá podľa čoho hľadať (IČO, IČ DPH, DIČ) — nie je to výpadok registra. */
   bezUdajov?: boolean;
+  /**
+   * SK: firma nemá IČ DPH a podľa IČO sa v zozname registrovaných nenašla.
+   * Nie je to istota, že je neplatiteľ — FS vedie niektoré subjekty (napr.
+   * organizačné zložky zahraničných osôb) len pod IČ DPH, bez IČO. Výsledok
+   * má `schema: null`, takže sa nič nedoplní, nehlási sa nesúlad a
+   * „Prevziať z registra“ ho nepoužije.
+   */
+  nenajdenePodlaIco?: boolean;
 };
 
 export type FirmaNaOverenie = {
@@ -257,13 +265,26 @@ export function najdiVIndexe(index: string, ico: string | null, icDph: string | 
   return [...out];
 }
 
-/** Firma pri hľadaní: IČO (8 číslic, doplnené nulami) a IČ DPH so SK. */
-export function identifikatorySk(f: FirmaNaOverenie): { ico: string | null; icDph: string | null } {
+/**
+ * Firma pri hľadaní: IČ DPH so SK, inak „SK“ + DIČ (10 číslic — slovenské
+ * IČ DPH je SK a DIČ), a IČO (8 číslic, doplnené nulami). Poradie
+ * IČ DPH → DIČ → IČO; firma bez IČO sa overí podľa DIČ.
+ * `icDphZFirmy` hovorí, či IČ DPH firma naozaj má (nie je odvodené z DIČ).
+ */
+export function identifikatorySk(f: FirmaNaOverenie): {
+  ico: string | null;
+  icDph: string | null;
+  icDphZFirmy: boolean;
+} {
   const ico = lenCislice(f.ico);
   const ic = upravIcDph(f.ic_dph);
+  const zFirmy = /^SK\d{10}$/.test(ic);
+  const dic = upravIcDph(f.dic).replace(/^SK/, "");
+  const zDic = /^\d{10}$/.test(dic) ? `SK${dic}` : null;
   return {
     ico: ico.length >= 6 && ico.length <= 8 ? ico.padStart(8, "0") : null,
-    icDph: /^SK\d{10}$/.test(ic) ? ic : null,
+    icDph: zFirmy ? ic : zDic,
+    icDphZFirmy: zFirmy,
   };
 }
 
@@ -279,7 +300,7 @@ export function vysledokSk(
   zaznamy: { dphs: ZaznamDphs[]; dphz: ZaznamZrusenia[]; dphv: ZaznamZrusenia[] },
   zoznamK: string | null,
 ): VysledokRegistra {
-  const { icDph } = identifikatorySk(firma);
+  const { icDph, icDphZFirmy } = identifikatorySk(firma);
   const reg =
     (icDph && zaznamy.dphs.find((z) => z.icDph === icDph)) ||
     zaznamy.dphs.find((z) => schemaZDruhu(z.druh) != null) ||
@@ -311,10 +332,16 @@ export function vysledokSk(
   const vymaz = [...zaznamy.dphv]
     .filter((z) => datumFs(z.vymazane))
     .sort((a, b) => String(datumFs(b.vymazane)).localeCompare(String(datumFs(a.vymazane))))[0];
+  // Bez IČ DPH firmy sa hľadalo len podľa IČO (a DIČ) — subjekt vedený len pod
+  // iným IČ DPH (zložka zahraničnej osoby, skupina § 4b) by sa tak nenašiel.
+  // Keď FS o firme nevie vôbec nič (ani výmaz, ani dôvody na zrušenie),
+  // neplatiteľ to nie je isto.
+  const lenPodlaIco = !icDphZFirmy && !zaznamy.dphv.length && !zaznamy.dphz.length;
   return {
     zdroj: "fs_sk",
     stav: "neregistrovany",
-    schema: "sk_neplatitel",
+    schema: lenPodlaIco ? null : "sk_neplatitel",
+    ...(lenPodlaIco ? { nenajdenePodlaIco: true } : {}),
     icDph: null,
     platneOd: vymaz ? datumFs(vymaz.vymazane) : null,
     zruseneOd: vymaz ? datumFs(vymaz.vymazane) : null,
@@ -436,12 +463,30 @@ export type PredoslyZaznam = {
   platne_od?: string | null;
 };
 
-/** Zmena registrácie oproti predošlému overeniu (chyby sa nepočítajú). */
+/**
+ * Uložený záznam „podľa IČO sa nenašla“ (SK, bez IČ DPH): stav
+ * `neregistrovany` bez režimu. Skutočný neplatiteľ má vždy `sk_neplatitel`
+ * (CZ `cz_neplatce`), takže sa dá rozlíšiť aj bez ďalšieho stĺpca.
+ */
+export function jeNenajdenePodlaIco(
+  z:
+    | { stav?: string | null; schema?: string | null; nenajdenePodlaIco?: boolean }
+    | null
+    | undefined,
+): boolean {
+  if (!z) return false;
+  if (z.nenajdenePodlaIco) return true;
+  return z.stav === "neregistrovany" && !z.schema;
+}
+
+/** Zmena registrácie oproti predošlému overeniu (chyby a neisté výsledky sa nepočítajú). */
 export function zmenaRegistracie(
   predosly: PredoslyZaznam | null,
   novy: VysledokRegistra,
 ): "nova_registracia" | "zrusenie" | "zmena_druhu" | null {
   if (!predosly || predosly.stav === "chyba" || novy.stav === "chyba") return null;
+  // „Podľa IČO sa nenašla“ nie je zrušenie ani nová registrácia.
+  if (jeNenajdenePodlaIco(predosly) || jeNenajdenePodlaIco(novy)) return null;
   const bol = predosly.stav !== "neregistrovany";
   const je = novy.stav !== "neregistrovany";
   if (!bol && je) return "nova_registracia";

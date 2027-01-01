@@ -53,4 +53,9 @@ export default {
     "Pod výběrem je <0>Ověření v registru DPH</0>: kdy a co registr naposledy uvedl a historie registrace. Zapnuté <1>Automaticky ověřovat plátcovství DPH</1> ověřuje firmu jednou denně a po změně IČO nebo DIČ. Prázdný režim DPH se doplní sám, vyplněný se nikdy nepřepíše — když s registrem nesouhlasí, zobrazí se upozornění s tlačítkem <2>Převzít z registru</2> a ozve se zvoneček. Zvoneček hlásí i novou registraci, její zrušení a důvody pro zrušení, které zveřejnila Finanční správa SR.",
   "Neplatiteľovi sa v doklade ponúka len nulová sadzba a na faktúru pribudne veta, prečo na nej daň nie je. Typ registrácie Faktero overuje v zozname Finančnej správy (paragraf registrácie a dátum) a českej firme v Registri plátců DPH — pozri <0>Nastavenia firmy</0>.":
     "Neplátci se v dokladu nabízí jen nulová sazba a na fakturu přibude věta, proč na ní daň není. Typ registrace Faktero ověřuje v seznamu Finanční správy SR (paragraf a datum registrace) a české firmě v Registru plátců DPH — viz <0>Nastavení firmy</0>.",
+  // Firma bez IČ DPH, ktorú FS podľa IČO nenašla (napr. zložka zahraničnej osoby).
+  "Podľa IČO sa firma v zozname platiteľov DPH nenašla. Ak je platiteľ (napr. organizačná zložka zahraničnej osoby), doplňte IČ DPH a overte znova.":
+    "Podle IČO se firma v seznamu plátců DPH nenašla. Pokud je plátcem (např. organizační složka zahraniční osoby), doplňte DIČ (IČ DPH) a ověřte znovu.",
+  "Overené {datum}.": "Ověřeno {datum}.",
+  "nenájdená podľa IČO": "nenalezena podle IČO",
 };

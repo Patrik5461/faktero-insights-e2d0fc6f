@@ -8,7 +8,9 @@ import {
   datumFs,
   dicPreCz,
   icDphNaVymazanie,
+  identifikatorySk,
   dphsNaRiadok,
+  jeNenajdenePodlaIco,
   najdiVIndexe,
   polozkyXml,
   porovnaj,
@@ -126,6 +128,64 @@ describe("zoznamy FS", () => {
   });
 });
 
+describe("identifikátory SK firmy: IČ DPH → DIČ → IČO", () => {
+  it("IČ DPH má prednosť, inak SK + DIČ, IČO môže chýbať", () => {
+    expect(
+      identifikatorySk({ ico: "31333532", dic: "2020317068", ic_dph: "SK2020317068" }),
+    ).toEqual({ ico: "31333532", icDph: "SK2020317068", icDphZFirmy: true });
+    expect(identifikatorySk({ ico: null, dic: "2020317068", ic_dph: null })).toEqual({
+      ico: null,
+      icDph: "SK2020317068",
+      icDphZFirmy: false,
+    });
+    expect(identifikatorySk({ ico: "12", dic: " sk2020317068 ", ic_dph: "" }).icDph).toBe(
+      "SK2020317068",
+    );
+    expect(identifikatorySk({ ico: "31333532", dic: "123", ic_dph: null })).toEqual({
+      ico: "31333532",
+      icDph: null,
+      icDphZFirmy: false,
+    });
+  });
+
+  it("firma bez IČO a IČ DPH sa nájde podľa DIČ a dostane IČ DPH", () => {
+    const v = vysledokSk(
+      { country: "SK", ico: null, dic: "4120892512" },
+      {
+        dphs: [
+          {
+            icDph: "SK4120892512",
+            ico: null,
+            nazov: "CINZIA s.r.o.",
+            druh: "§4",
+            datumReg: "01.08.2026",
+            datumZmenyDruhu: null,
+            platitelOd: "01.08.2026",
+          },
+        ],
+        dphz: [],
+        dphv: [],
+      },
+      null,
+    );
+    expect(v).toMatchObject({ stav: "platitel", schema: "sk_4", icDph: "SK4120892512" });
+    expect(porovnaj({ country: "SK", dic: "4120892512", vat_scheme: null }, v).doplnit).toEqual({
+      vat_scheme: "sk_4",
+      vat_payer: true,
+      ic_dph: "SK4120892512",
+    });
+  });
+
+  it("nenájdená ani podľa DIČ (bez IČ DPH) → nie isto neplatiteľ", () => {
+    const v = vysledokSk(
+      { country: "SK", ico: "57000001", dic: "2122000000" },
+      { dphs: [], dphz: [], dphv: [] },
+      null,
+    );
+    expect(v).toMatchObject({ stav: "neregistrovany", schema: null, nenajdenePodlaIco: true });
+  });
+});
+
 describe("výsledok pre slovenskú firmu", () => {
   it("platiteľ § 4 s dátumom", () => {
     const v = vysledokSk(
@@ -199,13 +259,68 @@ describe("výsledok pre slovenskú firmu", () => {
     expect(v.dovodyNaZrusenie).toEqual({ rok: "2025", zverejnene: "2026-03-20" });
   });
 
-  it("v registri nie je → neplatiteľ bez dátumu", () => {
+  it("s IČ DPH v registri nie je → neplatiteľ bez dátumu", () => {
     const v = vysledokSk(
-      { country: "SK", ico: "12345678" },
+      { country: "SK", ico: "12345678", ic_dph: "SK1234567890" },
       { dphs: [], dphz: [], dphv: [] },
       null,
     );
     expect(v).toMatchObject({ stav: "neregistrovany", schema: "sk_neplatitel", platneOd: null });
+    expect(v.nenajdenePodlaIco).toBeUndefined();
+  });
+
+  it("len s IČO a nenájdená → nie isto neplatiteľ (zložka zahraničnej osoby bez IČO v FS)", () => {
+    // SK4120892512 CINZIA s.r.o. je v ds_dphs bez IČO — podľa IČO sa nenájde.
+    const v = vysledokSk(
+      { country: "SK", ico: "57000001" },
+      { dphs: [], dphz: [], dphv: [] },
+      null,
+    );
+    expect(v).toMatchObject({
+      stav: "neregistrovany",
+      schema: null,
+      icDph: null,
+      nenajdenePodlaIco: true,
+    });
+    expect(jeNenajdenePodlaIco(v)).toBe(true);
+    // Uložený záznam (bez príznaku) sa rozpozná podľa chýbajúceho režimu.
+    expect(jeNenajdenePodlaIco({ stav: "neregistrovany", schema: null })).toBe(true);
+    expect(jeNenajdenePodlaIco({ stav: "neregistrovany", schema: "sk_neplatitel" })).toBe(false);
+    expect(jeNenajdenePodlaIco({ stav: "neregistrovany", schema: "cz_neplatce" })).toBe(false);
+    expect(jeNenajdenePodlaIco({ stav: "chyba", schema: null })).toBe(false);
+    // Nič nedoplní, nehlási nesúlad ani pri nastavenom platiteľovi, prevziať sa nedá.
+    expect(porovnaj({ country: "SK", ico: "57000001", vat_scheme: null }, v)).toEqual({
+      doplnit: null,
+      nesulad: false,
+    });
+    expect(
+      porovnaj({ country: "SK", ico: "57000001", vat_scheme: "sk_4", vat_payer: true }, v),
+    ).toEqual({ doplnit: null, nesulad: false });
+    expect(() => zmenaPriPrevzati({ country: "SK", ico: "57000001" }, v)).toThrow();
+  });
+
+  it("len s IČO, nájdená podľa IČ DPH v ďalšom overení → platiteľ (správanie ostáva)", () => {
+    const v = vysledokSk(
+      { country: "SK", ico: "57000001", ic_dph: "SK4120892512" },
+      {
+        dphs: [
+          {
+            icDph: "SK4120892512",
+            ico: null,
+            nazov: "CINZIA s.r.o.",
+            druh: "§4",
+            datumReg: "01.08.2026",
+            datumZmenyDruhu: null,
+            platitelOd: "01.08.2026",
+          },
+        ],
+        dphz: [],
+        dphv: [],
+      },
+      null,
+    );
+    expect(v).toMatchObject({ stav: "platitel", schema: "sk_4", icDph: "SK4120892512" });
+    expect(v.nenajdenePodlaIco).toBeUndefined();
   });
 });
 
@@ -275,7 +390,11 @@ describe("porovnanie s firmou", () => {
   });
 
   it("neregistrovaný nemaže IČ DPH a pri prázdnom režime nastaví neplatiteľa", () => {
-    const nep = vysledokSk({ country: "SK", ico: "1" }, { dphs: [], dphz: [], dphv: [] }, null);
+    const nep = vysledokSk(
+      { country: "SK", ico: "1", ic_dph: "SK2020317068" },
+      { dphs: [], dphz: [], dphv: [] },
+      null,
+    );
     expect(porovnaj({ country: "SK", vat_scheme: null, ic_dph: "SK2020317068" }, nep)).toEqual({
       doplnit: { vat_scheme: "sk_neplatitel", vat_payer: false },
       nesulad: false,
@@ -298,7 +417,21 @@ describe("zmena registrácie", () => {
     { dphs: [dphs()], dphz: [], dphv: [] },
     null,
   );
-  const nep = vysledokSk({ country: "SK", ico: "1" }, { dphs: [], dphz: [], dphv: [] }, null);
+  const nep = vysledokSk(
+    { country: "SK", ico: "1", ic_dph: "SK1111111111" },
+    { dphs: [], dphz: [], dphv: [] },
+    null,
+  );
+  const lenIco = vysledokSk({ country: "SK", ico: "1" }, { dphs: [], dphz: [], dphv: [] }, null);
+
+  it("nenájdená podľa IČO nie je zrušenie ani nová registrácia", () => {
+    expect(
+      zmenaRegistracie({ stav: "platitel", schema: "sk_4", ic_dph: "SK1" }, lenIco),
+    ).toBeNull();
+    expect(
+      zmenaRegistracie({ stav: "neregistrovany", schema: null, ic_dph: null }, sk4),
+    ).toBeNull();
+  });
 
   it("rozlíši novú registráciu, zrušenie a zmenu druhu", () => {
     expect(zmenaRegistracie(null, sk4)).toBeNull();
@@ -380,7 +513,7 @@ describe("zvonček", () => {
 
 describe("prevzatie z registra a IČ DPH", () => {
   const neregistrovana = vysledokSk(
-    { country: "SK", ico: "1" } as any,
+    { country: "SK", ico: "1", ic_dph: "SK2020317068" } as any,
     { dphs: [], dphz: [], dphv: [] },
     null,
   );

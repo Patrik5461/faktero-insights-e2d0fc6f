@@ -39,7 +39,7 @@ export async function overVRegistri(f: FirmaNaOverenie): Promise<VysledokRegistr
   if (!zdroj) return null;
   if (zdroj === "fs_sk") {
     const { ico, icDph } = identifikatorySk(f);
-    if (!ico && !icDph) return chybaRegistra(zdroj, "Firma nemá IČO ani IČ DPH.", true);
+    if (!ico && !icDph) return chybaRegistra(zdroj, "Firma nemá IČO, DIČ ani IČ DPH.", true);
     try {
       const { hladajVZoznamochFs } = await import("./platitel-dph-fs.server");
       const n = await hladajVZoznamochFs(ico, icDph);
@@ -183,6 +183,7 @@ export async function overFirmu(
         ...(typeof v.odpoved === "object" && v.odpoved ? (v.odpoved as object) : {}),
         dovodyNaZrusenie: v.dovodyNaZrusenie,
         nespolehlivy: v.nespolehlivy,
+        ...(v.nenajdenePodlaIco ? { nenajdenePodlaIco: true } : {}),
       },
       sposob: opts.sposob,
       created_by: opts.userId ?? null,
@@ -206,6 +207,10 @@ export async function prevezmiZRegistra(db: Db, companyId: string, userId: strin
     .maybeSingle();
   if (!firma) throw new Error("Firma sa nenašla.");
   const v = await overVRegistri(firma as any);
+  if (v?.nenajdenePodlaIco)
+    throw new Error(
+      "Podľa IČO sa firma v zozname platiteľov DPH nenašla. Ak je platiteľ (napr. organizačná zložka zahraničnej osoby), doplňte IČ DPH a overte znova.",
+    );
   if (!v || v.stav === "chyba" || !v.schema)
     throw new Error(v?.chyba ?? "Register pre túto firmu nič nevrátil.");
   const predtym = nastavenieFirmy(firma as any);

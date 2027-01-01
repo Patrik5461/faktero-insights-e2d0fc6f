@@ -9,6 +9,7 @@ import {
 import {
   datumSk,
   icDphNaVymazanie,
+  jeNenajdenePodlaIco,
   nazovRezimu,
   porovnaj,
   type ZdrojRegistra,
@@ -83,6 +84,8 @@ export function PlatitelDphRegister({
         chyba: null,
       }).nesulad
     : false;
+  // SK firma bez IČ DPH, ktorú FS podľa IČO nenašla — nie je to isto neplatiteľ.
+  const nenajdene = jeNenajdenePodlaIco(p);
   const rezim = p ? t(nazovRezimu(p.schema)) : "";
   const od = p ? datumSk(p.zrusene_od ?? p.platne_od) : "";
   const nastavene = t(nazovRezimu(firma.vat_scheme));
@@ -161,7 +164,16 @@ export function PlatitelDphRegister({
         </button>
       </div>
 
-      {p ? (
+      {p && nenajdene ? (
+        <p className="text-xs text-warning">
+          {t(
+            "Podľa IČO sa firma v zozname platiteľov DPH nenašla. Ak je platiteľ (napr. organizačná zložka zahraničnej osoby), doplňte IČ DPH a overte znova.",
+          )}{" "}
+          <span className="text-muted-foreground">
+            {t("Overené {datum}.", { datum: datumSk(stav?.overene_at ?? p.naposledy_at) })}
+          </span>
+        </p>
+      ) : p ? (
         <p className="text-xs text-muted-foreground">
           {zdroj === "fs_sk"
             ? t("Podľa registra Finančnej správy SR: {rezim}{od}. Overené {datum}.", {
@@ -190,7 +202,7 @@ export function PlatitelDphRegister({
         </p>
       )}
 
-      {nesulad && p && (
+      {nesulad && p && !nenajdene && (
         <div
           role="alert"
           className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground"
@@ -255,7 +267,9 @@ export function PlatitelDphRegister({
             {stav!.historia.map((h: any) => (
               <li key={h.id} className="flex flex-wrap gap-x-2">
                 <span className="tabular-nums text-muted-foreground">{datumSk(h.overene_at)}</span>
-                <span>{t(nazovRezimu(h.schema))}</span>
+                <span>
+                  {jeNenajdenePodlaIco(h) ? t("nenájdená podľa IČO") : t(nazovRezimu(h.schema))}
+                </span>
                 {(h.zrusene_od || h.platne_od) && (
                   <span className="text-muted-foreground">
                     {t("od {datum}", { datum: datumSk(h.zrusene_od ?? h.platne_od) })}

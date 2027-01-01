@@ -197,6 +197,37 @@ describe("overFirmu", () => {
     });
   });
 
+  it("firma len s IČO, ktorú FS nenájde: nič nedoplní, nehlási nesúlad, neprepíše", async () => {
+    registerFs.odpoved = { dphs: [], dphz: [], dphv: [], zoznamK: "2026-10-30" };
+    const t = {
+      companies: [firma(), firma({ id: "f2", vat_scheme: "sk_4", vat_payer: true })],
+      dph_overenia: [] as any[],
+    };
+    const db = pametovaDb(t);
+    const r = await overFirmu(db, "f1", { sposob: "cron" });
+    expect(r.vysledok).toMatchObject({
+      stav: "neregistrovany",
+      schema: null,
+      nenajdenePodlaIco: true,
+    });
+    expect(r.porovnanie).toEqual({ doplnit: null, nesulad: false });
+    expect(t.companies[0]).toMatchObject({ vat_scheme: null, vat_payer: false, ic_dph: null });
+    const r2 = await overFirmu(db, "f2", { sposob: "cron" });
+    expect(r2.porovnanie).toEqual({ doplnit: null, nesulad: false });
+    expect(t.companies[1]).toMatchObject({ vat_scheme: "sk_4", vat_payer: true });
+    expect(t.dph_overenia[0]).toMatchObject({
+      stav: "neregistrovany",
+      schema: null,
+      nesulad: null,
+      doplnene: null,
+      zmena: null,
+    });
+    expect(t.dph_overenia[0].odpoved.nenajdenePodlaIco).toBe(true);
+    // Prevziať z registra v tomto stave firmu na neplatiteľa neprepne.
+    await expect(prevezmiZRegistra(db, "f2", "u1")).rejects.toThrow(/doplňte IČ DPH/);
+    expect(t.companies[1]).toMatchObject({ vat_scheme: "sk_4", vat_payer: true });
+  });
+
   it("nanečisto nič nezapíše", async () => {
     const t = { companies: [firma()], dph_overenia: [] as any[] };
     const r = await overFirmu(pametovaDb(t), "f1", { sposob: "spatne", nanecisto: true });
