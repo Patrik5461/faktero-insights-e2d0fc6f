@@ -1,4 +1,5 @@
 import { OdovzdaneIkona } from "@/components/faktero/OdovzdaneIkona";
+import { poDavkach } from "@/lib/faktero/po-davkach";
 import { VYDANA_BEZ_PLATBY_NA_UCET } from "@/lib/faktero/payment-method";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { NahladDokladuOkno, TlacidloNahladu, useNahladOkna } from "@/components/faktero/NahladDokladuOkno";
@@ -249,15 +250,27 @@ function ProformaListPage() {
     const ids = list.rows.map((r) => r.id);
     let cancelled = false;
     (async () => {
-      const { data: odpocty } = await supabase
-        .from("invoice_advances")
-        .select("invoice_id, advance_invoice_id")
-        .eq("company_id", cid)
-        .in("advance_invoice_id", ids);
-      const fakturyIds = [...new Set((odpocty ?? []).map((o: any) => o.invoice_id))];
-      const { data: faktury } = fakturyIds.length
-        ? await supabase.from("invoices").select("id, invoice_number").in("id", fakturyIds)
-        : { data: [] as any[] };
+      // Po dávkach — pri „Všetky“ na stranu by adresa s tisíckami id skončila chybou 400.
+      const odpocty = (
+        await poDavkach(ids, async (davka) => {
+          const { data } = await supabase
+            .from("invoice_advances")
+            .select("invoice_id, advance_invoice_id")
+            .eq("company_id", cid)
+            .in("advance_invoice_id", davka);
+          return data ?? [];
+        })
+      ).flat();
+      const fakturyIds = [...new Set(odpocty.map((o: any) => o.invoice_id))];
+      const faktury = (
+        await poDavkach(fakturyIds, async (davka) => {
+          const { data } = await supabase
+            .from("invoices")
+            .select("id, invoice_number")
+            .in("id", davka);
+          return data ?? [];
+        })
+      ).flat();
       const cisla = new Map((faktury ?? []).map((f: any) => [f.id, f.invoice_number]));
       const data = (odpocty ?? []).map((o: any) => ({
         id: o.invoice_id,
@@ -760,7 +773,7 @@ function ProformaListPage() {
         ) : null}
         <ResponsiveTable
           className="mt-3"
-          items={list.rows}
+          items={list.kreslene}
           loading={list.loading}
           emptyText={
             list.showDeleted
@@ -873,7 +886,7 @@ function ProformaListPage() {
                       </td>
                     </tr>
                   )}
-                  {list.rows.map((i) => {
+                  {list.kreslene.map((i) => {
                     const s = statusFor(i);
                     const link = settledMap[i.id];
                     return (

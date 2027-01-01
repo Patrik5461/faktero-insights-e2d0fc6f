@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { useStoredPageSize } from "@/components/faktero/ListControls";
 import type { ListFilters } from "@/hooks/useListFilters";
+import { usePostupneVsetky } from "@/hooks/usePostupneVsetky";
+import { VSETKY_NA_STRANU } from "@/lib/faktero/velkosti-strany";
 import { obnovZKosa } from "@/lib/faktero/obnova-z-kosa";
 import { zoradDotaz, type MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
 import { MAX_PORADIA, ulozPoradieZoznamu, type AgendaPoradia } from "@/lib/faktero/poradie-zoznamu";
@@ -195,21 +197,40 @@ export function usePagedList({
       setLoading(true);
       const from = (pageV - 1) * pageSizeV;
       const to = from + pageSizeV - 1;
-      let q = zostavDotaz(cid, stlpce, true);
-      // Prázdne hodnoty (napr. faktúra bez dátumu dodania) vždy na koniec.
-      // Dotriedenie `created_at` a `id` drží poradie stabilné, keď má viac
-      // dokladov rovnakú hodnotu — inak by riadky preskakovali medzi stranami.
-      q = zoradDotaz(q, sortV, triedenie);
-      q = q.range(from, to);
-      const { data, error, count } = await q;
-      if (cancelled) return;
-      if (error) {
-        console.error(`[usePagedList:${resource}]`, error);
+      /*
+        Strana po tisícke — PostgREST vráti naraz najviac 1 000 riadkov, pri
+        „Všetky“ (5 000 na stranu) by zvyšok ticho chýbal. Každá dávka je nový
+        dotaz s tým istým stabilným poradím; počet sa pýta len s prvou.
+      */
+      const nacitane: any[] = [];
+      let pocet = 0;
+      let chyba: unknown = null;
+      for (let zac = from; zac <= to; zac += 1000) {
+        const po = Math.min(to, zac + 999);
+        // Prázdne hodnoty (napr. faktúra bez dátumu dodania) vždy na koniec.
+        // Dotriedenie `created_at` a `id` drží poradie stabilné, keď má viac
+        // dokladov rovnakú hodnotu — inak by riadky preskakovali medzi stranami.
+        const { data, error, count } = await zoradDotaz(
+          zostavDotaz(cid, stlpce, zac === from),
+          sortV,
+          triedenie,
+        ).range(zac, po);
+        if (cancelled) return;
+        if (error) {
+          chyba = error;
+          break;
+        }
+        if (zac === from) pocet = count ?? 0;
+        nacitane.push(...(data ?? []));
+        if (!data || data.length < po - zac + 1) break;
+      }
+      if (chyba) {
+        console.error(`[usePagedList:${resource}]`, chyba);
         setRows([]);
         setTotal(0);
       } else {
-        setRows(data ?? []);
-        setTotal(count ?? 0);
+        setRows(nacitane);
+        setTotal(pocet);
       }
       setLoading(false);
     })();
@@ -233,6 +254,24 @@ export function usePagedList({
   ]);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
+  /*
+    Pri „Všetky“ sa riadky strany kreslia postupne — `rows` ostáva celá strana
+    (výber, doťahovanie odznakov), zoznam kreslí `kreslene`. Prenačítanie po
+    úprave (nonce) nekreslenie nezačína odznova.
+  */
+  const { kreslene } = usePostupneVsetky(rows, pageSizeV === VSETKY_NA_STRANU, {
+    reset: [
+      pageV,
+      pageSizeV,
+      searchV,
+      navyseV,
+      showDeleted,
+      sortV.column,
+      sortV.ascending,
+      filterKey,
+      equals ?? null,
+    ],
+  });
   /*
     Poradie celého filtra pre šípky v detaile — len id, po tisícke, s tým
     istým zoradením ako zoznam. Nezávisí od strany, takže prechod medzi
@@ -388,7 +427,10 @@ export function usePagedList({
   }
 
   return {
+    /** Celá strana (pri „Všetky“ až 5 000 riadkov) — na výber a doťahovanie údajov. */
     rows,
+    /** Riadky na nakreslenie — pri „Všetky“ postupne po 50, inak celá strana. */
+    kreslene,
     total,
     loading,
     page: pageV,

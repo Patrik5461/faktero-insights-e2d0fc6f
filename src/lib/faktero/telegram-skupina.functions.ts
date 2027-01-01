@@ -111,7 +111,7 @@ export const adminTelegramSkupinaSpravyFn = createServerFn({ method: "POST" })
         do: z.string().datetime({ offset: true }).optional(),
         stav: z.enum(["vsetky", "nevybavene", "vybavene"]).default("vsetky"),
         strana: z.number().int().min(1).default(1),
-        naStranu: z.number().int().min(10).max(100).default(50),
+        naStranu: z.number().int().min(10).max(200).default(50),
       })
       .parse(d),
   )

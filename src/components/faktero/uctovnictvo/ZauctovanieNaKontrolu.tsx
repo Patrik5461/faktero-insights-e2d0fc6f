@@ -111,7 +111,7 @@ export function ZauctovanieNaKontrolu({
     });
   }, [riadky, typ, filter, zdroj, hladaj]);
 
-  // Stránkovanie 10/20/50/100 — výber všetkých a potvrdenie pracujú so všetkými riadkami.
+  // Stránkovanie 15/50/200/Všetky — výber všetkých a potvrdenie pracujú so všetkými riadkami.
   const lf = useListFilters({ pageSizeKey: "zauctovanie-na-kontrolu" });
   const { viditelne, stranky } = useStrankovanie(zobrazene, lf, {
     reset: [typ, filter, zdroj, hladaj],

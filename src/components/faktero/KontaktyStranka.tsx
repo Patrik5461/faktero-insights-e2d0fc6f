@@ -599,7 +599,7 @@ export function KontaktyStranka({
                     </td>
                   </tr>
                 )}
-                {list.rows.map((c) => (
+                {list.kreslene.map((c) => (
                   <KlikatelnyRiadok
                     key={c.id}
                     naKlik={() => setEditing(c)}
@@ -680,7 +680,7 @@ export function KontaktyStranka({
                 />
               </li>
             )}
-            {list.rows.map((c) => {
+            {list.kreslene.map((c) => {
               const p = klik(null, {
                 naKlik: () => setEditing(c),
                 klavesnica: false,

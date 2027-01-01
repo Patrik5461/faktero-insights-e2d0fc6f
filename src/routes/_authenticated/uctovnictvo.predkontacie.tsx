@@ -1221,7 +1221,7 @@ function Ciselnik({
     );
   });
   const vyber = useHromadnyVyber(riadky.map((r) => r.id));
-  // Číselník z Pohody má aj stovky kódov — po 10/20/50/100 na stranu; výber a hromadné akcie ostávajú na všetkých riadkoch.
+  // Číselník z Pohody má aj stovky kódov — po 15/50/200/Všetky na stranu; výber a hromadné akcie ostávajú na všetkých riadkoch.
   const lf = useListFilters({ pageSizeKey: "uctovnictvo-predkontacie" });
   const strankovanie = useStrankovanie(riadky, lf, { reset: [druh, hladaj, agenda, vsetky] });
   const oznacene = riadky.filter((r) => vyber.jeOznaceny(r.id));

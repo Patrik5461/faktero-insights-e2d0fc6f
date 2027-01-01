@@ -3,6 +3,8 @@ import {
   CalendarRange,
   ChevronLeft,
   ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   Inbox,
   RotateCcw,
   Search,
@@ -10,16 +12,55 @@ import {
   X,
   ArrowDownUp,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useZatvorNaEscape } from "@/hooks/useZatvorNaEscape";
 import { useT } from "@/lib/i18n/useT";
+import { KROK_DOKRESLENIA, SkokZoznamu, ZarazkaDokreslenia } from "@/hooks/usePostupneVsetky";
+import {
+  PREDVOLENA_VELKOST_STRANY,
+  VELKOSTI_STRANY,
+  VSETKY_NA_STRANU,
+  platnaVelkostStrany,
+} from "@/lib/faktero/velkosti-strany";
+
+/**
+ * Voľby počtu na stranu (15, 50, 200, Všetky). `bezVsetkych` — zoznam, ktorého
+ * server vráti naraz najviac 200 riadkov (admin stránky so serverovou funkciou).
+ */
+function MoznostiVelkosti({ bezVsetkych }: { bezVsetkych?: boolean }) {
+  const { t } = useT();
+  return (
+    <>
+      {VELKOSTI_STRANY.filter((n) => !bezVsetkych || n !== VSETKY_NA_STRANU).map((n) => (
+        <option key={n} value={n}>
+          {n === VSETKY_NA_STRANU ? t("Všetky") : n}
+        </option>
+      ))}
+    </>
+  );
+}
+
+/** Pri „Všetky“ a viac ako 5 000 riadkoch — ďalšie sú na ďalšej strane. */
+function UpozornenieVsetky({ pageSize, total }: { pageSize: number; total: number }) {
+  const { t } = useT();
+  if (pageSize !== VSETKY_NA_STRANU || total <= VSETKY_NA_STRANU) return null;
+  return (
+    <span className="text-xs text-muted-foreground">
+      {t("Naraz sa zobrazí najviac {n} riadkov, ďalšie sú na ďalšej strane.", {
+        n: VSETKY_NA_STRANU.toLocaleString("sk-SK"),
+      })}
+    </span>
+  );
+}
 
 export function PageSizeSelect({
   value,
   onChange,
+  bezVsetkych,
 }: {
   value: number;
   onChange: (v: number) => void;
+  bezVsetkych?: boolean;
 }) {
   const { t } = useT();
   return (
@@ -30,11 +71,7 @@ export function PageSizeSelect({
         onChange={(e) => onChange(Number(e.target.value))}
         className="rounded-md border border-input bg-background px-2 py-1 text-sm text-foreground"
       >
-        {[10, 20, 50, 100].map((n) => (
-          <option key={n} value={n}>
-            {n}
-          </option>
-        ))}
+        <MoznostiVelkosti bezVsetkych={bezVsetkych} />
       </select>
     </label>
   );
@@ -45,13 +82,17 @@ export function Pagination({
   pageSize,
   total,
   onPageChange,
+  zarazka = true,
 }: {
   page: number;
   pageSize: number;
   total: number;
   onPageChange: (p: number) => void;
+  /** Zarážka dokresľovania pri „Všetky“ — `ListPagination` ju kreslí sám nad pätičkou. */
+  zarazka?: boolean;
 }) {
   const { t } = useT();
+  const kotva = useRef<HTMLDivElement | null>(null);
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
@@ -70,13 +111,28 @@ export function Pagination({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-sm">
+    <div ref={kotva} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-sm">
+      {zarazka && pageSize === VSETKY_NA_STRANU && <ZarazkaDokreslenia />}
+      {zarazka && pageSize === VSETKY_NA_STRANU && total > KROK_DOKRESLENIA && (
+        <SkokZoznamu kotva={kotva} />
+      )}
+      {zarazka && <UpozornenieVsetky pageSize={pageSize} total={total} />}
       <span className="text-muted-foreground">
         {total === 0
           ? t("Žiadne výsledky")
           : t("Zobrazuje sa {from}–{to} z {total}", { from, to, total })}
       </span>
       <div className="flex flex-wrap items-center gap-1">
+        <button
+          type="button"
+          onClick={() => onPageChange(1)}
+          disabled={page <= 1}
+          title={t("Prvá strana")}
+          aria-label={t("Prvá strana")}
+          className="inline-flex items-center rounded-md border border-border px-1.5 py-1 text-xs hover:bg-secondary disabled:opacity-40"
+        >
+          <ChevronsLeft className="h-3 w-3" />
+        </button>
         <button
           onClick={() => onPageChange(page - 1)}
           disabled={page <= 1}
@@ -105,6 +161,16 @@ export function Pagination({
           className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs hover:bg-secondary disabled:opacity-40"
         >
           {t("Ďalšia")} <ChevronRight className="h-3 w-3" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onPageChange(totalPages)}
+          disabled={page >= totalPages}
+          title={t("Posledná strana")}
+          aria-label={t("Posledná strana")}
+          className="inline-flex items-center rounded-md border border-border px-1.5 py-1 text-xs hover:bg-secondary disabled:opacity-40"
+        >
+          <ChevronsRight className="h-3 w-3" />
         </button>
       </div>
     </div>
@@ -282,16 +348,36 @@ export function DeletedToggle({
   );
 }
 
-export function useStoredPageSize(key: string, fallback = 10) {
+/**
+ * Zapamätaný počet na stranu. Staršie voľby (10/20/100) sa premapujú na
+ * najbližšiu platnú (`platnaVelkostStrany`) a hneď sa tak aj uložia.
+ * `bezVsetkych` — zoznam bez voľby „Všetky“ (uložené „Všetky“ → 200).
+ */
+export function useStoredPageSize(
+  key: string,
+  fallback: number = PREDVOLENA_VELKOST_STRANY,
+  bezVsetkych = false,
+) {
   const [value, setValue] = useState<number>(() => {
-    if (typeof window === "undefined") return fallback;
-    const raw = window.localStorage.getItem(`faktero.pageSize.${key}`);
-    const n = raw ? Number(raw) : NaN;
-    return [10, 20, 50, 100].includes(n) ? n : fallback;
+    const vychodzie = platnaVelkostStrany(fallback);
+    let n = vychodzie;
+    if (typeof window !== "undefined") {
+      try {
+        const raw = window.localStorage.getItem(`faktero.pageSize.${key}`);
+        if (raw) n = platnaVelkostStrany(raw, vychodzie);
+      } catch {
+        /* súkromný režim — ostane predvolená */
+      }
+    }
+    return bezVsetkych && n === VSETKY_NA_STRANU ? 200 : n;
   });
   useEffect(() => {
     if (typeof window === "undefined") return;
-    window.localStorage.setItem(`faktero.pageSize.${key}`, String(value));
+    try {
+      window.localStorage.setItem(`faktero.pageSize.${key}`, String(value));
+    } catch {
+      /* súkromný režim — voľba sa nezapamätá */
+    }
   }, [key, value]);
   return [value, setValue] as const;
 }
@@ -531,39 +617,53 @@ export function ListPagination({
   total,
   onPageChange,
   onPageSizeChange,
+  bezVsetkych,
 }: {
   page: number;
   pageSize: number;
   total: number;
   onPageChange: (p: number) => void;
   onPageSizeChange: (n: number) => void;
+  /** Bez voľby „Všetky“ — server vráti naraz najviac 200 riadkov. */
+  bezVsetkych?: boolean;
 }) {
   const { t } = useT();
+  const kotva = useRef<HTMLDivElement | null>(null);
   return (
-    <div className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-1.5">
-      <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-        {t("Zobraziť na stranu:")}
-        <select
-          value={pageSize}
-          onChange={(e) => onPageSizeChange(Number(e.target.value))}
-          className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground"
-        >
-          {[10, 20, 50, 100].map((n) => (
-            <option key={n} value={n}>
-              {n}
-            </option>
-          ))}
-        </select>
-      </label>
-      {/*
+    <>
+      {pageSize === VSETKY_NA_STRANU && <ZarazkaDokreslenia />}
+      {pageSize === VSETKY_NA_STRANU && total > KROK_DOKRESLENIA && <SkokZoznamu kotva={kotva} />}
+      <div
+        ref={kotva}
+        className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-1.5"
+      >
+        <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+          {t("Zobraziť na stranu:")}
+          <select
+            value={pageSize}
+            onChange={(e) => onPageSizeChange(Number(e.target.value))}
+            className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+          >
+            <MoznostiVelkosti bezVsetkych={bezVsetkych} />
+          </select>
+        </label>
+        <UpozornenieVsetky pageSize={pageSize} total={total} />
+        {/*
         Bez spodnej hranice šírky sa stránkovanie na telefóne natlačilo vedľa
         výberu počtu do ~130 px a tlačidlo „Ďalšia“ ostalo za okrajom obrazovky
         (html má overflow-x: clip, takže sa k nemu nedalo ani posunúť). Takto sa
         radšej zalomí na vlastný riadok.
       */}
-      <div className="min-w-[16rem] flex-1">
-        <Pagination page={page} pageSize={pageSize} total={total} onPageChange={onPageChange} />
+        <div className="min-w-[16rem] flex-1">
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            total={total}
+            onPageChange={onPageChange}
+            zarazka={false}
+          />
+        </div>
       </div>
-    </div>
+    </>
   );
 }

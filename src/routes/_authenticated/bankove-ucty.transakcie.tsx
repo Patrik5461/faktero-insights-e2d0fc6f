@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { poDavkach } from "@/lib/faktero/po-davkach";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { PageHeader, PageBody } from "@/components/faktero/AppShell";
@@ -155,6 +156,7 @@ function TxPage() {
 
   const {
     rows: txs,
+    kreslene: kresleneTxs,
     total,
     loading,
     page,
@@ -229,13 +231,13 @@ function TxPage() {
   useEffect(() => {
     const ids = txs.map((t: any) => t.matched_invoice_id).filter(Boolean);
     if (ids.length === 0) return setFaktury({});
-    supabase
-      .from("invoices")
-      .select("id, invoice_number")
-      .in("id", ids)
-      .then(({ data }) =>
-        setFaktury(Object.fromEntries((data ?? []).map((f: any) => [f.id, f.invoice_number]))),
-      );
+    // Po dávkach — pri „Všetky“ na stranu by adresa s tisíckami id skončila chybou 400.
+    void poDavkach([...new Set(ids)] as string[], async (davka) => {
+      const { data } = await supabase.from("invoices").select("id, invoice_number").in("id", davka);
+      return data ?? [];
+    }).then((davky) =>
+      setFaktury(Object.fromEntries(davky.flat().map((f: any) => [f.id, f.invoice_number]))),
+    );
   }, [txs]);
 
   /* K pohybom spárovaným s iným dokladom (predpis, výmer…) jeho predmet. */
@@ -243,17 +245,19 @@ function TxPage() {
   useEffect(() => {
     const ids = txs.map((t: any) => t.matched_other_document_id).filter(Boolean);
     if (ids.length === 0) return setIne({});
-    supabase
-      .from("other_documents")
-      .select("id, subject, sender")
-      .in("id", ids)
-      .then(({ data }) =>
-        setIne(
-          Object.fromEntries(
-            (data ?? []).map((d: any) => [d.id, d.subject || d.sender || t("iný doklad")]),
-          ),
+    void poDavkach([...new Set(ids)] as string[], async (davka) => {
+      const { data } = await supabase
+        .from("other_documents")
+        .select("id, subject, sender")
+        .in("id", davka);
+      return data ?? [];
+    }).then((davky) =>
+      setIne(
+        Object.fromEntries(
+          davky.flat().map((d: any) => [d.id, d.subject || d.sender || t("iný doklad")]),
         ),
-      );
+      ),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [txs]);
   const odkazInehoDokladu = (tx: any, trieda: string) => (
@@ -478,7 +482,7 @@ function TxPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {txs.map((tx) => (
+                  {kresleneTxs.map((tx) => (
                     <KlikatelnyRiadok
                       key={tx.id}
                       naKlik={() => setDetail(tx.id)}
@@ -600,7 +604,7 @@ function TxPage() {
             if (!loading && txs.length === 0) return <div className="hidden sm:block">{tabulka}</div>;
             return (
               <ResponsiveTable
-                items={txs}
+                items={kresleneTxs}
                 loading={loading && txs.length === 0}
                 desktop={tabulka}
                 mobileCard={(tx: any) => {

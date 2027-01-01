@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { getActiveCompanyId } from "@/lib/faktero/active-company";
 import { useStoredPageSize } from "@/components/faktero/ListControls";
 import { zoradDotaz, type MapaTriedenia } from "@/lib/faktero/triedenie-zoznamu";
+import { usePostupneVsetky } from "@/hooks/usePostupneVsetky";
+import { VSETKY_NA_STRANU } from "@/lib/faktero/velkosti-strany";
 
 /**
  * Generic read-only paginated query for log/list tables.
@@ -130,49 +132,74 @@ export function usePagedLogs(opts: PagedLogsOptions) {
       setLoading(true);
       const from = (page - 1) * pageSize;
       const to = from + pageSize - 1;
-      let q = supabase.from(resource as any).select(select, { count: "exact" });
-      if (companyScoped && cid) q = q.eq(companyColumn, cid);
-      if (scope?.value) q = q.eq(scope.column, scope.value);
-      if (filters) {
-        for (const [k, v] of Object.entries(filters)) {
-          if (v == null || v === "" || v === "all") continue;
-          // Pole = ktorákoľvek z hodnôt (napr. nový kľúč zdroja aj jeho starý text).
-          q = Array.isArray(v) ? (v.length ? q.in(k, v) : q) : q.eq(k, v);
+      const dotaz = (pocitat: boolean) => {
+        let q = supabase
+          .from(resource as any)
+          .select(select, pocitat ? { count: "exact" } : undefined);
+        if (companyScoped && cid) q = q.eq(companyColumn, cid);
+        if (scope?.value) q = q.eq(scope.column, scope.value);
+        if (filters) {
+          for (const [k, v] of Object.entries(filters)) {
+            if (v == null || v === "" || v === "all") continue;
+            // Pole = ktorákoľvek z hodnôt (napr. nový kľúč zdroja aj jeho starý text).
+            q = Array.isArray(v) ? (v.length ? q.in(k, v) : q) : q.eq(k, v);
+          }
         }
+        for (const c of compare ?? []) {
+          q = (q as any)[c.op](c.column, c.value);
+        }
+        if (dateFrom) q = q.gte(dateColumn, dateFrom);
+        if (dateTo) {
+          // inclusive end-of-day
+          const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(dateTo);
+          q = q.lte(dateColumn, isDateOnly ? `${dateTo}T23:59:59` : dateTo);
+        }
+        const term = search.trim().replace(/[%_,()]/g, "");
+        if (term && searchColumns.length) {
+          const suma = amountColumn ? sumaZHladania(search) : null;
+          q = q.or(
+            [
+              ...searchColumns.map((c) => `${c}.ilike.%${term}%`),
+              ...(suma != null && amountColumn ? podmienkySumy(amountColumn, suma) : []),
+            ].join(","),
+          );
+        }
+        const ord = orderBy ?? { column: "created_at", ascending: false };
+        if (triedenie) q = zoradDotaz(q as any, ord, triedenie) as typeof q;
+        else {
+          q = q.order(ord.column, { ascending: !!ord.ascending });
+          // Po dávkach musí byť poradie stabilné, inak by sa riadky na hranici dávky zdvojili či stratili.
+          if (pageSize > 1000 && ord.column !== "id") q = q.order("id", { ascending: true });
+        }
+        return q;
+      };
+      /*
+        Po tisícke — PostgREST vráti naraz najviac 1 000 riadkov, pri „Všetky“
+        (5 000 na stranu) by zvyšok ticho chýbal. Počet len s prvou dávkou.
+      */
+      const nacitane: any[] = [];
+      let pocet = 0;
+      let chyba: { message: string } | null = null;
+      for (let zac = from; zac <= to; zac += 1000) {
+        const po = Math.min(to, zac + 999);
+        const { data, error, count } = await dotaz(zac === from).range(zac, po);
+        if (cancelled) return;
+        if (error) {
+          chyba = error;
+          break;
+        }
+        if (zac === from) pocet = count ?? 0;
+        nacitane.push(...((data as any[]) ?? []));
+        if (!data || data.length < po - zac + 1) break;
       }
-      for (const c of compare ?? []) {
-        q = (q as any)[c.op](c.column, c.value);
-      }
-      if (dateFrom) q = q.gte(dateColumn, dateFrom);
-      if (dateTo) {
-        // inclusive end-of-day
-        const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(dateTo);
-        q = q.lte(dateColumn, isDateOnly ? `${dateTo}T23:59:59` : dateTo);
-      }
-      const term = search.trim().replace(/[%_,()]/g, "");
-      if (term && searchColumns.length) {
-        const suma = amountColumn ? sumaZHladania(search) : null;
-        q = q.or(
-          [
-            ...searchColumns.map((c) => `${c}.ilike.%${term}%`),
-            ...(suma != null && amountColumn ? podmienkySumy(amountColumn, suma) : []),
-          ].join(","),
-        );
-      }
-      const ord = orderBy ?? { column: "created_at", ascending: false };
-      if (triedenie) q = zoradDotaz(q as any, ord, triedenie) as typeof q;
-      else q = q.order(ord.column, { ascending: !!ord.ascending });
-      q = q.range(from, to);
-      const { data, error, count } = await q;
-      if (cancelled) return;
-      if (error) {
+      if (chyba) {
         // Don't spam console with expected RLS / empty company scenarios.
-        console.warn(`[usePagedLogs:${resource}]`, error.message);
+        console.warn(`[usePagedLogs:${resource}]`, chyba.message);
         setRows([]);
         setTotal(0);
       } else {
-        setRows((data as any[]) ?? []);
-        setTotal(count ?? 0);
+        setRows(nacitane);
+        setTotal(pocet);
       }
       setLoading(false);
     })();
@@ -201,9 +228,26 @@ export function usePagedLogs(opts: PagedLogsOptions) {
   ]);
 
   const reload = () => setNonce((n) => n + 1);
+  // Pri „Všetky“ sa kreslí postupne; `rows` ostáva celá strana.
+  const { kreslene } = usePostupneVsetky(rows, pageSize === VSETKY_NA_STRANU, {
+    reset: [
+      page,
+      pageSize,
+      search,
+      filterSignature,
+      dateFrom,
+      dateTo,
+      scope?.value,
+      orderBy?.column,
+      orderBy?.ascending,
+    ],
+  });
 
   return {
+    /** Celá strana (pri „Všetky“ až 5 000 riadkov). */
     rows,
+    /** Riadky na nakreslenie — pri „Všetky“ postupne po 50. */
+    kreslene,
     total,
     loading,
     page,

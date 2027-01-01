@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useStranaZoznamu } from "@/hooks/usePostupneVsetky";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AdminPageHeader, AdminPageBody } from "@/components/faktero/AdminShell";
@@ -85,7 +86,7 @@ function AdminBankyPage() {
     [riadky, filter, sTestovacimi],
   );
   useEffect(() => setPage(1), [filter, sTestovacimi, pageSize]);
-  const strana = vyber.slice((page - 1) * pageSize, page * pageSize);
+  const strana = useStranaZoznamu(vyber, page, pageSize);
   const ciel = (r: RiadokBanky) => ({ to: "/admin/companies/$id" as const, params: { id: r.companyId } });
 
   return (

@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useStoredPageSize } from "@/components/faktero/ListControls";
+import { platnaVelkostStrany } from "@/lib/faktero/velkosti-strany";
 
 /**
  * Stav zoznamu dokladov v adrese — hľadanie, filtre, zoradenie, strana a počet
@@ -19,7 +20,8 @@ export type ListSearch = {
   f?: Record<string, string>;
 };
 
-export const VELKOSTI_STRANY = [10, 20, 50, 100] as const;
+/** Voľby počtu na stranu (15, 50, 200, Všetky) — `velkosti-strany.ts`. */
+export { VELKOSTI_STRANY, VSETKY_NA_STRANU } from "@/lib/faktero/velkosti-strany";
 
 /** Rozparsovanie kľúčov zoznamu z adresy — rozprestrie sa do `validateSearch` trasy. */
 export function zoznamSearch(s: Record<string, unknown>): ListSearch {
@@ -28,8 +30,9 @@ export function zoznamSearch(s: Record<string, unknown>): ListSearch {
   if (typeof s.sort === "string" && /^[\w.]+:(asc|desc)$/.test(s.sort)) out.sort = s.sort;
   const page = Number(s.page);
   if (Number.isInteger(page) && page > 1) out.page = page;
-  const size = Number(s.size);
-  if ((VELKOSTI_STRANY as readonly number[]).includes(size)) out.size = size;
+  // Starý odkaz so `size=10/20/100` dostane najbližšiu platnú voľbu.
+  const size = s.size == null ? NaN : platnaVelkostStrany(s.size, NaN);
+  if (Number.isFinite(size)) out.size = size;
   if (s.f && typeof s.f === "object" && !Array.isArray(s.f)) {
     const f: Record<string, string> = {};
     for (const [k, v] of Object.entries(s.f as Record<string, unknown>)) {

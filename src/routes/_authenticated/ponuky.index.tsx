@@ -190,7 +190,7 @@ function QuotesPage() {
         />
         <ResponsiveTable
           className="mt-3"
-          items={list.rows}
+          items={list.kreslene}
           loading={list.loading}
           emptyText={list.showDeleted ? t("Žiadne vymazané ponuky.") : t("Žiadne cenové ponuky.")}
           mobileCard={(q: any) => (
@@ -274,7 +274,7 @@ function QuotesPage() {
                       </td>
                     </tr>
                   )}
-                  {list.rows.map((q) => (
+                  {list.kreslene.map((q) => (
                     /*
                       Detail otvárali jednotlivé bunky a robili to cez
                       `window.location`, teda celým znovunačítaním stránky. Stav

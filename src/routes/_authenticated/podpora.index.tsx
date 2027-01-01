@@ -73,7 +73,7 @@ function PodporaPage() {
   // Bez nastaveného bota hlavička nedostane prázdny stĺpec akcií.
   const telegram = useTelegramPodpora();
   const whatsapp = useWhatsAppPodpora();
-  // Požiadavky pribúdajú roky — po 10/20/50/100 na stranu.
+  // Požiadavky pribúdajú roky — po 15/50/200/Všetky na stranu.
   const lf = useListFilters({ pageSizeKey: "podpora-poziadavky" });
   const strankovanie = useStrankovanie(poziadavky ?? [], lf);
 

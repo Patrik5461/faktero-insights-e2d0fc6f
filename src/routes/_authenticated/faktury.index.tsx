@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { poDavkach } from "@/lib/faktero/po-davkach";
 import { useSmiePridatPredkontaciu } from "@/components/faktero/PridatPredkontaciuOkno";
 import { sFirmouAktivnej } from "@/lib/faktero/nazov-suboru-aktivnej-firmy";
 import { textClenenia, textZauctovania } from "@/lib/faktero/clenenie-text";
@@ -480,14 +481,19 @@ function InvoicesPage() {
       setReminderMap({});
       return;
     }
-    supabase
-      .from("invoice_reminders")
-      .select("invoice_id, reminder_number")
-      .in("invoice_id", ids)
-      .eq("status", "sent")
-      .then(({ data }) => {
+    // Po dávkach — pri „Všetky“ na stranu by adresa s tisíckami id skončila chybou 400.
+    void poDavkach(ids, async (davka) => {
+      const { data } = await supabase
+        .from("invoice_reminders")
+        .select("invoice_id, reminder_number")
+        .in("invoice_id", davka)
+        .eq("status", "sent");
+      return data ?? [];
+    })
+      .then((davky) => davky.flat())
+      .then((data) => {
         const m: Record<string, number> = {};
-        for (const r of data ?? []) {
+        for (const r of data) {
           const n = (r as any).reminder_number as number;
           const id = (r as any).invoice_id as string;
           if (!m[id] || m[id] < n) m[id] = n;
@@ -510,12 +516,17 @@ function InvoicesPage() {
     }
     let zruseny = false;
     (async () => {
-      const { data } = await supabase
-        .from("efaktura_documents")
-        .select(`invoice_id, efaktura_deliveries(${STLPCE_DORUCENIA})`)
-        .in("invoice_id", ids);
+      const data = (
+        await poDavkach(ids, async (davka) => {
+          const { data } = await supabase
+            .from("efaktura_documents")
+            .select(`invoice_id, efaktura_deliveries(${STLPCE_DORUCENIA})`)
+            .in("invoice_id", davka);
+          return (data ?? []) as any[];
+        })
+      ).flat();
       const m: Record<string, StavEfaktury> = {};
-      for (const d of (data ?? []) as any[]) {
+      for (const d of data) {
         if (!d.invoice_id) continue;
         const s = stavEfaktury(d.efaktura_deliveries);
         if (s) m[d.invoice_id] = s;
@@ -533,6 +544,15 @@ function InvoicesPage() {
     () => list.rows.filter((r: any) => poExp.ostava(r, exportovane)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [list.rows, poExp.stav, exportovane],
+  );
+  /** Na nakreslenie — pri „Všetky“ na stranu postupne po 50 (`usePostupneVsetky`). */
+  const kresleneRows = useMemo(
+    () =>
+      list.kreslene === list.rows
+        ? visibleRows
+        : list.kreslene.filter((r: any) => poExp.ostava(r, exportovane)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [list.kreslene, list.rows, visibleRows, poExp.stav, exportovane],
   );
   /** Práve exportovanú znova vybrať nejde — v Pohode by bola dvakrát. */
   const vyberRiadok = (i: any, v: boolean) => {
@@ -1467,7 +1487,7 @@ function InvoicesPage() {
         {!list.showDeleted ? <PoExportePas po={poExp} /> : null}
         <ResponsiveTable
           className="mt-3"
-          items={visibleRows}
+          items={kresleneRows}
           loading={list.loading}
           emptyText={list.showDeleted ? t("Žiadne vymazané faktúry.") : t("Žiadne faktúry.")}
           mobileCard={(i: any) => (
@@ -1605,7 +1625,7 @@ function InvoicesPage() {
                       </td>
                     </tr>
                   )}
-                  {visibleRows.map((i) => (
+                  {kresleneRows.map((i) => (
                     /*
                       Detail otvárali jednotlivé bunky a robili to celým
                       znovunačítaním stránky. Klikateľný je po novom celý

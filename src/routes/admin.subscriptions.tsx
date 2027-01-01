@@ -51,8 +51,8 @@ function AdminSubscriptionsPage() {
   const syncPaymentFn = useServerFn(adminSyncPayment);
   const diagFn = useServerFn(getBillingDiagnostics);
   const [page, setPage] = useState(1);
-  // Predvolene 10 na stranu, na výber 10/20/50/100 (Patrik 9. 11.).
-  const [pageSize, setPageSize] = useStoredPageSize("admin-predplatne");
+  // Predvolene 15 na stranu, na výber 15/50/200 (Všetky nie — server vráti naraz najviac 200) (Tony 1. 1. 2027).
+  const [pageSize, setPageSize] = useStoredPageSize("admin-predplatne", undefined, true);
   const [rows, setRows] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -65,7 +65,11 @@ function AdminSubscriptionsPage() {
     failedPayments: any[];
   } | null>(null);
   const [diagPage, setDiagPage] = useState(1);
-  const [diagPageSize, setDiagPageSize] = useStoredPageSize("admin-gopay-udalosti");
+  const [diagPageSize, setDiagPageSize] = useStoredPageSize(
+    "admin-gopay-udalosti",
+    undefined,
+    true,
+  );
   const [diagLoading, setDiagLoading] = useState(false);
   const [config, setConfig] = useState<any>(null);
 
@@ -344,6 +348,7 @@ function AdminSubscriptionsPage() {
 
         {total > 0 && (
           <ListPagination
+            bezVsetkych
             page={page}
             pageSize={pageSize}
             total={total}
@@ -422,6 +427,7 @@ function AdminSubscriptionsPage() {
                 </ul>
                 {diag.eventsTotal > 0 && (
                   <ListPagination
+                    bezVsetkych
                     page={diagPage}
                     pageSize={diagPageSize}
                     total={diag.eventsTotal}

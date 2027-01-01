@@ -402,7 +402,7 @@ function PurchaseInvoicesPage() {
   const zoradene = useTriedenieZoznamu(rows, lf, TRIEDENIE_PRIJATYCH);
   // Šípky ‹ › v detaile idú po tomto poradí (filtre, zoradenie, všetky strany).
   usePoradieZoznamu("prijate", zoradene);
-  // Stránkovanie po 10/20/50/100 — súčty, výber a export pracujú so všetkými riadkami.
+  // Stránkovanie po 15/50/200/Všetky — súčty, výber a export pracujú so všetkými riadkami.
   const postupne = useStrankovanie(zoradene, lf, {
     reset: [status, obdobieOd, obdobieDo, supplier, podla, exportovane, zauctFiltra, uhradaFiltra, stavFiltra, stitokFiltra, lfPlatba],
     potrebneId: posledny.id,

@@ -40,8 +40,8 @@ function AdminUsersPage() {
   const fetchList = useServerFn(listAdminUsers);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
-  // Predvolene 10 na stranu, na výber 10/20/50/100 (Patrik 9. 11.).
-  const [pageSize, setPageSize] = useStoredPageSize("admin-pouzivatelia");
+  // Predvolene 15 na stranu, na výber 15/50/200 (Všetky nie — server vráti naraz najviac 200) (Tony 1. 1. 2027).
+  const [pageSize, setPageSize] = useStoredPageSize("admin-pouzivatelia", undefined, true);
   const [rows, setRows] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -182,6 +182,7 @@ function AdminUsersPage() {
 
         {total > 0 && (
           <ListPagination
+            bezVsetkych
             page={page}
             pageSize={pageSize}
             total={total}

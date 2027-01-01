@@ -110,7 +110,7 @@ function LogoveChyby({ source }: { source: Source }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // Predvolene 10 na stranu, na výber 10/20/50/100 (Patrik 9. 11.).
+  // Predvolene 15 na stranu, na výber 15/50/200/Všetky (Tony 1. 1. 2027).
   const [strana, setStrana] = useState(1);
   const [pageSize, setPageSize] = useStoredPageSize("admin-chyby-logy");
 

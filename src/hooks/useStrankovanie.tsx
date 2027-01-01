@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef } from "react";
 import { ListPagination } from "@/components/faktero/ListControls";
 import type { ListFilters } from "@/hooks/useListFilters";
+import { usePostupneVsetky } from "@/hooks/usePostupneVsetky";
+import { VSETKY_NA_STRANU } from "@/lib/faktero/velkosti-strany";
 
 /**
  * Stránkovanie zoznamu, ktorý sa načíta celý (súčty, výber všetkých, export
  * a hromadné akcie ďalej pracujú so všetkými riadkami) — kreslí sa len jedna
- * strana. Strana a počet na stranu (10/20/50/100) sú v adrese cez
- * `useListFilters`, počet si zoznam pamätá.
+ * strana. Strana a počet na stranu (15/50/200/Všetky, `velkosti-strany.ts`)
+ * sú v adrese cez `useListFilters`, počet si zoznam pamätá. Pri „Všetky“ sa
+ * strana kreslí postupne po 50 (`usePostupneVsetky`) — zarážku kreslí pätička.
  *
  * Nahrádza postupné dokresľovanie (`usePostupneZobrazenie`) — Patrik 9. 11.:
  * „daj na jednu stranu 10 dokladov s možnosťou navoliť 10, 20, 50, 100“.
@@ -48,10 +51,11 @@ export function useStrankovanie<T extends { id?: unknown }>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [riadky, o.potrebneId]);
 
-  const viditelne = useMemo(
-    () => riadky.slice((page - 1) * size, page * size),
-    [riadky, page, size],
-  );
+  const strana = useMemo(() => riadky.slice((page - 1) * size, page * size), [riadky, page, size]);
+  const { kreslene: viditelne } = usePostupneVsetky(strana, size === VSETKY_NA_STRANU, {
+    reset: [resetKluc, page, lf.q, lf.sort, lf.filters],
+    potrebneId: o.potrebneId,
+  });
 
   /** Pätička so stránkami a výberom počtu na stranu. */
   function stranky() {

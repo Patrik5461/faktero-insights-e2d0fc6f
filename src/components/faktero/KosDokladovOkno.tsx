@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { useStranaZoznamu } from "@/hooks/usePostupneVsetky";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Loader2, RotateCcw, Trash2 } from "lucide-react";
@@ -25,6 +26,8 @@ type Polozka = {
  * Kôš dokladov — zmazaný bloček sa dá do 90 dní obnoviť aj s párovaním na
  * banku; potom sa vysype sám aj so skenom.
  */
+const PRAZDNE_POLOZKY: Polozka[] = [];
+
 export function KosDokladovOkno({
   companyId,
   onClose,
@@ -49,7 +52,7 @@ export function KosDokladovOkno({
   const [naStranu, setNaStranu] = useStoredPageSize("kos-dokladov");
   const pocetStran = Math.max(1, Math.ceil((polozky?.length ?? 0) / naStranu));
   const aktStrana = Math.min(strana, pocetStran);
-  const viditelne = (polozky ?? []).slice((aktStrana - 1) * naStranu, aktStrana * naStranu);
+  const viditelne = useStranaZoznamu(polozky ?? PRAZDNE_POLOZKY, aktStrana, naStranu);
 
   const nacitajZnova = () =>
     nacitaj({ data: { company_id: companyId } })

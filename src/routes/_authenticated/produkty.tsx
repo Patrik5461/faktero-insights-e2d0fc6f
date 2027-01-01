@@ -326,7 +326,7 @@ function ProductsPage() {
                   </td>
                 </tr>
               )}
-              {list.rows.map((p) => (
+              {list.kreslene.map((p) => (
                 <KlikatelnyRiadok
                   key={p.id}
                   naKlik={() => setEditing(p)}

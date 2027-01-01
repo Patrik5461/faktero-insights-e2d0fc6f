@@ -50,15 +50,25 @@ function WebhookLogsPage() {
   const [retryingId, setRetryingId] = useState<string | null>(null);
   const retry = useServerFn(retryWebhookDelivery);
 
-  const { rows, total, loading, page, setPage, pageSize, setPageSize, search, setSearch, reload } =
-    usePagedLogs({
-      resource: "webhook_delivery_logs",
-      searchColumns: ["event_type"],
-      filters: { status: filter === "all" ? null : filter },
-      dateFrom: dateFrom || null,
-      dateTo: dateTo || null,
-      pageSizeKey: "webhook_delivery_logs",
-    });
+  const {
+    kreslene: rows,
+    total,
+    loading,
+    page,
+    setPage,
+    pageSize,
+    setPageSize,
+    search,
+    setSearch,
+    reload,
+  } = usePagedLogs({
+    resource: "webhook_delivery_logs",
+    searchColumns: ["event_type"],
+    filters: { status: filter === "all" ? null : filter },
+    dateFrom: dateFrom || null,
+    dateTo: dateTo || null,
+    pageSizeKey: "webhook_delivery_logs",
+  });
   const logs = rows as LogRow[];
 
   // Load webhook URLs once + status counts.

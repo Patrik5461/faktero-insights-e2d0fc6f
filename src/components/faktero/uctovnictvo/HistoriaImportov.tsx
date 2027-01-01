@@ -36,7 +36,7 @@ export function HistoriaImportov() {
   const [dateTo, setDateTo] = useState("");
   const getUrl = useServerFn(getImportFileUrl);
   const {
-    rows: jobs,
+    kreslene: jobs,
     total,
     loading,
     page,

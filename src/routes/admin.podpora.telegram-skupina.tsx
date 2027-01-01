@@ -37,7 +37,7 @@ function TelegramSkupinaPage() {
   const [od, setOd] = useState("");
   const [doDna, setDoDna] = useState("");
   const [strana, setStrana] = useState(1);
-  const [pageSize, setPageSize] = useStoredPageSize("admin-telegram-skupina", 50);
+  const [pageSize, setPageSize] = useStoredPageSize("admin-telegram-skupina", 50, true);
   const [data, setData] = useState<Awaited<ReturnType<typeof adminTelegramSkupinaSpravyFn>> | null>(
     null,
   );
@@ -222,6 +222,7 @@ function TelegramSkupinaPage() {
         )}
         {data && data.pocet > 0 && (
           <ListPagination
+            bezVsetkych
             page={strana}
             pageSize={pageSize}
             total={data.pocet}

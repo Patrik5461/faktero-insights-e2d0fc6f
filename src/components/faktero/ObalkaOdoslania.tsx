@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { poDavkach } from "@/lib/faktero/po-davkach";
 import { Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/i18n/useT";
@@ -25,12 +26,18 @@ export function useOdoslaneEmailom(ids: string[]) {
     }
     setNacitane(false);
     void (async () => {
-      const { data } = await supabase
-        .from("invoice_email_logs")
-        .select("invoice_id, sent_at, recipient_email")
-        .in("invoice_id", kluc.split(","))
-        .eq("status", "sent")
-        .order("sent_at", { ascending: true });
+      // Po dávkach — pri „Všetky“ na stranu je id stovky až tisíce a dlhá adresa končí chybou 400.
+      const data = (
+        await poDavkach(kluc.split(","), async (davka) => {
+          const { data } = await supabase
+            .from("invoice_email_logs")
+            .select("invoice_id, sent_at, recipient_email")
+            .in("invoice_id", davka)
+            .eq("status", "sent")
+            .order("sent_at", { ascending: true });
+          return data ?? [];
+        })
+      ).flat();
       if (zrusene) return;
       // Zoradené od najstaršieho — posledný zápis je posledné odoslanie.
       const m = new Map<string, OdoslanieEmailom>();

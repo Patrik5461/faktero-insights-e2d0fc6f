@@ -3,6 +3,7 @@
   appka, hooky), zlyhané crony a stav procesu na serveri. Plus malý súhrn
   „chyby za 24 h“ pre Prehľad a Health check.
 */
+import { useStranaZoznamu } from "@/hooks/usePostupneVsetky";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -212,13 +213,13 @@ export function SystemoveChybyZoznam({ zdroje }: { zdroje: Zdroj[] }) {
   const [chyba, setChyba] = useState<string | null>(null);
   const [pracuje, setPracuje] = useState(false);
   const kluc = zdroje.join(",");
-  // Predvolene 10 na stranu, na výber 10/20/50/100 (ako logové chyby na tej istej stránke).
+  // Predvolene 15 na stranu, na výber 15/50/200/Všetky (ako logové chyby na tej istej stránke).
   const [strana, setStrana] = useState(1);
   const [naStranu, setNaStranu] = useStoredPageSize("admin-systemove-chyby");
   useEffect(() => setStrana(1), [kluc, obdobie, stav, uroven]);
   const pocetStran = Math.max(1, Math.ceil(rows.length / naStranu));
   const aktStrana = Math.min(strana, pocetStran);
-  const viditelne = rows.slice((aktStrana - 1) * naStranu, aktStrana * naStranu);
+  const viditelne = useStranaZoznamu(rows, aktStrana, naStranu);
 
   const obnov = useCallback(async () => {
     setLoading(true);

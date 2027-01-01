@@ -95,8 +95,8 @@ const kedy = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("sk-SK", { dateStyle: "short", timeStyle: "short" }) : "—";
 
 /**
- * Stránkovanie jednej tabuľky na klientovi: predvolene 10 na stranu, na výber
- * 10/20/50/100 (Patrik 9. 11.). Každá tabuľka má vlastnú stranu aj počet.
+ * Stránkovanie jednej tabuľky na klientovi: predvolene 15 na stranu, na výber
+ * 15/50/200/Všetky (Tony 1. 1. 2027). Každá tabuľka má vlastnú stranu aj počet.
  * Zmena hľadania alebo filtra (`reset`) vráti tabuľku na prvú stranu.
  */
 function useStrankaTabulky(kluc: string, pocet: number, reset = "") {

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useStranaZoznamu } from "@/hooks/usePostupneVsetky";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ListPagination, useStoredPageSize } from "@/components/faktero/ListControls";
@@ -20,7 +21,7 @@ function AdminUsagePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  // Predvolene 10 na stranu, na výber 10/20/50/100 (Patrik 9. 11.).
+  // Predvolene 15 na stranu, na výber 15/50/200/Všetky (Tony 1. 1. 2027).
   const [pageSize, setPageSize] = useStoredPageSize("admin-vyuzitie");
 
   useEffect(() => {
@@ -43,7 +44,7 @@ function AdminUsagePage() {
   }, [fetchUsage]);
 
   const total = rows.length;
-  const slice = rows.slice((page - 1) * pageSize, page * pageSize);
+  const slice = useStranaZoznamu(rows, page, pageSize);
 
   return (
     <>

@@ -224,7 +224,7 @@ function RecurringList() {
         ) : (
           <ResponsiveTable
             className="mt-3"
-            items={list.rows}
+            items={list.kreslene}
             emptyText="Žiadne výsledky."
             desktop={
               <TabulkaZoznamu>
@@ -257,7 +257,7 @@ function RecurringList() {
                         </td>
                       </tr>
                     )}
-                    {list.rows.map((r) => (
+                    {list.kreslene.map((r) => (
                       <KlikatelnyRiadok key={r.id} ciel={{ to: "/opakovane/$id", params: { id: r.id } }}>
                         <td className="p-3" onClick={(e) => e.stopPropagation()}>
                           <input

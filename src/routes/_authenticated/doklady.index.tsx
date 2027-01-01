@@ -510,7 +510,7 @@ function DokladyPage() {
     } as any);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mesiacZAdresy, lf.filter("mesiac")]);
-  // Stránkovanie po 10/20/50/100 — súčty, výber a export pracujú so všetkými riadkami.
+  // Stránkovanie po 15/50/200/Všetky — súčty, výber a export pracujú so všetkými riadkami.
   const postupne = useStrankovanie(zoradene, lf, {
     reset: [zalozka, obdobieOd, obdobieDo, podla],
     potrebneId: posledny.id,

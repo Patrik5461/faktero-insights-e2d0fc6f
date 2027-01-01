@@ -50,7 +50,7 @@ function Stranka() {
   const [poznamka, setPoznamka] = useState("");
   const [busy, setBusy] = useState(false);
   const lf = useListFilters({ pageSizeKey: "schvalovanie" });
-  // Stránkovanie po 10/20/50/100 — „vybrať všetky“ a hromadné akcie platia pre všetky riadky.
+  // Stránkovanie po 15/50/200/Všetky — „vybrať všetky“ a hromadné akcie platia pre všetky riadky.
   const strankovanie = useStrankovanie(d?.polozky ?? [], lf);
 
   const obnov = async () => {

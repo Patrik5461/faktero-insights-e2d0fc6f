@@ -1,5 +1,11 @@
 // Komponenty A–M, časť 2: ListControls, CzVykazyDph, ApiDocsContent.
 export default {
+  "Naraz sa zobrazí najviac {n} riadkov, ďalšie sú na ďalšej strane.":
+    "Najednou se zobrazí nejvýše {n} řádků, další jsou na další stránce.",
+  "Na začiatok": "Na začátek",
+  "Na koniec": "Na konec",
+  "Prvá strana": "První stránka",
+  "Posledná strana": "Poslední stránka",
   "Zobraziť na stranu:": "Zobrazit na stránku:",
   "Žiadne výsledky": "Žádné výsledky",
   "Zobrazuje sa {from}–{to} z {total}": "Zobrazuje se {from}–{to} z {total}",

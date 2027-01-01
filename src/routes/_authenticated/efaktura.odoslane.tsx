@@ -227,7 +227,7 @@ function SentPage() {
       .some((v) => String(v).toLowerCase().includes(hladane));
   });
   const nicNevyhovuje = !!q.data && q.data.length > 0 && zobrazene.length === 0;
-  // Kreslí sa len jedna strana (10/20/50/100).
+  // Kreslí sa len jedna strana (15/50/200/Všetky).
   const strankovanie = useStrankovanie(zobrazene, lf);
 
   return (

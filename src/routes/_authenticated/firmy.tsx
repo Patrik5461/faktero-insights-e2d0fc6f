@@ -239,7 +239,7 @@ function CompanyManagementPage() {
     return zoradPrepinacSTestovacimi(zoradFirmy(podlaRoly, hladanie, null, [])).vsetky;
   }, [rows, rola, hladanie, activeId, ukazTestovacie, stav, stavChyba, filtre]);
   const sNastrojmi = (rows?.length ?? 0) >= HLADANIE_OD;
-  // Účtovná kancelária má desiatky firiem — po 10/20/50/100 na stranu.
+  // Účtovná kancelária má desiatky firiem — po 15/50/200/Všetky na stranu.
   const lf = useListFilters({ pageSizeKey: "firmy" });
   const strankovanie = useStrankovanie(zobrazene, lf, { reset: [rola, hladanie, filtre] });
 
