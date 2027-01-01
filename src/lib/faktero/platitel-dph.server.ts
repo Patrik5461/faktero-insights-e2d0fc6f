@@ -183,6 +183,7 @@ export async function overFirmu(
         ...(typeof v.odpoved === "object" && v.odpoved ? (v.odpoved as object) : {}),
         dovodyNaZrusenie: v.dovodyNaZrusenie,
         nespolehlivy: v.nespolehlivy,
+        ...(v.najdenePodlaDic ? { najdenePodlaDic: true } : {}),
       },
       sposob: opts.sposob,
       created_by: opts.userId ?? null,

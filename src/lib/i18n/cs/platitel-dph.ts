@@ -55,4 +55,6 @@ export default {
     "Neplátci se v dokladu nabízí jen nulová sazba a na fakturu přibude věta, proč na ní daň není. Typ registrace Faktero ověřuje v seznamu Finanční správy SR (paragraf a datum registrace) a české firmě v Registru plátců DPH — viz <0>Nastavení firmy</0>.",
   "V zozname platiteľov sa nenašla podľa IČO ani DIČ. Ak má IČ DPH, doplňte ho.":
     "V seznamu plátců se nenašla podle IČO ani DIČ. Pokud má IČ DPH, doplňte ho.",
+  "V zozname platiteľov sa nenašla podľa IČO. Ak má IČ DPH, doplňte ho.":
+    "V seznamu plátců se nenašla podle IČO. Pokud má IČ DPH, doplňte ho.",
 };

@@ -59,4 +59,6 @@ export default {
     "Einem nicht Steuerpflichtigen wird im Beleg nur der Nullsatz angeboten, und auf der Rechnung erscheint ein Satz, warum keine Steuer ausgewiesen ist. Die Art der Registrierung prüft Faktero in der Liste der slowakischen Finanzverwaltung (Paragraf und Datum der Registrierung), bei einem tschechischen Unternehmen im Register der Umsatzsteuerpflichtigen — siehe <0>Unternehmenseinstellungen</0>.",
   "V zozname platiteľov sa nenašla podľa IČO ani DIČ. Ak má IČ DPH, doplňte ho.":
     "In der Liste der Umsatzsteuerpflichtigen wurde das Unternehmen weder nach IČO noch nach DIČ gefunden. Hat es eine USt-IdNr., ergänzen Sie sie.",
+  "V zozname platiteľov sa nenašla podľa IČO. Ak má IČ DPH, doplňte ho.":
+    "In der Liste der Umsatzsteuerpflichtigen wurde das Unternehmen nach der IČO nicht gefunden. Hat es eine USt-IdNr., ergänzen Sie sie.",
 };

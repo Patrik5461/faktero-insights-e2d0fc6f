@@ -197,6 +197,37 @@ describe("overFirmu", () => {
     });
   });
 
+  it("nájdená len podľa DIČ (FS bez IČO): cron nič nedoplní, zapíše nesúlad a príznak", async () => {
+    registerFs.odpoved = {
+      dphs: [{ ...ESET, icDph: "SK4120892512", ico: null }],
+      dphz: [],
+      dphv: [],
+      zoznamK: "2026-10-30",
+    };
+    const t = {
+      companies: [firma({ ico: "57376964", dic: "4120892512" })],
+      dph_overenia: [] as any[],
+    };
+    const r = await overFirmu(pametovaDb(t), "f1", { sposob: "cron" });
+    expect(r.porovnanie).toEqual({ doplnit: null, nesulad: true });
+    expect(t.companies[0]).toMatchObject({ vat_scheme: null, vat_payer: false, ic_dph: null });
+    expect(t.dph_overenia[0]).toMatchObject({ stav: "platitel", schema: "sk_4", doplnene: null });
+    expect(t.dph_overenia[0].odpoved.najdenePodlaDic).toBe(true);
+    expect(t.dph_overenia[0].nesulad).toBeTruthy();
+  });
+
+  it("firma len s DIČ, nenájdená: žiadny záznam, nič sa nezapíše do firmy", async () => {
+    registerFs.odpoved = { dphs: [], dphz: [], dphv: [], zoznamK: "2026-10-30" };
+    const t = {
+      companies: [firma({ ico: null, dic: "4120892512" })],
+      dph_overenia: [] as any[],
+    };
+    const r = await overFirmu(pametovaDb(t), "f1", { sposob: "cron" });
+    expect(r.vysledok?.bezUdajov).toBe(true);
+    expect(t.companies[0].vat_scheme).toBeNull();
+    expect(t.dph_overenia).toHaveLength(0);
+  });
+
   it("nanečisto nič nezapíše", async () => {
     const t = { companies: [firma()], dph_overenia: [] as any[] };
     const r = await overFirmu(pametovaDb(t), "f1", { sposob: "spatne", nanecisto: true });

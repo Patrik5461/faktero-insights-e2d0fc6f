@@ -28,7 +28,7 @@ export const stavPlatitelaDphFn = createServerFn({ method: "POST" })
       db
         .from("dph_overenia")
         .select(
-          "id, overene_at, naposledy_at, zdroj, stav, schema, ic_dph, platne_od, zrusene_od, zoznam_k, zmena, predosla_schema, doplnene, nesulad, sposob",
+          "id, overene_at, naposledy_at, zdroj, stav, schema, ic_dph, platne_od, zrusene_od, zoznam_k, zmena, predosla_schema, doplnene, nesulad, sposob, najdene_podla_dic:odpoved->najdenePodlaDic",
         )
         .eq("company_id", data.company_id)
         .order("overene_at", { ascending: false })
@@ -53,6 +53,7 @@ export const stavPlatitelaDphFn = createServerFn({ method: "POST" })
             zoznamK: posledne.zoznam_k,
             odpoved: null,
             chyba: null,
+            najdenePodlaDic: posledne.najdene_podla_dic === true,
           }).nesulad
         : false;
     return {

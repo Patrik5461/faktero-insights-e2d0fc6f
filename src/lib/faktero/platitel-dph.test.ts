@@ -154,15 +154,115 @@ describe("hľadanie SK firmy: IČ DPH → DIČ → IČO", () => {
     });
   });
 
-  it("CINZIA OZ: FS ju vedie bez IČO, nájde sa podľa DIČ a dostane IČ DPH", () => {
+  it("CINZIA OZ: FS ju vedie bez IČO, nájde sa podľa DIČ — len návrh, nič sa nedoplní samo", () => {
     const f = { country: "SK", ico: "57376964", dic: "4120892512", vat_scheme: null };
     const v = vysledokSk(f, { dphs: [CINZIA], dphz: [], dphv: [] }, null);
-    expect(v).toMatchObject({ stav: "platitel", schema: "sk_4", icDph: "SK4120892512" });
+    expect(v).toMatchObject({
+      stav: "platitel",
+      schema: "sk_4",
+      icDph: "SK4120892512",
+      najdenePodlaDic: true,
+    });
+    // Preklep v DIČ by priradil cudziu registráciu — ukáže sa nesúlad s Prevziať.
+    expect(porovnaj(f, v)).toEqual({ doplnit: null, nesulad: true });
+    expect(porovnaj({ ...f, vat_scheme: "sk_4", vat_payer: true }, v)).toEqual({
+      doplnit: null,
+      nesulad: true, // chýba IČ DPH
+    });
+    expect(
+      porovnaj({ ...f, vat_scheme: "sk_4", vat_payer: true, ic_dph: "SK4120892512" }, v),
+    ).toEqual({ doplnit: null, nesulad: false });
+    // Prevziať z registra (ručné potvrdenie) zapíše režim aj IČ DPH.
+    expect(zmenaPriPrevzati(f, v).nove).toEqual({
+      vat_scheme: "sk_4",
+      vat_payer: true,
+      ic_dph: "SK4120892512",
+    });
+  });
+
+  it("zásah podľa DIČ potvrdený rovnakým IČO sa doplní sám", () => {
+    const f = { country: "SK", ico: "57376964", dic: "4120892512", vat_scheme: null };
+    const v = vysledokSk(f, { dphs: [{ ...CINZIA, ico: "57376964" }], dphz: [], dphv: [] }, null);
+    expect(v.najdenePodlaDic).toBeUndefined();
     expect(porovnaj(f, v).doplnit).toEqual({
       vat_scheme: "sk_4",
       vat_payer: true,
       ic_dph: "SK4120892512",
     });
+  });
+
+  it("nájdená len podľa DIČ po „nenašla sa“ nie je nová registrácia", () => {
+    const f = { country: "SK", ico: "57376964", dic: "4120892512" };
+    const v = vysledokSk(f, { dphs: [CINZIA], dphz: [], dphv: [] }, null);
+    expect(
+      zmenaRegistracie({ stav: "neregistrovany", schema: "sk_neplatitel", ic_dph: null }, v),
+    ).toBeNull();
+    // Potvrdená podľa IČO je nová registrácia ako doteraz.
+    const vIco = vysledokSk(
+      f,
+      { dphs: [{ ...CINZIA, ico: "57376964" }], dphz: [], dphv: [] },
+      null,
+    );
+    expect(
+      zmenaRegistracie({ stav: "neregistrovany", schema: "sk_neplatitel", ic_dph: null }, vIco),
+    ).toBe("nova_registracia");
+  });
+
+  it("firma len s DIČ, ktorá sa nenašla: bez údajov, nie neplatiteľ", () => {
+    const v = vysledokSk(
+      { country: "SK", ico: null, dic: "4120892512" },
+      { dphs: [], dphz: [], dphv: [] },
+      null,
+    );
+    expect(v).toMatchObject({ stav: "chyba", schema: null, bezUdajov: true });
+    expect(porovnaj({ country: "SK", vat_scheme: null }, v)).toEqual({
+      doplnit: null,
+      nesulad: false,
+    });
+  });
+
+  it("dôvody na zrušenie len k tej istej registrácii alebo IČO, nie prvý záznam", () => {
+    const v = vysledokSk(
+      { country: "SK", ico: "31333532", ic_dph: "SK2020317068" },
+      {
+        dphs: [dphs()],
+        dphz: [
+          {
+            icDph: "SK9999999999",
+            ico: "88888888",
+            nazov: null,
+            rokPorusenia: "2025",
+            zverejnene: "20.03.2026",
+            vymazane: null,
+          },
+        ],
+        dphv: [],
+      },
+      null,
+    );
+    expect(v.dovodyNaZrusenie).toBeNull();
+  });
+
+  it("zvonček: nesúlad pri zázname nájdenom podľa DIČ, prázdny režim", () => {
+    const u = upozorneniaDph(
+      { country: "SK", ico: "57376964", dic: "4120892512", vat_scheme: null },
+      [
+        {
+          id: "z1",
+          overene_at: "2027-01-01T10:00:00Z",
+          stav: "platitel",
+          zdroj: "fs_sk",
+          schema: "sk_4",
+          ic_dph: "SK4120892512",
+          platne_od: "2026-08-01",
+          zrusene_od: null,
+          zmena: null,
+          odpoved: { najdenePodlaDic: true },
+        },
+      ],
+      "2027-01-01",
+    );
+    expect(u.map((x) => x.key)).toEqual(["dph_nesulad:z1::"]);
   });
 
   it("zásah podľa DIČ s iným IČO sa neprijme", () => {

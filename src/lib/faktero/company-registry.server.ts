@@ -175,7 +175,8 @@ async function sRezimomDph(r: RegistryLookupResult): Promise<RegistryLookupResul
       }),
       new Promise<null>((res) => setTimeout(() => res(null), CAKANIE_NA_REZIM_MS)),
     ]);
-    if (!v || v.stav === "chyba" || !v.schema) return r;
+    // Registrácia nájdená len podľa DIČ sa do formulára nevpisuje — overí sa po založení.
+    if (!v || v.stav === "chyba" || !v.schema || v.najdenePodlaDic) return r;
     return {
       ...r,
       data: {

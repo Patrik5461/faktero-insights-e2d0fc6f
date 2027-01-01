@@ -9,6 +9,7 @@ import {
 import {
   datumSk,
   icDphNaVymazanie,
+  identifikatorySk,
   nazovRezimu,
   porovnaj,
   type ZdrojRegistra,
@@ -81,8 +82,11 @@ export function PlatitelDphRegister({
         zoznamK: p.zoznam_k,
         odpoved: null,
         chyba: null,
+        najdenePodlaDic: p.najdene_podla_dic === true,
       }).nesulad
     : false;
+  // Ako sa firma v registri hľadala (IČ DPH → SK + DIČ → IČO).
+  const ids = identifikatorySk(firma);
   const rezim = p ? t(nazovRezimu(p.schema)) : "";
   const od = p ? datumSk(p.zrusene_od ?? p.platne_od) : "";
   const nastavene = t(nazovRezimu(firma.vat_scheme));
@@ -171,10 +175,14 @@ export function PlatitelDphRegister({
               }) +
               // Bez IČ DPH sa hľadalo len podľa IČO a DIČ — subjekt vedený len pod
               // IČ DPH (napr. zložka zahraničnej osoby) sa tak nemusí nájsť.
-              (p.stav === "neregistrovany" && !String(firma.ic_dph ?? "").trim()
-                ? ` ${t(
-                    "V zozname platiteľov sa nenašla podľa IČO ani DIČ. Ak má IČ DPH, doplňte ho.",
-                  )}`
+              (p.stav === "neregistrovany" && !ids.icDphZFirmy
+                ? ` ${
+                    ids.icDph
+                      ? t(
+                          "V zozname platiteľov sa nenašla podľa IČO ani DIČ. Ak má IČ DPH, doplňte ho.",
+                        )
+                      : t("V zozname platiteľov sa nenašla podľa IČO. Ak má IČ DPH, doplňte ho.")
+                  }`
                 : "")
             : t("Podľa Registra plátců DPH: {rezim}. Overené {datum}.", {
                 rezim,

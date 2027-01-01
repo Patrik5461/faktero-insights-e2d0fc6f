@@ -65,6 +65,13 @@ export type VysledokRegistra = {
   chyba: string | null;
   /** Firma nemá podľa čoho hľadať (IČO, IČ DPH, DIČ) — nie je to výpadok registra. */
   bezUdajov?: boolean;
+  /**
+   * SK: registrácia sa našla len podľa DIČ (firma nemá vlastné IČ DPH a IČO ju
+   * nepotvrdilo — záznam FS IČO nemá alebo ho nemá firma). Preklep v DIČ by
+   * priradil cudziu registráciu, preto sa nič nedopĺňa samo: ukáže sa ako
+   * nesúlad s tlačidlom Prevziať a nepočíta sa ako nová registrácia.
+   */
+  najdenePodlaDic?: boolean;
 };
 
 export type FirmaNaOverenie = {
@@ -320,13 +327,28 @@ export function vysledokSk(
     (icDph && zaznamy.dphs.find((z) => z.icDph === icDph)) ||
     zaznamy.dphs.find((z) => schemaZDruhu(z.druh) != null) ||
     null;
-  const odpoved = { zoznamK, ...zaznamy };
+  // Zásah podľa DIČ, ktorý IČO nepotvrdilo.
+  const najdenePodlaDic = Boolean(
+    reg && !id.icDphZFirmy && reg.icDph === icDph && !(ico && icoZaznamu(reg.ico) === ico),
+  );
+  const odpoved = { zoznamK, ...zaznamy, ...(najdenePodlaDic ? { najdenePodlaDic } : {}) };
+  if (!reg && !id.icDphZFirmy && icDph && !ico)
+    // Len DIČ, bez IČO a IČ DPH: nenájdenie nie je dôkaz, že firma nie je
+    // platiteľ (preklep v DIČ) — ako firma bez údajov, nič sa nezapíše.
+    return chybaRegistra(
+      "fs_sk",
+      "Podľa DIČ sa firma v zozname platiteľov DPH nenašla. Bez IČO alebo IČ DPH sa to nedá overiť.",
+      true,
+    );
   if (reg) {
     const kod = schemaZDruhu(reg.druh);
     const dovod =
       zaznamy.dphz.find((z) => z.icDph === reg.icDph) ??
-      (zaznamy.dphz.length ? zaznamy.dphz[0] : null);
+      // Iný záznam dôvodov len s tým istým IČO — nie prvý, ktorý sa našiel.
+      (ico ? zaznamy.dphz.find((z) => icoZaznamu(z.ico) === ico) : undefined) ??
+      null;
     return {
+      ...(najdenePodlaDic ? { najdenePodlaDic: true } : {}),
       zdroj: "fs_sk",
       stav: kod && schemaZaznam(kod).platitel ? "platitel" : "registrovany",
       schema: kod,
@@ -462,7 +484,10 @@ export function porovnaj(f: FirmaNaOverenie, v: VysledokRegistra): Porovnanie {
   // IČ DPH vo Faktere iné, než má register (preklep, staré číslo).
   if (!nesulad && v.icDph && String(f.ic_dph ?? "").trim() && upravIcDph(f.ic_dph) !== v.icDph)
     nesulad = true;
-  return { doplnit: Object.keys(doplnit).length ? doplnit : null, nesulad };
+  const maDoplnit = Object.keys(doplnit).length > 0;
+  // Našlo sa len podľa DIČ — nedopĺňa sa samo, len ponúkne Prevziať z registra.
+  if (v.najdenePodlaDic) return { doplnit: null, nesulad: nesulad || maDoplnit };
+  return { doplnit: maDoplnit ? doplnit : null, nesulad };
 }
 
 export type PredoslyZaznam = {
@@ -478,6 +503,8 @@ export function zmenaRegistracie(
   novy: VysledokRegistra,
 ): "nova_registracia" | "zrusenie" | "zmena_druhu" | null {
   if (!predosly || predosly.stav === "chyba" || novy.stav === "chyba") return null;
+  // Nájdená len podľa DIČ po „nenašla sa“ je spresnenie hľadania, nie nová registrácia.
+  if (novy.najdenePodlaDic && predosly.stav === "neregistrovany") return null;
   const bol = predosly.stav !== "neregistrovany";
   const je = novy.stav !== "neregistrovany";
   if (!bol && je) return "nova_registracia";
@@ -559,7 +586,10 @@ export type ZaznamOverenia = {
   platne_od: string | null;
   zrusene_od: string | null;
   zmena: "nova_registracia" | "zrusenie" | "zmena_druhu" | null;
-  odpoved?: { dovodyNaZrusenie?: { rok: string | null; zverejnene: string | null } | null } | null;
+  odpoved?: {
+    dovodyNaZrusenie?: { rok: string | null; zverejnene: string | null } | null;
+    najdenePodlaDic?: boolean;
+  } | null;
 };
 
 /** „2026-10-30“ → „30. 10. 2026“. */
@@ -642,6 +672,7 @@ export function upozorneniaDph(
     zoznamK: null,
     odpoved: null,
     chyba: null,
+    najdenePodlaDic: Boolean(posledny.odpoved?.najdenePodlaDic),
   }).nesulad;
   if (nesulad)
     out.push({
