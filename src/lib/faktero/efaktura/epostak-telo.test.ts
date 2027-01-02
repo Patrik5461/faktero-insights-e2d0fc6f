@@ -70,6 +70,29 @@ describe("telo pre ePoštáka", () => {
     expect(b).toMatchObject({ prepaidAmount: 100, documentDiscountPercent: 5 });
   });
 
+  it("IČ DPH odberateľa (BT-48) pre BR-AE-02 — len pri bežnej faktúre", () => {
+    // Pri prenesení dane ePošták bez neho padne na BR-AE-02.
+    expect(teloOdoslania({ ...zaklad, protistranaIcDph: "SK2022334455" }).receiverIcDph).toBe(
+      "SK2022334455",
+    );
+    // Bez IČ DPH (aj pri prázdnom reťazci) sa pole neposiela.
+    expect(teloOdoslania(zaklad)).not.toHaveProperty("receiverIcDph");
+    expect(teloOdoslania({ ...zaklad, protistranaIcDph: "  " })).not.toHaveProperty("receiverIcDph");
+    // Zvyšok v poli, čo nie je v tvare IČ DPH (napr. IČO), sa neposiela —
+    // neplatiteľa netvrdíme za platiteľa.
+    expect(teloOdoslania({ ...zaklad, protistranaIcDph: "12345678" })).not.toHaveProperty(
+      "receiverIcDph",
+    );
+    // Malé písmená v kóde krajiny sa normalizujú na veľké.
+    expect(teloOdoslania({ ...zaklad, protistranaIcDph: "sk2022334455" }).receiverIcDph).toBe(
+      "SK2022334455",
+    );
+    // Samofaktúra adresuje dodávateľa — receiverIcDph sa nenastaví.
+    expect(
+      teloOdoslania({ ...zaklad, druh: "self_billing", protistranaIcDph: "SK2022334455" }),
+    ).not.toHaveProperty("receiverIcDph");
+  });
+
   it("samofaktúra adresuje dodávateľa", () => {
     const b = teloOdoslania({ ...zaklad, druh: "self_billing" });
     expect(b).toMatchObject({ supplierPeppolId: "0245:2022334455", supplierName: "Odberateľ s.r.o." });

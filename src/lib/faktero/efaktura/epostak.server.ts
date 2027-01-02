@@ -463,6 +463,7 @@ export async function sendEfaktura(
     buyerReference,
     protistranaPeppolId: receiverPeppolId,
     protistranaNazov: (invoice as any).customer_name ?? "",
+    protistranaIcDph: (invoice as any).customer_ic_dph ?? null,
     povodneCislo,
     prenesenie: (invoice as any).reverse_charge
       ? ((invoice as any).reverse_charge_type ?? "domestic_69")

@@ -49,6 +49,13 @@ export type DokladNaOdoslanie = {
   /** Peppol ID a názov protistrany (odberateľ, pri samofaktúre dodávateľ). */
   protistranaPeppolId: string;
   protistranaNazov: string;
+  /**
+   * IČ DPH odberateľa (BT-48). ePošták si UBL skladá sám a bez neho buyer VAT
+   * identifier nezapíše — faktúra v prenesení dane (kategória AE) potom padne
+   * na BR-AE-02. Posiela sa len pri bežnej faktúre (nie pri samofaktúre, kde je
+   * protistrana dodávateľ a `receiverIcDph` ePošták vykladá inak).
+   */
+  protistranaIcDph?: string | null;
   /** Číslo pôvodnej faktúry — povinné pri dobropisoch. */
   povodneCislo?: string | null;
   prenesenie?: "domestic_69" | "eu_b2b" | "export" | null;
@@ -165,6 +172,14 @@ export function teloOdoslania(d: DokladNaOdoslanie): Record<string, unknown> {
   } else {
     body.receiverPeppolId = d.protistranaPeppolId;
     body.receiverName = d.protistranaNazov;
+    // IČ DPH odberateľa (BT-48) — bez neho ePošták buyer VAT ID do UBL nezapíše
+    // a faktúra v prenesení dane padne na BR-AE-02. Posielame len hodnotu v tvare
+    // IČ DPH (kód krajiny + znaky), nech na neplatiteľovi so zvyškom v poli
+    // netvrdíme neexistujúce IČ DPH.
+    const icDph = String(d.protistranaIcDph ?? "").trim().toUpperCase();
+    if (/^[A-Z]{2}[0-9A-Z]{3,}$/.test(icDph)) {
+      body.receiverIcDph = icDph;
+    }
   }
   if (d.splatnost) body.dueDate = d.splatnost;
   if (d.dodanie) body.deliveryDate = d.dodanie;
